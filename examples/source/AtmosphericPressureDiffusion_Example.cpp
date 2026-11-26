@@ -26,6 +26,9 @@
 // Interrelation for hydraulic conductivity
 #include "ConstantFactor.h"
 
+// The 1D sub-model always uses the direct Eigen solver, whichever solver is enabled
+#include "EigenSolver.h"
+
 #ifdef CSMP_WITH_SAMG_SOLVER
 #include "SAMG_Solver.h"
 #include "SAMG_Settings.h"
