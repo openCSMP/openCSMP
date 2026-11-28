@@ -259,7 +259,7 @@ int main( int argc, char* argv[] )
         TestSuite refactored("CSMP-refactored code unit-test suite", &cout );
 
 // TODO: put your new or refactored test here!
-refactored.addTest( new MeshManagementUtilities_Test() );
+refactored.addTest( new ExplicitTransport_Test("BOX40x3x10m","ExplicitTransport_Test-variables.txt") );
 
        // actually running the test
         refactored.run();
