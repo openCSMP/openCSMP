@@ -41,7 +41,32 @@ option(BUILD_EXAMPLES         "Enable building examples"                        
 option(BUILD_SHARED_LIBS      "Build shared libraries (OFF = static)"              OFF)
 option(CSMP_WITH_IMAGE_OUTPUT "Enable image output support via libjpeg"            ON )
 option(SAMG_ENABLE            "Enable Fraunhofer SAMG algebraic multigrid solver"  OFF)
-option(CSMP_WITH_PETSC_SOLVER "Enable PETSc solver"                                ON )
+
+# PETSc solver: SAMG is the default linear solver whenever it is built (see LinearSolver.h),
+# so PETSc defaults to OFF when SAMG_ENABLE=ON and to ON otherwise. The default follows
+# SAMG_ENABLE on every configure until CSMP_WITH_PETSC_SOLVER is set to a different value
+# (e.g. -DCSMP_WITH_PETSC_SOLVER=ON to build both); such an explicit choice is kept.
+if(SAMG_ENABLE)
+    set(_csmp_petsc_default OFF)
+else()
+    set(_csmp_petsc_default ON)
+endif()
+set(_csmp_petsc_follows_default TRUE)
+if(DEFINED CACHE{CSMP_WITH_PETSC_SOLVER})
+    # set on the command line of a fresh configure, or kept from an earlier configure
+    if(NOT DEFINED CACHE{_CSMP_PETSC_SOLVER_DEFAULT}
+       OR NOT "${CSMP_WITH_PETSC_SOLVER}" STREQUAL "${_CSMP_PETSC_SOLVER_DEFAULT}")
+        set(_csmp_petsc_follows_default FALSE)
+    endif()
+endif()
+if(_csmp_petsc_follows_default)
+    set(CSMP_WITH_PETSC_SOLVER ${_csmp_petsc_default} CACHE BOOL
+        "Enable PETSc solver (default: OFF if SAMG_ENABLE=ON, ON otherwise)" FORCE)
+    set(_CSMP_PETSC_SOLVER_DEFAULT ${_csmp_petsc_default} CACHE INTERNAL
+        "CSMP_WITH_PETSC_SOLVER value last chosen by default")
+else()
+    unset(_CSMP_PETSC_SOLVER_DEFAULT CACHE)
+endif()
 option(OPENNURBS_ENABLE       "Enable OpenNURBS NURBS geometry kernel"             OFF)
 option(BUILD_CVFEM_TESTS      "Enable building CVFEM verification & validation tests" OFF)
 
@@ -235,11 +260,12 @@ endif()
 message(STATUS "MPI found: ${MPI_CXX_LIBRARIES}")
 
 
-# 4. PETSc (optional, default ON)
+# 4. PETSc (optional, default ON unless SAMG_ENABLE=ON — see CSMP_WITH_PETSC_SOLVER above)
 #    Linux:  sudo apt install petsc-dev
 #    macOS:  brew install petsc
+#    (a macro, as it is also called by the SAMG section if SAMG is requested but not found)
 # ------------------------------------------------------------------------------------------------
-if(CSMP_WITH_PETSC_SOLVER)
+macro(csmp_find_petsc)
     if(APPLE)
         if(SAMG_ENABLE AND CMAKE_OSX_ARCHITECTURES STREQUAL "x86_64")
             # x86_64 Rosetta — Homebrew installed at /usr/local
@@ -266,6 +292,10 @@ if(CSMP_WITH_PETSC_SOLVER)
     pkg_check_modules(PETSC REQUIRED IMPORTED_TARGET PETSc)
     message(STATUS "PETSc include dirs: ${PETSC_INCLUDE_DIRS}")
     message(STATUS "PETSc libraries:    ${PETSC_LIBRARIES}")
+endmacro()
+
+if(CSMP_WITH_PETSC_SOLVER)
+    csmp_find_petsc()
 endif()
 
 
@@ -790,12 +820,7 @@ if(OPENNURBS_AVAILABLE)
 endif()
 
 
-
-# PETSc (optional)
-if(CSMP_WITH_PETSC_SOLVER)
-    target_link_libraries(openCSMP PUBLIC PkgConfig::PETSC)
-    target_compile_definitions(openCSMP PUBLIC CSMP_WITH_PETSC_SOLVER)
-endif()
+# PETSc is linked after the SAMG section below, which may switch it on as a fallback
 
 # libjpeg (optional)
 if(CSMP_WITH_IMAGE_OUTPUT)
@@ -919,7 +944,19 @@ if(SAMG_ENABLE)
                 "('${SAMG_ROOT}') — disabling SAMG support.\n"
                 "Configure with -DSAMG_ROOT=/path/to/samg (the directory that contains linux/ or macosx/)")
         set(SAMG_ENABLE OFF)
+        # PETSc was off only because SAMG was to be the default solver: fall back to PETSc
+        if(_csmp_petsc_follows_default AND NOT CSMP_WITH_PETSC_SOLVER)
+            message(STATUS "SAMG not available — enabling PETSc as the default linear solver instead")
+            set(CSMP_WITH_PETSC_SOLVER ON)
+            csmp_find_petsc()
+        endif()
     endif()
+endif()
+
+# PETSc (optional)
+if(CSMP_WITH_PETSC_SOLVER)
+    target_link_libraries(openCSMP PUBLIC PkgConfig::PETSC)
+    target_compile_definitions(openCSMP PUBLIC CSMP_WITH_PETSC_SOLVER)
 endif()
 
 if(APPLE AND SAMG_ENABLE)

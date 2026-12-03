@@ -116,7 +116,7 @@ int main( int argc, char* argv[] )
     if ( !selectExamplesWorkspace( argc, argv ) ) return 1;
 
     try {
-     // if PETSc is chosen as the default linear solver
+     // if PETSc is built (it is the default linear solver unless SAMG is built too, see LinearSolver.h)
 #ifdef CSMP_WITH_PETSC_SOLVER
       PetscInitializeNoArguments();
 #endif

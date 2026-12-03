@@ -57,8 +57,9 @@ CVFEM_geothermal_cooling_magma_chamber_example<dim>::CVFEM_geothermal_cooling_ma
     PetscInitializeNoArguments();
 #endif
 
-    solver_kind      = SolverKind::PETSc; // change solver here
-    well_solver_kind = SolverKind::PETSc; // change solver here
+    // change solvers here; the defaults follow LinearSolver.h (SAMG if built, else PETSc)
+    solver_kind      = DefaultSolverKind();
+    well_solver_kind = DefaultWellSolverKind(); // PETSc if built, else Eigen (direct)
 
 } // end constructor
 

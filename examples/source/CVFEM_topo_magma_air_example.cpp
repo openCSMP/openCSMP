@@ -118,8 +118,11 @@ void CVFEM_topo_magma_air_example::Run()
     //   SolverKind::PETSc  Krylov + preconditioner; needs CSMP_WITH_PETSC_SOLVER.
     //                      Its GMRES+ILU default is weak for the steady Laplacians
     //                      here, so ApplySolverSettings() switches it to AMG.
+    //
+    //   DefaultSolverKind() picks SAMG if built, else PETSc, the same order as
+    //   CSMP_DEFAULT_LINEAR_SOLVER in LinearSolver.h.
     // ════════════════════════════════════════════════════════════════════════
-    const SolverKind solver_kind = SolverKind::PETSc;
+    const SolverKind solver_kind = DefaultSolverKind(); // or SolverKind::SAMG / ::PETSc
 
     // Applied to every bundle, so the solves cannot drift apart.
     auto ApplySolverSettings = [&](SolverBundle &bundle)

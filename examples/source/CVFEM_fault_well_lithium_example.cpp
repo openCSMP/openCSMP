@@ -230,12 +230,14 @@ void CVFEM_fault_well_lithium_example::Run() {
     //
     // RESERVOIR — used by the initialisation solves below and by the transient
     // scheme, so the whole reservoir run shares one backend. SAMG or PETSc only.
-    const SolverKind solver_kind = SolverKind::PETSc;
+    // DefaultSolverKind(): SAMG if built, else PETSc — the order of LinearSolver.h.
+    const SolverKind solver_kind = DefaultSolverKind();
 
     // WELLS — the per-well Newton Jacobian, independent of the reservoir choice:
     // that system is small and dense-ish, where a direct solve wins and PETSc's
     // per-call setup cost (it rebuilds Mat/Vec/KSP each solve) would dominate.
-    const SolverKind well_solver_kind = SolverKind::PETSc;
+    // DefaultWellSolverKind(): PETSc if built, else Eigen (direct).
+    const SolverKind well_solver_kind = DefaultWellSolverKind();
 
     // Well DESCRIPTION: geometry, completions, skin, initial state, physics
     // switches — one [well] section per well. Read before the scheme is built so
