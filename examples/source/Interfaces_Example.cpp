@@ -16,6 +16,7 @@ using namespace std::filesystem;
 #include "Quadrilaterator.h"
 #include "VSetConverter.h"
 #include "ModelTopology.h"
+#include "SKUA_InputCheck.h"
 #include "EclipseModel.h"
 #include "IntrepidInterface.h"
 #include "RhinoSurfaceReader.h"
@@ -297,44 +298,41 @@ void Interfaces_Example::Run()
       do {
         cout << "\nPlease choose from the following SKUA models (-1 to get back)" << endl;
         cout << "      1.) SKUA_boundary_and_split_boundary" << endl;
-        cout << "      2.) SKUA_box_shaped_with_boundary" << endl;
-        cout << "      3.) SKUA_box_shaped_with_edges" << endl;
-        cout << "      4.) SKUA_box_shaped_with_split_boundary" << endl;
-        cout << "      5.) SKUA_cross_bedded_xsmall" << endl;
-        cout << "      6.) SKUA_intersecting_split_boundary_surfaces" << endl;
-        cout << "      7.) SKUA_model" << endl;
-        cout << "      8.) SKUA_split_boundary_layer" << endl;
-        cout << "      9.) SKUA_split_boundary_layer_with_well" << endl;
-        cout << "      10.) SKUA_split_boundary_surface" << endl;
-        cout << "      11.) SKUA_box_snowflake_split_boundaries" << endl;
-        cout << "      12.) build all above models" << endl;
-        cout << "      13.) specify another model name" << endl;
+        cout << "      2.) SKUA_box_shaped_with_edges" << endl;
+        cout << "      3.) SKUA_box_shaped_with_split_boundary" << endl;
+        cout << "      4.) SKUA_cross_bedded_xsmall" << endl;
+        cout << "      5.) SKUA_intersecting_split_boundary_surfaces" << endl;
+        cout << "      6.) SKUA_model" << endl;
+        cout << "      7.) SKUA_split_boundary_layer" << endl;
+        cout << "      8.) SKUA_split_boundary_layer_with_well" << endl;
+        cout << "      9.) SKUA_split_boundary_surface" << endl;
+        cout << "      10.) SKUA_box_snowflake_split_boundaries" << endl;
+        cout << "      11.) build all above models" << endl;
+        cout << "      12.) specify another model name" << endl;
         int sub_option(0U);
         cin >> sub_option;
         if (sub_option == 1) BuildFromSKUAModel<3U>("SKUA_boundary_and_split_boundary");
-        else if (sub_option == 2) BuildFromSKUAModel<3U>("SKUA_box_shaped_with_boundary");
-        else if (sub_option == 3) BuildFromSKUAModel<3U>("SKUA_box_shaped_with_edges");
-        else if (sub_option == 4) BuildFromSKUAModel<3U>("SKUA_box_shaped_with_split_boundary");
-        else if (sub_option == 5) BuildFromSKUAModel<3U>("SKUA_cross_bedded_xsmall");
-        else if (sub_option == 6) BuildFromSKUAModel<3U>("SKUA_intersecting_split_boundary_surfaces");
-        else if (sub_option == 7) BuildFromSKUAModel<3U>("SKUA_model");
-        else if (sub_option == 8) BuildFromSKUAModel<3U>("SKUA_split_boundary_layer");
-        else if (sub_option == 9) BuildFromSKUAModel<3U>("SKUA_split_boundary_layer_with_well");
-        else if (sub_option == 10) BuildFromSKUAModel<3U>("SKUA_split_boundary_surface");
-        else if (sub_option == 11) BuildFromSKUAModel<3U>("SKUA_box_snowflake_split_boundaries");
-        else if (sub_option == 12) {
+        else if (sub_option == 2) BuildFromSKUAModel<3U>("SKUA_box_shaped_with_edges");
+        else if (sub_option == 3) BuildFromSKUAModel<3U>("SKUA_box_shaped_with_split_boundary");
+        else if (sub_option == 4) BuildFromSKUAModel<3U>("SKUA_cross_bedded_xsmall");
+        else if (sub_option == 5) BuildFromSKUAModel<3U>("SKUA_intersecting_split_boundary_surfaces");
+        else if (sub_option == 6) BuildFromSKUAModel<3U>("SKUA_model");
+        else if (sub_option == 7) BuildFromSKUAModel<3U>("SKUA_split_boundary_layer");
+        else if (sub_option == 8) BuildFromSKUAModel<3U>("SKUA_split_boundary_layer_with_well");
+        else if (sub_option == 9) BuildFromSKUAModel<3U>("SKUA_split_boundary_surface");
+        else if (sub_option == 10) BuildFromSKUAModel<3U>("SKUA_box_snowflake_split_boundaries");
+        else if (sub_option == 11) {
           BuildFromSKUAModel<3U>("SKUA_boundary_and_split_boundary");
-          BuildFromSKUAModel<3U>("SKUA_box_shaped_with_boundary");
           BuildFromSKUAModel<3U>("SKUA_box_shaped_with_edges");
           BuildFromSKUAModel<3U>("SKUA_box_shaped_with_split_boundary");
           BuildFromSKUAModel<3U>("SKUA_cross_bedded_xsmall");
           BuildFromSKUAModel<3U>("SKUA_intersecting_split_boundary_surfaces");
           BuildFromSKUAModel<3U>("SKUA_model");
-          BuildFromSKUAModel<3U>("SKUA_split_boundary_layers");
+          BuildFromSKUAModel<3U>("SKUA_split_boundary_layer");
           BuildFromSKUAModel<3U>("SKUA_split_boundary_layer_with_well");
           BuildFromSKUAModel<3U>("SKUA_split_boundary_surface");
           BuildFromSKUAModel<3U>("SKUA_box_snowflake_split_boundaries");
-        } else if (sub_option == 13) {
+        } else if (sub_option == 12) {
           cout << "\n        Please type in a model name" << endl;
           string model_name;
           cin >> model_name;
@@ -441,7 +439,6 @@ void Interfaces_Example::Run()
       BuildFromQuadrilateratorModel("tutorial2_input_20x20", 20., 20.);
 
       BuildFromSKUAModel<3U>("SKUA_boundary_and_split_boundary");
-      BuildFromSKUAModel<3U>("SKUA_box_shaped_with_boundary");
       BuildFromSKUAModel<3U>("SKUA_box_shaped_with_edges");
       BuildFromSKUAModel<3U>("SKUA_box_shaped_with_split_boundary");
       BuildFromSKUAModel<3U>("SKUA_cross_bedded_xsmall");
@@ -643,6 +640,8 @@ void Interfaces_Example::BuildFromSKUAModel(const string& model_name) {
   // Read ModelTopology file generated by SKUA
   ModelTopology model_topology(true);
   model_topology.InputFromTextFile( model_name.c_str() );
+  // terminates with diagnostics if the SKUA data are inconsistent (see SKUA_InputCheck.h)
+  CheckSKUAInputConsistency( vset, model_topology, model_name );
 
   // Build Model using variables file generated by SKUA
   //const string variables_file = "initial-variables.txt";

@@ -2242,12 +2242,15 @@ void VData::ReduceTo( const map<size_t,size_t>& o_n_elmt_ids, ///< the element  
          cerr <<" This may indicate an inconsistency; nothing was done."<< endl;
          return;
       }
-    // if there are faces or interfaces, the mesh cannot be handled by model
-    if ( plist.size() > first_face_ or first_face_ != first_interface_ ) {
-         cerr <<"\nVData::ReduceTo: Warning: The VData contains faces or interfaces. ";
-         cerr <<" This method cannot handle such VData; nothing was done."<< endl;
-         return;
-      }
+    // meshes with faces or interfaces cannot be reduced: their 'plist' and 'pfverts' records (incl. the
+    // connectivity of faces and interfaces to their neighbor elements) would also have to be renumbered.
+    // Returning without reduction would leave the mesh inconsistent with the caller's (renumbered) topology.
+    if ( plist.size() > first_face_ or first_face_ != first_interface_ )
+      throw csmp::Exception( FATAL_ERROR, "VData::ReduceTo",
+                             "the mesh contains " + to_string( Faces() ) + " faces and " + to_string( Interfaces() )
+                             + " interfaces; meshes with faces or interfaces cannot be reduced to a subset of their elements."
+                             " Check the input data: each cell must be listed once in the model topology"
+                             " (no overlapping or missing regions)." );
     const size_t old_nelements = plist.size();
    
    

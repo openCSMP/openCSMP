@@ -337,12 +337,6 @@ void CVFEM_TopographyMagmaAir_Example::Run()
     // ---------------------------------------------------
     // Further initialization of problem
 
-    // output directory example_outputs/CVFEM_topo_magma_air_example/ with copies of the input files from CVFEM_examples/
-    CreateWorkingDirectoryAndCopyInputFiles( GetExampleFileName(__FILE__),
-                                             { "CVFEM_examples/" + icem_mesh_file + ".asc",
-                                               "CVFEM_examples/" + icem_mesh_file + ".dat",
-                                               "CVFEM_examples/" + region_file + "-regions.txt",
-                                               "CVFEM_examples/" + phys_var_file } );
 
     cerr<<endl<<"Read ansys mesh";
 
