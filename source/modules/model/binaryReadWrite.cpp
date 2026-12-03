@@ -45,6 +45,31 @@ BinaryFileSectionWrite::BinaryFileSectionWrite( std::fstream& fp, const char* he
 // BinaryFileSectionRead
 // ============================================================================
 
+namespace {
+
+/// per-stream storage slot (std::ios_base::iword) for the section-tag format of a file
+int sectionTagFormatSlot()
+{
+    static const int slot = std::ios_base::xalloc();
+    return slot;
+}
+
+/// section-tag formats; a stream starts as TAGS_UNKNOWN (iword is zero-initialised)
+enum : long { TAGS_UNKNOWN = 0, TAGS_CURRENT = 1, TAGS_LEGACY = 2 };
+
+/// width of the section tags in files written before the null terminator was added
+constexpr size_t CSMP_LEGACY_BINARY_FILE_HDR_SIZE = CSMP_BINARY_FILE_HDR_SIZE - 1;
+
+} // anonymous namespace
+
+
+/**
+    Files written by older openCSMP versions have 8-byte section tags without the null
+    terminator. The format of a stream is decided at the first tag read from it: if the
+    8 tag characters match and the following byte is not null, the file is a legacy one
+    and all its tags are read with 8 bytes. (A legacy file is misdetected only if the data
+    following its first tag starts with a zero byte; the next tag check then fails.)
+*/
 BinaryFileSectionRead::BinaryFileSectionRead( std::fstream& fp, const char* header )
     : fp_( fp )
 {
@@ -63,7 +88,26 @@ BinaryFileSectionRead::BinaryFileSectionRead( std::fstream& fp, const char* head
     std::memcpy( expected, header, hdrlen );
 
     char actual[CSMP_BINARY_FILE_HDR_SIZE] = {};
-    fp_.read( actual, sizeof(actual) );
+    long& tag_format = fp_.iword( sectionTagFormatSlot() );
+
+    if ( tag_format == TAGS_UNKNOWN ) {
+        // first tag of this stream: read the 8 characters, then decide by the next byte
+        fp_.read( actual, CSMP_LEGACY_BINARY_FILE_HDR_SIZE );
+        const auto next = fp_ ? fp_.peek() : std::char_traits<char>::eof();
+        if ( fp_ && next != std::char_traits<char>::eof() && next != 0
+             && std::memcmp( expected, actual, CSMP_LEGACY_BINARY_FILE_HDR_SIZE ) == 0 ) {
+            tag_format = TAGS_LEGACY;
+            std::cout << "\nBinaryFileSectionRead: reading file in the legacy binary format "
+                         "(8-byte section tags)." << std::endl;
+        } else {
+            tag_format = TAGS_CURRENT;
+            if ( fp_ ) fp_.read( actual + CSMP_LEGACY_BINARY_FILE_HDR_SIZE, 1 );
+        }
+    }
+    else if ( tag_format == TAGS_LEGACY )
+        fp_.read( actual, CSMP_LEGACY_BINARY_FILE_HDR_SIZE ); // actual[8] stays '\0'
+    else
+        fp_.read( actual, sizeof(actual) );
 
     if ( !fp_ ) {
         throw std::runtime_error(

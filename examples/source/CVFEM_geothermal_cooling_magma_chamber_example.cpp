@@ -94,6 +94,14 @@ void CVFEM_geothermal_cooling_magma_chamber_example<dim>::Specifications() {
 template<uint32_t dim>
 void CVFEM_geothermal_cooling_magma_chamber_example<dim>::Run() {
 
+    //! Output directory example_outputs/CVFEM_geothermal_cooling_magma_chamber_example/ with copies of the input files
+    Example::CreateWorkingDirectoryAndCopyInputFiles( Example::GetExampleFileName(__FILE__),
+                                                      { "CVFEM_examples/" + geometry_name_ + ".asc",
+                                                        "CVFEM_examples/" + geometry_name_ + ".dat",
+                                                        "CVFEM_examples/" + geometry_name_ + "-regions.txt",
+                                                        "CVFEM_examples/" + vars_name_,
+                                                        "CVFEM_examples/" + config_file_name_ + "-configuration.txt" } );
+
     //! Create Model and read *-configuration.txt file
     CreateModel();
 

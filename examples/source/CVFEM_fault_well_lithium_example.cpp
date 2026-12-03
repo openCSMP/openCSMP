@@ -108,6 +108,14 @@ void CVFEM_fault_well_lithium_example::Run() {
     // WellConfigurationFile::WriteTemplate(well_file).
     string well_file("CVFEM_fault_well_lithium_example-wells.txt");
 
+    // output directory example_outputs/CVFEM_fault_well_lithium_example/ with copies of the input files from CVFEM_examples/
+    CreateWorkingDirectoryAndCopyInputFiles( GetExampleFileName(__FILE__),
+                                             { "CVFEM_examples/" + icem_mesh_file + ".asc",
+                                               "CVFEM_examples/" + icem_mesh_file + ".dat",
+                                               "CVFEM_examples/" + region_file + "-regions.txt",
+                                               "CVFEM_examples/" + phys_var_file,
+                                               "CVFEM_examples/" + well_file } );
+
     bool no_std_output(false);  // suppress the per-step reservoir output
     double &model_time(ModelTime::Instance().modelTime);
 

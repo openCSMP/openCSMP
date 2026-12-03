@@ -63,6 +63,11 @@ void RegionMonitor_Example::Run()
  {
   constexpr uint32_t dim{2};
   const string       model_name("Frewens3"); // TODO: choose an ANSYS model available to you!
+  // output directory example_outputs/RegionMonitor_Example/ with copies of the ANSYS mesh and variables files
+  CreateWorkingDirectoryAndCopyInputFiles( GetExampleFileName(__FILE__),
+                                           { "input_meshes/" + model_name + ".asc",
+                                             "input_meshes/" + model_name + ".dat",
+                                             "variables_and_configuration_files/TransientPressure_Example-variables.txt" } );
   ANSYS_Model2D      model( model_name.c_str(), "TransientPressure_Example-variables.txt");
 
 

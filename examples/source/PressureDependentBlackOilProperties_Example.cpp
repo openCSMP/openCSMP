@@ -12,6 +12,8 @@
 #include "PressureDependentBlackOilProperties_Example.h"
 
 #include "Triangulator.h"
+
+#include <filesystem>
 #include "Model.h"
 #include "Region.h"
 
@@ -72,7 +74,12 @@ void PressureDependentBlackOilProperties_Example::Run()
     //     readTextPixelData() reads in the file, generates the FE mesh
     //     (of uniform triangles) and returns it as a VSet
     // -----------------------------------------------------------------------
+    std::filesystem::current_path( "input_meshes" ); // contains the color-coded geometry files, e.g. 'tutorial1_input'
     auto       vset = readTextPixelData();
+    std::filesystem::current_path( ".." );
+    // output directory example_outputs/PressureDependentBlackOilProperties_Example/ with a copy of the variables file
+    CreateWorkingDirectoryAndCopyInputFiles( GetExampleFileName(__FILE__),
+                                             { "variables_and_configuration_files/tutorial1-variables.txt" } );
     Model<2U>  model( vset, "tutorial1-variables.txt" ); // txt file defines the physical variables to be used in the simulation
     // give the model dimensions
     printModelDimensions( model, true );

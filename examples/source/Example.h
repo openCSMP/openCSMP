@@ -102,6 +102,14 @@ protected:
 static std::string GetExampleFileName(const char* path);
   static void CreateWorkingDirectoryAndCopyInputModelFiles( const std::string& example_name, const std::string& model_name,
                                                             const std::string& variable_file, std::string config_file ="" );
+  /// like CreateWorkingDirectoryAndCopyInputModelFiles(), but for any input files: each entry is a path relative to
+  /// example_inputs/ (e.g. "input_meshes/fracs4.asc"); an entry ending in '*' copies all files starting with that prefix
+  static void CreateWorkingDirectoryAndCopyInputFiles( const std::string& example_name,
+                                                       const std::vector<std::string>& input_files );
+private:
+  /// creates example_outputs/<example_name>/ next to example_inputs/ (replacing an older one) and makes it the working directory
+  static void CreateAndEnterExampleOutputDirectory( const std::string& example_name );
+protected:
 public:
   // DB
   std::list<std::string>::const_iterator GetDescriptionsBegin();
