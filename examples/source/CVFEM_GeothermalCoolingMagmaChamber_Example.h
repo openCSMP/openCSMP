@@ -2,10 +2,10 @@
 //
 // SPDX-License-Identifier: LGPL-3.0-only
 
-#ifndef CVFEM_geothermal_cooling_magma_chamber_example_H
-#define CVFEM_geothermal_cooling_magma_chamber_example_H
+#ifndef CVFEM_GeothermalCoolingMagmaChamber_Example_H
+#define CVFEM_GeothermalCoolingMagmaChamber_Example_H
 
-/** @file CVFEM_geothermal_cooling_magma_chamber_example.h
+/** @file CVFEM_GeothermalCoolingMagmaChamber_Example.h
  *  @author Jonas Köpping
  *  @brief
  *  @details Uses CVFEM for pressure-enthalpy-salinity (PHX) formulation for flow and transport.
@@ -61,6 +61,8 @@
 #include "iostream"
 #include <chrono>
 
+#include <filesystem>
+
 // Solver
 #include "CVFEM_SolverChoice.h"
 
@@ -77,10 +79,10 @@ template<uint32_t> class Model;
 template<uint32_t> class CVFEM_PHX_Scheme;
 
 template<uint32_t dim>
-class CVFEM_geothermal_cooling_magma_chamber_example : public Example {
+class CVFEM_GeothermalCoolingMagmaChamber_Example : public Example {
 public:
-    CVFEM_geothermal_cooling_magma_chamber_example(int argc = 0, char** argv = nullptr);
-    ~CVFEM_geothermal_cooling_magma_chamber_example ();
+    CVFEM_GeothermalCoolingMagmaChamber_Example(int argc = 0, char** argv = nullptr);
+    ~CVFEM_GeothermalCoolingMagmaChamber_Example ();
 
     virtual void Run();
     virtual void Specifications();
@@ -140,6 +142,13 @@ private:
     static constexpr double  hour   = 3600.0;         //  in sec
     static constexpr double  minute = 60.0;           //  in sec
 
+
+    std::filesystem::path lookup_table_directory_;   // <workspace>/example_inputs/H2O_NaCl_LookUpTables
+
+    void CopyInputFiles();
+    void EnsureLookUpTableDirectory();
+    void StoreLookUpTables();
+    void LinkLookUpTables();
 
     static Model<dim>* CreateANSYSModel(const std::string& mesh,
                                         const std::string& region,

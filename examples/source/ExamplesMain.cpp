@@ -205,9 +205,9 @@ int main( int argc, char* argv[] )
             examplesSuite.RegisterExample( new Tractions_Example() );
 
       // CVFEM
-            examplesSuite.RegisterExample( new CVFEM_fault_well_lithium_example() );
-            examplesSuite.RegisterExample( new CVFEM_topo_magma_air_example() );
-            examplesSuite.RegisterExample( new CVFEM_geothermal_cooling_magma_chamber_example<2U>() );
+            examplesSuite.RegisterExample( new CVFEM_FaultWellLithium_Example() );
+            examplesSuite.RegisterExample( new CVFEM_TopographyMagmaAir_Example() );
+            examplesSuite.RegisterExample( new CVFEM_GeothermalCoolingMagmaChamber_Example<2U>() );
 
       // TUTORIALS
             examplesSuite.RegisterExample( new Tutorial1_Example() );

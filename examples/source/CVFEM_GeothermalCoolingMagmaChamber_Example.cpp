@@ -6,7 +6,7 @@
 
 // =====================================================================
 
-#include "CVFEM_geothermal_cooling_magma_chamber_example.h"
+#include "CVFEM_GeothermalCoolingMagmaChamber_Example.h"
 
 
 #ifdef CSMP_WITH_PETSC_SOLVER
@@ -21,14 +21,14 @@ namespace csmp {
 // per dim; the constructor itself (below) is written generically and calls
 // this, rather than existing as two independently-maintained copies.
 template<>
-Model<2U>* CVFEM_geothermal_cooling_magma_chamber_example<2U>::CreateANSYSModel(
+Model<2U>* CVFEM_GeothermalCoolingMagmaChamber_Example<2U>::CreateANSYSModel(
     const std::string& mesh, const std::string& region, const std::string& vars)
 {
     return new ANSYS_Model2D(mesh.c_str(), region.c_str(), vars.c_str());
 }
 
 template<>
-Model<3U>* CVFEM_geothermal_cooling_magma_chamber_example<3U>::CreateANSYSModel(
+Model<3U>* CVFEM_GeothermalCoolingMagmaChamber_Example<3U>::CreateANSYSModel(
     const std::string& mesh, const std::string& region, const std::string& vars)
 {
     return new ANSYS_Model3D(mesh.c_str(), region.c_str(), vars.c_str());
@@ -38,7 +38,7 @@ Model<3U>* CVFEM_geothermal_cooling_magma_chamber_example<3U>::CreateANSYSModel(
 // argv[1] = mesh file basename, argv[2] = region file basename,
 // argv[3] = output path, argv[4] = output name.
 template<uint32_t dim>
-CVFEM_geothermal_cooling_magma_chamber_example<dim>::CVFEM_geothermal_cooling_magma_chamber_example(int argc, char** argv)
+CVFEM_GeothermalCoolingMagmaChamber_Example<dim>::CVFEM_GeothermalCoolingMagmaChamber_Example(int argc, char** argv)
     : geometry_name_(argc > 1 ? argv[1] : "2D-intrusion"),
     config_file_name_  (argc > 2 ? argv[2] : "CVFEM_geothermal"),
     output_path_  (argc > 3 ? argv[3] : "./"),
@@ -64,7 +64,7 @@ CVFEM_geothermal_cooling_magma_chamber_example<dim>::CVFEM_geothermal_cooling_ma
 } // end constructor
 
 template<uint32_t dim>
-CVFEM_geothermal_cooling_magma_chamber_example<dim>::~CVFEM_geothermal_cooling_magma_chamber_example()
+CVFEM_GeothermalCoolingMagmaChamber_Example<dim>::~CVFEM_GeothermalCoolingMagmaChamber_Example()
 {
     delete permeability_visitor;
     delete Pore_Volume_Visitor;
@@ -80,19 +80,37 @@ CVFEM_geothermal_cooling_magma_chamber_example<dim>::~CVFEM_geothermal_cooling_m
 
 
 template<uint32_t dim>
-void CVFEM_geothermal_cooling_magma_chamber_example<dim>::Specifications() {
+void CVFEM_GeothermalCoolingMagmaChamber_Example<dim>::Specifications() {
     SetTitle("Magmatic heat-driven hydrothermal convection");
     SetDifficulty(0);
     SetCategory("Hydrothermal Systems (CVFEM)");
     AddAuthor("JK");
-    AddDescription("source file in: /examples/example_inputs/CVFEM_examples");
+    AddDescription("source in: CVFEM_GeothermalCoolingMagmaChamber_Example.cpp");
+    AddRequirement("ANSYS mesh '2D-intrusion' (.asc, .dat, -regions.txt) in input_meshes/ (no conversion with Interfaces_Example needed)");
+    AddRequirement("CVFEM_geothermal-configuration.txt in variables_and_configuration_files/");
 }
 
 
+namespace {
+/// Switches std::cout off while it exists; restores it when it goes out of scope.
+class CoutSilencer {
+public:
+    explicit CoutSilencer(bool active)
+        : saved_(active ? std::cout.rdbuf(nullptr) : nullptr) {}
+    ~CoutSilencer() { if (saved_) std::cout.rdbuf(saved_); }
+
+    CoutSilencer(const CoutSilencer&) = delete;
+    CoutSilencer& operator=(const CoutSilencer&) = delete;
+private:
+    std::streambuf* saved_;
+};
+} // anonymous namespace
 
 
 template<uint32_t dim>
-void CVFEM_geothermal_cooling_magma_chamber_example<dim>::Run() {
+void CVFEM_GeothermalCoolingMagmaChamber_Example<dim>::Run() {
+
+    const std::filesystem::path inputs_directory = std::filesystem::current_path();  // example_inputs/
 
     //! Create Model and read *-configuration.txt file
     CreateModel();
@@ -160,6 +178,11 @@ void CVFEM_geothermal_cooling_magma_chamber_example<dim>::Run() {
     //! Prepare Transient Calculations
     CVFEM_PHX->PrepareTransientCalculations();
 
+    //! Move calculated LookUpTables to example_inputs/H2O_NaCl_LookUpTables
+    //! Replace *.bin files with symlinks
+    StoreLookUpTables();
+
+
     //! Create initial output file
     long time_label;
     time_label = model_time / time_multiplier;
@@ -180,11 +203,9 @@ void CVFEM_geothermal_cooling_magma_chamber_example<dim>::Run() {
         std::cerr << "-------------------------" << std::endl;
         std::cerr << " Stopping all std output " << std::endl;
         std::cerr << "-------------------------" << std::endl;
-
-        // Reopen standard stream, and associate /dev/null
-        freopen("/dev/null", "w", stdout);
     }
 
+    CoutSilencer silence_cout(no_std_output);   // std::cout is back when Run() returns
 
     // track duration of iteration
     typedef std::chrono::high_resolution_clock Clock;
@@ -244,17 +265,136 @@ void CVFEM_geothermal_cooling_magma_chamber_example<dim>::Run() {
 
     std::cerr << "\nmain: That's it. Time for a coffee... \n\n" << std::endl;
 
-} // end CVFEM_geothermal_cooling_magma_chamber_example::Run()
+    std::filesystem::current_path(inputs_directory);
+
+} // end CVFEM_GeothermalCoolingMagmaChamber_Example::Run()
 
 
 
 // Helper functions are defined below Run().
 
-/// Create model
-
+/// Copy all needed input files into the working directory
 template<uint32_t dim>
-void CVFEM_geothermal_cooling_magma_chamber_example<dim>::CreateModel()
+void CVFEM_GeothermalCoolingMagmaChamber_Example<dim>::CopyInputFiles()
 {
+    namespace fs = std::filesystem;
+
+    // still in example_inputs/ here: remember where the meshes and lookup tables are (absolute paths)
+    const fs::path mesh_directory = fs::current_path() / "input_meshes";
+    lookup_table_directory_       = fs::current_path() / "H2O_NaCl_LookUpTables";
+
+    // creates example_outputs/<example name>/, changes into it and copies
+    // <config_file_name_>-configuration.txt from variables_and_configuration_files/
+    CreateWorkingDirectoryAndCopyInputModelFiles( GetExampleFileName(__FILE__),
+                                                  "",                  // no native model
+                                                  "",                  // variables file: created by ModelBuilder
+                                                  config_file_name_ );
+
+    // copy the mesh files of this geometry (2D-intrusion.asc, .dat)
+    bool found = false;
+    for (const auto& entry : fs::directory_iterator(mesh_directory))
+        if (entry.is_regular_file() && entry.path().stem() == geometry_name_) {
+            fs::copy_file(entry.path(), fs::current_path() / entry.path().filename());
+            found = true;
+        }
+
+    if (!found)
+        throw std::runtime_error("\n\nError: no mesh files '" + geometry_name_ + ".*' in directory "
+                                 + mesh_directory.string() + ", example cannot run, please check.\n");
+
+    // copy the region file read by ANSYS_Model2D/3D (second constructor argument)
+    const fs::path regions_file = mesh_directory / (geometry_name_ + "-regions.txt");
+    if (!fs::exists(regions_file))
+        throw std::runtime_error("\n\nError: file '" + regions_file.filename().string()
+                                 + "' does not exist in directory " + mesh_directory.string()
+                                 + ", example cannot run, please check.\n");
+    fs::copy_file(regions_file, fs::current_path() / regions_file.filename());
+
+    // link stored lookup tables into the working directory
+    LinkLookUpTables();
+}
+
+
+/// Makes sure example_inputs/H2O_NaCl_LookUpTables/ exists; creates it if missing.
+template<uint32_t dim>
+void CVFEM_GeothermalCoolingMagmaChamber_Example<dim>::EnsureLookUpTableDirectory()
+{
+    namespace fs = std::filesystem;
+
+    if (fs::is_directory(lookup_table_directory_))
+        return;
+
+    if (fs::exists(lookup_table_directory_))   // e.g. a file with that name
+        throw std::runtime_error("\n\nError: '" + lookup_table_directory_.string()
+                                 + "' exists but is not a directory, please check.\n");
+
+    fs::create_directories(lookup_table_directory_);
+    std::cerr << "\nCreated lookup table directory " << lookup_table_directory_.string() << std::endl;
+}
+
+
+/// Links the stored H2O-NaCl lookup tables (*.bin) into the working directory.
+/// Without stored tables, the simulation computes them in the working directory (takes hours).
+template<uint32_t dim>
+void CVFEM_GeothermalCoolingMagmaChamber_Example<dim>::LinkLookUpTables()
+{
+    namespace fs = std::filesystem;
+
+    EnsureLookUpTableDirectory();
+
+    size_t linked = 0;
+    for (const auto& entry : fs::directory_iterator(lookup_table_directory_))
+        if (entry.is_regular_file() && entry.path().extension() == ".bin") {
+            fs::create_symlink(entry.path(), fs::current_path() / entry.path().filename());
+            ++linked;
+        }
+
+    if (linked == 0)
+        std::cerr << "\nNo lookup tables in " << lookup_table_directory_.string()
+                  << ": they will be computed in the working directory and stored there." << std::endl;
+    else
+        std::cerr << "\nLinked " << linked << " lookup table(s) from "
+                  << lookup_table_directory_.string() << std::endl;
+}
+
+
+/// Moves freshly computed lookup tables (*.bin, not yet symlinks) from the working directory
+/// to example_inputs/H2O_NaCl_LookUpTables/ and replaces them with symlinks.
+/// Tables that are already stored or linked are left alone, so the function can be called repeatedly.
+template<uint32_t dim>
+void CVFEM_GeothermalCoolingMagmaChamber_Example<dim>::StoreLookUpTables()
+{
+    namespace fs = std::filesystem;
+
+    // collect first: the directory is modified below
+    std::vector<fs::path> new_tables;
+    for (const auto& entry : fs::directory_iterator(fs::current_path()))
+        if (!entry.is_symlink() && entry.is_regular_file() && entry.path().extension() == ".bin")
+            new_tables.push_back(entry.path());
+
+    if (new_tables.empty()) return;   // nothing new computed
+
+    EnsureLookUpTableDirectory();     // (re)create before moving, in case it was removed during the run
+
+    for (const auto& table : new_tables) {
+        const fs::path stored = lookup_table_directory_ / table.filename();
+        if (fs::exists(stored)) {
+            std::cerr << "\nLookup table " << stored.string()
+                      << " already exists, keeping the local copy." << std::endl;
+            continue;                              // never overwrite a stored table
+        }
+        fs::rename(table, stored);                 // move (same file system)
+        fs::create_symlink(stored, table);         // and link back
+        std::cerr << "\nStored lookup table " << stored.string() << std::endl;
+    }
+}
+/// Create model
+template<uint32_t dim>
+void CVFEM_GeothermalCoolingMagmaChamber_Example<dim>::CreateModel()
+{
+    //! Create example_outputs/<example name>/ and copy mesh + configuration file into it
+        CopyInputFiles();
+
     //! Get setter boolean variables to define key model options
     open_top                        = GetBoolFromConfigFile("open top");
     with_magma_chamber              = GetBoolFromConfigFile("with magma chamber");
@@ -294,7 +434,7 @@ void CVFEM_geothermal_cooling_magma_chamber_example<dim>::CreateModel()
 /// Used to read 'with'-booleans (e.g. with magma model, with gold, ...) before initialising the model based on the config-file.
 /// These booleans are used in the ModelBuilder (creates PhysicalVariables.txt) to only create variables actually used.
 template<uint32_t dim>
-bool CVFEM_geothermal_cooling_magma_chamber_example<dim>::GetBoolFromConfigFile(const std::string& var)
+bool CVFEM_GeothermalCoolingMagmaChamber_Example<dim>::GetBoolFromConfigFile(const std::string& var)
 {
     std::ifstream file(std::string(config_file_name_) + "-configuration.txt");
     if (!file.is_open())
@@ -344,7 +484,7 @@ bool CVFEM_geothermal_cooling_magma_chamber_example<dim>::GetBoolFromConfigFile(
 
 
 template<uint32_t dim>
-void CVFEM_geothermal_cooling_magma_chamber_example<dim>::SetTimeVariables()
+void CVFEM_GeothermalCoolingMagmaChamber_Example<dim>::SetTimeVariables()
 {
     //! Time variables and objects
     //! Time variables defined in the config file are in unit time_unit defined below
@@ -371,7 +511,7 @@ void CVFEM_geothermal_cooling_magma_chamber_example<dim>::SetTimeVariables()
 
 
 template<uint32_t dim>
-void CVFEM_geothermal_cooling_magma_chamber_example<dim>::InstatiateCVFEM()
+void CVFEM_GeothermalCoolingMagmaChamber_Example<dim>::InstatiateCVFEM()
 {
     //! CVFEM
     bool with_gravity            = model->Read(pd_ref->StorageKey("gravity flag"));
@@ -446,7 +586,7 @@ void CVFEM_geothermal_cooling_magma_chamber_example<dim>::InstatiateCVFEM()
 
 
 template<uint32_t dim>
-void CVFEM_geothermal_cooling_magma_chamber_example<dim>::InstantiatePermeabilityVisitor()
+void CVFEM_GeothermalCoolingMagmaChamber_Example<dim>::InstantiatePermeabilityVisitor()
 {
     ///< Permeability visitor
     permeability_visitor = new PermeabilityVisitor<dim>(*model);
@@ -499,7 +639,7 @@ void CVFEM_geothermal_cooling_magma_chamber_example<dim>::InstantiatePermeabilit
 
 
 template<uint32_t dim>
-void CVFEM_geothermal_cooling_magma_chamber_example<dim>::InstantiateFailureModeVisitor()
+void CVFEM_GeothermalCoolingMagmaChamber_Example<dim>::InstantiateFailureModeVisitor()
 {
     // Read data from config file
     bool    near_critically_pressured           = model->Read( pd_ref->StorageKey( "near critically pressured" ) );
@@ -519,7 +659,7 @@ void CVFEM_geothermal_cooling_magma_chamber_example<dim>::InstantiateFailureMode
 }
 
 template<uint32_t dim>
-void CVFEM_geothermal_cooling_magma_chamber_example<dim>::ActivateFracturing(bool hydrofracturing)
+void CVFEM_GeothermalCoolingMagmaChamber_Example<dim>::ActivateFracturing(bool hydrofracturing)
 {
     bool    immediate_closure   = model->Read( pd_ref->StorageKey( "immediate fracture closure" ) );        // Immediate fracture closure if fluid pressure decreases
     double  log_max_perm        = model->Read( pd_ref->StorageKey( "maximum log permeability model" ) );    // Maximum allowed permeability
@@ -531,7 +671,7 @@ void CVFEM_geothermal_cooling_magma_chamber_example<dim>::ActivateFracturing(boo
 }
 
 template<uint32_t dim>
-void CVFEM_geothermal_cooling_magma_chamber_example<dim>::InitializeTemperature()
+void CVFEM_GeothermalCoolingMagmaChamber_Example<dim>::InitializeTemperature()
 {
     SolverBundle init_bundle(solver_kind);
 #if defined(CSMP_WITH_PETSC_SOLVER)
@@ -556,7 +696,7 @@ void CVFEM_geothermal_cooling_magma_chamber_example<dim>::InitializeTemperature(
 
 
 template<uint32_t dim>
-void CVFEM_geothermal_cooling_magma_chamber_example<dim>::AddMagmaticIntrusion()
+void CVFEM_GeothermalCoolingMagmaChamber_Example<dim>::AddMagmaticIntrusion()
 {
     SolverBundle init_bundle(solver_kind);
 #if defined(CSMP_WITH_PETSC_SOLVER)
@@ -621,7 +761,7 @@ void CVFEM_geothermal_cooling_magma_chamber_example<dim>::AddMagmaticIntrusion()
 
 
 template<uint32_t dim>
-void CVFEM_geothermal_cooling_magma_chamber_example<dim>::InitializeHydrostaticPressure()
+void CVFEM_GeothermalCoolingMagmaChamber_Example<dim>::InitializeHydrostaticPressure()
 {
     SolverBundle init_bundle(solver_kind);
 #if defined(CSMP_WITH_PETSC_SOLVER)
@@ -683,7 +823,7 @@ void CVFEM_geothermal_cooling_magma_chamber_example<dim>::InitializeHydrostaticP
 
 
 template<uint32_t dim>
-void CVFEM_geothermal_cooling_magma_chamber_example<dim>::InitializePressure()
+void CVFEM_GeothermalCoolingMagmaChamber_Example<dim>::InitializePressure()
 {
     SolverBundle init_bundle(solver_kind);
 #if defined(CSMP_WITH_PETSC_SOLVER)
@@ -706,7 +846,7 @@ void CVFEM_geothermal_cooling_magma_chamber_example<dim>::InitializePressure()
 
         init_bundle.PETScSettings().SetKSPType("gmres");
         init_bundle.PETScSettings().SetPCType("gamg"); //or hypre possible too
-        init_bundle.PETScSettings().SetPrintConvergedReason(true);
+        init_bundle.PETScSettings().SetPrintConvergedReason(!true);
     }
 #endif
 
@@ -784,7 +924,7 @@ void CVFEM_geothermal_cooling_magma_chamber_example<dim>::InitializePressure()
 
 
 template<uint32_t dim>
-void CVFEM_geothermal_cooling_magma_chamber_example<dim>::InitializeTotalHeatCapacity()
+void CVFEM_GeothermalCoolingMagmaChamber_Example<dim>::InitializeTotalHeatCapacity()
 {
     csmp::Index phi_key( model->Database().StorageKey("nodal porosity") );
     csmp::Index rho_key( model->Database().StorageKey("nodal density rock") );
@@ -813,7 +953,7 @@ void CVFEM_geothermal_cooling_magma_chamber_example<dim>::InitializeTotalHeatCap
 
 
 template<uint32_t dim>
-void CVFEM_geothermal_cooling_magma_chamber_example<dim>::InitializeAllNaNsToZero()
+void CVFEM_GeothermalCoolingMagmaChamber_Example<dim>::InitializeAllNaNsToZero()
 {
 
     double min(0.), max(0.);
@@ -842,7 +982,7 @@ void CVFEM_geothermal_cooling_magma_chamber_example<dim>::InitializeAllNaNsToZer
 
 
 template<uint32_t dim>
-void CVFEM_geothermal_cooling_magma_chamber_example<dim>::InitializeParameters ()
+void CVFEM_GeothermalCoolingMagmaChamber_Example<dim>::InitializeParameters ()
 {
     double    largest_time_step    = run_settings.TimeIncrement() * time_multiplier; // largest timestep in seconds
 
@@ -907,7 +1047,7 @@ void CVFEM_geothermal_cooling_magma_chamber_example<dim>::InitializeParameters (
 
 
 template<uint32_t dim>
-double CVFEM_geothermal_cooling_magma_chamber_example<dim>::maxDifferenceScalarNodeProperty(const char *snp1, const char *snp2)
+double CVFEM_GeothermalCoolingMagmaChamber_Example<dim>::maxDifferenceScalarNodeProperty(const char *snp1, const char *snp2)
 {
     csmp::Index snp1Key( model->Database().StorageKey(snp1) );
     csmp::Index snp2Key( model->Database().StorageKey(snp2) );
@@ -929,7 +1069,7 @@ double CVFEM_geothermal_cooling_magma_chamber_example<dim>::maxDifferenceScalarN
 
 
 template<uint32_t dim>
-void CVFEM_geothermal_cooling_magma_chamber_example<dim>::ApplyBottomHeatFlux ()
+void CVFEM_GeothermalCoolingMagmaChamber_Example<dim>::ApplyBottomHeatFlux ()
 {
     csmp::Index       hfb_key (model->Database().StorageKey("nodal heat flux bottom"));
     ScalarVariable    heat_flux, hfb;
@@ -965,7 +1105,7 @@ void CVFEM_geothermal_cooling_magma_chamber_example<dim>::ApplyBottomHeatFlux ()
 
 
 template<uint32_t dim>
-void CVFEM_geothermal_cooling_magma_chamber_example<dim>:: FluxPerSecond (double dt)
+void CVFEM_GeothermalCoolingMagmaChamber_Example<dim>:: FluxPerSecond (double dt)
 {
     const Region<dim> &mref = model->Region("Model");
     csmp::Index ff_key( model->Database().StorageKey("fluid flux") );
@@ -992,7 +1132,7 @@ void CVFEM_geothermal_cooling_magma_chamber_example<dim>:: FluxPerSecond (double
 
 
 template<uint32_t dim>
-void CVFEM_geothermal_cooling_magma_chamber_example<dim>::PrintProgressToScreen()
+void CVFEM_GeothermalCoolingMagmaChamber_Example<dim>::PrintProgressToScreen()
 {
     double& model_time  = ModelTime::Instance().modelTime;
 
@@ -1012,7 +1152,7 @@ void CVFEM_geothermal_cooling_magma_chamber_example<dim>::PrintProgressToScreen(
 
 
 template<uint32_t dim>
-void CVFEM_geothermal_cooling_magma_chamber_example<dim>::DefineOutputVariables ()
+void CVFEM_GeothermalCoolingMagmaChamber_Example<dim>::DefineOutputVariables ()
 {
     // 1. THERMODYNAMIC / FLUID STATE
     // -------------------------------
@@ -1091,7 +1231,7 @@ void CVFEM_geothermal_cooling_magma_chamber_example<dim>::DefineOutputVariables 
 
 
 template<uint32_t dim>
-void CVFEM_geothermal_cooling_magma_chamber_example<dim>::CreateOutputFile(
+void CVFEM_GeothermalCoolingMagmaChamber_Example<dim>::CreateOutputFile(
     std::vector<std::string> output_regions_list)
 {
     //! Create vtu output file
@@ -1107,7 +1247,7 @@ void CVFEM_geothermal_cooling_magma_chamber_example<dim>::CreateOutputFile(
 
 
 template<uint32_t dim>
-void CVFEM_geothermal_cooling_magma_chamber_example<dim>::OutputToVTU(string model_name,
+void CVFEM_GeothermalCoolingMagmaChamber_Example<dim>::OutputToVTU(string model_name,
                                                                       const list<string> &props,
                                                                       size_t timestep,
                                                                       std::vector<std::string> additional_region) const
@@ -1126,6 +1266,6 @@ void CVFEM_geothermal_cooling_magma_chamber_example<dim>::OutputToVTU(string mod
 }
 
 
-template class CVFEM_geothermal_cooling_magma_chamber_example<2U>;
-template class CVFEM_geothermal_cooling_magma_chamber_example<3U>;
+template class CVFEM_GeothermalCoolingMagmaChamber_Example<2U>;
+template class CVFEM_GeothermalCoolingMagmaChamber_Example<3U>;
 } // end namespace csmp
