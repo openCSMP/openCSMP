@@ -497,11 +497,10 @@ in `examples/data`, and the configuration files. Modify and combine these to
 create new functionality, and place new code into the example template
 `Experimental_Example.cpp`.
 
-Do **not** create builds of your own programs or simulation output inside the
+We recommend not creating builds of your own programs or simulation output inside the
 openCSMP repository. Work in the examples workspace (see
 [Running the Examples](#running-the-examples)) or in another directory outside of
-the repository. This way you do not risk committing unwieldy files once you have
-developer rights.
+the repository.
 
 Documentation:
 
@@ -510,6 +509,7 @@ Documentation:
   input and output interfaces and model building
 - `doc/Open_CSMP_detailed_overview.pptx`: overview presentation
 - `doc/howto/`: how-to guides, including one on ParaView
+- [`hydrothermal_system_modelling/CVFEM_ReadMe.md`](hydrothermal_system_modelling/CVFEM_ReadMe.md): hydrothermal CVFEM simulations, including the CVFEM examples and a suggested workflow with the LookUpTables
 - Doxygen comments throughout the code: most functions have an abbreviated
   triple-slash (`///`) explanation in the header file, and classes are documented
   in the header and source files. Your IDE can show these together with command
