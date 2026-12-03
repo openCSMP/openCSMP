@@ -22,7 +22,8 @@ void ModelBuilder<dim>::CreateVariablesFile(bool with_gold,
                                             bool with_flux_visitor,
                                             bool with_tracer,
                                             bool with_degassing,
-                                            bool with_split_boundary)
+                                            bool with_split_boundary,
+                                            bool with_well)
 {
 
     std::ofstream variables_file(var_file.c_str());
@@ -349,72 +350,6 @@ void ModelBuilder<dim>::CreateVariablesFile(bool with_gold,
 
     //! Subcycling
     variables_file << "stash pressure\tsPF\tPa\t1\t0.00E+00\t1.00E+10\tnode" << std::endl;
-
-    //! Flux visitor
-    if (with_flux_visitor)
-    {
-        variables_file << "LDE ID\teID\t-\t1\t0.00E+00\t1.00E+06\telement" << std::endl;
-        variables_file << "unit normal vector LDE\tun\t-\t2\t-1.00E+00\t1.00E+00\telement" << std::endl;
-
-        variables_file << "average velocity liquid LDE\taVl\t-\t2\t-1.00E+20\t1.00E+20\telement" << std::endl;
-        variables_file << "average velocity vapor LDE\taVv\t-\t2\t-1.00E+20\t1.00E+20\telement" << std::endl;
-        variables_file << "average velocity fluid LDE\taVf\t-\t2\t-1.00E+20\t1.00E+20\telement" << std::endl;
-        variables_file << "fluid flux liquid element\tffl\t-\t2\t-1.00E+20\t1.00E+20\telement" << std::endl;
-        variables_file << "fluid flux vapor element\tffv\t-\t2\t-1.00E+20\t1.00E+20\telement" << std::endl;
-        variables_file << "fluid flux fluid element\tfff\t-\t2\t-1.00E+20\t1.00E+20\telement" << std::endl;
-        variables_file << "energy flux liquid element\tefl\t-\t2\t-1.00E+20\t1.00E+20\telement" << std::endl;
-        variables_file << "energy flux vapor element\tefv\t-\t2\t-1.00E+20\t1.00E+20\telement" << std::endl;
-        variables_file << "energy flux fluid element\teff\t-\t2\t-1.00E+20\t1.00E+20\telement" << std::endl;
-
-        variables_file << "integrated fluid flux up liquid element\tifflud\t-\t1\t0.00E+00\t1.00E+20\telement" << std::endl;
-        variables_file << "integrated fluid flux up vapor element\tiffvud\t-\t1\t0.00E+00\t1.00E+20\telement" << std::endl;
-        variables_file << "integrated fluid flux up fluid element\tifffud\t-\t1\t0.00E+00\t1.00E+20\telement" << std::endl;
-        variables_file << "integrated fluid flux down liquid element\tiffld\t-\t1\t-1.00E+20\t0.00E+00\telement" << std::endl;
-        variables_file << "integrated fluid flux down vapor element\tiffvd\t-\t1\t-1.00E+20\t0.00E+00\telement" << std::endl;
-        variables_file << "integrated fluid flux down fluid element\tifffd\t-\t1\t-1.00E+20\t0.00E+00\telement" << std::endl;
-
-        variables_file << "integrated energy flux up liquid element\tieflud\t-\t1\t0.00E+00\t1.00E+20\telement" << std::endl;
-        variables_file << "integrated energy flux up vapor element\tiefvud\t-\t1\t0.00E+00\t1.00E+20\telement" << std::endl;
-        variables_file << "integrated energy flux up fluid element\tieffud\t-\t1\t0.00E+00\t1.00E+20\telement" << std::endl;
-        variables_file << "integrated energy flux down liquid element\tiefld\t-\t1\t-1.00E+20\t0.00E+00\telement" << std::endl;
-        variables_file << "integrated energy flux down vapor element\tiefvd\t-\t1\t-1.00E+20\t0.00E+00\telement" << std::endl;
-        variables_file << "integrated energy flux down fluid element\tieffd\t-\t1\t-1.00E+20\t0.00E+00\telement" << std::endl;
-
-        variables_file << "integrated fluid flux out liquid element\tifflud\t-\t1\t0.00E+00\t1.00E+20\telement" << std::endl;
-        variables_file << "integrated fluid flux out vapor element\tiffvud\t-\t1\t0.00E+00\t1.00E+20\telement" << std::endl;
-        variables_file << "integrated fluid flux out fluid element\tifffud\t-\t1\t0.00E+00\t1.00E+20\telement" << std::endl;
-        variables_file << "integrated fluid flux in liquid element\tiffld\t-\t1\t-1.00E+20\t0.00E+00\telement" << std::endl;
-        variables_file << "integrated fluid flux in vapor element\tiffvd\t-\t1\t-1.00E+20\t0.00E+00\telement" << std::endl;
-        variables_file << "integrated fluid flux in fluid element\tifffd\t-\t1\t-1.00E+20\t0.00E+00\telement" << std::endl;
-
-        variables_file << "integrated energy flux out liquid element\tieflud\t-\t1\t0.00E+00\t1.00E+20\telement" << std::endl;
-        variables_file << "integrated energy flux out vapor element\tiefvud\t-\t1\t0.00E+00\t1.00E+20\telement" << std::endl;
-        variables_file << "integrated energy flux out fluid element\tieffud\t-\t1\t0.00E+00\t1.00E+20\telement" << std::endl;
-        variables_file << "integrated energy flux in liquid element\tiefld\t-\t1\t-1.00E+20\t0.00E+00\telement" << std::endl;
-        variables_file << "integrated energy flux in vapor element\tiefvd\t-\t1\t-1.00E+20\t0.00E+00\telement" << std::endl;
-        variables_file << "integrated energy flux in fluid element\tieffd\t-\t1\t-1.00E+20\t0.00E+00\telement" << std::endl;
-
-        variables_file << "integrated li flux up liquid element\tiliflud\t-\t1\t0.00E+00\t1.00E+20\telement" << std::endl;
-        variables_file << "integrated li flux up vapor element\tilifvud\t-\t1\t0.00E+00\t1.00E+20\telement" << std::endl;
-        variables_file << "integrated li flux up fluid element\tiliffud\t-\t1\t0.00E+00\t1.00E+20\telement" << std::endl;
-        variables_file << "integrated li flux down liquid element\tilifld\t-\t1\t-1.00E+20\t0.00E+00\telement" << std::endl;
-        variables_file << "integrated li flux down vapor element\tilifvd\t-\t1\t-1.00E+20\t0.00E+00\telement" << std::endl;
-        variables_file << "integrated li flux down fluid element\tiliffd\t-\t1\t-1.00E+20\t0.00E+00\telement" << std::endl;
-
-        variables_file << "li concentration liquid element\tliconcl\tmol kg-1\t1\t0.00E+00\t1.00E+30\telement" << std::endl;
-        variables_file << "li concentration vapor element\tliconcv\tmol kg-1\t1\t0.00E+00\t1.00E+30\telement" << std::endl;
-        variables_file << "li concentration fluid element\tliconcf\tmol kg-1\t1\t0.00E+00\t1.00E+30\telement" << std::endl;
-
-        variables_file << "integrated magmatic flux up fluid element\tisnffud\t-\t1\t0.00E+00\t1.00E+20\telement" << std::endl;
-        variables_file << "integrated magmatic flux down fluid element\tisnffd\t-\t1\t-1.00E+20\t0.00E+00\telement" << std::endl;
-        variables_file << "integrated magmatic flux in fluid element\tisnffud\t-\t1\t-1.00E+20\t0.00E+00\telement" << std::endl;
-        variables_file << "integrated magmatic flux out fluid element\tisnffd\t-\t1\t0.00E+00\t1.00E+20\telement" << std::endl;
-
-        variables_file << "integrated salt flux up fluid element\tisffud\t-\t1\t0.00E+00\t1.00E+20\telement" << std::endl;
-        variables_file << "integrated salt flux down fluid element\tisffd\t-\t1\t-1.00E+20\t0.00E+00\telement" << std::endl;
-        variables_file << "integrated salt flux in fluid element\tisnffud\t-\t1\t-1.00E+20\t0.00E+00\telement" << std::endl;
-        variables_file << "integrated salt flux out fluid element\tisnffd\t-\t1\t0.00E+00\t1.00E+20\telement" << std::endl;
-    }
 
 
     //! Gold Visitor
@@ -769,35 +704,41 @@ void ModelBuilder<dim>::CreateVariablesFile(bool with_gold,
         variables_file << "partition coefficient lithium fluid melt\tDfmli\t-\t1\t0.00E+00\t1.00E+30\tmodel" << std::endl;
         variables_file << "partition coefficient lithium crystal melt\tDcmli\t-\t1\t0.00E+00\t1.00E+30\tmodel" << std::endl;
         variables_file << "partition coefficient lithium vapor liquid slope\tdDvlli\t-\t1\t-1.00E+30\t1.00E+30\tmodel" << std::endl;
-        variables_file << "li concentration melt initial\tlicminit\t-\t1\t0.00E+00\t1.00E+30\tmodel\t" << std::endl;
-        variables_file << "li content fluid\tliCf\tkg m-3\t1\t0.00E+00\t1.00E+30\tnode" << std::endl;
-        variables_file << "li content liquid\tliCl\tkg m-3\t1\t0.00E+00\t1.00E+30\tnode" << std::endl;
-        variables_file << "li content vapor\tliCv\tkg m-3\t1\t0.00E+00\t1.00E+30\tnode" << std::endl;
-        variables_file << "liquid li mobility\tlilm\tm2 s-1\t1\t0.00E+00\t1.00E+30\tnode" << std::endl;
-        variables_file << "vapor li mobility\tlivm\tm2 s-1\t1\t0.00E+00\t1.00E+30\tnode" << std::endl;
+        variables_file << "lithium concentration melt initial\tlicminit\t-\t1\t0.00E+00\t1.00E+30\tmodel\t" << std::endl;
+        variables_file << "lithium content fluid\tliCf\tkg m-3\t1\t0.00E+00\t1.00E+30\tnode" << std::endl;
+        variables_file << "lithium content liquid\tliCl\tkg m-3\t1\t0.00E+00\t1.00E+30\tnode" << std::endl;
+        variables_file << "lithium content vapor\tliCv\tkg m-3\t1\t0.00E+00\t1.00E+30\tnode" << std::endl;
+        variables_file << "liquid lithium mobility\tlilm\tm2 s-1\t1\t0.00E+00\t1.00E+30\tnode" << std::endl;
+        variables_file << "vapor lithium mobility\tlivm\tm2 s-1\t1\t0.00E+00\t1.00E+30\tnode" << std::endl;
 
-        variables_file << "li content melt\tliCm\tkg m-3\t1\t0.00E+00\t1.00E+30\tnode" << std::endl;
-        variables_file << "li content crystals\tliCc\tkg m-3\t1\t0.00E+00\t1.00E+30\tnode" << std::endl;
-        variables_file << "previous li content fluid\tliCfp\tkg m-3\t1\t0.00E+00\t1.00E+30\tnode" << std::endl;
-        variables_file << "previous li content liquid\tliClp\tkg m-3\t1\t0.00E+00\t1.00E+30\tnode" << std::endl;
-        variables_file << "previous li content vapor\tliCvp\tkg m-3\t1\t0.00E+00\t1.00E+30\tnode" << std::endl;
-        variables_file << "li fraction fluid\tlifracf\t-\t1\t0.00E+00\t1.00E+00\tnode" << std::endl;
-        variables_file << "li fraction liquid\tlifracl\t-\t1\t0.00E+00\t1.00E+00\tnode" << std::endl;
-        variables_file << "li fraction vapor\tlifracv\t-\t1\t0.00E+00\t1.00E+00\tnode" << std::endl;
-        variables_file << "li concentration liquid\tliconcl\tmol kg-1\t1\t0.00E+00\t1.00E+30\tnode" << std::endl;
-        variables_file << "li concentration vapor\tliconcv\tmol kg-1\t1\t0.00E+00\t1.00E+30\tnode" << std::endl;
-        variables_file << "li concentration fluid\tliconcf\tmol kg-1\t1\t0.00E+00\t1.00E+30\tnode" << std::endl;
-        variables_file << "li concentration melt\tliconcm\tmol kg-1\t1\t0.00E+00\t1.00E+30\tnode" << std::endl;
-        variables_file << "li concentration crystals\tliconcc\tmol kg-1\t1\t0.00E+00\t1.00E+30\tnode" << std::endl;
-        variables_file << "li fraction fluid rescaled\tlifracfsc\t-\t1\t0.00E+00\t1.00E+00\tnode" << std::endl;
-        variables_file << "li mass out total\tlimot\tkg \t1\t-1.00E+30\t1.00E+30\tmodel" << std::endl;
-        variables_file << "li mass liquid\tliml\tkg \t1\t0.00E+30\t1.00E+30\tnode" << std::endl;
-        variables_file << "li mass vapor\tlimv\tkg \t1\t0.00E+30\t1.00E+30\tnode" << std::endl;
-        variables_file << "li mass melt\tlimm\tkg \t1\t0.00E+30\t1.00E+30\tnode" << std::endl;
-        variables_file << "li mass fluid\tlimf\tkg \t1\t0.00E+30\t1.00E+30\tnode" << std::endl;
-        variables_file << "li mass crystals\tlimc\tkg \t1\t0.00E+30\t1.00E+30\tnode" << std::endl;
-        variables_file << "li mass total output\tlimto\tkg \t1\t0.00E+30\t1.00E+30\tnode" << std::endl;
+        variables_file << "lithium content melt\tliCm\tkg m-3\t1\t0.00E+00\t1.00E+30\tnode" << std::endl;
+        variables_file << "lithium content crystals\tliCc\tkg m-3\t1\t0.00E+00\t1.00E+30\tnode" << std::endl;
+        variables_file << "previous lithium content fluid\tliCfp\tkg m-3\t1\t0.00E+00\t1.00E+30\tnode" << std::endl;
+        variables_file << "previous lithium content liquid\tliClp\tkg m-3\t1\t0.00E+00\t1.00E+30\tnode" << std::endl;
+        variables_file << "previous lithium content vapor\tliCvp\tkg m-3\t1\t0.00E+00\t1.00E+30\tnode" << std::endl;
+        variables_file << "lithium fraction fluid\tlifracf\t-\t1\t0.00E+00\t1.00E+00\tnode" << std::endl;
+        variables_file << "lithium fraction liquid\tlifracl\t-\t1\t0.00E+00\t1.00E+00\tnode" << std::endl;
+        variables_file << "lithium fraction vapor\tlifracv\t-\t1\t0.00E+00\t1.00E+00\tnode" << std::endl;
+        variables_file << "lithium concentration liquid\tliconcl\tkg kg-1\t1\t0.00E+00\t1.00E+30\tnode" << std::endl;
+        variables_file << "lithium concentration vapor\tliconcv\tkg kg-1\t1\t0.00E+00\t1.00E+30\tnode" << std::endl;
+        variables_file << "lithium concentration fluid\tliconcf\tkg kg-1\t1\t0.00E+00\t1.00E+30\tnode" << std::endl;
+        variables_file << "lithium concentration melt\tliconcm\tkg kg-1\t1\t0.00E+00\t1.00E+30\tnode" << std::endl;
+        variables_file << "lithium concentration crystals\tliconcc\tmol kg-1\t1\t0.00E+00\t1.00E+30\tnode" << std::endl;
+        variables_file << "lithium fraction fluid rescaled\tlifracfsc\t-\t1\t0.00E+00\t1.00E+00\tnode" << std::endl;
+        variables_file << "lithium mass out total\tlimot\tkg \t1\t-1.00E+30\t1.00E+30\tmodel" << std::endl;
+        variables_file << "lithium mass liquid\tliml\tkg \t1\t0.00E+30\t1.00E+30\tnode" << std::endl;
+        variables_file << "lithium mass vapor\tlimv\tkg \t1\t0.00E+30\t1.00E+30\tnode" << std::endl;
+        variables_file << "lithium mass melt\tlimm\tkg \t1\t0.00E+30\t1.00E+30\tnode" << std::endl;
+        variables_file << "lithium mass fluid\tlimf\tkg \t1\t0.00E+30\t1.00E+30\tnode" << std::endl;
+        variables_file << "lithium mass crystals\tlimc\tkg \t1\t0.00E+30\t1.00E+30\tnode" << std::endl;
+        variables_file << "lithium mass total output\tlimto\tkg \t1\t0.00E+30\t1.00E+30\tnode" << std::endl;
         variables_file << "partition coefficient lithium vapor liquid node\tDvllinode\t-\t1\t0.00E+30\t1.00E+30\tnode" << std::endl;
+
+        variables_file << "lithium solid\tliS\tkg m-3\t1\t0.00E+00\t4.00E+08\tnode" << std::endl;
+        variables_file << "previous lithium solid\tpliS\tkg m-3\t1\t0.00E+00\t4.00E+08\tnode" << std::endl;
+        variables_file << "lithium solubility liquid\tliSolL\tkg kg-1\t1\t0.00E+00\t1.00E+30\tnode" << std::endl;
+        variables_file << "lithium solubility vapor\tliSolV\tkg kg-1\t1\t0.00E+00\t1.00E+30\tnode" << std::endl;
+        variables_file << "lithium bulk volumic mass\tliBvm\tkg m-3\t1\t0.00E+00\t1.00E+20\tnode" << std::endl;
     }
 
 
@@ -805,6 +746,7 @@ void ModelBuilder<dim>::CreateVariablesFile(bool with_gold,
     //! also used with well model
     // if (with_tracer)
     {
+        variables_file << "tracer concentration\ttrC\tkg kg-1\t1\t0.00E+00\t3.00E+08\tnode" << std::endl;
         variables_file << "tracer content fluid\ttcf\tkg m-3\t1\t0.00E+00\t1.00E+10\tnode" << std::endl;
         variables_file << "tracer content liquid\ttcl\tkg m-3\t1\t0.00E+00\t1.00E+10\tnode" << std::endl;
         variables_file << "tracer content vapor\ttcv\tkg m-3\t1\t0.00E+00\t1.00E+10\tnode" << std::endl;
@@ -971,6 +913,7 @@ void ModelBuilder<dim>::CreateVariablesFile(bool with_gold,
 
         variables_file << "thickness split boundary\thsb\tm\t1\t1.00E-25\t1.00E+03\tmodel" << std::endl;
         variables_file << "split region nodal area\tnA\t-\t1\t0.00+00\t1.00E+20\tnode" << std::endl;
+        variables_file << "split region hydraulic conductivity\tsph\t-\t1\t0.00E+00\t1.00E+25\telement" << std::endl;
         variables_file << "split region mass source\tqm\t-\t1\t0.00+00\t1.00E+20\tnode" << std::endl;
         variables_file << "split region energy source\tqe\t-\t1\t0.00+00\t1.00E+20\tnode" << std::endl;
         variables_file << "split region salt source\tqs\t-\t1\t0.00+00\t1.00E+20\tnode" << std::endl;
@@ -1028,6 +971,49 @@ void ModelBuilder<dim>::CreateVariablesFile(bool with_gold,
     variables_file << "partial pressure air\tpa\tPa\t1\t0.00E+00\t1.00E+09\tnode" << std::endl;
     variables_file << "partial pressure vapor\tpv\tPa\t1\t0.00E+00\t1.00E+09\tnode" << std::endl;
 
+
+
+    //! Well model
+    if (with_well)
+    {
+        variables_file << "wellhead pressure\twhp\tPa\t1\t0.00E+00\t1.00E+09\telement" << std::endl;
+        variables_file << "well fluid pressure\twellfp\tPa\t1\t0.00E+00\t1.00E+09\telement" << std::endl;
+        variables_file << "well enthalpy liquid\twellhl\tJ/kg\t1\t-1.00E+08\t1.00E+08\telement" << std::endl;
+        variables_file << "well enthalpy vapor\twellhv\tJ/kg\t1\t-1.00E+08\t1.00E+08\telement" << std::endl;
+        variables_file << "well enthalpy fluid\twellhf\tJ/kg\t1\t-1.00E+08\t1.00E+08\telement" << std::endl;
+        variables_file << "well salt fraction liquid\twelllmf\t-\t1\t0.00E+00\t1.00E+00\telement" << std::endl;
+        variables_file << "well salt fraction vapor\twellvmf\t-\t1\t0.00E+00\t1.00E+00\telement" << std::endl;
+        variables_file << "well salt fraction fluid\twellfmf\t-\t1\t0.00E+00\t1.00E+00\telement" << std::endl;
+        variables_file << "well velocity liquid\twellvl\tm/s\t1\t-1.00E+03\t1.00E+03\telement" << std::endl;
+        variables_file << "well velocity vapor\twellvv\tm/s\t1\t-1.00E+03\t1.00E+03\telement" << std::endl;
+        variables_file << "well velocity fluid\twellvm\tm/s\t1\t-1.00E+03\t1.00E+03\telement" << std::endl;
+        variables_file << "well density liquid\twellrl\tkg/m3\t1\t0.00E+00\t1.00E+04\telement" << std::endl;
+        variables_file << "well density vapor\twellrv\tkg/m3\t1\t0.00E+00\t1.00E+04\telement" << std::endl;
+        variables_file << "well density fluid\twellrf\tkg/m3\t1\t0.00E+00\t1.00E+04\telement" << std::endl;
+        variables_file << "well viscosity fluid\twellmuf\tPa.s\t1\t0.00E+00\t1.00E+02\telement" << std::endl;
+        variables_file << "well Re number\twellRe\t-\t1\t0.00E+00\t1.00E+12\telement" << std::endl;
+        variables_file << "well saturation liquid\twellSl\t-\t1\t0.00E+00\t1.00E+00\telement" << std::endl;
+        variables_file << "well saturation vapor\twellSv\t-\t1\t0.00E+00\t1.00E+00\telement" << std::endl;
+        variables_file << "well saturation halite\twellSh\t-\t1\t0.00E+00\t1.00E+00\telement" << std::endl;
+        variables_file << "well temperature\twellT\toC\t1\t-1.00E+03\t2.00E+03\telement" << std::endl;
+        variables_file << "well cross area\twellA\tm2\t1\t0.00E+00\t1.00E+03\telement" << std::endl;
+        variables_file << "well friction factor\twellFric\t-\t1\t0.00E+00\t1.00E+03\telement" << std::endl;
+        variables_file << "well fluid state\twellState\t-\t1\t0.00E+00\t1.00E+02\telement" << std::endl;
+        variables_file << "well completion\twell_comp\t-\t1\t0.00E+00\t1.00E+00\tnode" << std::endl;
+        variables_file << "well completion length\twell_comp_L\tm\t1\t0.00E+00\t1.00E+05\tnode" << std::endl;
+        variables_file << "well effective radius\twell_re\tm\t1\t0.00E+00\t1.00E+05\tnode" << std::endl;
+        variables_file << "well injectivity\twellINtvt\t-\t1\t-1.00E+25\t1.00E+25\tnode" << std::endl;
+        variables_file << "well mass transfer rate\twellM\tkg/s\t1\t-1.00E+09\t1.00E+09\tnode" << std::endl;
+        variables_file << "well tracer mass transfer rate\twellTM\tkg/s\t1\t-1.00E+09\t1.00E+09\tnode" << std::endl;
+        variables_file << "well energy transfer rate liquid\twellEl\tW\t1\t-1.00E+15\t1.00E+15\tnode" << std::endl;
+        variables_file << "well energy transfer rate vapor\twellEv\tW\t1\t-1.00E+15\t1.00E+15\tnode" << std::endl;
+        variables_file << "well energy transfer rate\twellE\tW\t1\t-1.00E+15\t1.00E+15\tnode" << std::endl;
+        variables_file << "well salt mass transfer rate\twellS\tkg/s\t1\t-1.00E+09\t1.00E+09\tnode" << std::endl;
+        variables_file << "well index\twellWI\t-\t1\t0.00E+00\t1.00E+25\tnode" << std::endl;
+        variables_file << "well skin\twellSk\t-\t1\t-1.00E+02\t1.00E+03\tnode" << std::endl;
+        variables_file << "well reservoir radial heat\twellqr_exchg\tW\t1\t-1.00E+15\t1.00E+15\tnode" << std::endl;
+        variables_file << "total mass exchanged\twellm_exchg\tkg\t1\t-1.00E+20\t1.00E+20\tnode" << std::endl;
+    }
 
     variables_file.close();
 }

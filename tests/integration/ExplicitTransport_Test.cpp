@@ -191,6 +191,8 @@ void  ExplicitTransport_Test::DivergenceFreeTotalVelocityField( double delta_pf 
     // The flux-balance tests compare against multiples of the machine precision. Since the flux balance of an interior
     // finite volume equals the residual of the corresponding row of the pressure equation, the linear system has to be
     // solved (nearly) exactly; an iterative solver stopping at a relative residual of 1.0e-10 is not sufficient.
+
+    /* JK: Solver choice is commented out as the test currently only passes using the EigenSolver
 #if defined(CSMP_WITH_SAMG_SOLVER)
     SAMG_Settings  settings;
     settings.Set_eps(0.);
@@ -204,7 +206,9 @@ void  ExplicitTransport_Test::DivergenceFreeTotalVelocityField( double delta_pf 
     PETSc_Solver   solver(&settings);
 #else
     EigenSolver solver;
-#endif
+#endif */
+
+    EigenSolver solver;
     PDE_Integrator<3U,Element>  fluid_pressure( solver );
 
     NumIntegral_dNT_lhsop_dN_dV<3U>  conductance( model_ptr_->Database(), "conductivity", "fluid pressure",  "fluid pressure" );

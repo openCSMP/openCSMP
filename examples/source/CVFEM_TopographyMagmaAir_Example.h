@@ -2,17 +2,18 @@
 //
 // SPDX-License-Identifier: LGPL-3.0-only
 
-#ifndef CVFEM_topo_magma_air_example_H
-#define CVFEM_topo_magma_air_example_H
+#ifndef CVFEM_TopographyMagmaAir_Example_H
+#define CVFEM_TopographyMagmaAir_Example_H
 
 #include "Example.h"
 #include "ModelTimeToInteger.h"   // class template, used in the declarations below
+#include <filesystem>
 
 namespace csmp {
 
 template<uint32_t> class Model;
 
-class  CVFEM_topo_magma_air_example : public Example {
+class  CVFEM_TopographyMagmaAir_Example : public Example {
 
 public:
     virtual void Run();
@@ -71,6 +72,18 @@ private:
                                  const std::string &output_name,
                                  const std::string &tag) const;
 
+
+    // ── Input files and lookup tables ──────────────────────────────────────
+    /// <workspace>/example_inputs/H2O_NaCl_LookUpTables (absolute path)
+    std::filesystem::path lookup_table_directory_;
+
+    /// Creates example_outputs/<example name>/, changes into it, copies the
+    /// mesh and regions file into it and links the stored lookup tables.
+    void CopyInputFiles(const std::string& mesh_name, const std::string& region_name);
+
+    void EnsureLookUpTableDirectory();
+    void LinkLookUpTables();
+    void StoreLookUpTables();
 
 };
 
