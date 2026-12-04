@@ -8,7 +8,7 @@
 #include "CSMP_mathUtilities.h"
 #include "FlowFunctionsModule.h"
 #include "VTU_Interface.h"
-#if defined(OPENMP)
+#if defined(_OPENMP)
 #include "omp.h"
 #endif
 
