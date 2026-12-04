@@ -405,6 +405,9 @@ Removes named Region object and (optionally) its elements and nodes.
 
 @attention to delete underlying elements, the MeshManager had to be called upon.
 
+@attention if the elements are erased, the region 'Model' is only flagged for a rebuild (it still refers to the deleted elements):
+call UpdateRegions() before 'Model' is used again; references to the region 'Model' obtained earlier become invalid by that call.
+
 @attention this call in itself is not enough to remove the elements defining a regiion, but its perimeter elements need to be disconnected from their
 neighbors and deleted. These tasks are done by the MeshManager:
 
@@ -442,6 +445,10 @@ void RegionInterface<dim, REGION_COMPLEX>::RemoveRegion( const char* regionName,
   if ( erase_elmts_and_update_connectivity )
     // if the region is valid, the mesh manager can be asked to delete elements and nodes and fix up the connectivity
     regionComplex.Mesh().DeleteElementsAfterDisconnectingRemainingOnes( region.CellVector().begin(), region.CellVector().end() );
+
+  // the region 'Model' still refers to the deleted elements, so it is flagged for the rebuild by UpdateRegions()
+  if ( erase_elmts_and_update_connectivity && string( regionName ) != "Model" && ContainsRegion( "Model" ) )
+    this->Region( "Model" ).ScheduleForRebuild();
 
   // finding the region in the corresponding map
   typename map<string, csmp::Region<dim> >::iterator

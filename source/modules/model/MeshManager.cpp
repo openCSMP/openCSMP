@@ -2934,31 +2934,39 @@ vector<InterFace<dim>*>  MeshManager<dim>::CreateInterfacesBetweenNodeSharingEle
 
      // 3. cleaning up inter-CELL and node to parent connectivity
      // ---------------------------------------------------------
-     // 3.1 find parent elements of old nodes that are in outside region, unassign them from old nodes and assign them to corresponding new nodes
-// TODO: turn into function and test (it seems to miss the elements that do not have a face at the boundary)
-     unordered_map<Node<dim>*, Element<dim>*> old_node_unassigned_element_map;
-     for( auto& nd_pair : new_nodes ) {
-       auto old_node = nd_pair.first;
-       for (uint32_t i{0u}; i < old_node->Parents(); ++i) {
-         auto parent_elmt = old_node->Parent(i);
-         // for all outside elements (not just the equidimensional ones)
-         if ( outside_elmts.find(parent_elmt) != outside_elmts.end() ) {
-           auto local_nd_index = old_node->ParentNodeNumber(i);
-           old_node_unassigned_element_map.insert(make_pair(old_node,parent_elmt));
-           auto new_node = nd_pair.second;
-           // assigning the new node to parent element
-           parent_elmt->Assign(local_nd_index, new_node );
-         }
+     // 3.1 The outside elements (all elements that contain a duplicated node, also those that only touch the interface with
+     //     a single node) get the new nodes, and the node-to-parent-element connectivity is updated on both sides:
+     //     the new node gets these elements as parents and the old node loses them.
+     set<Node<dim>*>  nodes_with_changed_neighbors;
+     for ( const auto& nd_pair : new_nodes ) {
+          Node<dim>* const old_node{ nd_pair.first };
+          Node<dim>* const new_node{ nd_pair.second };
+          // the outside parents are collected first because the parent vector of the old node is modified below
+          vector<pair<Element<dim>*,uint32_t>>  outside_parents;
+          for ( uint32_t i{0u}; i < old_node->Parents(); ++i )
+            // for all outside elements (not just the equidimensional ones)
+            if ( outside_elmts.find( old_node->Parent(i) ) != outside_elmts.end() )
+              outside_parents.emplace_back( old_node->Parent(i), old_node->ParentNodeNumber(i) );
+
+          new_node->ReserveParentStorage( outside_parents.size() );
+          for ( const auto& parent : outside_parents ) {
+               Element<dim>* const parent_elmt{ parent.first };
+               const uint32_t      local_nd_index{ parent.second };
+               parent_elmt->Assign( local_nd_index, new_node );
+               new_node->Assign( local_nd_index, parent_elmt );
+               old_node->Unassign( parent_elmt );
+               // the nodes of this element had the old node as a neighbor
+               for ( uint32_t j{0u}; j < parent_elmt->Nodes(); ++j )
+                 nodes_with_changed_neighbors.insert( parent_elmt->N(j) );
+            }
+          nodes_with_changed_neighbors.insert( old_node );
+          nodes_with_changed_neighbors.insert( new_node );
        }
-     }
-     // 3.2 unassigning the old nodes from the parent element maps of the outside elements
-     for( auto& old_node_unassigned_element : old_node_unassigned_element_map ) {
-       auto old_node = old_node_unassigned_element.first;
-       auto parent_elmt = old_node_unassigned_element.second;
-       // removing the old node from the parent element vector
-       old_node->Unassign(parent_elmt);
-     }
-     
+
+     // 3.2 The node-to-node connectivity is rebuilt from the updated parent elements, so that nodes on opposite sides
+     //     of the new interfaces are no longer neighbors
+     for ( auto* nptr : nodes_with_changed_neighbors ) nptr->AssignNodeNeighbors();
+
     // connecting the new interfaces with one another
     BuildConnectivity<InterFace>( interface_ptrs.begin(), interface_ptrs.end() );
 
