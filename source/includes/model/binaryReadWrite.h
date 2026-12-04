@@ -48,6 +48,7 @@ constexpr size_t CSMP_BINARY_FILE_HDR_SIZE = 8 + 1;
 
   The tag is exactly CSMP_BINARY_FILE_HDR_SIZE bytes (8 characters + null).
   Throws `std::runtime_error` if the write fails.
+  (BinaryFileSectionRead also reads files of older versions with 8-byte tags without null.)
 */
 class BinaryFileSectionWrite {
   public:

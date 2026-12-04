@@ -54,6 +54,11 @@ void UG4_ProMeshOutput_Example::Run()
     string              file_name;
     cout <<"\nmain: Enter name of 'Triangle' input file set: ";
     cin >> file_name;
+    // output directory example_outputs/UG4_ProMeshOutput_Example/ with copies of the Triangle mesh, configuration and variables files
+    CreateWorkingDirectoryAndCopyInputFiles( GetExampleFileName(__FILE__),
+                                             { "input_meshes/" + file_name + ".*",
+                                               "variables_and_configuration_files/" + file_name + "-configuration.txt",
+                                               "variables_and_configuration_files/UG4_ProMeshOutput_Example-variables.txt" } );
     const bool isoparametric{true};
     mesh_interface.ReadTriangle2DMesh( file_name.c_str(), mesh_container, isoparametric );
 

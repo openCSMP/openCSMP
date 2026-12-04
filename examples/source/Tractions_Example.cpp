@@ -69,6 +69,12 @@ void Tractions_Example::Run()
   // ------------------------------------------------------
   constexpr uint32_t dim{3};
   const string       model_name("one_sphere_0.45_tetra");
+  // output directory example_outputs/Tractions_Example/ with copies of the ANSYS mesh and variables files
+  CreateWorkingDirectoryAndCopyInputFiles( GetExampleFileName(__FILE__),
+                                           { "input_meshes/" + model_name + ".asc",
+                                             "input_meshes/" + model_name + ".dat",
+                                             "variables_and_configuration_files/" + model_name + "-regions.txt", // includes GRAIN
+                                             "variables_and_configuration_files/Tractions_Example-variables.txt" } );
   ANSYS_Model3D      model( model_name.c_str(), "Tractions_Example-variables.txt");
   printModelDimensions(model);
 

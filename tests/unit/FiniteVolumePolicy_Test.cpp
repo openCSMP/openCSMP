@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: © 2026 The openCSMP project
+//
+// SPDX-License-Identifier: LGPL-3.0-only
+
 #include "FiniteVolumePolicy_Test.h"
 #include "IsoparametricLinearLineElement.h"
 #include "IsoparametricLinearLineElement.h"
@@ -12,6 +16,9 @@
 #include "VSet.h"
 #include "Test.h"
 #include "Model.h"
+#include "Region.h"
+#include "Node.h"
+#include "vsetMakers.h"
 
 #define TIMES 1
 
@@ -245,6 +252,8 @@ void FiniteVolumePolicy_Test::run() // runs all the tests for the class (registe
 	Test_UnitaryIsoparametricLinearHexahedron(1.e-7,1.e-7);
 	Test_IsoparametricLinearHexahedron1(1.e-7,1.e-7);
 	Test_IsoparametricLinearHexahedron2(1.e-7,1.e-7);
+
+	Test_InterpolationFunctionsAtIntegrationPoints2D();
 
 
 
@@ -4471,6 +4480,93 @@ void FiniteVolumePolicy_Test::IsoparametricLinearPrism_Test(double fTolerance, d
 	delete fvptr;
 
 } //end test
+
+
+/**
+    N_AtFacetIntegrationPoint() and N_AtSectorIntegrationPoint() of surface elements in a 2D model
+    (quadrilaterals and triangles).
+
+    The interpolation functions must be those of the finite element at the r and s coordinates of the integration
+    point that the finite-volume stencil tabulates. Independent of the stencil, the position that they interpolate
+    from the node coordinates must be, for these affinely mapped elements,
+
+    - facet: half-way between the midpoint of the element edge that the facet cuts (inside node - outside node)
+      and the barycentre of the element; the facet connects these two points and its integration point is at
+      its centre (Paluszny, Matthai & Hohmeyer, Geofluids 7, 2007, equation 3 and table 1),
+    - sectors: such that their volume-weighted mean is the barycentre of the element.
+
+    Until December 2026 the s coordinate was read with the index 2 instead of 1, i.e. from beyond the [point][2]
+    array, which went unnoticed because no test called these functions.
+*/
+void FiniteVolumePolicy_Test::Test_InterpolationFunctionsAtIntegrationPoints2D()
+ {
+    const double tolerance{ 1.0e-12 };
+    for ( const bool triangles : { false, true } )
+      {
+         VSet<2U> vset;
+         if ( triangles ) create_TrianglePatch_VSet( vset );
+         else             create_Square_VSet( vset, 3, 1.5, false );
+         Model<2U> model( vset, "CSMP-variables.txt" );
+         model.InstantiateFiniteVolumes();
+         Region<2U>& domain( model.Region("Model") );
+         size_t tested_facets{0}, tested_sectors{0};
+
+         for ( auto eit=domain.CellsBegin(); eit!=domain.CellsEnd(); ++eit )
+           {
+              Element<2U>* const eptr{ *eit };
+              const uint32_t nodes{ static_cast<uint32_t>( eptr->Nodes() ) };
+              const Point<2U> barycentre( eptr->BaryCenter() );
+              std::vector<double> N( nodes, 0. ), N_expected( nodes, 0. );
+
+              // 1. facets
+              for ( uint32_t f{0U}; f<eptr->FV()->Facets(); ++f ) {
+                   const Point<2U> rs( eptr->FV()->FacetIntegrationPoint( f, 0U ) );
+                   eptr->FE()->Nrs( rs[0], rs[1], N_expected );
+                   eptr->N_AtFacetIntegrationPoint( f, 0U, N );   // into the vector passed
+                   eptr->N_AtFacetIntegrationPoint( f, 0U );      // into FE()->NRST
+                   double sum{0.}, x{0.}, y{0.};
+                   for ( uint32_t i{0U}; i<nodes; ++i ) {
+                        _equal( N[i], N_expected[i], tolerance );
+                        _equal( eptr->FE()->NRST[i], N_expected[i], tolerance );
+                        sum += N[i];
+                        x   += N[i] * eptr->N(i)->Coordinate()[0];
+                        y   += N[i] * eptr->N(i)->Coordinate()[1];
+                     }
+                   _equal( sum, 1., tolerance );
+                   const Point<2U> inside(  eptr->N( eptr->FV()->InsideNode(f) )->Coordinate() );
+                   const Point<2U> outside( eptr->N( eptr->FV()->OutsideNode(f) )->Coordinate() );
+                   _equal( x, 0.5 * ( 0.5 * ( inside[0] + outside[0] ) + barycentre[0] ), tolerance );
+                   _equal( y, 0.5 * ( 0.5 * ( inside[1] + outside[1] ) + barycentre[1] ), tolerance );
+                   ++tested_facets;
+                }
+
+              // 2. sectors
+              double volume{0.}, x_mean{0.}, y_mean{0.};
+              for ( uint32_t i{0U}; i<nodes; ++i ) {
+                   const Point<2U> rs( eptr->FV()->SectorIntegrationPoint( i, 0U ) );
+                   eptr->FE()->Nrs( rs[0], rs[1], N_expected );
+                   eptr->N_AtSectorIntegrationPoint( i, 0U );     // into FE()->NRST
+                   N = eptr->FE()->NRST;
+                   const double sector_volume{ eptr->SectorVolume(i) };
+                   double sum{0.};
+                   for ( uint32_t k{0U}; k<nodes; ++k ) {
+                        _equal( N[k], N_expected[k], tolerance );
+                        sum    += N[k];
+                        x_mean += sector_volume * N[k] * eptr->N(k)->Coordinate()[0];
+                        y_mean += sector_volume * N[k] * eptr->N(k)->Coordinate()[1];
+                     }
+                   _equal( sum, 1., tolerance );
+                   _test( N[i] > 0.5 ); // the sector belongs to node i
+                   volume += sector_volume;
+                   ++tested_sectors;
+                }
+              _equal( volume, eptr->Volume(), tolerance );
+              _equal( x_mean / volume, barycentre[0], tolerance );
+              _equal( y_mean / volume, barycentre[1], tolerance );
+           }
+         _test( tested_facets > 0 && tested_sectors > 0 );
+      }
+ }
 
 
 } // end csmp

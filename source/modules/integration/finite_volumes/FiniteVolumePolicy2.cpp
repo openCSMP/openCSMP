@@ -87,7 +87,7 @@ void FiniteVolumePolicy<2U,CELL>::N_AtFacetIntegrationPoint( uint32_t iFacet, ui
     assert( e != nullptr );
     if ( e->IsSurface() ) {
          e->FE()->Nrs( fvptr_->FacetIntegrationPoint( iFacet, ip, 0U ),
-                       fvptr_->FacetIntegrationPoint( iFacet, ip, 2U ),
+                       fvptr_->FacetIntegrationPoint( iFacet, ip, 1U ),
                        e->FE()->NRST );
          return;
      }
@@ -108,7 +108,7 @@ void FiniteVolumePolicy<2U,CELL>::N_AtFacetIntegrationPoint( uint32_t iFacet, ui
     assert( e != nullptr );
     if ( e->IsSurface() ) {
       e->FE()->Nrs( fvptr_->FacetIntegrationPoint( iFacet, ip, 0U ),
-                    fvptr_->FacetIntegrationPoint( iFacet, ip, 2U ),
+                    fvptr_->FacetIntegrationPoint( iFacet, ip, 1U ),
                     NRST );
       return;
     }
@@ -129,7 +129,7 @@ void FiniteVolumePolicy<2U,CELL>::N_AtSectorIntegrationPoint( uint32_t iSector, 
     assert( e != nullptr );
     if ( e->IsSurface() ) {
           e->FE()->Nrs( fvptr_->SectorIntegrationPoint( iSector, ip, 0U ),
-                        fvptr_->SectorIntegrationPoint( iSector, ip, 2U ),
+                        fvptr_->SectorIntegrationPoint( iSector, ip, 1U ),
                         e->FE()->NRST );
          return;
     }

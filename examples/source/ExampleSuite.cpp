@@ -5,6 +5,8 @@
 #include "Exception.h"
 #include "ExampleSuite.h"
 
+#include <filesystem>
+
 
 using namespace std;
 
@@ -26,7 +28,6 @@ void ExampleSuite::Run()
   Initialize();
   WriteExamplesFile();
   SuiteHeader();
-  cout << "\n\t"<<"Make sure to launch 'open-csmp-examples' from within the 'example-inputs/' directory!"<<"\n\n";
   cout.flush();
   UIMenu();
 }
@@ -122,7 +123,11 @@ void ExampleSuite::UIExampleDetailsMenu( int exampleIndex,
   if( ChooseExampleAction() == true )
   {
     OstreamDoubleUnderlined( "Example '" + example->GetTitle() + "' started..." );
+    // examples change into their output directory (example_outputs/<name>/); return to
+    // example_inputs/ afterwards so that the next example finds its input files
+    const std::filesystem::path inputs_directory = std::filesystem::current_path();
     example->Run();
+    std::filesystem::current_path( inputs_directory );
     OstreamDoubleUnderlined( "Example '" + example->GetTitle() + "' done..." );
     UIExamplesMenu( category );
   }
@@ -280,7 +285,10 @@ int ExampleSuite::ChoiceWithinRange( long min, long max ) const
   int choice;
   bool valid( true );
   do{
-      cin >> input;
+      // end of input (Ctrl-D, closed or exhausted stdin): treat as quit
+      // instead of re-prompting forever
+      if( !(cin >> input) )
+          return -1;
       if( input == std::string("q") || input == std::string("Q") )
       {
           choice = -1;

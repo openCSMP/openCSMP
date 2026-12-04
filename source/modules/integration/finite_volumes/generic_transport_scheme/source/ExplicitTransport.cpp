@@ -532,9 +532,9 @@ void ExplicitTransport<dim>::AdvectVariable( double time_interval )
           // updating facet flow - concentration products only (since velocity did not change)
           TransportVariableFluxBalances();
 
-          time_increment = TimeIncrement_CFL_Outflow( this->MaxTimeIncrement() );
-
+          // the time advances by the increment that was just used, not by the one computed for the next step
           time += time_increment;
+          time_increment = TimeIncrement_CFL_Outflow( this->MaxTimeIncrement() );
           substep++;
       }
 

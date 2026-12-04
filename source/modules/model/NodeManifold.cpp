@@ -8,6 +8,11 @@
 #include "Element.h"
 #include "Exception.h"
 #include "ErrorHandler.h"
+#include <algorithm>
+#include <cmath>
+#include <limits>
+#include <utility>
+#include <vector>
 
 using namespace std;
 
@@ -153,6 +158,16 @@ bool NodeManifold<dim>::AreNodesCollocated() const noexcept
 
 
 
+/**
+    Puts the nodes of the manifold into the ascending order of the values of a scalar variable.
+
+    For a variable on the nodes, the value on each node is used. For a variable on the elements, each node is represented
+    by the mean of the values in its parent elements (parent elements without a value, i.e. NaN, are left out).
+    Nodes with equal values keep their order.
+
+    @throws csmp::Exception if the variable is not a scalar on nodes or elements, or if a node of the manifold has no
+            value (no parent element with a value in the case of an element variable).
+*/
 template<uint32_t dim>
 void NodeManifold<dim>::SortByVariableValue( const Index& index )
 {
@@ -162,63 +177,42 @@ void NodeManifold<dim>::SortByVariableValue( const Index& index )
     if(index.type!=SCALAR)
       throw csmp::Exception( INFO, "NodeManifold<dim>::SortByVariableValue",
                                    "variable type not supported, must be SCALAR");
-                                   
-    const size_t n_branches(branches_.size());
-    
-    // if the variable is associated with the node manifold
-    // (different values on each node of the manifold)
-    if(index.place==NODE){
-        for ( size_t i = 0; i < n_branches; ++i) {
-            double first = branches_[i]->Read(index);
-            assert(!isnan(first));
-            for (size_t j = i + 1; j < n_branches; ++j) {
-                double second = branches_[j]->Read(index);
-                assert(!isnan(second));
-                if (first > second) swap(branches_[i], branches_[j]);
-            }
-        }
-    // if the variable is associated with the parent elements
-    } else if(index.place==ELEMENT) {
-        for ( size_t i = 0; i < branches_.size(); ++i) {
-            //double first = numeric_limits<double>::quiet_NaN();
-            double first_value(0.);
-            size_t first_count(0);
-            for( uint32_t e = 0; e < branches_[i]->Parents(); e++) {
-                //if( (dim==2 && nodes_[i]->Parent(e)->IsSurface()) || (dim==3 && nodes_[i]->Parent(e)->IsVolume()) ) {
-                if ( !isnan(branches_[i]->Parent(e)->Read(index)) ) {
-                    first_value += branches_[i]->Parent(e)->Read(index);
-                    first_count ++;
-                }
-            }
-            //assert(!isnan(first));
-            assert(first_count != 0);
-            first_value /= first_count;
-            assert(!isnan(first_value));
+    if(index.place!=NODE && index.place!=ELEMENT)
+      throw csmp::Exception( INFO, "NodeManifold<dim>::SortByVariableValue",
+                                   "variable placement not supported");
 
-            for ( size_t j = i + 1; j < n_branches; ++j) {
-                //double second = numeric_limits<double>::quiet_NaN();
-                double second_value(0.);
-                uint32_t second_count(0);
-                for( uint32_t e = 0; e < branches_[j]->Parents(); e++) {
-                    //if( (dim==2 && nodes_[j]->Parent(e)->IsSurface()) || (dim==3 && nodes_[j]->Parent(e)->IsVolume()) ) {
-                    if( !isnan(branches_[j]->Parent(e)->Read(index)) ) {
-                        second_value += branches_[j]->Parent(e)->Read(index);
-                        second_count ++;
-                    }
+    // 1. the value that represents each node
+    vector<pair<double,Node<dim>*>> valued_nodes;
+    valued_nodes.reserve( branches_.size() );
+    for ( Node<dim>* const node : branches_ ) {
+         double value{ numeric_limits<double>::quiet_NaN() };
+         if ( index.place == NODE )
+           // the variable is associated with the nodes of the manifold (different values on each node)
+           value = node->Read(index);
+         else {
+              // the variable is associated with the parent elements
+              double   sum{0.};
+              uint32_t count{0U};
+              for ( uint32_t e{0U}; e < node->Parents(); ++e ) {
+                   const double parent_value = node->Parent(e)->Read(index);
+                   if ( !isnan(parent_value) ) {
+                        sum += parent_value;
+                        count++;
+                     }
                 }
-                //assert(!isnan(second));
-                assert(second_count != 0);
-                second_value /= second_count;
-                assert(!isnan(second_value));                
-                if (first_value > second_value) swap(branches_[i], branches_[j]);
-            }
-        } 
-    } else {
-        throw csmp::Exception( INFO, "NodeManifold<dim>::SortByVariableValue",
-                                     "variable placement not supported");      
+              if ( count > 0U ) value = sum / count;
+           }
+         if ( isnan(value) )
+           throw csmp::Exception( ERROR, "NodeManifold<dim>::SortByVariableValue",
+                                  "a node of the manifold has no value of the sorting variable (for an element variable: no parent element with a value)" );
+         valued_nodes.emplace_back( value, node );
+      }
 
-    }
-    
+    // 2. ascending order; nodes with equal values keep their order
+    stable_sort( valued_nodes.begin(), valued_nodes.end(),
+                 []( const pair<double,Node<dim>*>& a, const pair<double,Node<dim>*>& b ) { return a.first < b.first; } );
+    for ( size_t i{0}; i < branches_.size(); ++i ) branches_[i] = valued_nodes[i].second;
+
 } // end SortByVariableValue
 
 
@@ -720,110 +714,6 @@ ManifoldType  consistencyCheck( const NodeManifold<1>& nmf, bool verbose  )
     return nmf.Classify();
 
  } // end consistency check (2D)
-
- 
- 
-
-
-// ================================================================================================================
-//
-//          METHODS THAT INVOLVE INTERFACES
-//
-// ================================================================================================================
-
-#ifdef NODE_MANIFOLD_WITH_INTERFACE_PARENTS
-
-///Clears existing InterFaces of assigned to node and assigns a new set to them.
-/// @attention This overwrites existing interfaces assigned to node if they are assigned.
-template<uint32_t dim>
-void NodeManifold<dim>::Assign(Node<dim>* n, std::set<std::pair<InterFace<dim>*,std::pair<uint32_t,INTERFACE_SIDE>>> interface_indexes )
-{
-  assert(!interface_indexes.empty());
-
-  auto nmap_it = node_parent_interface_map_.find(n);
-  //If new node entry
-  if ( nmap_it==node_parent_interface_map_.end()){
-    //create interface_index_vector from set
-    vector<pair<InterFace<dim>*,pair<uint32_t,INTERFACE_SIDE>>> if_idx_vec;
-    for (auto& pair:interface_indexes){
-      if_idx_vec.push_back(pair);
-    }
-    //insert into map
-    node_parent_interface_map_.insert(make_pair(n,if_idx_vec));
-    return;
-  } else {
-    auto if_indexes = nmap_it->second;
-    //if vector is already assigned - we overwrite
-    if (!if_indexes.empty())
-      if_indexes.clear(); //clear current vector
-
-    for ( auto pair : interface_indexes)
-      if_indexes.push_back(pair);           //insert interface index pair into map
-
-    return;
-  }
-}//end of Assign
-
-
-
-
-
-template<uint32_t dim>
-uint32_t NodeManifold<dim>::NodeMapSize() const
-{
-  return static_cast<uint32_t>(node_parent_interface_map_.size());
-}
-
-
-
-
-template<uint32_t dim>
-uint32_t NodeManifold<dim>::InterFaces( Node<dim>* const n ) const noexcept
-{
-  //check map has been calibrated
-  assert( !node_parent_interface_map_.empty() );
-
-  return static_cast<uint32_t>(node_parent_interface_map_.at(n).size());
-}
-
-
-
-
-
-template<uint32_t dim>
-InterFace<dim>* NodeManifold<dim>::I( Node<dim>* const n, uint32_t i )
-{
-  assert(!node_parent_interface_map_.empty());
-
-  auto interface_indexes = node_parent_interface_map_.at(n);
-  assert(i < interface_indexes.size()); //out of scope
-  return interface_indexes[i].first;
-}
-
-
-
-
-template<uint32_t dim>
-std::pair<InterFace<dim>*, std::pair<uint32_t,INTERFACE_SIDE>> NodeManifold<dim>::InterFaceIndex( Node<dim>* const n, uint32_t i )
-{
-  assert(!node_parent_interface_map_.empty());
-  auto interface_indexes = node_parent_interface_map_.at(n);
-  assert(i < interface_indexes.size()); //out of scope
-
-  return interface_indexes[i];
-}
-
-
-
-
-template<uint32_t dim>
-std::vector<std::pair<InterFace<dim>*, std::pair<uint32_t,INTERFACE_SIDE>>> NodeManifold<dim>::InterFaceIndexVector( Node<dim>* const n )
-{
-  assert(!node_parent_interface_map_.empty());
-  return  node_parent_interface_map_.at(n);
-}
-
-#endif // #ifdef NODE_MANIFOLD_WITH_INTERFACE_PARENTS
 
 
 template class NodeManifold<1U>;

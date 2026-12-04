@@ -19,7 +19,7 @@ namespace csmp
 
       ModelBuilder();
       void CreateVariablesFile( bool with_gold, bool with_lithium,
-                                bool with_flux_visitor, bool with_tracer, bool with_degassing, bool with_split_boundary );
+                                bool with_flux_visitor, bool with_tracer, bool with_degassing, bool with_split_boundary, bool with_well = false);
       void CreateLimiterLogFile();
       void DeleteVariablesFile();
 

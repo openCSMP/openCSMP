@@ -85,6 +85,31 @@ inline bool SolverKindAvailable( SolverKind k ) noexcept
     return false;
 }
 
+/** The backend this build uses by default, in the priority order of LinearSolver.h
+    (CSMP_DEFAULT_LINEAR_SOLVER): SAMG if built, else PETSc, else Eigen. */
+inline constexpr SolverKind DefaultSolverKind() noexcept
+{
+#if defined(CSMP_WITH_SAMG_SOLVER)
+    return SolverKind::SAMG;
+#elif defined(CSMP_WITH_PETSC_SOLVER)
+    return SolverKind::PETSc;
+#else
+    return SolverKind::Eigen;
+#endif
+}
+
+/** Default backend for the small per-well Newton Jacobian: PETSc if built, else the
+    direct Eigen solve (which suits that system). SAMG is not used here so that it
+    keeps a single instance, for the reservoir (see the note at the top). */
+inline constexpr SolverKind DefaultWellSolverKind() noexcept
+{
+#if defined(CSMP_WITH_PETSC_SOLVER)
+    return SolverKind::PETSc;
+#else
+    return SolverKind::Eigen;
+#endif
+}
+
 /// Throws if the kind is unsuitable for a reservoir-sized system.
 inline void RequireReservoirCapable( SolverKind k )
 {

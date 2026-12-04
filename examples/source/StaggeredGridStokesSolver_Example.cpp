@@ -131,6 +131,13 @@ void StaggeredGridStokesSolver_Example::Run()
     // pressure map of linear model
     map<Point<3U>,array<double,3>>  pressure_linmodel;
 
+    // output directory example_outputs/StaggeredGridStokesSolver_Example/ with copies of the ANSYS meshes and variables files
+    CreateWorkingDirectoryAndCopyInputFiles( GetExampleFileName(__FILE__),
+                                             { "input_meshes/" + input_model_linear + "*",
+                                               "input_meshes/" + input_model_quadratic + "*",
+                                               "variables_and_configuration_files/staggered_grid_stokes_variables_p.txt",
+                                               "variables_and_configuration_files/staggered_grid_stokes_variables_u.txt" } );
+
 
     // ===========================================================================================================================
     // A. First linear FEM model (LFEM) to solve the pressure equation

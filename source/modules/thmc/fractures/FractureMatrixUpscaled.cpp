@@ -40,6 +40,14 @@ FractureMatrixUpscaled<dim>::FractureMatrixUpscaled( const PropertyDatabase<dim>
    flux_key_(database.StorageKey(volume_flux)),
    swi_key_(database.StorageKey(sw_initial)),
    r_key_(database.StorageKey(block_radius)),
+   pd_( 0.0 ),
+   lambda_( 0.0 ), // like linear mode
+   phim_( 0.0 ),
+   phif_( 1.0 ),   // avoid division by zero in krw_Phase/krn_Phase
+   Af_( 1.0 ),
+   qfqm_( 1.0 ),   // avoid division by zero
+   qv_( 0.0 ),
+   radius_( 1.0e-3 ),
    TwoPhaseModel<dim>(database, permeability,
                          visc_nw, visc_w,
                          rho_nw, rho_w,
@@ -75,6 +83,14 @@ FractureMatrixUpscaled<dim>::FractureMatrixUpscaled( const PropertyDatabase<dim>
    flux_key_(database.StorageKey(volume_flux)),
    swi_key_(database.StorageKey(sw_initial)),
    r_key_(database.StorageKey(block_radius)),
+   pd_( 0.0 ),
+   lambda_( 0.0 ), // like linear mode
+   phim_( 0.0 ),
+   phif_( 1.0 ),   // avoid division by zero in krw_Phase/krn_Phase
+   Af_( 1.0 ),
+   qfqm_( 1.0 ),   // avoid division by zero
+   qv_( 0.0 ),
+   radius_( 1.0e-3 ),
    TwoPhaseModel<dim>(database, permeability,
                       visc_nw, visc_w,
                       rho_nw, rho_w,
@@ -226,9 +242,19 @@ double FractureMatrixUpscaled<dim>::krn_Phase() const
     return ( qfqm_ > 1. ) ? std::max( 1. - krw_Phase(), krn_f ) : krn_m;
   }
 
+/**
+    Brooks-Corey capillary pressure of the matrix, pd * sw^( -1 / lambda ).
+
+    Elements without capillarity, such as the fractures themselves, are parameterised with an entry pressure and
+    a Brooks-Corey parameter of zero. For these the expression above is 0 * infinity = NaN, whatever the saturation.
+    Therefore: without an entry pressure the capillary pressure is zero, and with a Brooks-Corey parameter of zero
+    (no dependence on saturation) it is the entry pressure.
+*/
 template<uint32_t dim>
 double FractureMatrixUpscaled<dim>::pc_Phase( ) const
 {
+   if ( pd_ == 0. )      return 0.;
+   if ( lambda_ <= 0. )  return pd_;
    GenericTransferFunction  gtf( phim_, pd_, lambda_, this->muw_, this->mun_ );
    return gtf.Pc( this->sat_ );
 }

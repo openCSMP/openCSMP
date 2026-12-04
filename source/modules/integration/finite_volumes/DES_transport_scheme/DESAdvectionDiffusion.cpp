@@ -374,6 +374,9 @@ void DESAdvectionDiffusion<dim>::ComputeRateofChange( Event<dim>* event )
   assert( nd->Status(  key_C0 ) != DIRICH);
     
   if(nd  != nullptr && nd->Status(  key_C0 ) != DIRICH) {
+#if defined(_OPENMP)
+    #pragma omp atomic
+#endif
     rate_count_++;//recording
     nd->Store( key_rate, makeScalar( nd->Status(key_rate), nd->Read(key_rate) + 1 ) );
 
@@ -701,14 +704,14 @@ void DESAdvectionDiffusion<dim>::AdvectVariable_TDS_parallel( double time_interv
     #pragma omp parallel num_threads(num_threads)
     {
         #pragma omp for schedule(dynamic)
-        for( long i{0}; i < PEPList_size; ++i)
+        for( long i = 0; i < static_cast<long>(PEPList_size); ++i)
         {
             auto it = PEPList.begin()+i;
             ComputeRateofChange((*it));  
         };
     }
 
-    for( long i{0}; i < PEPList_size; ++i)
+    for( long i = 0; i < static_cast<long>(PEPList_size); ++i)
     {
         auto it = PEPList.begin()+i;
         Event<dim>* event = *it;     
@@ -733,7 +736,7 @@ void DESAdvectionDiffusion<dim>::AdvectVariable_TDS_parallel( double time_interv
         cout <<"\n\tadvection (sub)step: "<< substep <<" of total steps "<<max(floor(time_interval/time_increment),one)<< endl;
         T_begin = omp_get_wtime();
         if ( (time_interval - time) < time_increment ) time_increment = time_interval - time;
-        for ( typename vector<Event<dim>*>::iterator it=PEPList.begin(); it!=stack_end; ++it )
+        for ( typename vector<Event<dim>*>::iterator it=PEPList.begin(); it!=PEPList.end(); ++it )
         { 
             Update_TDS((*it),time_increment);
         };
@@ -744,14 +747,14 @@ void DESAdvectionDiffusion<dim>::AdvectVariable_TDS_parallel( double time_interv
         #pragma omp parallel num_threads(num_threads)
         {        
             #pragma omp for schedule(dynamic)     
-            for( long i{0}; i < PEPList_size; ++i)
+            for( long i = 0; i < static_cast<long>(PEPList_size); ++i)
             {
                 auto it = PEPList.begin()+i;
                 ComputeRateofChange((*it));;
             }
         }        
         
-        for( long i{0}; i < PEPList_size; ++i)
+        for( long i = 0; i < static_cast<long>(PEPList_size); ++i)
         {
             auto it = PEPList.begin()+i;
             ArrayVariable array2;
@@ -945,7 +948,7 @@ void DESAdvectionDiffusion<dim>::AdvectVariable_DES_parallel( double model_time,
             std::vector<Event<dim>*> privateList;
             
             #pragma omp for schedule(dynamic)
-            for( size_t i{0U}; i < PEPList_size; ++i)
+            for( size_t i = 0U; i < PEPList_size; ++i)
             {
                 auto it = PEPList.begin()+i;
                 Event<dim>* event = *it;                                

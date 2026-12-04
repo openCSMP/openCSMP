@@ -13,6 +13,8 @@
 #include "Box.h"
 #include "ConsecutiveSequenceChecker.h"
 
+#include <sstream>
+
 using namespace std;
 
 namespace csmp {
@@ -131,16 +133,23 @@ bool ModelTopology::InputFromTextFile( const char* file_dot_asc )
     // Erasing all regions
     Erase();
 
-    char text_line[256];
+    // lines are read into a std::string: the cell-ID line of a domain holds all its IDs
+    // and is therefore of arbitrary length; a trailing '\r' (Windows line end) is removed
+    string text_line;
+    auto readLine = [&ifs, &text_line]() {
+        getline( ifs, text_line );
+        if ( !text_line.empty() && text_line.back() == '\r' ) text_line.pop_back();
+    };
+    auto isComment = [&text_line]() { return isCommentLine( text_line.data() ); };
 
     // ========================================================================
     // Skip comment lines to find model name line
     // ========================================================================
-    do ifs.getline( text_line, 256 );
-    while ( isCommentLine(text_line) && !ifs.eof() );
+    do readLine();
+    while ( isComment() && !ifs.eof() );
 
     // Skip the blank line before model name
-    ifs.getline( text_line, 256 );
+    readLine();
 
     // Extract model name from: "ModelTopology::Out: Model: 'name'"
     {
@@ -157,8 +166,8 @@ bool ModelTopology::InputFromTextFile( const char* file_dot_asc )
         // ====================================================================
         // Skip comment lines and blank lines to find next domain header
         // ====================================================================
-        do ifs.getline( text_line, 256 );
-        while ( !ifs.eof() && ( isCommentLine(text_line) || strlen(text_line) == 0 ) );
+        do readLine();
+        while ( !ifs.eof() && ( text_line.empty() || isComment() ) );
 
         if ( ifs.eof() ) break;
 
@@ -195,7 +204,7 @@ bool ModelTopology::InputFromTextFile( const char* file_dot_asc )
             // Parse number of elements from:
             // "Number of elements in region: N"
             // ================================================================
-            ifs.getline( text_line, 256 );
+            readLine();
             const size_t nb_el = [&]() -> size_t {
                 const string num_line( text_line );
                 const string::size_type colon_pos = num_line.rfind( ':' );
@@ -206,19 +215,12 @@ bool ModelTopology::InputFromTextFile( const char* file_dot_asc )
             // ================================================================
             // Skip "Cell ID numbers:" label line
             // ================================================================
-            ifs.getline( text_line, 256 );  // "Cell ID numbers:"
+            readLine();  // "Cell ID numbers:"
 
             // ================================================================
             // Read the actual cell IDs from the NEXT line
             // ================================================================
-            ifs.getline( text_line, 256 );  // "0 1 2 3 ..."
-
-            // Strip Windows-style carriage return if present
-            {
-                const size_t len = strlen( text_line );
-                if ( len > 0 && text_line[len-1] == '\r' )
-                    text_line[len-1] = '\0';
-            }
+            readLine();  // "0 1 2 3 ..." (all IDs of the domain on one line)
 
             vector<size_t> cell_ids;
             cell_ids.reserve( nb_el );
@@ -1007,18 +1009,13 @@ void readDesiredDomains( const char*  regions_file,
     // discard line 2
     getline( ifs, line );
 
-    // read region names
+    // read region names: the first token of each line; property values
+    // (if listed in line 2) and comments may follow it and are ignored here
     while ( getline( ifs, line ) )
     {
-        auto not_space = []( unsigned char c ){ return !std::isspace(c); };
-        line.erase( line.begin(),
-                    find_if( line.begin(), line.end(), not_space ) );
-        line.erase( find_if( line.rbegin(), line.rend(), not_space ).base(),
-                    line.end() );
-
-        if ( line.empty() ) continue;
-
-        desired_regions.insert( line );
+        istringstream iss( line );
+        string region;
+        if ( iss >> region ) desired_regions.insert( region );
     }
 }
 

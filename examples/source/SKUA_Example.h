@@ -24,7 +24,6 @@ private:
   static void ImportModelAndRunChecks( const std::string& model_name );
   static void RunChecks( const Model<3U>& model );
   static void RunSKUA_model();
-  static void RunSKUA_box_shaped_with_boundary();
   static void RunSKUA_split_boundary_layer();
   static void RunSKUA_cross_bedded_xsmall();
   static void RunSKUA_cross_bedded_small();
