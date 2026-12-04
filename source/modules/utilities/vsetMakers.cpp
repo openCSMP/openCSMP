@@ -2828,13 +2828,16 @@ void create_Pyramid_VSet(VSet<3U>& vset, bool bSkewed)
                 deqElements[iElement][3] = iDim_k2 * (k + 1) + iDim_j * (j + 1) + i; // (i,j+1,k+1)
                 deqElements[iElement][4] = iDim_km1_2 * k + (iDim_j - 1) * j + i + iDim_i * iDim_j * iDim_k; // barycenter
                 
-                // Pyramid 5 (reoriented for correct face 1 and face 3)
+                // Pyramid 5: base in the plane z = k+1, apex below it. As for all pyramids, the base nodes 0..3 are
+                // counter-clockwise when seen from the apex (face 4 = nodes 0,3,2,1 is counter-clockwise from the
+                // outside looking in), which here means seen from below. Listing them as for pyramid 0
+                // (i,j) (i+1,j) (i+1,j+1) (i,j+1) gives an inverted element with negative volume.
                 iElement = iDim_km1_2 * k + (iDim_j - 1) * j + i + iNrOfCells * 5;
                 deqElements[iElement].resize(5);
                 deqElements[iElement][0] = iDim_k2 * (k + 1) + iDim_j * j + i; // (i,j,k+1)
-                deqElements[iElement][1] = iDim_k2 * (k + 1) + iDim_j * j + i + 1; // (i+1,j,k+1)
+                deqElements[iElement][1] = iDim_k2 * (k + 1) + iDim_j * (j + 1) + i; // (i,j+1,k+1)
                 deqElements[iElement][2] = iDim_k2 * (k + 1) + iDim_j * (j + 1) + i + 1; // (i+1,j+1,k+1)
-                deqElements[iElement][3] = iDim_k2 * (k + 1) + iDim_j * (j + 1) + i; // (i,j+1,k+1)
+                deqElements[iElement][3] = iDim_k2 * (k + 1) + iDim_j * j + i + 1; // (i+1,j,k+1)
                 deqElements[iElement][4] = iDim_km1_2 * k + (iDim_j - 1) * j + i + iDim_i * iDim_j * iDim_k; // barycenter
             }
     
@@ -2895,10 +2898,10 @@ void create_Pyramid_VSet(VSet<3U>& vset, bool bSkewed)
                 // Pyramid 5
                 iElement = static_cast<size_t>(iDim_km1_2 * k + (iDim_j - 1) * j + i + iNrOfCells * 5);
                 deqElementNeighbors[iElement].resize(5);
-                deqElementNeighbors[iElement][0] = iDim_km1_2 * k + (iDim_j - 1) * j + i + iNrOfCells * 1; // face 0
-                deqElementNeighbors[iElement][1] = iDim_km1_2 * k + (iDim_j - 1) * j + i + iNrOfCells * 2; // face 1
-                deqElementNeighbors[iElement][2] = iDim_km1_2 * k + (iDim_j - 1) * j + i + iNrOfCells * 3; // face 2
-                deqElementNeighbors[iElement][3] = iDim_km1_2 * k + (iDim_j - 1) * j + i + iNrOfCells * 4; // face 3
+                deqElementNeighbors[iElement][0] = iDim_km1_2 * k + (iDim_j - 1) * j + i + iNrOfCells * 4; // face 0 (nodes 0,1: x = i)
+                deqElementNeighbors[iElement][1] = iDim_km1_2 * k + (iDim_j - 1) * j + i + iNrOfCells * 3; // face 1 (nodes 1,2: y = j+1)
+                deqElementNeighbors[iElement][2] = iDim_km1_2 * k + (iDim_j - 1) * j + i + iNrOfCells * 2; // face 2 (nodes 2,3: x = i+1)
+                deqElementNeighbors[iElement][3] = iDim_km1_2 * k + (iDim_j - 1) * j + i + iNrOfCells * 1; // face 3 (nodes 3,0: y = j)
                 deqElementNeighbors[iElement][4] = (k == iDim_k - 2 ? FRONT_OUTSIDE : iDim_km1_2 * (k + 1) + (iDim_j - 1) * j + i + iNrOfCells * 0); // face 4 (base)
             }
     

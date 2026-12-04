@@ -97,7 +97,9 @@
 
 // --- finite volumes ---
 #include "ExplicitTransport_Test.h"
+#include "KurganovSinglePhase_Transport_Test.h"
 #include "FiniteVolumePolicy_Test.h"
+#include "FluxMismatch_Test.h"
 #include "FiniteVolumeStencil_Test.h"
 #include "FV_Parameter_Test.h"
 
@@ -222,6 +224,7 @@ int main()
         TestSuite refactored("CSMP-refactored code unit-test suite", &cout );
         
         refactored.addTest(new ANSYS_SplitBoundaryMatch_Test(true));
+        refactored.addTest( new KurganovSinglePhase_Transport_Test() );
 
         refactored.run();
         fails_refactoring = refactored.report();
@@ -480,6 +483,7 @@ int main()
       composite.addTest( new PDE_Integrator_Transient_Test() );
       composite.addTest( new PDE_Integrator_Computation_Test() );
       composite.addTest( new ExplicitTransport_Test("BOX40x3x10m","ExplicitTransport_Test-variables.txt") );
+      composite.addTest( new FluxMismatch_Test() );
       composite.addTest( new BoreHole_stability_VerticalWell3D_VVCase("box_with_hole2") );
 
       // misc
