@@ -252,17 +252,20 @@ public:
     /// Remove all elements from the heap
     void clear()
     {
-        if (root_) {
-            while (root_->next_ != root_ && !root_->singleton()) {
-                promote_children_of_root();
-                node_ptr root = root_;
+        // The children of each root are promoted to roots before the root is deleted, until no root is left.
+        // (Formerly the children of the last remaining root were not promoted: a heap that was destroyed or
+        // cleared while it held trees, i.e. after a remove_minimum() with more than one element left, leaked them.)
+        while (root_) {
+            promote_children_of_root();
+            node_ptr root = root_;
+            if (root->next_ == root) {
+                root_ = 0;
+            }
+            else {
                 root_ = root->next_;
                 root->unlink();
-                delete root;
             }
-           node_ptr root = root_;
-           root_ = 0;
-           delete root;
+            delete root;
         }
         count_ = 0;
         max_degree_ = 0;

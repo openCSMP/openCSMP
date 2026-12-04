@@ -4543,7 +4543,7 @@ void DES2PhaseSlightlyCompressibleTransport<dim,FLOW_FUNCTIONS>::CalculateCenter
     for ( auto eit=this->sg_.Region("Model").CellsBegin();
           eit!=this->sg_.Region("Model").CellsEnd(); eit++ )
     {
-        auto e = *(*eit);
+        auto& e = *(*eit); // a reference: the element must not be copied
         ids.resize( e.Nodes() );
         // get vector of global id's
         for( uint32_t i=0U;i<e.Nodes();i++)
@@ -4616,9 +4616,16 @@ template<uint32_t dim, template<uint32_t> class FLOW_FUNCTIONS>
 void DES2PhaseSlightlyCompressibleTransport<dim,FLOW_FUNCTIONS>::CalculateDistanceFacetFVBary()
 {
     //initialization of distances facet centers-barycenters
-    distance_facet_FVBarycenter_.resize( this->sg_.Region("Model").Cells() ); // resize outer vector
+    // The outer vector is indexed with Element::Idx(). This index is not confined to the range 0..Cells()-1 of the
+    // region: in a model with lower-dimensional elements (faults, boundaries) it exceeds the number of cells, and
+    // sizing the vector with Cells() led to writes beyond its end.
+    size_t largest_index{0};
+    for ( auto eit=this->sg_.Region("Model").CellsBegin();eit!=this->sg_.Region("Model").CellsEnd(); eit++ )
+      largest_index = std::max( largest_index, static_cast<size_t>( (*eit)->Idx() ) );
+    distance_facet_FVBarycenter_.clear();
+    distance_facet_FVBarycenter_.resize( largest_index + 1 ); // resize outer vector
     for ( auto eit=this->sg_.Region("Model").CellsBegin();eit!=this->sg_.Region("Model").CellsEnd(); eit++ ) {
-        auto e = *(*eit);
+        auto& e = *(*eit); // a reference: the element must not be copied
         //resize middle vector
         distance_facet_FVBarycenter_[ e.Idx() ].resize( e.FV()->Facets() );
         // loop over facets
@@ -4636,7 +4643,7 @@ void DES2PhaseSlightlyCompressibleTransport<dim,FLOW_FUNCTIONS>::CalculateDistan
     VectorVariable<dim>  mass_center;
     // loop over elements
     for ( auto eit=this->sg_.Region("Model").CellsBegin(); eit!=this->sg_.Region("Model").CellsEnd(); eit++ ){
-        auto e = *(*eit);
+        auto& e = *(*eit); // a reference: the element must not be copied
         // loop over facets
         for( uint32_t fi=0U; fi < e.FV()->Facets(); fi++ ){
             // get facet barycenter in global coordinates:
