@@ -104,6 +104,85 @@ void CheckSKUAInputConsistency( const VSet<dim>& vset, const ModelTopology& topo
     throw csmp::Exception( FATAL_ERROR, "CheckSKUAInputConsistency", msg.str() );
 }
 
+/**
+    Repairs two known deficiencies of VSets written by the SKUA adapter (2022) and reports what was done.
+    Call it after CheckSKUAInputConsistency(), before the Model is built.
+
+      1. Chains of line elements (e.g. the box edges EDGE1..EDGE12, see Box.h) carry REGION_BOUNDARY (-28) in
+         'pfverts' at both ends of every bar, even where two bars of the same domain share a node. As in
+         LineElementMesher, the 'pfverts' entry of such a shared node must hold the index of the adjacent bar
+         (face f of a bar lies opposite its node 1-f). Only such entries are changed: bars that meet bars of other
+         domains (e.g. at box corners) or that do not share a node (chains cut by split nodes) keep REGION_BOUNDARY.
+         Face and InterFace objects are not touched.
+      2. Node manifolds of split boundaries (type SPLIT_BOUNDARY) whose duplicated node lacks the PERIMETER_SURFACE
+         topology flag ('gflags'), i.e. nodes flagged MESH_VERTEX next to a PERIMETER_SURFACE partner, get this flag.
+
+    Split-boundary manifolds that reach the model exterior (all nodes EXTERIOR_*) are stored as SPLIT_BOUNDARY by
+    the adapter, whereas CSMP classifies them as SPLIT_BOUNDARY_END; they are only counted and reported because
+    NodeManifoldManager will warn about each of them.
+*/
+template<uint32_t dim>
+void RepairSKUAInput( VSet<dim>& vset, const ModelTopology& topology, const std::string& model_name )
+{
+    // 1. linking adjacent line elements of the same domain
+    std::vector<const std::string*> domain_of( vset.Elements() + vset.Faces() + vset.Interfaces(), nullptr );
+    for ( auto dit = topology.DomainsBegin(); dit != topology.DomainsEnd(); ++dit )
+      for ( const size_t id : dit->second.second )
+        if ( id < domain_of.size() ) domain_of[id] = &dit->first;
+
+    auto isLinearBar = [&vset]( size_t eid ) {
+        const int8_t type = vset.HybridElementTypeMesh() ? vset.ElementType( eid ) : vset.ElementType( 0 );
+        return CSMP_ElementSpecifications::CSMP_TypeName( type ).find( "LINEAR_BAR" ) != std::string::npos
+               && vset.PfvertsSize( eid ) == 2U;
+    };
+    std::map<size_t,std::vector<size_t>> bars_at_node;
+    auto plist = vset.PlistBegin();
+    for ( size_t eid = 0; eid < vset.Elements(); ++eid )
+      if ( isLinearBar( eid ) )
+        for ( const size_t node : *(plist + eid) ) bars_at_node[node].push_back( eid );
+
+    size_t linked = 0;
+    for ( const auto& [node, bars] : bars_at_node )
+      for ( const size_t eid : bars ) {
+           const auto& nodes = *(plist + eid);
+           const uint32_t face = ( nodes[1] == node ) ? 0U : 1U;  // face opposite of the other node
+           auto entry = vset.PfvertsBegin( eid ) + face;
+           if ( *entry != REGION_BOUNDARY ) continue;
+           size_t partner = eid, partners = 0;
+           for ( const size_t other : bars )
+             if ( other != eid && domain_of[other] != nullptr && domain_of[other] == domain_of[eid] ) { partner = other; ++partners; }
+           if ( partners == 1U ) { *entry = static_cast<int64_t>( partner ); ++linked; }
+        }
+
+    // 2. missing PERIMETER_SURFACE flags of split nodes, 3. split-boundary manifolds at the model exterior
+    size_t flagged = 0, exterior = 0;
+    auto gflags = vset.BREP_FlagsBegin();
+    for ( auto mit = vset.PmanifoldsBegin(); mit != vset.PmanifoldsEnd(); ++mit ) {
+         if ( mit->second != ManifoldType::SPLIT_BOUNDARY ) continue;
+         size_t perimeter = 0, vertex = 0, outside = 0;
+         for ( const size_t node : mit->first )
+           switch ( *(gflags + node) ) {
+             case PERIMETER_SURFACE: ++perimeter; break;
+             case MESH_VERTEX:       ++vertex;    break;
+             case EXTERIOR_SURFACE: case EXTERIOR_LINE: case EXTERIOR_POINT: ++outside; break;
+             default: break;
+           }
+         if ( perimeter > 0 && vertex > 0 && perimeter + vertex == mit->first.size() ) {
+              for ( const size_t node : mit->first )
+                if ( *(gflags + node) == MESH_VERTEX ) { *(gflags + node) = PERIMETER_SURFACE; ++flagged; }
+           }
+         else if ( outside == mit->first.size() ) ++exterior;
+      }
+
+    std::cout << "\nRepairSKUAInput: model '" << model_name << "': linked " << linked
+              << " ends of adjacent line elements in 'pfverts' (were REGION_BOUNDARY); set PERIMETER_SURFACE on "
+              << flagged << " split nodes flagged MESH_VERTEX.";
+    if ( exterior > 0 )
+      std::cout << "\n  Note: " << exterior << " split-boundary manifolds reach the model exterior; stored as SPLIT_BOUNDARY,"
+                   " CSMP classifies them as SPLIT_BOUNDARY_END (NodeManifoldManager warns about each; expected).";
+    std::cout << std::endl;
+}
+
 } // namespace csmp
 
 #endif // CSMP_SKUA_INPUT_CHECK_H
