@@ -122,16 +122,10 @@ FluxMismatch_Test::Result FluxMismatch_Test::FluxMismatch( const std::string& me
          model.InputPropertyValue( "velocity", velocity );
       }
     else {
-         // The pressure is fixed on the two faces of the block that are normal to x. The nodes are selected by their
-         // position (the block has the side length 3 and nodes are displaced by less than 0.25), because not all
-         // mesh makers flag the boundaries.
+         // the pressure is fixed on the two sides of the block that are normal to x
          const double pressure_difference{ 10. * 101325. };
-         const csmp::Index  pressure_key( model.Database().StorageKey("fluid pressure") );
-         for ( auto nit=domain.PerimeterNodesBegin(); nit!=domain.NodesEnd(); ++nit ) {
-              const double x{ (*nit)->Coordinate()[0] };
-              if      ( x < 0.25 ) (*nit)->Store( pressure_key, makeScalar(DIRICH,0.) );
-              else if ( x > 2.75 ) (*nit)->Store( pressure_key, makeScalar(DIRICH,pressure_difference) );
-           }
+         model.InputBoundaryValue( LEFT,  "fluid pressure", makeScalar(DIRICH,0.) );
+         model.InputBoundaryValue( RIGHT, "fluid pressure", makeScalar(DIRICH,pressure_difference) );
 
          const double fluid_viscosity{ 1.0e-03 };
          ConstantFactor<3U,divides>  conductivity( model.Database(), "conductivity", "permeability", fluid_viscosity );

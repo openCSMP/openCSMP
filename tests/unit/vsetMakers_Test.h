@@ -35,6 +35,9 @@ class vsetMakers_Test : public Test {
     template<uint32_t dim>
     bool TestConsistencyWithCSMP_Conventions( const VSet<dim>& );
   
+    /// box-shaped 3D meshes of 3 x 3 x 3 cells: element orientation, boundary flags of nodes and of element faces
+    void Test_BoxMeshes3D();
+
   private: // auxiliary functions
   
     /// returns node-sets (node idx using global numbering) of element faces, in the form of a vector
