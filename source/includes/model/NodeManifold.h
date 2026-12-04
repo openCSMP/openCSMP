@@ -17,15 +17,16 @@ template<uint32_t> class NodeManifold;
 
 template<uint32_t> class Node;
 
-template<uint32_t> class InterFace;
-
-#define NODE_MANIFOLD_WITH_INTERFACE_PARENTS
   
 /**
     @brief: a class that contains pointers to topologically (and most often also physically) collocated nodes.
     SplitBoundaries (node-matching standalone mesh patches connected by interface elements typically consist of NodeManifold objects.
     
     @attention the nodes on the perimeter of a SplitBoundary that terminates in a volume are not duplicated! - therefore they are not manifolds.
+
+    @note A NodeManifold only knows its nodes. As the nodes (which only track their parent Elements), it does not track the
+    InterFace objects that contain them; where this information is needed, it is collected from the interfaces (see
+    MeshManager::ReplaceElementsByInterFaces()).
 */
 template<uint32_t dim>
 class NodeManifold {
@@ -86,42 +87,8 @@ class NodeManifold {
       /// prints out state of the manifold
       void Out() const;
 
-
-     // TODO: deprecate these methds together with node_parent_interface_map_?
-#ifdef NODE_MANIFOLD_WITH_INTERFACE_PARENTS
-
-      void Assign( Node<dim>*,
-                   std::set<std::pair<InterFace<dim>*,std::pair<uint32_t,INTERFACE_SIDE>>> interface_indexes );
-
-      /// Gives size of node interface parent map - should correspond with number of nodes(branches) when configured correctly
-      //   MeshManager::ReplaceElementsByInterFaces
-      uint32_t NodeMapSize() const;
-      
-      ///number of interfaces connected to a node
-      //   MeshManager::ReplaceElementsByInterFaces
-      uint32_t InterFaces( Node<dim>* const ) const noexcept;
-
-      ///Access of single interface of node
-      //   MeshManager::ReplaceElementsByInterFaces
-      InterFace<dim>* I( Node<dim>* const, uint32_t i );
-
-      ///Pair with interface, and corresponding position of node in nodeconnector of interface
-      // MeshManager::ReplaceElementsByInterFaces
-      std::pair<InterFace<dim>*, std::pair<uint32_t,INTERFACE_SIDE> >  InterFaceIndex( Node<dim>* const n, uint32_t i );
-
-      /// InterFace vector of node
-      // REMOVE-not used
-      std::vector< std::pair<InterFace<dim>*, std::pair<uint32_t,INTERFACE_SIDE>>> InterFaceIndexVector( Node<dim>* const n );
-#endif
- 
     private:
       manifold branches_;  ///< vector of Node pointers
-
-      // DESIGN IDEA: Nodes know their parent elements; NodeManifolds know their parent InterFaces
-      // TODO: remove this huge-overhead structure (if needs be, put it as an auxiliary vector inside of MeshManager::ReplaceElementsByInterFaces()
-#ifdef NODE_MANIFOLD_WITH_INTERFACE_PARENTS
-      std::map< Node<dim>*,std::vector<std::pair<InterFace<dim>*,std::pair<uint32_t,INTERFACE_SIDE> >> >   node_parent_interface_map_;     ///interfaces and index for each node on manifold
-#endif
 };
 
 

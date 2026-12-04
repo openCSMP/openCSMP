@@ -2402,15 +2402,33 @@ vector<InterFace<dim>*>  MeshManager<dim>::ReplaceElementsByInterFaces( const Pr
 
      // 3. Update existing Interfaces which were intersected
      // ----------------------------------------------------
+     // Nodes only track their parent Elements, not the InterFaces that contain them. The interfaces which existed before
+     // this call and contain one of the duplicated nodes are therefore collected here, for this step only:
+     // per node, the interface with the position of the node in it (local node index and side).
+     using InterFaceIndexPair = pair<InterFace<dim>*,pair<uint32_t,INTERFACE_SIDE>>;
+     map<Node<dim>*,vector<InterFaceIndexPair>>  previous_interfaces_of_node;
+     if ( !new_nodes_with_existing_manifold.empty() || !new_perimeter_nodes_without_manifold.empty() ) {
+          for ( const auto& nit : new_nodes_with_existing_manifold )     previous_interfaces_of_node[ nit.first ];
+          for ( const auto& nit : new_perimeter_nodes_without_manifold ) previous_interfaces_of_node[ nit.first ];
+          const set<InterFace<dim>*>  new_interfaces( iface_ptrs.begin(), iface_ptrs.end() );
+          for ( auto& itf : interfaces_ ) {
+               if ( itf.FE() == nullptr || new_interfaces.find( &itf ) != new_interfaces.end() ) continue;
+               const uint32_t nodes{ itf.FE()->Nodes() };
+               for ( uint32_t n{0U}; n < nodes; ++n )
+                 for ( const INTERFACE_SIDE side : { INSIDE, OUTSIDE } ) {
+                      auto found_it = previous_interfaces_of_node.find( itf.N(n,side) );
+                      if ( found_it != previous_interfaces_of_node.end() )
+                        found_it->second.emplace_back( &itf, make_pair( n, side ) );
+                   }
+            }
+       }
+
      // 3.1 For each duplicated node that was already a manifold (intersection)
      for ( auto& nit : new_nodes_with_existing_manifold ) {
        Node<dim>* old_node = nit.first;
-       const auto interfaces = old_node->Manifold()->InterFaces(old_node);
        //iterate over all interfaces of the node
-       uint32_t found{0U};
-       for ( uint32_t i{0U}; i < interfaces; i++ ){
-         //getting interface information
-         pair<InterFace<dim>*, pair<uint32_t, INTERFACE_SIDE>> interface_index = old_node->Manifold()->InterFaceIndex(old_node, i);
+       [[maybe_unused]] uint32_t found{0U};
+       for ( const InterFaceIndexPair& interface_index : previous_interfaces_of_node[ old_node ] ) {
          INTERFACE_SIDE side = interface_index.second.second;
          //getting nodes face of higher-dim parent element
          set<Node<dim>*> nds_of_parent = interface_index.first->Parent(side)->CornerNodesOfFace(interface_index.first->ParentFaceID(side));
@@ -2431,22 +2449,10 @@ vector<InterFace<dim>*>  MeshManager<dim>::ReplaceElementsByInterFaces( const Pr
      for (auto& nit : new_perimeter_nodes_without_manifold){
        Node<dim>* perimeter_node = nit.first;
 
-       //i) search for potential interfaces
+       //i) the existing interfaces that contain the perimeter node
        set<InterFace<dim>*> potential_interfaces;
-       const uint32_t neighbors = perimeter_node->Neighbors();
-       //search for manifold nodes that are neighbors, and grab their interfaces
-       for (uint32_t n{0U}; n<neighbors; ++n){
-         Node<dim>* neighbor_node = perimeter_node->Neighbor(n);
-         //We need a manifold object that has been configured (that hasnt just been created above)
-         if (neighbor_node->IsManifold() && neighbor_node->Manifold()->NodeMapSize() != 0 ){
-           const uint32_t interfaces = neighbor_node->Manifold()->InterFaces(neighbor_node);
-           assert(interfaces != 0);
-           for ( uint32_t i{0U}; i<interfaces; ++i ){
-             potential_interfaces.insert(neighbor_node->Manifold()->I(neighbor_node, i)); //inserting interface as potentially having perimeter node
-           }
-         }//found potential interface
-       }//end interface search
-       // NOTE: potential_interfaces can be empty if all nodes on interface are on the perimeter!! (I.e they are not split)
+       for ( const InterFaceIndexPair& interface_index : previous_interfaces_of_node[ perimeter_node ] )
+         potential_interfaces.insert( interface_index.first );
 
        //ii) Search all interfaces for perimeter node
        for ( auto& ifit : potential_interfaces){
@@ -4425,34 +4431,6 @@ void MeshManager<dim>::UpdateConnectivity()
     for ( auto& nit : nodes_ ) nit.AssignNodeNeighbors();
     
 
-    // 4. Update node manifolds
-    // ------------------------
-    // 4.1 (Re)-creating node connectivity to parent interfaces
-    // --------------------------------------------------------
-    unordered_map<Node<dim>*,set<pair<InterFace<dim>*,pair<uint32_t,INTERFACE_SIDE>>> >  parent_ifaces_per_node;
-    for ( auto& it : interfaces_ ) {
-      assert( it.FE() );
-      const uint32_t nodes{ it.FE()->Nodes() };
-      for ( uint32_t n{0U}; n < nodes; ++n ) {
-        vector<INTERFACE_SIDE> sides{INSIDE,OUTSIDE};
-        for ( INTERFACE_SIDE side : sides ){
-          if( it.N(n,side)->IsManifold() ){
-            set<pair<InterFace<dim>*,pair<uint32_t,INTERFACE_SIDE>>> trial_set{make_pair( &it, make_pair(n,side))};
-            auto mit = parent_ifaces_per_node.insert( make_pair( it.N(n,side), trial_set )) ; //inserting NodeManifold - InterFace pair if it doesnt exist
-            if (mit.second == false) //if insertion didnt happen because manifold already exists
-              mit.first->second.insert( *trial_set.begin() ); //add new interface to already existing set of InterFaces for existing NodeManifold
-          }//end of found manifold
-        }//end of side iteration
-      }//end of node loop
-    }//end of interface loop
-
-
-    // 5. re-assigning parent interface index pairs to the node manifold
-    // -----------------------------------------------------------------
-    for ( auto& n : parent_ifaces_per_node ) {
-         assert(n.first->IsManifold());
-         n.first->Manifold()->Assign(n.first, n.second); //assigning set of interfaces and index pairs to the manifold
-      }
 
     cout <<"\t"<<"established cell-to-cell connectivity."<< endl;
 
@@ -4569,34 +4547,6 @@ void MeshManager<dim>::UpdateConnectivity(  typename vector<InterFace<dim>*>::co
 //    for ( auto& nit : nodes_ ) nit.AssignNodeNeighbors();
     
 
-    // 4. Update node manifolds
-    // ------------------------
-    // 4.1 (Re)-creating node connectivity to parent interfaces
-    // --------------------------------------------------------
-    map<Node<dim>*,set<pair<InterFace<dim>*,pair<uint32_t,INTERFACE_SIDE>>> >  parent_ifaces_per_node;
-    for ( auto it=first; it!=last; ++it ) {
-      assert( (*it)->FE() );
-      const uint32_t nodes{ (*it)->FE()->Nodes() };
-      for ( uint32_t n{0U}; n < nodes; ++n ) {
-        vector<INTERFACE_SIDE> sides{INSIDE,OUTSIDE};
-        for ( INTERFACE_SIDE side : sides ){
-          if( (*it)->N(n,side)->IsManifold() ){
-            set<pair<InterFace<dim>*,pair<uint32_t,INTERFACE_SIDE>>> trial_set{make_pair( (*it), make_pair(n,side))};
-            auto mit = parent_ifaces_per_node.insert( make_pair( (*it)->N(n,side), trial_set )) ; //inserting NodeManifold - InterFace pair if it doesnt exist
-            if (mit.second == false) //if insertion didnt happen because manifold already exists
-              mit.first->second.insert( *trial_set.begin() ); //add new interface to already existing set of InterFaces for existing NodeManifold
-          }//end of found manifold
-        }//end of side iteration
-      }//end of node loop
-    }//end of interface loop
-
-
-    // 5. re-assigning parent interface index pairs to the node manifold
-    // -----------------------------------------------------------------
-    for ( auto& n : parent_ifaces_per_node ) {
-         assert(n.first->IsManifold());
-         n.first->Manifold()->Assign(n.first, n.second); //assigning set of interfaces and index pairs to the manifold
-      }
 
     cout <<"\t"<<"(re)established connectivity."<< endl;
 
