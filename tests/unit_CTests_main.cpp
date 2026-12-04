@@ -99,6 +99,7 @@
 
 // --- finite volumes ---
 #include "FiniteVolumePolicy_Test.h"
+#include "FluxMismatch_Test.h"
 #include "FiniteVolumeStencil_Test.h"
 #include "FV_Parameter_Test.h"
 
@@ -177,6 +178,8 @@
 // --- integration tests ---
 #include "DirichletPressureBoxModel_VVCase.h"
 #include "ExplicitTransport_Test.h"
+#include "DES2PhaseSlightlyCompressibleTransport_Test.h"
+#include "KurganovSinglePhase_Transport_Test.h"
 #include "GravityInducedFluidPressure_Test.h"
 #include "Geothermal_1D_VVCase.h"
 #include "SplitBoundaryPressureDiffusion_Test.h"
@@ -258,7 +261,8 @@ int main( int argc, char* argv[] )
         TestSuite refactored("CSMP-refactored code unit-test suite", &cout );
 
 // TODO: put your new or refactored test here!
-refactored.addTest( new ExplicitTransport_Test("BOX40x3x10m","ExplicitTransport_Test-variables.txt") );
+//refactored.addTest( new ExplicitTransport_Test("BOX40x3x10m","ExplicitTransport_Test-variables.txt") );
+refactored.addTest( new KurganovSinglePhase_Transport_Test() );
 
        // actually running the test
         refactored.run();
@@ -531,6 +535,8 @@ refactored.addTest( new ExplicitTransport_Test("BOX40x3x10m","ExplicitTransport_
       composite.addTest( new PDE_Integrator_Transient_Test() );
       composite.addTest( new PDE_Integrator_Computation_Test() ); // TODO: use PETSc instead of Eigen
       composite.addTest( new ExplicitTransport_Test("BOX40x3x10m","ExplicitTransport_Test-variables.txt") );
+      composite.addTest( new FluxMismatch_Test() );
+      composite.addTest( new DES2PhaseSlightlyCompressibleTransport_Test() );
       composite.addTest( new BoreHole_stability_VerticalWell3D_VVCase("box_with_hole2") );
 
       // misc

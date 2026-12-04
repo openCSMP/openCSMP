@@ -71,11 +71,14 @@ class SplitBoundaryInterface_Test : public Test
       template<uint32_t dim>
       void Test_CreateSplitBoundaryBetween( const std::string& model_name );
       
+      /// consistency of nodes, parent elements, node neighbors, node manifolds and regions after SeparateUniqueRegionsBySplitBoundaries()
+      template<uint32_t dim>
+      void Test_ConnectivityAfterSeparationOfUniqueRegions( const std::string& model_name );
+
       // DetectAndCreateSplitBoundaries() - is tested in ANSYS_SplitBoundaryMatch_Test
       
       // TODO: test the following
       //   size_t FormSplitBoundariesFrom( const ModelTopology& );
-      //   size_t SeparateUniqueRegionsBySplitBoundaries();
       //   std::pair<std::string,bool>  InsertRegionIntoSplitBoundary( const char* split_boundary, int32_t material_id_for_new_elements );
       //   InsertLowerDimensionalRegionsIntoSplitBoundaries( int32_t material_id_for_new_elements );
       //   tested inside of CreateSplitBoundaryBetween: InsertLowerDimensionalRegionsIntoSplitBoundaries()

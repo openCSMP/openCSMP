@@ -1785,12 +1785,14 @@ void create_Pyramid_Hexa_VSet(VSet<3U>& vset, bool bSkewed)
                 cy /= faceNodesOrdered.size();
                 cz /= faceNodesOrdered.size();
 
-                if (std::abs(cy) < EPSILON) deqElementNeighbors[e][f] = BOTTOM_OUTSIDE;
-                else if (std::abs(cy - (iDim_j - 1)) < EPSILON) deqElementNeighbors[e][f] = TOP_OUTSIDE;
-                else if (std::abs(cx) < EPSILON) deqElementNeighbors[e][f] = LEFT_OUTSIDE;
-                else if (std::abs(cx - (iDim_i - 1)) < EPSILON) deqElementNeighbors[e][f] = RIGHT_OUTSIDE;
-                else if (std::abs(cz) < EPSILON) deqElementNeighbors[e][f] = BACK_OUTSIDE;
-                else if (std::abs(cz - (iDim_k - 1)) < EPSILON) deqElementNeighbors[e][f] = FRONT_OUTSIDE;
+                // The nodes of a skewed model are displaced by up to PERTURBATION, and so is the face centroid.
+                const double on_boundary = PERTURBATION + EPSILON;
+                if (std::abs(cy) < on_boundary) deqElementNeighbors[e][f] = BOTTOM_OUTSIDE;
+                else if (std::abs(cy - (iDim_j - 1)) < on_boundary) deqElementNeighbors[e][f] = TOP_OUTSIDE;
+                else if (std::abs(cx) < on_boundary) deqElementNeighbors[e][f] = LEFT_OUTSIDE;
+                else if (std::abs(cx - (iDim_i - 1)) < on_boundary) deqElementNeighbors[e][f] = RIGHT_OUTSIDE;
+                else if (std::abs(cz) < on_boundary) deqElementNeighbors[e][f] = BACK_OUTSIDE;
+                else if (std::abs(cz - (iDim_k - 1)) < on_boundary) deqElementNeighbors[e][f] = FRONT_OUTSIDE;
                 else deqElementNeighbors[e][f] = INTERNAL; // Internal boundary
             }
         }
@@ -1806,89 +1808,57 @@ void create_Pyramid_Hexa_VSet(VSet<3U>& vset, bool bSkewed)
                 size_t iNode = k * iDim_k2 + j * iDim_j + i;
                 int8_t bBoundary = NOT;
 
-                if (bSkewed) {
-                    if (std::abs(px[iNode]) < EPSILON) {
-                        if (std::abs(py[iNode]) < EPSILON && std::abs(pz[iNode]) < EPSILON) bBoundary = CNR1;
-                        else if (std::abs(py[iNode]) < EPSILON && std::abs(pz[iNode] - (iDim_k - 1)) < EPSILON) bBoundary = CNR5;
-                        else if (std::abs(py[iNode] - (iDim_j - 1)) < EPSILON && std::abs(pz[iNode]) < EPSILON) bBoundary = CNR4;
-                        else if (std::abs(py[iNode] - (iDim_j - 1)) < EPSILON && std::abs(pz[iNode] - (iDim_k - 1)) < EPSILON) bBoundary = CNR8;
-                        else if (std::abs(py[iNode]) < EPSILON) bBoundary = EDGE5;
-                        else if (std::abs(py[iNode] - (iDim_j - 1)) < EPSILON) bBoundary = EDGE8;
-                        else if (std::abs(pz[iNode]) < EPSILON) bBoundary = EDGE4;
-                        else if (std::abs(pz[iNode] - (iDim_k - 1)) < EPSILON) bBoundary = EDGE12;
-                        else bBoundary = LEFT_OUTSIDE;
-                    } else if (std::abs(px[iNode] - (iDim_i - 1)) < EPSILON) {
-                        if (std::abs(py[iNode]) < EPSILON && std::abs(pz[iNode]) < EPSILON) bBoundary = CNR2;
-                        else if (std::abs(py[iNode]) < EPSILON && std::abs(pz[iNode] - (iDim_k - 1)) < EPSILON) bBoundary = CNR6;
-                        else if (std::abs(py[iNode] - (iDim_j - 1)) < EPSILON && std::abs(pz[iNode]) < EPSILON) bBoundary = CNR3;
-                        else if (std::abs(py[iNode] - (iDim_j - 1)) < EPSILON && std::abs(pz[iNode] - (iDim_k - 1)) < EPSILON) bBoundary = CNR7;
-                        else if (std::abs(py[iNode]) < EPSILON) bBoundary = EDGE6;
-                        else if (std::abs(py[iNode] - (iDim_j - 1)) < EPSILON) bBoundary = EDGE7;
-                        else if (std::abs(pz[iNode]) < EPSILON) bBoundary = EDGE2;
-                        else if (std::abs(pz[iNode] - (iDim_k - 1)) < EPSILON) bBoundary = EDGE10;
-                        else bBoundary = RIGHT_OUTSIDE;
-                    } else if (std::abs(py[iNode]) < EPSILON) {
-                        if (std::abs(pz[iNode]) < EPSILON) bBoundary = EDGE1;
-                        else if (std::abs(pz[iNode] - (iDim_k - 1)) < EPSILON) bBoundary = EDGE9;
-                        else bBoundary = BOTTOM_OUTSIDE;
-                    } else if (std::abs(py[iNode] - (iDim_j - 1)) < EPSILON) {
-                        if (std::abs(pz[iNode]) < EPSILON) bBoundary = EDGE3;
-                        else if (std::abs(pz[iNode] - (iDim_k - 1)) < EPSILON) bBoundary = EDGE11;
-                        else bBoundary = TOP_OUTSIDE;
-                    } else if (std::abs(pz[iNode]) < EPSILON) {
-                        bBoundary = BACK_OUTSIDE;
-                    } else if (std::abs(pz[iNode] - (iDim_k - 1)) < EPSILON) {
-                        bBoundary = FRONT_OUTSIDE;
-                    }
-                } else {
-                    // Back (z=0)
-                    if (k == 0) {
-                        if (j == 0) { // Edge 1
-                            if (i == 0) bBoundary = CNR1;
-                            else if (i == iDim_i - 1) bBoundary = CNR2;
-                            else bBoundary = EDGE1;
-                        } else if (j == iDim_j - 1) { // Edge 3
-                            if (i == 0) bBoundary = CNR4;
-                            else if (i == iDim_i - 1) bBoundary = CNR3;
-                            else bBoundary = EDGE3;
-                        } else { // j in middle
-                            if (i == 0) bBoundary = EDGE4;
-                            else if (i == iDim_i - 1) bBoundary = EDGE2;
-                            else bBoundary = BACK_OUTSIDE;
-                        }
-                    }
-                    // Front (z=max)
-                    else if (k == iDim_k - 1) {
-                        if (j == 0) { // Edge 9
-                            if (i == 0) bBoundary = CNR5;
-                            else if (i == iDim_i - 1) bBoundary = CNR6;
-                            else bBoundary = EDGE9;
-                        } else if (j == iDim_j - 1) { // Edge 11
-                            if (i == 0) bBoundary = CNR8;
-                            else if (i == iDim_i - 1) bBoundary = CNR7;
-                            else bBoundary = EDGE11;
-                        } else { // j in middle
-                            if (i == 0) bBoundary = EDGE12;
-                            else if (i == iDim_i - 1) bBoundary = EDGE10;
-                            else bBoundary = FRONT_OUTSIDE;
-                        }
-                    }
-                    // Middle k
-                    else {
-                        if (j == 0) { // Bottom (y=0)
-                            if (i == 0) bBoundary = EDGE5;
-                            else if (i == iDim_i - 1) bBoundary = EDGE6;
-                            else bBoundary = BOTTOM_OUTSIDE;
-                        } else if (j == iDim_j - 1) { // Top (y=max)
-                            if (i == 0) bBoundary = EDGE8;
-                            else if (i == iDim_i - 1) bBoundary = EDGE7;
-                            else bBoundary = TOP_OUTSIDE;
-                        } else { // j in middle
-                            if (i == 0) bBoundary = LEFT_OUTSIDE;
-                            else if (i == iDim_i - 1) bBoundary = RIGHT_OUTSIDE;
-                        }
+                // Flags follow from the position ( i, j, k ) in the node grid. This also holds for the skewed model,
+                // the nodes of which are displaced: comparing their coordinates with those of the box left all
+                // but one node of the skewed model without a flag.
+                // Back (z=0)
+                if (k == 0) {
+                    if (j == 0) { // Edge 1
+                        if (i == 0) bBoundary = CNR1;
+                        else if (i == iDim_i - 1) bBoundary = CNR2;
+                        else bBoundary = EDGE1;
+                    } else if (j == iDim_j - 1) { // Edge 3
+                        if (i == 0) bBoundary = CNR4;
+                        else if (i == iDim_i - 1) bBoundary = CNR3;
+                        else bBoundary = EDGE3;
+                    } else { // j in middle
+                        if (i == 0) bBoundary = EDGE4;
+                        else if (i == iDim_i - 1) bBoundary = EDGE2;
+                        else bBoundary = BACK_OUTSIDE;
                     }
                 }
+                // Front (z=max)
+                else if (k == iDim_k - 1) {
+                    if (j == 0) { // Edge 9
+                        if (i == 0) bBoundary = CNR5;
+                        else if (i == iDim_i - 1) bBoundary = CNR6;
+                        else bBoundary = EDGE9;
+                    } else if (j == iDim_j - 1) { // Edge 11
+                        if (i == 0) bBoundary = CNR8;
+                        else if (i == iDim_i - 1) bBoundary = CNR7;
+                        else bBoundary = EDGE11;
+                    } else { // j in middle
+                        if (i == 0) bBoundary = EDGE12;
+                        else if (i == iDim_i - 1) bBoundary = EDGE10;
+                        else bBoundary = FRONT_OUTSIDE;
+                    }
+                }
+                // Middle k
+                else {
+                    if (j == 0) { // Bottom (y=0)
+                        if (i == 0) bBoundary = EDGE5;
+                        else if (i == iDim_i - 1) bBoundary = EDGE6;
+                        else bBoundary = BOTTOM_OUTSIDE;
+                    } else if (j == iDim_j - 1) { // Top (y=max)
+                        if (i == 0) bBoundary = EDGE8;
+                        else if (i == iDim_i - 1) bBoundary = EDGE7;
+                        else bBoundary = TOP_OUTSIDE;
+                    } else { // j in middle
+                        if (i == 0) bBoundary = LEFT_OUTSIDE;
+                        else if (i == iDim_i - 1) bBoundary = RIGHT_OUTSIDE;
+                    }
+                }
+            
                 bflags[iNode] = bBoundary;
             }
         }
@@ -2190,12 +2160,14 @@ void create_Prism_Hexa_VSet(VSet<3U>& vset, bool bSkewed)
                     cx /= faceNodesOrdered.size();
                     cy /= faceNodesOrdered.size();
                     cz /= faceNodesOrdered.size();
-                    if (abs(cy) < EPSILON) deqElementNeighbors[e][f] = BOTTOM_OUTSIDE;
-                    else if (abs(cy - (iDim_j - 1)) < EPSILON) deqElementNeighbors[e][f] = TOP_OUTSIDE;
-                    else if (abs(cx) < EPSILON) deqElementNeighbors[e][f] = LEFT_OUTSIDE;
-                    else if (abs(cx - (iDim_i - 1)) < EPSILON) deqElementNeighbors[e][f] = RIGHT_OUTSIDE;
-                    else if (abs(cz) < EPSILON) deqElementNeighbors[e][f] = BACK_OUTSIDE;
-                    else if (abs(cz - (iDim_k - 1)) < EPSILON) deqElementNeighbors[e][f] = FRONT_OUTSIDE;
+                    // The nodes of a skewed model are displaced by up to PERTURBATION, and so is the face centroid.
+                    const double on_boundary = PERTURBATION + 1e-6;
+                    if (abs(cy) < on_boundary) deqElementNeighbors[e][f] = BOTTOM_OUTSIDE;
+                    else if (abs(cy - (iDim_j - 1)) < on_boundary) deqElementNeighbors[e][f] = TOP_OUTSIDE;
+                    else if (abs(cx) < on_boundary) deqElementNeighbors[e][f] = LEFT_OUTSIDE;
+                    else if (abs(cx - (iDim_i - 1)) < on_boundary) deqElementNeighbors[e][f] = RIGHT_OUTSIDE;
+                    else if (abs(cz) < on_boundary) deqElementNeighbors[e][f] = BACK_OUTSIDE;
+                    else if (abs(cz - (iDim_k - 1)) < on_boundary) deqElementNeighbors[e][f] = FRONT_OUTSIDE;
                     else deqElementNeighbors[e][f] = IRREGULAR_OUTSIDE;
                 }
             }
@@ -2212,68 +2184,37 @@ void create_Prism_Hexa_VSet(VSet<3U>& vset, bool bSkewed)
                 const size_t iNode = k * iDim_k2 + iDim_j * j + i;
                 int8_t bBoundary = NOT;
 
-                if (bSkewed) {
-                    if (abs(px[iNode]) < EPSILON) {
-                        if (abs(py[iNode]) < EPSILON && abs(pz[iNode]) < EPSILON) bBoundary = CNR1;
-                        else if (abs(py[iNode]) < EPSILON && abs(pz[iNode] - (iDim_k - 1)) < EPSILON) bBoundary = CNR5;
-                        else if (abs(py[iNode] - (iDim_j - 1)) < EPSILON && abs(pz[iNode]) < EPSILON) bBoundary = CNR4;
-                        else if (abs(py[iNode] - (iDim_j - 1)) < EPSILON && abs(pz[iNode] - (iDim_k - 1)) < EPSILON) bBoundary = CNR8;
-                        else if (abs(py[iNode]) < EPSILON && pz[iNode] > EPSILON && pz[iNode] < (iDim_k - 1) - EPSILON) bBoundary = EDGE5;
-                        else if (abs(py[iNode] - (iDim_j - 1)) < EPSILON && pz[iNode] > EPSILON && pz[iNode] < (iDim_k - 1) - EPSILON) bBoundary = EDGE8;
-                        else if (abs(pz[iNode]) < EPSILON && py[iNode] > EPSILON && py[iNode] < (iDim_j - 1) - EPSILON) bBoundary = EDGE4;
-                        else if (abs(pz[iNode] - (iDim_k - 1)) < EPSILON && py[iNode] > EPSILON && py[iNode] < (iDim_j - 1) - EPSILON) bBoundary = EDGE12;
-                        else bBoundary = LEFT_OUTSIDE;
-                    } else if (abs(px[iNode] - (iDim_i - 1)) < EPSILON) {
-                        if (abs(py[iNode]) < EPSILON && abs(pz[iNode]) < EPSILON) bBoundary = CNR2;
-                        else if (abs(py[iNode]) < EPSILON && abs(pz[iNode] - (iDim_k - 1)) < EPSILON) bBoundary = CNR6;
-                        else if (abs(py[iNode] - (iDim_j - 1)) < EPSILON && abs(pz[iNode]) < EPSILON) bBoundary = CNR3;
-                        else if (abs(py[iNode] - (iDim_j - 1)) < EPSILON && abs(pz[iNode] - (iDim_k - 1)) < EPSILON) bBoundary = CNR7;
-                        else if (abs(py[iNode]) < EPSILON && pz[iNode] > EPSILON && pz[iNode] < (iDim_k - 1) - EPSILON) bBoundary = EDGE6;
-                        else if (abs(py[iNode] - (iDim_j - 1)) < EPSILON && pz[iNode] > EPSILON && pz[iNode] < (iDim_k - 1) - EPSILON) bBoundary = EDGE7;
-                        else if (abs(pz[iNode]) < EPSILON && py[iNode] > EPSILON && py[iNode] < (iDim_j - 1) - EPSILON) bBoundary = EDGE2;
-                        else if (abs(pz[iNode] - (iDim_k - 1)) < EPSILON && py[iNode] > EPSILON && py[iNode] < (iDim_j - 1) - EPSILON) bBoundary = EDGE10;
-                        else bBoundary = RIGHT_OUTSIDE;
-                    } else if (abs(py[iNode]) < EPSILON) {
-                        if (abs(pz[iNode]) < EPSILON && px[iNode] > EPSILON && px[iNode] < (iDim_i - 1) - EPSILON) bBoundary = EDGE1;
-                        else if (abs(pz[iNode] - (iDim_k - 1)) < EPSILON && px[iNode] > EPSILON && px[iNode] < (iDim_i - 1) - EPSILON) bBoundary = EDGE9;
-                        else bBoundary = BOTTOM_OUTSIDE;
-                    } else if (abs(py[iNode] - (iDim_j - 1)) < EPSILON) {
-                        if (abs(pz[iNode]) < EPSILON && px[iNode] > EPSILON && px[iNode] < (iDim_i - 1) - EPSILON) bBoundary = EDGE3;
-                        else if (abs(pz[iNode] - (iDim_k - 1)) < EPSILON && px[iNode] > EPSILON && px[iNode] < (iDim_i - 1) - EPSILON) bBoundary = EDGE11;
-                        else bBoundary = TOP_OUTSIDE;
-                    } else if (abs(pz[iNode]) < EPSILON) {
-                        bBoundary = BACK_OUTSIDE;
-                    } else if (abs(pz[iNode] - (iDim_k - 1)) < EPSILON) {
-                        bBoundary = FRONT_OUTSIDE;
-                    }
-                } else {
-                    if (i == 0 && j == 0 && k == 0) bBoundary = CNR1;
-                    else if (i == iDim_i - 1 && j == 0 && k == 0) bBoundary = CNR2;
-                    else if (i == iDim_i - 1 && j == iDim_j - 1 && k == 0) bBoundary = CNR3;
-                    else if (i == 0 && j == iDim_j - 1 && k == 0) bBoundary = CNR4;
-                    else if (i == 0 && j == 0 && k == iDim_k - 1) bBoundary = CNR5;
-                    else if (i == iDim_i - 1 && j == 0 && k == iDim_k - 1) bBoundary = CNR6;
-                    else if (i == iDim_i - 1 && j == iDim_j - 1 && k == iDim_k - 1) bBoundary = CNR7;
-                    else if (i == 0 && j == iDim_j - 1 && k == iDim_k - 1) bBoundary = CNR8;
-                    else if (j == 0 && k == 0 && i > 0 && i < iDim_i - 1) bBoundary = EDGE1;
-                    else if (i == iDim_i - 1 && k == 0 && j > 0 && j < iDim_j - 1) bBoundary = EDGE2;
-                    else if (j == iDim_j - 1 && k == 0 && i > 0 && i < iDim_i - 1) bBoundary = EDGE3;
-                    else if (i == 0 && k == 0 && j > 0 && j < iDim_j - 1) bBoundary = EDGE4;
-                    else if (i == 0 && j == 0 && k > 0 && k < iDim_k - 1) bBoundary = EDGE5;
-                    else if (i == iDim_i - 1 && j == 0 && k > 0 && k < iDim_k - 1) bBoundary = EDGE6;
-                    else if (i == iDim_i - 1 && j == iDim_j - 1 && k > 0 && k < iDim_k - 1) bBoundary = EDGE7;
-                    else if (i == 0 && j == iDim_j - 1 && k > 0 && k < iDim_k - 1) bBoundary = EDGE8;
-                    else if (j == 0 && k == iDim_k - 1 && i > 0 && i < iDim_i - 1) bBoundary = EDGE9;
-                    else if (i == iDim_i - 1 && k == iDim_k - 1 && j > 0 && j < iDim_j - 1) bBoundary = EDGE10;
-                    else if (j == iDim_j - 1 && k == iDim_k - 1 && i > 0 && i < iDim_i - 1) bBoundary = EDGE11;
-                    else if (i == 0 && k == iDim_k - 1 && j > 0 && j < iDim_j - 1) bBoundary = EDGE12;
-                    else if (k == 0 && i > 0 && i < iDim_i - 1 && j > 0 && j < iDim_j - 1) bBoundary = BACK_OUTSIDE;
-                    else if (k == iDim_k - 1 && i > 0 && i < iDim_i - 1 && j > 0 && j < iDim_j - 1) bBoundary = FRONT_OUTSIDE;
-                    else if (i == 0 && j > 0 && j < iDim_j - 1 && k > 0 && k < iDim_k - 1) bBoundary = LEFT_OUTSIDE;
-                    else if (i == iDim_i - 1 && j > 0 && j < iDim_j - 1 && k > 0 && k < iDim_k - 1) bBoundary = RIGHT_OUTSIDE;
-                    else if (j == 0 && i > 0 && i < iDim_i - 1 && k > 0 && k < iDim_k - 1) bBoundary = BOTTOM_OUTSIDE;
-                    else if (j == iDim_j - 1 && i > 0 && i < iDim_i - 1 && k > 0 && k < iDim_k - 1) bBoundary = TOP_OUTSIDE;
-                }
+                // Flags follow from the position ( i, j, k ) in the node grid. This also holds for the skewed model,
+                // the nodes of which are displaced by up to PERTURBATION: comparing their coordinates with those of
+                // the box, with a tolerance of half that displacement, left about half of its boundary nodes
+                // without a flag or with the flag of a side instead of that of an edge or a corner.
+                if (i == 0 && j == 0 && k == 0) bBoundary = CNR1;
+                else if (i == iDim_i - 1 && j == 0 && k == 0) bBoundary = CNR2;
+                else if (i == iDim_i - 1 && j == iDim_j - 1 && k == 0) bBoundary = CNR3;
+                else if (i == 0 && j == iDim_j - 1 && k == 0) bBoundary = CNR4;
+                else if (i == 0 && j == 0 && k == iDim_k - 1) bBoundary = CNR5;
+                else if (i == iDim_i - 1 && j == 0 && k == iDim_k - 1) bBoundary = CNR6;
+                else if (i == iDim_i - 1 && j == iDim_j - 1 && k == iDim_k - 1) bBoundary = CNR7;
+                else if (i == 0 && j == iDim_j - 1 && k == iDim_k - 1) bBoundary = CNR8;
+                else if (j == 0 && k == 0 && i > 0 && i < iDim_i - 1) bBoundary = EDGE1;
+                else if (i == iDim_i - 1 && k == 0 && j > 0 && j < iDim_j - 1) bBoundary = EDGE2;
+                else if (j == iDim_j - 1 && k == 0 && i > 0 && i < iDim_i - 1) bBoundary = EDGE3;
+                else if (i == 0 && k == 0 && j > 0 && j < iDim_j - 1) bBoundary = EDGE4;
+                else if (i == 0 && j == 0 && k > 0 && k < iDim_k - 1) bBoundary = EDGE5;
+                else if (i == iDim_i - 1 && j == 0 && k > 0 && k < iDim_k - 1) bBoundary = EDGE6;
+                else if (i == iDim_i - 1 && j == iDim_j - 1 && k > 0 && k < iDim_k - 1) bBoundary = EDGE7;
+                else if (i == 0 && j == iDim_j - 1 && k > 0 && k < iDim_k - 1) bBoundary = EDGE8;
+                else if (j == 0 && k == iDim_k - 1 && i > 0 && i < iDim_i - 1) bBoundary = EDGE9;
+                else if (i == iDim_i - 1 && k == iDim_k - 1 && j > 0 && j < iDim_j - 1) bBoundary = EDGE10;
+                else if (j == iDim_j - 1 && k == iDim_k - 1 && i > 0 && i < iDim_i - 1) bBoundary = EDGE11;
+                else if (i == 0 && k == iDim_k - 1 && j > 0 && j < iDim_j - 1) bBoundary = EDGE12;
+                else if (k == 0 && i > 0 && i < iDim_i - 1 && j > 0 && j < iDim_j - 1) bBoundary = BACK_OUTSIDE;
+                else if (k == iDim_k - 1 && i > 0 && i < iDim_i - 1 && j > 0 && j < iDim_j - 1) bBoundary = FRONT_OUTSIDE;
+                else if (i == 0 && j > 0 && j < iDim_j - 1 && k > 0 && k < iDim_k - 1) bBoundary = LEFT_OUTSIDE;
+                else if (i == iDim_i - 1 && j > 0 && j < iDim_j - 1 && k > 0 && k < iDim_k - 1) bBoundary = RIGHT_OUTSIDE;
+                else if (j == 0 && i > 0 && i < iDim_i - 1 && k > 0 && k < iDim_k - 1) bBoundary = BOTTOM_OUTSIDE;
+                else if (j == iDim_j - 1 && i > 0 && i < iDim_i - 1 && k > 0 && k < iDim_k - 1) bBoundary = TOP_OUTSIDE;
+            
                 vset.BFlag(iNode, bBoundary);
             }
         }
@@ -2828,13 +2769,16 @@ void create_Pyramid_VSet(VSet<3U>& vset, bool bSkewed)
                 deqElements[iElement][3] = iDim_k2 * (k + 1) + iDim_j * (j + 1) + i; // (i,j+1,k+1)
                 deqElements[iElement][4] = iDim_km1_2 * k + (iDim_j - 1) * j + i + iDim_i * iDim_j * iDim_k; // barycenter
                 
-                // Pyramid 5 (reoriented for correct face 1 and face 3)
+                // Pyramid 5: base in the plane z = k+1, apex below it. As for all pyramids, the base nodes 0..3 are
+                // counter-clockwise when seen from the apex (face 4 = nodes 0,3,2,1 is counter-clockwise from the
+                // outside looking in), which here means seen from below. Listing them as for pyramid 0
+                // (i,j) (i+1,j) (i+1,j+1) (i,j+1) gives an inverted element with negative volume.
                 iElement = iDim_km1_2 * k + (iDim_j - 1) * j + i + iNrOfCells * 5;
                 deqElements[iElement].resize(5);
                 deqElements[iElement][0] = iDim_k2 * (k + 1) + iDim_j * j + i; // (i,j,k+1)
-                deqElements[iElement][1] = iDim_k2 * (k + 1) + iDim_j * j + i + 1; // (i+1,j,k+1)
+                deqElements[iElement][1] = iDim_k2 * (k + 1) + iDim_j * (j + 1) + i; // (i,j+1,k+1)
                 deqElements[iElement][2] = iDim_k2 * (k + 1) + iDim_j * (j + 1) + i + 1; // (i+1,j+1,k+1)
-                deqElements[iElement][3] = iDim_k2 * (k + 1) + iDim_j * (j + 1) + i; // (i,j+1,k+1)
+                deqElements[iElement][3] = iDim_k2 * (k + 1) + iDim_j * j + i + 1; // (i+1,j,k+1)
                 deqElements[iElement][4] = iDim_km1_2 * k + (iDim_j - 1) * j + i + iDim_i * iDim_j * iDim_k; // barycenter
             }
     
@@ -2895,10 +2839,10 @@ void create_Pyramid_VSet(VSet<3U>& vset, bool bSkewed)
                 // Pyramid 5
                 iElement = static_cast<size_t>(iDim_km1_2 * k + (iDim_j - 1) * j + i + iNrOfCells * 5);
                 deqElementNeighbors[iElement].resize(5);
-                deqElementNeighbors[iElement][0] = iDim_km1_2 * k + (iDim_j - 1) * j + i + iNrOfCells * 1; // face 0
-                deqElementNeighbors[iElement][1] = iDim_km1_2 * k + (iDim_j - 1) * j + i + iNrOfCells * 2; // face 1
-                deqElementNeighbors[iElement][2] = iDim_km1_2 * k + (iDim_j - 1) * j + i + iNrOfCells * 3; // face 2
-                deqElementNeighbors[iElement][3] = iDim_km1_2 * k + (iDim_j - 1) * j + i + iNrOfCells * 4; // face 3
+                deqElementNeighbors[iElement][0] = iDim_km1_2 * k + (iDim_j - 1) * j + i + iNrOfCells * 4; // face 0 (nodes 0,1: x = i)
+                deqElementNeighbors[iElement][1] = iDim_km1_2 * k + (iDim_j - 1) * j + i + iNrOfCells * 3; // face 1 (nodes 1,2: y = j+1)
+                deqElementNeighbors[iElement][2] = iDim_km1_2 * k + (iDim_j - 1) * j + i + iNrOfCells * 2; // face 2 (nodes 2,3: x = i+1)
+                deqElementNeighbors[iElement][3] = iDim_km1_2 * k + (iDim_j - 1) * j + i + iNrOfCells * 1; // face 3 (nodes 3,0: y = j)
                 deqElementNeighbors[iElement][4] = (k == iDim_k - 2 ? FRONT_OUTSIDE : iDim_km1_2 * (k + 1) + (iDim_j - 1) * j + i + iNrOfCells * 0); // face 4 (base)
             }
     

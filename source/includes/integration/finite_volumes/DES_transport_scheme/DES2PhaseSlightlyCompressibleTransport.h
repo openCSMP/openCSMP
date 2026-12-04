@@ -30,7 +30,9 @@ class DES2PhaseSlightlyCompressibleTransport : public DES2PhaseTransport<dim,FLO
 
     virtual void AdvectVariable_TDS( double time_interval, size_t num_threads );
     virtual void AdvectVariable_DES( double time_increment, double model_time, size_t num_threads);
-    void SetSecondOrderInSpace(bool second_order ) {second_order_in_space_ = second_order;};
+    /// @attention second order in space is disabled: 'true' throws a csmp::Exception, as does the constructor;
+    /// see RefuseSecondOrderInSpace()
+    void SetSecondOrderInSpace(bool second_order );
     void ReinitializeEvents();
     
     typedef ajb::detail::FibonacciHeap_Node<double,size_t> Heap_Node;
@@ -51,10 +53,12 @@ class DES2PhaseSlightlyCompressibleTransport : public DES2PhaseTransport<dim,FLO
     void AdvectVariable_TDS_serial( double time_interval );
     void AdvectVariable_DES_serial( double time_increment, double model_time );
     
-#if defined(OPENMP)
-    void AdvectVariable_DES_parallel ( double time_increment, double model_time, size_t num_threads );
-    void AdvectVariable_TDS_parallel ( double time_interval, size_t num_threads );
-#endif
+    /// throws a csmp::Exception that explains why second order in space is not available
+    [[noreturn]] static void RefuseSecondOrderInSpace();
+    /// number of threads that can be used: 1 unless compiled with OpenMP; the request is limited to what is available
+    size_t UsableThreads( size_t requested ) const;
+    /// saturation gradients (serially) and rates of change (with num_threads_ threads) of all events in the PEPList
+    void ComputeRatesOfChangeInParallel();
 
     //splitboundary/interface transfer functions
     bool UpdateManifold(NodeManifold<dim>* md, double t_clock, bool use_DES);
@@ -90,7 +94,7 @@ class DES2PhaseSlightlyCompressibleTransport : public DES2PhaseTransport<dim,FLO
     std::vector<std::vector<std::vector<VectorVariable<dim> > > > distance_facet_FVBarycenter_;
     //second order with MINMOD limiter
     double LimitProperty( double psi_hat_c, double psi_hat_d, double psi_facet, const std::pair<double,double>& SMINMAX_upstr, double xi=2. );
-    void CalculateMinMax (Node<dim>* nd, const char* prop, std::pair<double,double>& minmax);
+    void CalculateMinMax (Node<dim>* nd, std::pair<double,double>& minmax);
     double NVD_Function( double xi, double U_f, double U_c );
 
     //access keys
@@ -109,6 +113,8 @@ class DES2PhaseSlightlyCompressibleTransport : public DES2PhaseTransport<dim,FLO
     std::vector<Node<dim>*> NodeList_;
 
     bool second_order_in_space_ = false;
+    /// threads used for the rates of change; set by AdvectVariable_DES() and AdvectVariable_TDS()
+    size_t num_threads_ = 1;
 
     //helper class for computing residual flux at contact pairs when interface is breakthrough
     class Compensator {

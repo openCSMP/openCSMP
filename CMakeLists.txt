@@ -103,6 +103,7 @@ set(CMAKE_CXX_EXTENSIONS        OFF)
 
 # AddressSanitizer — toggle with -DCSMP_WITH_ASAN=ON when configuring.
 # Applies globally (before any target is defined)
+option(CSMP_WITH_OPENMP "Multithreading (OpenMP) in the DES transport schemes" OFF)
 option(CSMP_WITH_ASAN "Build with AddressSanitizer" OFF)
 if(CSMP_WITH_ASAN)
     add_compile_options(-fsanitize=address -g -O1 -fno-omit-frame-pointer)
@@ -957,6 +958,30 @@ endif()
 if(CSMP_WITH_PETSC_SOLVER)
     target_link_libraries(openCSMP PUBLIC PkgConfig::PETSC)
     target_compile_definitions(openCSMP PUBLIC CSMP_WITH_PETSC_SOLVER)
+endif()
+
+# OpenMP (optional): -DCSMP_WITH_OPENMP=ON
+# Used by the DES transport schemes (DESAdvectionDiffusion, DES2PhaseSlightlyCompressibleTransport) for the rates of
+# change of the finite volumes; their code tests the compiler-defined macro _OPENMP. Without this option these
+# schemes run serially, whatever number of threads is requested.
+# macOS: Apple clang needs the OpenMP runtime of Homebrew (brew install libomp), which is keg-only; its prefix is
+# passed to find_package() through OpenMP_ROOT unless that has been set already.
+if(CSMP_WITH_OPENMP)
+    if(APPLE AND NOT DEFINED OpenMP_ROOT AND NOT DEFINED ENV{OpenMP_ROOT})
+        find_program(_csmp_brew brew)
+        if(_csmp_brew)
+            execute_process(COMMAND ${_csmp_brew} --prefix libomp
+                            OUTPUT_VARIABLE _csmp_libomp_prefix
+                            OUTPUT_STRIP_TRAILING_WHITESPACE
+                            ERROR_QUIET)
+            if(_csmp_libomp_prefix AND EXISTS "${_csmp_libomp_prefix}")
+                set(OpenMP_ROOT "${_csmp_libomp_prefix}")
+            endif()
+        endif()
+    endif()
+    find_package(OpenMP REQUIRED COMPONENTS CXX)
+    target_link_libraries(openCSMP PUBLIC OpenMP::OpenMP_CXX)
+    message(STATUS "OpenMP:                 ${OpenMP_CXX_VERSION} (${OpenMP_CXX_LIBRARIES})")
 endif()
 
 if(APPLE AND SAMG_ENABLE)

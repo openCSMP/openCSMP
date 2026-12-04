@@ -242,9 +242,19 @@ double FractureMatrixUpscaled<dim>::krn_Phase() const
     return ( qfqm_ > 1. ) ? std::max( 1. - krw_Phase(), krn_f ) : krn_m;
   }
 
+/**
+    Brooks-Corey capillary pressure of the matrix, pd * sw^( -1 / lambda ).
+
+    Elements without capillarity, such as the fractures themselves, are parameterised with an entry pressure and
+    a Brooks-Corey parameter of zero. For these the expression above is 0 * infinity = NaN, whatever the saturation.
+    Therefore: without an entry pressure the capillary pressure is zero, and with a Brooks-Corey parameter of zero
+    (no dependence on saturation) it is the entry pressure.
+*/
 template<uint32_t dim>
 double FractureMatrixUpscaled<dim>::pc_Phase( ) const
 {
+   if ( pd_ == 0. )      return 0.;
+   if ( lambda_ <= 0. )  return pd_;
    GenericTransferFunction  gtf( phim_, pd_, lambda_, this->muw_, this->mun_ );
    return gtf.Pc( this->sat_ );
 }

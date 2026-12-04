@@ -718,6 +718,7 @@ void initializeFiniteVolumeProperties( Model<dim>& model, Region<dim>& gref, boo
  } // end initializeFiniteVolumeProperties
 
 // explicit instantiation of function template in 2 and 3D
+template void initializeFiniteVolumeProperties( Model<1U>&, Region<1U>&, bool );
 template void initializeFiniteVolumeProperties( Model<2U>&, Region<2U>&, bool );
 template void initializeFiniteVolumeProperties( Model<3U>&, Region<3U>&, bool );
 

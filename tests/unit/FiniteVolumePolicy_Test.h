@@ -45,6 +45,9 @@ class FiniteVolumePolicy_Test : public Test {
     void Test_IsoparametricLinearHexahedron1(double fTolerance, double fToleranceInternal);
     void Test_IsoparametricLinearHexahedron2(double fTolerance, double fToleranceInternal);
     void Test_CreateVSet();
+
+    /// interpolation functions at the facet and sector integration points of surface elements in 2D
+    void Test_InterpolationFunctionsAtIntegrationPoints2D();
 	
 private:
 	bool m_bTestFacetAreas;

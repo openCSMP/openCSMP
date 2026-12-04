@@ -20,7 +20,7 @@
 #include "SAMG_Solver.h"
 #endif
 
-#if defined(OPENMP)
+#if defined(_OPENMP)
 #include "omp.h"
 #endif
 
@@ -43,6 +43,7 @@ DES2PhaseSlightlyCompressibleTransport<dim,FLOW_FUNCTIONS>::DES2PhaseSlightlyCom
     : DES2PhaseTransport<dim,FLOW_FUNCTIONS>(m,target_region,with_gravity_forces,with_capillary_spreading,cfl_multiplier,PEP_multiplier,relaxing_factor,tensor_k,ff),
       second_order_in_space_(second_order_in_space)
 {
+    if(second_order_in_space_) RefuseSecondOrderInSpace();
     InitializeVariablsAndKeys();
     this->InitializeEvents();
     cout<<"\nDES2PhaseSlightlyCompressibleTransport constructed"<<endl;
@@ -56,6 +57,33 @@ DES2PhaseSlightlyCompressibleTransport<dim,FLOW_FUNCTIONS>::DES2PhaseSlightlyCom
 } // end constructor 
 
 
+
+
+/**
+    Second order in space is disabled (December 2026) because it gives wrong results: for the Buckley-Leverett
+    problem of DES2PhaseSlightlyCompressibleTransport_Test (1D, no gravity, no capillarity) the computed profile has
+    a plateau at a saturation of about 0.66 that extends to the front, instead of the rarefaction that ends in the
+    shock at 0.52; it is not monotonic; the front lags behind (85 m instead of 93.5 m); and mesh refinement does not
+    change this. The mean deviation from the reference solution is about 20 times that of the first-order scheme.
+
+    The code (ComputeRateofChange_2nd_order() and what it calls) is kept for the repair. Remove the calls of this
+    function from the constructor and from SetSecondOrderInSpace() to work on it.
+*/
+template<uint32_t dim, template<uint32_t> class FLOW_FUNCTIONS>
+void DES2PhaseSlightlyCompressibleTransport<dim,FLOW_FUNCTIONS>::RefuseSecondOrderInSpace()
+{
+    throw csmp::Exception( ERROR, "DES2PhaseSlightlyCompressibleTransport:",
+                           "second order in space is disabled because it does not converge to the correct solution "
+                           "(see RefuseSecondOrderInSpace() in the source file); use first order" );
+}
+
+
+template<uint32_t dim, template<uint32_t> class FLOW_FUNCTIONS>
+void DES2PhaseSlightlyCompressibleTransport<dim,FLOW_FUNCTIONS>::SetSecondOrderInSpace( bool second_order )
+{
+    if(second_order) RefuseSecondOrderInSpace();
+    second_order_in_space_ = second_order;
+}
 
 
 template<uint32_t dim, template<uint32_t> class FLOW_FUNCTIONS>
@@ -444,6 +472,9 @@ void DES2PhaseSlightlyCompressibleTransport<dim,FLOW_FUNCTIONS>::ComputeRateofCh
                                  "FV pore volume seems to be zero, has it been initialised yet?" );
       else
       {
+#if defined(_OPENMP)
+          #pragma omp atomic
+#endif
           this->rate_count_++;//recording
           nd->Store(  this->key_rate, makeScalar( nd->Status( this->key_rate), nd->Read( this->key_rate) + 1 ) );
 
@@ -544,6 +575,9 @@ void DES2PhaseSlightlyCompressibleTransport<dim,FLOW_FUNCTIONS>::ComputeRateofCh
                           if constexpr (dim==1u) {gravity(0u) = -1.;}
                           else if constexpr (dim==2u) {gravity(0u) = 0.; gravity(1u) = -1.;}
                           else {gravity(0u) = 0.; gravity(1u) = -1.; gravity(2u) = 0.;}
+#if defined(_OPENMP)
+                          #pragma omp critical(csmp_DES_dip_vector)
+#endif
                           eptr->Store( key_dip, gravity );
                       }
                
@@ -836,6 +870,9 @@ void DES2PhaseSlightlyCompressibleTransport<dim,FLOW_FUNCTIONS>::ComputeRateofCh
                               "DES2PhaseSlightlyCompressibleTransport<dim,FLOW_FUNCTIONS>::ComputeRateofChange:",
                               "FV pore volume seems to be zero, has it been initialised yet?");
       else {
+#if defined(_OPENMP)
+        #pragma omp atomic
+#endif
         this->rate_count_++;//recording
         nd->Store(this->key_rate, makeScalar(nd->Status(this->key_rate), nd->Read(this->key_rate) + 1));
 
@@ -1397,7 +1434,7 @@ void DES2PhaseSlightlyCompressibleTransport<dim,FLOW_FUNCTIONS>::Synchronize(Eve
                       double dC_cumulative = neighbor_array[4];//cumulative change of solution
                       double dC_target = neighbor_array[5];//target change of solution
                       if (fabs(dC_cumulative) >= fabs(dC_target)) {
-                          #if defined(OPENMP)
+                          #if defined(_OPENMP)
                           double t_begin = omp_get_wtime();
                           #else
                           clock_t t_begin = clock();
@@ -1407,7 +1444,7 @@ void DES2PhaseSlightlyCompressibleTransport<dim,FLOW_FUNCTIONS>::Synchronize(Eve
                               this->EventHeap.remove(neighbor_event->getHeapNode());
                               neighbor_event->inQueue(false);
                           }
-                          #if defined(OPENMP)
+                          #if defined(_OPENMP)
                           t_remove += omp_get_wtime() - t_begin;
                           #else
                           t_remove += clock() - t_begin;
@@ -1424,6 +1461,68 @@ void DES2PhaseSlightlyCompressibleTransport<dim,FLOW_FUNCTIONS>::Synchronize(Eve
 
 
 
+/**
+    Multithreading (OpenMP) is confined to the computation of the rates of change of the events in the PEPList,
+    which is where the computing time is spent; see ComputeRatesOfChangeInParallel(). Everything else, in particular
+    the event queue, is processed serially.
+
+    @return 1 unless the library has been compiled with OpenMP; otherwise the requested number of threads,
+            limited to the range 1 .. omp_get_max_threads()
+*/
+template<uint32_t dim, template<uint32_t> class FLOW_FUNCTIONS>
+size_t DES2PhaseSlightlyCompressibleTransport<dim,FLOW_FUNCTIONS>::UsableThreads( size_t requested ) const
+{
+#if defined(_OPENMP)
+    const size_t available{ static_cast<size_t>( omp_get_max_threads() ) };
+    if (requested < 1) {
+        cerr <<"WARNING: input number of threads is less than 1, reset to 1"<<endl;
+        return 1;
+    }
+    if (requested > available) {
+        cerr <<"WARNING: input number of threads is larger than maximum available threads (" << available << "), reset to "<< available <<endl;
+        return available;
+    }
+    return requested;
+#else
+    if (requested > 1) cerr <<"WARNING: OPENMP is not available, using serial mode"<<endl;
+    return 1;
+#endif
+}
+
+
+/**
+    Rates of change of all events in the PEPList, computed with num_threads_ threads.
+
+    ComputeRateofChange() of an event reads the state of its own and of the neighbouring finite volumes and writes to
+    variables of its own node only (rate of change, compensation, CFL multiplier, time array, rate count). The events
+    of a PEPList belong to different nodes; therefore, the calls are independent of each other and the result does not
+    depend on the number of threads or on the order of execution. The two exceptions are protected in
+    ComputeRateofChange(): the counter rate_count_ and the lazy initialisation of the 'dip vector' of an element.
+
+    The saturation gradients, which the capillary terms need, are computed beforehand in a serial loop.
+    @attention With capillary spreading this differs from the serial procedure, in which gradient and rate of change
+               are computed event by event, so that the rate of an event sees the new gradient of only those
+               neighbours that precede it in the PEPList. Here all gradients are up to date.
+*/
+template<uint32_t dim, template<uint32_t> class FLOW_FUNCTIONS>
+void DES2PhaseSlightlyCompressibleTransport<dim,FLOW_FUNCTIONS>::ComputeRatesOfChangeInParallel()
+{
+    const long events{ static_cast<long>( this->PEPList.size() ) };
+    if(this->with_capillary_spreading_)
+        for(long i = 0; i < events; ++i) ComputeSaturationGradient( this->PEPList[ static_cast<size_t>(i) ] );
+
+#if defined(_OPENMP)
+    #pragma omp parallel for schedule(dynamic,32) num_threads( static_cast<int>(num_threads_) )
+#endif
+    for(long i = 0; i < events; ++i)
+    {
+        Event<dim>* event = this->PEPList[ static_cast<size_t>(i) ];
+        if(second_order_in_space_) ComputeRateofChange_2nd_order(event);
+        else ComputeRateofChange(event);
+    }
+}
+
+
 //advect variable with TDS (time driven simulation)
 template<uint32_t dim, template<uint32_t> class FLOW_FUNCTIONS>
 void DES2PhaseSlightlyCompressibleTransport<dim,FLOW_FUNCTIONS>::AdvectVariable_TDS( double time_interval, size_t num_threads )
@@ -1435,28 +1534,8 @@ void DES2PhaseSlightlyCompressibleTransport<dim,FLOW_FUNCTIONS>::AdvectVariable_
         if(this->with_capillary_spreading_) ComputeSaturationGradient ((*it));
     }
 
-#if defined(OPENMP)
-    if (num_threads <= 0) {
-        cerr <<"WARNING: input number of threads is less than 1, reset to 1"<<endl;
-        num_threads = 1;
-        AdvectVariable_TDS_parallel( time_interval, num_threads);
-    } 
-    else if (num_threads > omp_get_max_threads()) {
-        cerr <<"WARNING: input number of threads is larger than maximum available threads (" << omp_get_max_threads() << "), reset to "<< omp_get_max_threads() <<endl;
-        num_threads = omp_get_max_threads();
-        AdvectVariable_TDS_parallel( time_interval, num_threads); 
-    }  
-    else if (num_threads == 1) {
-        AdvectVariable_TDS_serial( time_interval );
-    } 
-    else {
-    AdvectVariable_TDS_parallel( time_interval, num_threads); 
-    }            
-#else
-    if (num_threads > 1)
-        cerr <<"WARNING: OPENMP is not available, using serial mode"<<endl;
-    AdvectVariable_TDS_serial( time_interval );
-#endif
+    num_threads_ = UsableThreads( num_threads );
+    AdvectVariable_TDS_serial( time_interval ); // serial but for the rates of change, which use num_threads_ threads
 }
 
 
@@ -1474,27 +1553,8 @@ void DES2PhaseSlightlyCompressibleTransport<dim,FLOW_FUNCTIONS>::AdvectVariable_
         if(this->with_capillary_spreading_) ComputeSaturationGradient (&(*it));
     }
 
-#if defined(OPENMP)
-    if (num_threads <= 0) {
-        cerr <<"WARNING: input number of threads is less than 1, reset to 1"<<endl;
-        num_threads = 1;
-        AdvectVariable_DES_parallel( time_increment, model_time, num_threads);
-    } 
-    else if (num_threads > omp_get_max_threads()) {
-        cerr <<"WARNING: input number of threads is larger than maximum available threads (" << omp_get_max_threads() << "), reset to "<< omp_get_max_threads() <<endl;
-        num_threads = omp_get_max_threads();
-        AdvectVariable_DES_parallel( time_increment, model_time, num_threads);
-    }  
-    else if (num_threads == 1) {
-        AdvectVariable_DES_serial( time_increment, model_time );
-    } 
-    else {
-        AdvectVariable_DES_parallel( time_increment, model_time, num_threads);
-    }            
-#else
-    if (num_threads > 1) cerr <<"WARNING: OPENMP is not available, using serial mode"<<endl;
-    AdvectVariable_DES_serial( time_increment, model_time );
-#endif
+    num_threads_ = UsableThreads( num_threads );
+    AdvectVariable_DES_serial( time_increment, model_time ); // serial but for the rates of change, which use num_threads_ threads
 }
 
 
@@ -1516,11 +1576,14 @@ void DES2PhaseSlightlyCompressibleTransport<dim,FLOW_FUNCTIONS>::AdvectVariable_
     //determine time increment
     clock_t T_begin= clock();
     const auto stack_end(this->PEPList.end());
+    if(num_threads_ > 1) ComputeRatesOfChangeInParallel();
     for ( auto it=this->PEPList.begin(); it!=stack_end; ++it )
     {
-        if(this->with_capillary_spreading_) ComputeSaturationGradient ((*it));
-        if(second_order_in_space_) ComputeRateofChange_2nd_order((*it));
-        else ComputeRateofChange((*it));
+        if(num_threads_ <= 1) {
+            if(this->with_capillary_spreading_) ComputeSaturationGradient ((*it));
+            if(second_order_in_space_) ComputeRateofChange_2nd_order((*it));
+            else ComputeRateofChange((*it));
+        }
         ArrayVariable array;
         (*it)->getNode()->Read(this->key_time, array);
         double dt_CFL = array[2];//CFL time increment
@@ -1595,11 +1658,14 @@ void DES2PhaseSlightlyCompressibleTransport<dim,FLOW_FUNCTIONS>::AdvectVariable_
 
         //determine new time increment
         T_begin= clock();
+        if(num_threads_ > 1) ComputeRatesOfChangeInParallel();
         for ( auto it=this->PEPList.begin(); it!=stack_end; ++it )
         {
-            if(this->with_capillary_spreading_) ComputeSaturationGradient ((*it));
-            if(second_order_in_space_) ComputeRateofChange_2nd_order((*it));
-            else ComputeRateofChange((*it));
+            if(num_threads_ <= 1) {
+                if(this->with_capillary_spreading_) ComputeSaturationGradient ((*it));
+                if(second_order_in_space_) ComputeRateofChange_2nd_order((*it));
+                else ComputeRateofChange((*it));
+            }
             ArrayVariable array2;
             (*it)->getNode()->Read(this->key_time, array2);
             double dt_CFL = array2[2];//CFL time increment
@@ -1630,194 +1696,6 @@ void DES2PhaseSlightlyCompressibleTransport<dim,FLOW_FUNCTIONS>::AdvectVariable_
   
 
 
-#if defined(OPENMP)
-//advect variable with TDS (time-driven simulation), parallel mode
-template<uint32_t dim, template<uint32_t> class FLOW_FUNCTIONS>
-void DES2PhaseSlightlyCompressibleTransport<dim,FLOW_FUNCTIONS>::AdvectVariable_TDS_parallel( double time_interval, size_t num_threads )
-{
-    cout<<"Start DES2PhaseSlightlyCompressibleTransport<dim>::AdvectVariable_TDS_parallel "<<endl;
-    cout<<"Using threads = "<<num_threads<<" Maximum available threads ="<< omp_get_max_threads() << endl;
-
-    bool verbose(false);
-    bool update_pressure(false); 
-
-    double begin=omp_get_wtime();
-    double time_increment(time_interval); 
-
-    //determine time increment
-    double T_begin;
-    T_begin = omp_get_wtime();
-    
-    size_t PEPList_size = this->PEPList.size();
-
-    if(this->with_capillary_spreading_) {
-        for(size_t i = 0U; i < PEPList_size; ++i) {
-            auto it = this->PEPList.begin()+i;
-            ComputeSaturationGradient ((*it));
-        }
-    }
-        
-    #pragma omp parallel num_threads(num_threads)
-    {
-        #pragma omp for schedule(dynamic)
-        for(size_t i = 0U; i < PEPList_size; ++i)
-        {
-            auto it = this->PEPList.begin()+i;
-            if(second_order_in_space_) ComputeRateofChange_2nd_order((*it));
-            else ComputeRateofChange((*it));
-        };
-    }
-
-    for(size_t i = 0U; i < PEPList_size; ++i)
-    {
-        auto it = this->PEPList.begin()+i;
-        Event<dim>* event = *it;     
-        ArrayVariable array;
-        (*it)->getNode()->Read(this->key_time, array);
-        double dt_CFL = array[2];//CFL time increment
-        time_increment=min(time_increment, dt_CFL*this->CFL_multiplier_);
-    }
-    
-    this->T_RateOfChange_ += omp_get_wtime() - T_begin;
-
-    const double one(1.);
-    cout <<"\n\tTime interval         = "<< time_interval;
-    cout <<"\n\tScaled time increment = "<< time_increment;
-    cout <<"\n\tSolution steps needed = "<< max(floor(time_interval/time_increment),one);
-
-    size_t   substep(1);
-    double time(0.);
-    
-    while (time < time_interval)
-    {
-        T_begin = omp_get_wtime();
-        if ( (time_interval - time) < time_increment ) time_increment = time_interval - time;
-        cout <<"\n\tadvection (sub)step: "<< substep <<" of total steps "<<max(floor(time_interval/time_increment),one)<< endl;
-        time += time_increment;
-
-        //update saturation
-        const auto stack_end(this->PEPList.end());
-        for ( auto it=this->PEPList.begin(); it!=stack_end; ++it )
-        { 
-            Update_TDS((*it),time_increment); //update to time level: time + time_increment
-            
-            ArrayVariable array;
-            (*it)->getNode()->Read(this->key_time, array);
-            array.Component(7, time - time_increment); //previous time stamp
-            (*it)->getNode()->Store(this->key_time, array);
-        };        
-        
-        this->T_Update_ += omp_get_wtime() - T_begin;
-
-        //update node manifolds
-        size_t pressure_changed(0);
-        size_t num_manifolds = this->sg_.Mesh().NodeManifolds();
-        if(num_manifolds > 0) {
-            auto manifold_begin = this->sg_.Mesh().NodeManifoldsBegin();
-
-            vector<size_t> num_pressure_changed(num_threads, 0);
-            #pragma omp parallel num_threads(num_threads)
-            {
-                size_t id = omp_get_thread_num();
-                size_t local_pressure_changed(0);
-                #pragma omp for schedule(dynamic)
-                for(size_t i = 0U; i < num_manifolds; ++i)
-                {
-                    auto mit = manifold_begin + i;
-                    auto md = (*mit);
-                    auto master_node = md->N(0);
-                    for(size_t n=1;n<md->Nodes();n++) {
-                        auto slave_node = md->N(n);
-                        if(UpdateContactStatus(master_node, slave_node)) local_pressure_changed++;
-                    }
-                }
-                num_pressure_changed[id] = local_pressure_changed;
-            }
-            for(size_t n=0; n<num_threads; n++) pressure_changed += num_pressure_changed[n];
-
-            size_t updated_manifolds(0);
-            vector<size_t> num_updated_manifolds(num_threads, 0);
-            #pragma omp parallel num_threads(num_threads)
-            {
-                size_t id = omp_get_thread_num();
-                size_t local_updated_manifolds(0);
-                #pragma omp for schedule(dynamic)
-                for(size_t i = 0U; i < num_manifolds; ++i)
-                {
-                    auto mit = manifold_begin + i;
-                    auto md = (*mit);
-                    if(UpdateManifold(md, time, false)) local_updated_manifolds++;
-                }
-                num_updated_manifolds[id] = local_updated_manifolds;
-            }
-            for(size_t n=0; n<num_threads; n++) updated_manifolds += num_updated_manifolds[n];
-
-            if(updated_manifolds > 0) cout<<"    updated "<<updated_manifolds<<" manifolds"<<endl;
-        }
-
-
-        //update pressure field
-        if(update_pressure && pressure_changed > 0) {
-            for ( auto eit = this->sg_.Region("Model").CellsBegin(); eit != this->sg_.Region("Model").CellsEnd(); ++eit )
-                ComputeFlowPropertiesAtBaryCenter(*(*eit));
-            ComputeSteadyStatePressure();
-            for ( auto it=this->PEPList.begin(); it!=this->PEPList.end(); ++it )
-                ComputePressureGradientAndFlowVelocities ((*it));
-            cout<<"    updated fluid pressure"<<endl;
-        }
-
-        //compute new time increment
-        T_begin = omp_get_wtime();
-        time_increment = time_interval; 
-        if(this->with_capillary_spreading_) {
-            for(size_t i = 0U; i < PEPList_size; ++i) {
-                auto it = this->PEPList.begin()+i;
-                ComputeSaturationGradient ((*it));
-            }
-        }
-                
-        #pragma omp parallel num_threads(num_threads)
-        {        
-            #pragma omp for schedule(dynamic)
-            for(size_t i = 0U; i < PEPList_size; ++i)
-            {
-                auto it = this->PEPList.begin()+i;
-                if(second_order_in_space_) ComputeRateofChange_2nd_order((*it));
-                else ComputeRateofChange((*it));
-            }
-        }        
-        
-        for(size_t i = 0U; i < PEPList_size; ++i)
-        {
-            auto it = this->PEPList.begin()+i;
-            ArrayVariable array2;
-            (*it)->getNode()->Read(this->key_time, array2);
-            double dt_CFL = array2[2];//CFL time increment
-            time_increment=min(time_increment, dt_CFL*this->CFL_multiplier_);
-        };
-
-        this->T_RateOfChange_ += omp_get_wtime() - T_begin; 
-
-
-        substep++;
-    };
-    
-    this->T_AdvectVariable_+= omp_get_wtime() - begin;
-
-    if(verbose) {
-        cout << "Finish DES2PhaseSlightlyCompressibleTransport<dim>::AdvectVariable_TDS_parallel " << endl;
-        cout << "rate_count_ = " << this->rate_count_ << endl;
-        cout << "update_count_ = " << this->update_count_ << endl;
-        cout << "T_Schedule_ = " << this->T_Schedule_ << endl;
-        cout << "T_Update_  = " << this->T_Update_ << endl;
-        cout << "T_Synchronize_ = " << this->T_Synchronize_ << endl;
-        cout << "T_RateOfChange_ = " << this->T_RateOfChange_ << endl;
-        cout << "T_InsertToHeap_ = " << this->T_InsertToHeap_ << endl;
-        cout << "T_RemoveFromHeap_ = " << this->T_RemoveFromHeap_ << endl;
-        cout << "T_AdvectVariable_ = " << this->T_AdvectVariable_ << endl;
-    }
-}
-#endif
 
 
 
@@ -1884,15 +1762,21 @@ void DES2PhaseSlightlyCompressibleTransport<dim,FLOW_FUNCTIONS>::AdvectVariable_
         }
         
         clock_t T_begin{ clock() };
+        if(num_threads_ > 1) {
+            ComputeRatesOfChangeInParallel();
+            this->T_RateOfChange_ += clock() - T_begin;
+        }
         const auto stack_end(this->PEPList.end());
         for ( auto it=this->PEPList.begin(); it!=stack_end; ++it )
         {   
             Event<dim>* event = *it;
-            T_begin= clock();
-            if(this->with_capillary_spreading_) ComputeSaturationGradient (event);
-            if(second_order_in_space_) ComputeRateofChange_2nd_order((*it));
-            else ComputeRateofChange((*it));
-            this->T_RateOfChange_ += clock() - T_begin;         
+            if(num_threads_ <= 1) {
+                T_begin= clock();
+                if(this->with_capillary_spreading_) ComputeSaturationGradient (event);
+                if(second_order_in_space_) ComputeRateofChange_2nd_order((*it));
+                else ComputeRateofChange((*it));
+                this->T_RateOfChange_ += clock() - T_begin;
+            }
             if ((*it)->valid() == false) {
                 T_begin= clock();
                 bool isactive = Schedule(event, model_time);   
@@ -2078,280 +1962,6 @@ void DES2PhaseSlightlyCompressibleTransport<dim,FLOW_FUNCTIONS>::AdvectVariable_
 
 
 
-#if defined(OPENMP)
-//advect variable with DES (discrete event simulation), parallel mode
-template<uint32_t dim, template<uint32_t> class FLOW_FUNCTIONS>
-void DES2PhaseSlightlyCompressibleTransport<dim,FLOW_FUNCTIONS>::AdvectVariable_DES_parallel( double time_increment,double model_time, size_t num_threads)
-{
-    double begin=omp_get_wtime();
-    cout<<"Start DES2PhaseSlightlyCompressibleTransport<dim,FLOW_FUNCTIONS>::AdvectVariable_DES_parallel "<<endl;
-    cout << "Using threads = "<<num_threads<<" Maximum available threads ="<< omp_get_max_threads() << endl;
-
-    bool verbose(false);
-    bool update_pressure(false); 
-
-    double time(0.);
-    bool Finished = false;
-
-    //uncomment for recording events at each time interval
-    /*
-    const typename vector<Node<dim>*>::const_iterator  nodes_end(gref_.NodesEnd());
-    for ( typename vector<Node<dim>*>::const_iterator nit=gref_.NodesBegin(); nit!=nodes_end; ++nit )
-    {     
-        (*nit)->Store(  this->count_key, makeScalar( (*nit)->Status( this->count_key), 0 ) );
-    }
-    */
-    
-    this->ResetCFLMultiplier();
-    
-    //variables used for iterative local pressure solving
-    time = model_time - time_increment;
-    double previous_time = time;
-    double time_level(model_time); //set initial time level to advection end time
-    double tolerance = 1.; //1 sec tolerance
-    size_t pressure_changed(0);
-
-    while (!Finished)
-    {
-        //aterative local transient pressure computations
-        if(update_pressure && pressure_changed > 0) {
-            double new_time_level (0.);
-            if(!this->EventHeap.empty()) time_level = this->EventHeap.minimum()->getK(); //set time level to first event in the current queue
-            double ori_time_level = time_level;
-            size_t iter(0);
-            //remember starting pressure and saturation
-            this->sg_.CopyReplace("fluid pressure","previous fluid pressure");
-            do {
-                iter++;
-                this->sg_.CopyReplace("previous fluid pressure","fluid pressure"); //reset pressure before solving
-                double dt = time_level - time;
-                new_time_level = time_level;
-                if(dt > numeric_limits<double>::epsilon()) ComputeLocalFluidPressure( new_time_level, dt, false );
-                time_level = TimeLevel();
-                time_level = max(time_level, time); //larger than current time level
-                time_level = min(time_level, model_time); //smaller than advection end time level
-            } while(fabs(time_level-new_time_level)>tolerance);
-            cout<<endl<<"  Iterative local transient pressure computations finished in "<<iter<<" steps, time level adjusted from "<<ori_time_level<<" to "<<time_level<<" dt = "<<time_level - time<<endl;
-        }
-
-        double T_begin;
-        
-        T_begin = omp_get_wtime();
-                
-        size_t PEPList_size = this->PEPList.size();
-        
-        if(this->with_capillary_spreading_) {
-            for(size_t i = 0U; i < PEPList_size; ++i) {
-                auto it = this->PEPList.begin()+i;
-                Event<dim>* event = *it;
-                ComputeSaturationGradient (event);
-            }
-        }
-
-        #pragma omp parallel num_threads(num_threads)
-        {
-            #pragma omp for schedule(dynamic)
-            //#pragma omp for schedule(static)
-            for(size_t i = 0U; i < PEPList_size; ++i)
-            {
-                auto it = this->PEPList.begin()+i;
-                Event<dim>* event = *it;
-                if(second_order_in_space_) ComputeRateofChange_2nd_order((*it));
-                else ComputeRateofChange((*it));
-            };
-        } 
-        
-        this->T_RateOfChange_ += omp_get_wtime() - T_begin; 
-        
-        for(size_t i = 0U; i < PEPList_size; ++i)
-        {
-            auto it = this->PEPList.begin()+i;
-            Event<dim>* event = *it;        
-
-            if ((*it)->valid() == false) {
-                T_begin= omp_get_wtime();
-                bool isactive = Schedule(event, model_time);   
-                this->T_Schedule_ += omp_get_wtime() - T_begin;              
-                if (isactive) {
-                    T_begin= omp_get_wtime();
-                    double scheduled_time = event->t_schedule();
-                    int index = static_cast<int>(event->getNode()->Read(this->key_EventIndex));
-                    auto* heap_node = new Heap_Node(scheduled_time,index);
-                    this->EventHeap.insert(heap_node);
-                    this->HeapNodeFullList[index] = heap_node;
-                    event->inQueue(true);
-                    this->T_InsertToHeap_ += omp_get_wtime() - T_begin; 
-                }  
-            } 
-            event->inPEPStack(false);  
-        }          
-        
-        //if(with_periodic_boundary_) AdjustFlowsAtPeriodicBoundaries(true);
-            
-        if (this->EventHeap.empty()) time=model_time;
-        else time = this->EventHeap.minimum()->getK();
-        
-        cout<<"  time = "<<time<<" model_time = "<<model_time<<" PEPList size = "<< this->PEPList.size() <<" Queue size = "<< this->EventHeap.size()<<endl;
-
-        if (time == model_time) {
-            Finished = true;
-            const auto End(this->PEPList.end());
-            for ( auto e=this->PEPList.begin(); e!=End; ++e )
-                (*e)->valid(false);
-            break;
-        };
-
-        this->PEPList.clear();
-    
-        double dt_PEP=numeric_limits<double>::max();
-        size_t count = 0U;
-        while (!this->EventHeap.empty())
-        {           
-            Heap_Node* root_node = this->EventHeap.minimum();
-            size_t top_index = root_node->getV();
-            Event<dim>* top_event = this->FullList[top_index];
-            
-            if(top_event->valid() == false) {
-                T_begin= omp_get_wtime();
-                this->EventHeap.remove(root_node);
-                top_event->inQueue(false);
-                this->T_RemoveFromHeap_ += omp_get_wtime() - T_begin;
-                continue;
-            }
-            
-            count++;            
-            ArrayVariable array;
-            top_event->getNode()->Read(this->key_time, array);
-            double dt_target = array[3];//target time stamp
-            dt_PEP = min(dt_PEP, this->PEP_multiplier_*dt_target);
-            double t_schedule = array[1];//scheduled time stamp
-            if (t_schedule > (time+dt_PEP)) break;            
-            if (top_event->inPEPStack() == false) {
-                this->PEPList.push_back(top_event);
-                top_event->inPEPStack(true);
-                T_begin= omp_get_wtime();
-                Update_DES(top_event,time);
-                this->T_Update_ += omp_get_wtime() - T_begin;                
-            };  
-            
-            T_begin= omp_get_wtime();
-            this->EventHeap.remove(root_node); 
-            top_event->inQueue(false);
-            this->T_RemoveFromHeap_ += omp_get_wtime() - T_begin;
-            
-            T_begin= omp_get_wtime();
-            double t_remove(0.);    
-            Synchronize(top_event,time,t_remove);
-            //if(this->with_periodic_boundary_) SynchronizePeriodicNode(top_event, time);
-            this->T_RemoveFromHeap_ += t_remove;
-            this->T_Synchronize_ += omp_get_wtime() - T_begin - t_remove;
-
-        };
-
-        size_t n_manifolds = this->sg_.Mesh().NodeManifolds();
-        if(n_manifolds > 0) {
-            std::set<NodeManifold<dim>*> manifolds;
-            for(auto event : this->PEPList) {
-                auto md = event->getNode()->ParentManifold();
-                if(md != nullptr) manifolds.insert(md);
-            }
-
-            vector<NodeManifold<dim>*> manifolds_vector;
-            manifolds_vector.assign(manifolds.begin(), manifolds.end()); 
-            size_t num_manifolds = manifolds_vector.size();
-
-            size_t pressure_changed(0);
-            auto manifold_begin = manifolds_vector.begin();
-
-            vector<size_t> num_pressure_changed(num_threads, 0);
-            #pragma omp parallel num_threads(num_threads)
-            {        
-                size_t id = omp_get_thread_num();
-                size_t local_pressure_changed(0);
-                #pragma omp for schedule(dynamic)    
-                //#pragma omp for schedule(static)  
-                for(size_t i = 0U; i < num_manifolds; ++i)
-                {
-                    auto mit = manifold_begin + i;
-                    auto md = (*mit); 
-                    auto master_node = md->N(0);
-                    for(size_t n=1;n<md->Branches();n++){
-                        auto slave_node = md->N(n);
-                        if(UpdateContactStatus(master_node, slave_node)) local_pressure_changed++;
-                    }
-                }
-                num_pressure_changed[id] = local_pressure_changed;
-            }  
-            for(size_t n=0; n<num_threads; n++) pressure_changed += num_pressure_changed[n]; 
-
-            size_t total_updated_manifolds(0);
-            vector<size_t> num_updated_manifolds(num_threads, 0);
-            #pragma omp parallel num_threads(num_threads)
-            {        
-                size_t id = omp_get_thread_num();
-                size_t local_updated_manifolds(0);
-                #pragma omp for schedule(dynamic)    
-                //#pragma omp for schedule(static)  
-                for(size_t i = 0U; i < num_manifolds; ++i)
-                {
-                    auto mdit = manifold_begin  + i;
-                    auto md = *mdit; 
-                    if(UpdateManifold(md, time, true)) local_updated_manifolds++; 
-                }
-                num_updated_manifolds[id] = local_updated_manifolds;
-            }               
-            for(size_t n=0; n<num_threads; n++) total_updated_manifolds += num_updated_manifolds[n]; 
-            for(auto md : manifolds) SynchronizeManifold(md, time);
-            if(total_updated_manifolds > 0) cout<<"    updated "<<total_updated_manifolds<<" manifolds"<<endl;
-        }      
-
-        //if(with_periodic_boundary_) AveragePeriodicBoundaryNodeSaturations();
-
-    };
-    /*
-    //reset all events and add them to PEPList (for advection at next integration step)
-    this->EventHeap.clear();
-    this->PEPList.clear();
-    const typename vector<Event<dim>*>::iterator stack_end(this->FullList.end());
-    for ( typename vector<Event<dim>*>::iterator it=this->FullList.begin(); it!=stack_end; ++it )       
-    {  
-        Event<dim>* event = *it;
-        this->PEPList.push_back(event);
-        event->inPEPStack(true);          
-        event->valid(false);
-        event->inQueue(false);
-    } 
-    */
-
-    //update all contact status before next global pressure solving
-    if(this->sg_.Mesh().NodeManifolds() > 0){
-        for(auto mit = this->sg_.Mesh().NodeManifoldsBegin();mit!=this->sg_.Mesh().NodeManifoldsEnd();mit++) {
-            auto md = (*mit);     
-            auto master_node = md.N(0);
-            for(size_t n=1;n<md.Branches();n++){
-                auto slave_node = md.N(n);
-                UpdateContactStatus(master_node, slave_node);
-            }
-        }
-    }   
-        
-    this->T_AdvectVariable_+= omp_get_wtime() - begin;
-
-    if(verbose) {
-        cout << "Finish DES2PhaseSlightlyCompressibleTransport<dim,FLOW_FUNCTIONS>::AdvectVariable_DES_parallel " << endl;
-        cout << "rate_count_ = " << this->rate_count_ << endl;
-        cout << "update_count_ = " << this->update_count_ << endl;
-        cout << "T_Schedule_ = " << this->T_Schedule_ << endl;
-        cout << "T_Update_  = " << this->T_Update_ << endl;
-        cout << "T_Synchronize_ = " << this->T_Synchronize_ << endl;
-        cout << "T_RateOfChange_(including_T_Schedule_) = " << this->T_RateOfChange_ << endl;
-        cout << "T_InsertToHeap_ = " << this->T_InsertToHeap_ << endl;
-        cout << "T_RemoveFromHeap_ = " << this->T_RemoveFromHeap_ << endl;
-        cout << "T_AdvectVariable_ = " << this->T_AdvectVariable_ << endl;
-    }
-}
-
-#endif
 
 
 
@@ -2847,6 +2457,9 @@ double DES2PhaseSlightlyCompressibleTransport<dim,FLOW_FUNCTIONS>::Compensator::
   double DES2PhaseSlightlyCompressibleTransport<dim,FLOW_FUNCTIONS>::ComputeRateofChange( Node<dim>* nd, double input_sn )
   {
 // not used:    double PV = nd->Read(this->key_fvPV); //pore volume (m3)
+#if defined(_OPENMP)
+    #pragma omp atomic
+#endif
     this->rate_count_++;//recording
     nd->Store(  this->key_rate, makeScalar( nd->Status( this->key_rate), nd->Read( this->key_rate) + 1 ) );
 
@@ -2944,6 +2557,9 @@ double DES2PhaseSlightlyCompressibleTransport<dim,FLOW_FUNCTIONS>::Compensator::
             if(dim==1u) {gravity(0u) = -1.;}
             else if(dim==2u) {gravity(0u) = 0.; gravity(1u) = -1.;}
             else {gravity(0u) = 0.; gravity(1u) = -1.; gravity(2u) = 0.;}
+#if defined(_OPENMP)
+            #pragma omp critical(csmp_DES_dip_vector)
+#endif
             eptr->Store( key_dip, gravity );
           }
 
@@ -3681,33 +3297,18 @@ double DES2PhaseSlightlyCompressibleTransport<dim,FLOW_FUNCTIONS>::TimeLevel()
         if(this->with_capillary_spreading_) ComputeSaturationGradient (event);
     }
     
-    //compute rate of change
-#if defined(OPENMP)   
-    double T_begin = omp_get_wtime();
-    size_t num_threads = omp_get_max_threads();
-    #pragma omp parallel num_threads(num_threads)
-    {
-        #pragma omp for schedule(dynamic)
-        for(size_t i = 0U; i < PEPList_size; ++i)
-        {
-            auto it = this->PEPList.begin()+i;
-            Event<dim>* event = *it;
-            if(second_order_in_space_) ComputeRateofChange_2nd_order(event);
-            else ComputeRateofChange(event);
-        };
-    }
-    this->T_RateOfChange_ += omp_get_wtime() - T_begin; 
-#else
+    //compute rate of change (the gradients have been computed above)
     clock_t T_begin = clock();
-    for(size_t i = 0U; i < PEPList_size; ++i)
+#if defined(_OPENMP)
+    #pragma omp parallel for schedule(dynamic,32) num_threads( static_cast<int>(num_threads_) ) if(num_threads_ > 1)
+#endif
+    for(long i = 0; i < static_cast<long>(PEPList_size); ++i)
     {
-        auto it = this->PEPList.begin()+i;
-        Event<dim>* event = *it;
+        Event<dim>* event = this->PEPList[ static_cast<size_t>(i) ];
         if(second_order_in_space_) ComputeRateofChange_2nd_order(event);
         else ComputeRateofChange(event);
-    };
+    }
     this->T_RateOfChange_ += clock() - T_begin; 
-#endif    
 
     //find smallest time level
     double min_t (numeric_limits<double>::max());
@@ -3747,6 +3348,9 @@ void DES2PhaseSlightlyCompressibleTransport<dim,FLOW_FUNCTIONS>::ComputeRateofCh
                                    "FV pore volume seems to be zero, has it been initialised yet?" );
         else
         {
+#if defined(_OPENMP)
+            #pragma omp atomic
+#endif
             this->rate_count_++;//recording
             nd->Store(  this->key_rate, makeScalar( nd->Status( this->key_rate), nd->Read( this->key_rate) + 1 ) );
 
@@ -3827,14 +3431,18 @@ void DES2PhaseSlightlyCompressibleTransport<dim,FLOW_FUNCTIONS>::ComputeRateofCh
                     }
 
                     //facet properties
-                    eptr->N_AtFacetIntegrationPoint( iFacet, 0U );
+                    // The interpolation function values go into a local vector. FE()->NRST is scratch storage of the
+                    // finite-element object that all elements of a type share; using it from several threads at
+                    // once made the multithreaded second-order result wrong and different from run to run.
+                    std::vector<double> NRST( eptr->Nodes() );
+                    eptr->N_AtFacetIntegrationPoint( iFacet, 0U, NRST );
                     double f_sw(0.), f_sn(0.), f_muw (0.), f_mun(0.), f_rhow(0.), f_rhon(0.);
                     for ( auto x{0U}; x<eptr->Nodes(); x++ ) {
-                        f_sw += eptr->FE()->NRST[x] * eptr->N(x)->Read( this->key_sH2O );
-                        f_muw += eptr->FE()->NRST[x] * eptr->N(x)->Read( this->key_muH2O );
-                        f_mun += eptr->FE()->NRST[x] * eptr->N(x)->Read( this->key_muCO2 );
-                        f_rhow += eptr->FE()->NRST[x] * eptr->N(x)->Read( this->key_rhoH2O );
-                        f_rhon += eptr->FE()->NRST[x] * eptr->N(x)->Read( this->key_rhoCO2 );
+                        f_sw += NRST[x] * eptr->N(x)->Read( this->key_sH2O );
+                        f_muw += NRST[x] * eptr->N(x)->Read( this->key_muH2O );
+                        f_mun += NRST[x] * eptr->N(x)->Read( this->key_muCO2 );
+                        f_rhow += NRST[x] * eptr->N(x)->Read( this->key_rhoH2O );
+                        f_rhon += NRST[x] * eptr->N(x)->Read( this->key_rhoCO2 );
                       }
                     f_sn = 1.0 - f_sw;
 
@@ -3848,6 +3456,9 @@ void DES2PhaseSlightlyCompressibleTransport<dim,FLOW_FUNCTIONS>::ComputeRateofCh
                               if(dim==1u) {gravity(0u) = -1.;}
                               else if(dim==2u) {gravity(0u) = 0.; gravity(1u) = -1.;}
                               else {gravity(0u) = 0.; gravity(1u) = -1.; gravity(2u) = 0.;}
+#if defined(_OPENMP)
+                              #pragma omp critical(csmp_DES_dip_vector)
+#endif
                               eptr->Store( key_dip, gravity );
                           }
                           gravity *=  e_k * thickness * this->sg_.Read(key_g) * (f_rhow - f_rhon); //positive
@@ -3879,8 +3490,8 @@ void DES2PhaseSlightlyCompressibleTransport<dim,FLOW_FUNCTIONS>::ComputeRateofCh
             
                     //MINMOD method
                     std::pair<double,double> minmax_inside, minmax_outside;
-                    CalculateMinMax (eptr->N(inside_node), "saturation carbonic phase", minmax_inside);
-                    CalculateMinMax (eptr->N(outside_node), "saturation carbonic phase", minmax_outside);
+                    CalculateMinMax (eptr->N(inside_node), minmax_inside);
+                    CalculateMinMax (eptr->N(outside_node), minmax_outside);
                     limited_sn_inside = LimitProperty( sn_inside, sn_outside, f_sn, minmax_inside );
                     limited_sn_outside = LimitProperty( sn_outside, sn_inside, f_sn, minmax_outside );
             
@@ -4543,7 +4154,7 @@ void DES2PhaseSlightlyCompressibleTransport<dim,FLOW_FUNCTIONS>::CalculateCenter
     for ( auto eit=this->sg_.Region("Model").CellsBegin();
           eit!=this->sg_.Region("Model").CellsEnd(); eit++ )
     {
-        auto e = *(*eit);
+        auto& e = *(*eit); // a reference: the element must not be copied
         ids.resize( e.Nodes() );
         // get vector of global id's
         for( uint32_t i=0U;i<e.Nodes();i++)
@@ -4616,9 +4227,16 @@ template<uint32_t dim, template<uint32_t> class FLOW_FUNCTIONS>
 void DES2PhaseSlightlyCompressibleTransport<dim,FLOW_FUNCTIONS>::CalculateDistanceFacetFVBary()
 {
     //initialization of distances facet centers-barycenters
-    distance_facet_FVBarycenter_.resize( this->sg_.Region("Model").Cells() ); // resize outer vector
+    // The outer vector is indexed with Element::Idx(). This index is not confined to the range 0..Cells()-1 of the
+    // region: in a model with lower-dimensional elements (faults, boundaries) it exceeds the number of cells, and
+    // sizing the vector with Cells() led to writes beyond its end.
+    size_t largest_index{0};
+    for ( auto eit=this->sg_.Region("Model").CellsBegin();eit!=this->sg_.Region("Model").CellsEnd(); eit++ )
+      largest_index = std::max( largest_index, static_cast<size_t>( (*eit)->Idx() ) );
+    distance_facet_FVBarycenter_.clear();
+    distance_facet_FVBarycenter_.resize( largest_index + 1 ); // resize outer vector
     for ( auto eit=this->sg_.Region("Model").CellsBegin();eit!=this->sg_.Region("Model").CellsEnd(); eit++ ) {
-        auto e = *(*eit);
+        auto& e = *(*eit); // a reference: the element must not be copied
         //resize middle vector
         distance_facet_FVBarycenter_[ e.Idx() ].resize( e.FV()->Facets() );
         // loop over facets
@@ -4636,7 +4254,7 @@ void DES2PhaseSlightlyCompressibleTransport<dim,FLOW_FUNCTIONS>::CalculateDistan
     VectorVariable<dim>  mass_center;
     // loop over elements
     for ( auto eit=this->sg_.Region("Model").CellsBegin(); eit!=this->sg_.Region("Model").CellsEnd(); eit++ ){
-        auto e = *(*eit);
+        auto& e = *(*eit); // a reference: the element must not be copied
         // loop over facets
         for( uint32_t fi=0U; fi < e.FV()->Facets(); fi++ ){
             // get facet barycenter in global coordinates:
@@ -4691,9 +4309,12 @@ void DES2PhaseSlightlyCompressibleTransport<dim,FLOW_FUNCTIONS>::CalculateDistan
 /*****************************/
 //2nd order with MINMOD limiter
 template<uint32_t dim, template<uint32_t> class FLOW_FUNCTIONS>
-void DES2PhaseSlightlyCompressibleTransport<dim,FLOW_FUNCTIONS>::CalculateMinMax (Node<dim>* nd, const char* prop, std::pair<double,double>& minmax)
+void DES2PhaseSlightlyCompressibleTransport<dim,FLOW_FUNCTIONS>::CalculateMinMax (Node<dim>* nd, std::pair<double,double>& minmax)
 {
-    csmp::Index u_key = this->sg_.Database().StorageKey( prop );
+    // Extrema of 'saturation carbonic phase' at the node and its neighbours. The key is the one the class holds:
+    // looking it up by name created an Index, which registers itself with the IndexTracker of the database;
+    // this is not thread-safe, and the function is called from within the multithreaded rates of change.
+    const auto& u_key = this->key_sCO2;
 // not used:    VARIABLE_FLAG status = nd->Status(u_key);
 
     minmax.first = minmax.second = nd->Read( u_key );
