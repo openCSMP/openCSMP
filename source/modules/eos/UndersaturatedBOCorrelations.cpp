@@ -10,6 +10,9 @@
 //
 
 #include "UndersaturatedBOCorrelations.h"
+#include "Exception.h"
+
+#include <string>
 
 namespace csmp {
 
@@ -51,7 +54,11 @@ void StandingRS_Correlation::Compute(BO_InputProperties& b, double P, double T, 
     P *=1.4504e-04;
     T *= 1.8;
     T += 32;
-    d.Rs = b.gamma_g*pow(((0.055*P + 1.4)*psi_)*pow(10, -0.00091*T), 1.205);
+    // undersaturated oil (P above bubble point): no free gas, the solution gas-oil ratio stays at Rsb
+    if ( b.Rsb > 0. && P >= b.Pb )
+      d.Rs = b.Rsb;
+    else
+      d.Rs = b.gamma_g*pow(((0.055*P + 1.4)*psi_)*pow(10, -0.00091*T), 1.205);
  }
 
 
@@ -111,7 +118,7 @@ VasquezBeggsOilCompressibilityCorrelation::VasquezBeggsOilCompressibilityCorrela
     assert(b.gamma_g > 0.);
     assert(b.gamma_API > 0.);
     assert(b.T_sep > 0.);
-    assert(b.P_sep >= 100325.);
+    assert(b.P_sep >= 14.7); // separator pressure in psia (used as such below)
     b.gamma_gc = b.gamma_g*(1+0.5912e-04*b.gamma_API*b.T_sep*log10(b.P_sep/114.7));
  }
 
@@ -251,7 +258,12 @@ BO_PropertyCalculator::BO_PropertyCalculator( const BO_InputProperties& b )
  */
 void BO_PropertyCalculator::Update(double P, double T)
  {
-    assert(P*1.4505e-4 > b_.Pb);
+    // the correlations apply to undersaturated oil only, i.e. above the bubble point without a separate gas phase
+    if ( !(P*1.4504e-04 > b_.Pb) )
+      throw csmp::Exception( ERROR, "BO_PropertyCalculator::Update",
+                             "pressure " + std::to_string(P) + " Pa is not above the bubble-point pressure "
+                             + std::to_string(b_.Pb/1.4504e-04) + " Pa: a separate gas phase exists and the "
+                             "correlations for undersaturated oil do not apply." );
     assert(P >= 100325.);
     assert(T > 0.);
     

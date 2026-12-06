@@ -5,6 +5,8 @@
 
 #include "StaggeredGridStokesSolver_Example.h"
 
+#include <array>
+
 #include "ModelTopology.h"
 #include "VSet.h"
 #include "ANSYS_Model3D.h"
@@ -78,17 +80,10 @@ void StaggeredGridStokesSolver_Example::Run()
     const bool verbose(true);
 
 // EXAMPLE MODELS
-// Fails as CNR1 cannot be identified
-//    const string input_model_linear("tubes_all_quadra_linearized");
-//    const string input_model_quadratic("tubes_all_quadra");
-  
-// Fails as CNR1 cannot be identified
-    const string input_model_linear("bcc_0366_coarse_quadra_linearized_new");
-    const string input_model_quadratic("bcc_0366_coarse_quadra_new");
 
-// Only has BACK and FRONT (Z-axis flow from back to front)
-//    string input_model_linear("spiral_quadra_linearized");
-//    const string input_model_quadratic("spiral_quadra");
+// Attention: THis model only has BACK and FRONT (Z-axis flow from back to front): only the Z direction is computed
+    const string input_model_linear("spiral_quadra_linearized");
+    const string input_model_quadratic("spiral_quadra");
 
     // VTU-file output variables of to document initial configuration
     list<string> outputProps_before;
@@ -136,8 +131,12 @@ void StaggeredGridStokesSolver_Example::Run()
                                              { "input_meshes/" + input_model_linear + "*",
                                                "input_meshes/" + input_model_quadratic + "*",
                                                "variables_and_configuration_files/staggered_grid_stokes_variables_p.txt",
-                                               "variables_and_configuration_files/staggered_grid_stokes_variables_u.txt" } );
+                                               "variables_and_configuration_files/staggered_grid_stokes_variables_u.txt",
+                                               "variables_and_configuration_files/pore_velocity_bins.bins" } );
 
+
+    // flow directions X, Y, Z for which both opposite box boundaries exist (e.g. model 'spiral' only has BACK and FRONT)
+    array<bool,3> has_direction{ false, false, false };
 
     // ===========================================================================================================================
     // A. First linear FEM model (LFEM) to solve the pressure equation
@@ -162,16 +161,29 @@ void StaggeredGridStokesSolver_Example::Run()
       /* isoparametric elements */
       NumIntegral_dNT_dN_dV<dim>       laplacian( linear_model.Database(), "fluid pressure", "fluid pressure" );
       NumIntegral_SetRHS_to_Zero<dim>  zero( linear_model.Database(), "fluid pressure" );
-      pressure_solver.Add( &laplacian );
-      pressure_solver.Add( &zero );
      
       // flow domain (subregion of the model that must be called PORES)
       Region<dim>& pore_domain = linear_model.Region(pore_space);
+
+      has_direction[0] = linear_model.ContainsBoundary("LEFT")   && linear_model.ContainsBoundary("RIGHT");
+      has_direction[1] = linear_model.ContainsBoundary("BOTTOM") && linear_model.ContainsBoundary("TOP");
+      has_direction[2] = linear_model.ContainsBoundary("BACK")   && linear_model.ContainsBoundary("FRONT");
+      if ( !has_direction[0] && !has_direction[1] && !has_direction[2] )
+        throw csmp::Exception( FATAL_ERROR, "StaggeredGridStokesSolver_Example::Run",
+                               "the model needs at least one pair of opposite box boundaries (LEFT-RIGHT, BOTTOM-TOP or BACK-FRONT)" );
+
+      // map of the pressure components X, Y, Z of the linear model's nodes
+      const auto nodesEnd_linmodel(linear_model.Mesh().NodesEnd());
+      const csmp::Index p_key (linear_model.Database().StorageKey("fluid pressure"));
+      for ( auto nit=linear_model.Mesh().NodesBegin(); nit!=nodesEnd_linmodel; ++nit  )
+        pressure_linmodel.insert( make_pair( nit->Coordinate(), array<double,3>{ 0.,0.,0. } ) );
+      assert( linear_model.Mesh().Nodes() == pressure_linmodel.size() );
 
       VTU_Interface<3> vtu_linear( linear_model );
 
       // 1. LEFT-RIGHT fluid-pressure computation: pressure gradient in X direction
       // --------------------------------------------------------------------------
+      if ( has_direction[0] ) {
       double length_x = xyz_max[0] - xyz_min[0];
       // boundary conditions
       linear_model.InputPropertyValue("fluid pressure", makeScalar(ANY,0.)); // to visualise model with boundary conditions only
@@ -179,6 +191,8 @@ void StaggeredGridStokesSolver_Example::Run()
       linear_model.Boundary("RIGHT").InputPropertyValue( "fluid pressure", makeScalar(DIRICH, patm) );
       vtu_linear.OutputDataToVTU( string("fluid-pressure-x_pboundaries"), string("fluid pressure"), string("Model"), 1 /* 1 = solution stage of 2-stage solver */ );
       cout <<"\n\t"<<"px: Nodes with Dirichlet constraints on pressure: "<< countDirichletNodes( linear_model, "fluid pressure") << endl;
+      pressure_solver.Add( &laplacian );
+      pressure_solver.Add( &zero );
       
       // computation of 'fluid pressure' on 'pore_domain'
       pressure_solver.IntegrateOver( pore_domain );
@@ -192,18 +206,18 @@ void StaggeredGridStokesSolver_Example::Run()
       
       // output to map of arrays 'pressure_linmodel'
       ///// Pressure mapping of linear model
-      const auto nodesEnd_linmodel(linear_model.Mesh().NodesEnd());
-       const csmp::Index p_key (linear_model.Database().StorageKey("fluid pressure"));
       for ( auto nit=linear_model.Mesh().NodesBegin(); nit!=nodesEnd_linmodel; ++nit  ) {
-        pressure_linmodel.insert( make_pair( nit->Coordinate(), array<double,3>{ nit->Read(p_key),0.,0.} ) );
+          auto it = pressure_linmodel.find( nit->Coordinate() );
+          if ( it != pressure_linmodel.end() ) (*it).second[0] = nit->Read(p_key);
       }
-      assert( linear_model.Mesh().Nodes() == pressure_linmodel.size() );
       cerr  <<"\nnumber of nodes in pressure map of linear model, X direction: "<< pressure_linmodel.size() <<endl;
+      } // X direction
       cout<< LinearModelElementVolume(linear_model, pore_space.c_str())<<endl;
      
      
       // 2. BOTTOM-TOP fluid-pressure computation: pressure gradient in Y direction
       // --------------------------------------------------------------------------
+      if ( has_direction[1] ) {
       double length_y = xyz_max[1] - xyz_min[1];
       // boundary conditions
       linear_model.InputPropertyValue("fluid pressure", makeScalar(ANY,0.));
@@ -230,10 +244,12 @@ void StaggeredGridStokesSolver_Example::Run()
       }
       assert( linear_model.Mesh().Nodes() == pressure_linmodel.size() );
       cerr  <<"\nnumber of nodes in pressure map of linear model, Y direction: "<< pressure_linmodel.size();
+      } // Y direction
      
      
       // 3. BACK-FRONT fluid-pressure computation: pressure gradient in Z direction
       // --------------------------------------------------------------------------
+      if ( has_direction[2] ) {
       double length_z = xyz_max[2] - xyz_min[2];
       // boundary conditions
       linear_model.InputPropertyValue("fluid pressure", makeScalar(ANY,0.));
@@ -260,6 +276,7 @@ void StaggeredGridStokesSolver_Example::Run()
       }
       assert( linear_model.Mesh().Nodes() == pressure_linmodel.size() );
       cerr  <<"\nnumber of nodes in pressure map of linear model, Z direction: "<< pressure_linmodel.size()<<endl;
+      } // Z direction
      
       cout<<"Linear model, Number of interior nodes= "<<pore_domain.InteriorNodes()<<endl;
       // output of the model to CSMP native format (for future runs)
@@ -367,6 +384,7 @@ void StaggeredGridStokesSolver_Example::Run()
 
     for ( size_t flow_direction = 0; flow_direction < 3; flow_direction++ )
       {
+        if ( !has_direction[flow_direction] ) continue;   // its box boundaries do not exist in this model
         // 2.1 assigning pre-calculated pressure values from linear to quadratic model
         // ---------------------------------------------------------------------------
         // by lambda function
@@ -582,17 +600,17 @@ void StaggeredGridStokesSolver_Example::AssignNoSlipBoundaryConditions( Model<3U
          // no-flow perpendicular to these boundaries
          // -----------------------------------------
          // top (only y-Dirich constraint is retained)
-         model.Boundary("TOP").ChangePropertyStatus( "nodal velocity x", ANY );
-         model.Boundary("TOP").ChangePropertyStatus( "nodal velocity z", ANY );
+         if ( model.ContainsBoundary("TOP") ) model.Boundary("TOP").ChangePropertyStatus( "nodal velocity x", ANY );
+         if ( model.ContainsBoundary("TOP") ) model.Boundary("TOP").ChangePropertyStatus( "nodal velocity z", ANY );
          // bottom
-         model.Boundary("BOTTOM").ChangePropertyStatus( "nodal velocity x", ANY );
-         model.Boundary("BOTTOM").ChangePropertyStatus( "nodal velocity z", ANY );
+         if ( model.ContainsBoundary("BOTTOM") ) model.Boundary("BOTTOM").ChangePropertyStatus( "nodal velocity x", ANY );
+         if ( model.ContainsBoundary("BOTTOM") ) model.Boundary("BOTTOM").ChangePropertyStatus( "nodal velocity z", ANY );
          // front
-         model.Boundary("FRONT").ChangePropertyStatus( "nodal velocity x", ANY );
-         model.Boundary("FRONT").ChangePropertyStatus( "nodal velocity y", ANY );
+         if ( model.ContainsBoundary("FRONT") ) model.Boundary("FRONT").ChangePropertyStatus( "nodal velocity x", ANY );
+         if ( model.ContainsBoundary("FRONT") ) model.Boundary("FRONT").ChangePropertyStatus( "nodal velocity y", ANY );
          // back
-         model.Boundary("BACK").ChangePropertyStatus( "nodal velocity x", ANY );
-         model.Boundary("BACK").ChangePropertyStatus( "nodal velocity y", ANY );
+         if ( model.ContainsBoundary("BACK") ) model.Boundary("BACK").ChangePropertyStatus( "nodal velocity x", ANY );
+         if ( model.ContainsBoundary("BACK") ) model.Boundary("BACK").ChangePropertyStatus( "nodal velocity y", ANY );
          // re-imposing no-slip constraints on side edges
          for ( auto it=stokes_flow_domain.PerimeterNodesBegin(); it!=stokes_flow_domain.NodesEnd(); ++it ) {
               const BOX_BOUNDARY edge( (*it)->AtBoundary() );
@@ -604,14 +622,14 @@ void StaggeredGridStokesSolver_Example::AssignNoSlipBoundaryConditions( Model<3U
       }
 
     else if ( inlet == "BOTTOM" ) {
-         model.Boundary("LEFT").ChangePropertyStatus( "nodal velocity y", ANY );
-         model.Boundary("LEFT").ChangePropertyStatus( "nodal velocity z", ANY );
-         model.Boundary("RIGHT").ChangePropertyStatus( "nodal velocity y", ANY );
-         model.Boundary("RIGHT").ChangePropertyStatus( "nodal velocity z", ANY );
-         model.Boundary("FRONT").ChangePropertyStatus( "nodal velocity x", ANY );
-         model.Boundary("FRONT").ChangePropertyStatus( "nodal velocity y", ANY );
-         model.Boundary("BACK").ChangePropertyStatus( "nodal velocity x", ANY );
-         model.Boundary("BACK").ChangePropertyStatus( "nodal velocity y", ANY );
+         if ( model.ContainsBoundary("LEFT") ) model.Boundary("LEFT").ChangePropertyStatus( "nodal velocity y", ANY );
+         if ( model.ContainsBoundary("LEFT") ) model.Boundary("LEFT").ChangePropertyStatus( "nodal velocity z", ANY );
+         if ( model.ContainsBoundary("RIGHT") ) model.Boundary("RIGHT").ChangePropertyStatus( "nodal velocity y", ANY );
+         if ( model.ContainsBoundary("RIGHT") ) model.Boundary("RIGHT").ChangePropertyStatus( "nodal velocity z", ANY );
+         if ( model.ContainsBoundary("FRONT") ) model.Boundary("FRONT").ChangePropertyStatus( "nodal velocity x", ANY );
+         if ( model.ContainsBoundary("FRONT") ) model.Boundary("FRONT").ChangePropertyStatus( "nodal velocity y", ANY );
+         if ( model.ContainsBoundary("BACK") ) model.Boundary("BACK").ChangePropertyStatus( "nodal velocity x", ANY );
+         if ( model.ContainsBoundary("BACK") ) model.Boundary("BACK").ChangePropertyStatus( "nodal velocity y", ANY );
          for ( auto it=stokes_flow_domain.PerimeterNodesBegin(); it!=stokes_flow_domain.NodesEnd(); ++it ) {
               const BOX_BOUNDARY edge( (*it)->AtBoundary() );
               if ( edge == EDGE2 || edge == EDGE4 || edge == EDGE10 || edge == EDGE12 || (edge <= CNR1 &&edge >= CNR8) ) {
@@ -622,14 +640,14 @@ void StaggeredGridStokesSolver_Example::AssignNoSlipBoundaryConditions( Model<3U
       }
 
     else if ( inlet == "BACK" ) {
-         model.Boundary("TOP").ChangePropertyStatus( "nodal velocity x", ANY );
-         model.Boundary("TOP").ChangePropertyStatus( "nodal velocity z", ANY );
-         model.Boundary("BOTTOM").ChangePropertyStatus( "nodal velocity x", ANY );
-         model.Boundary("BOTTOM").ChangePropertyStatus( "nodal velocity z", ANY );
-         model.Boundary("LEFT").ChangePropertyStatus( "nodal velocity y", ANY );
-         model.Boundary("LEFT").ChangePropertyStatus( "nodal velocity z", ANY );
-         model.Boundary("RIGHT").ChangePropertyStatus( "nodal velocity y", ANY );
-         model.Boundary("RIGHT").ChangePropertyStatus( "nodal velocity z", ANY );
+         if ( model.ContainsBoundary("TOP") ) model.Boundary("TOP").ChangePropertyStatus( "nodal velocity x", ANY );
+         if ( model.ContainsBoundary("TOP") ) model.Boundary("TOP").ChangePropertyStatus( "nodal velocity z", ANY );
+         if ( model.ContainsBoundary("BOTTOM") ) model.Boundary("BOTTOM").ChangePropertyStatus( "nodal velocity x", ANY );
+         if ( model.ContainsBoundary("BOTTOM") ) model.Boundary("BOTTOM").ChangePropertyStatus( "nodal velocity z", ANY );
+         if ( model.ContainsBoundary("LEFT") ) model.Boundary("LEFT").ChangePropertyStatus( "nodal velocity y", ANY );
+         if ( model.ContainsBoundary("LEFT") ) model.Boundary("LEFT").ChangePropertyStatus( "nodal velocity z", ANY );
+         if ( model.ContainsBoundary("RIGHT") ) model.Boundary("RIGHT").ChangePropertyStatus( "nodal velocity y", ANY );
+         if ( model.ContainsBoundary("RIGHT") ) model.Boundary("RIGHT").ChangePropertyStatus( "nodal velocity z", ANY );
          for ( auto it=stokes_flow_domain.PerimeterNodesBegin(); it!=stokes_flow_domain.NodesEnd(); ++it ) {
               const BOX_BOUNDARY edge( (*it)->AtBoundary() );
               if ( edge == EDGE5 || edge == EDGE6 || edge == EDGE7 || edge == EDGE8 || (edge <= CNR1 &&edge >= CNR8) ) {

@@ -18,6 +18,20 @@
 ///this variable controls the perturbation of the node when it is skewed, the smaller it is, the smaller the perturbation will be
 #define PERTURBATION 0.0001
 
+#include <random>
+
+namespace {
+
+/// random node displacements of skewed models (0 to 1999 times PERTURBATION, as with the former rand()%2000):
+/// reproducible (fixed seed) and independent of any other use of random numbers in the program
+struct SkewDisplacement {
+    std::mt19937                        rng{ 12345U };
+    std::uniform_int_distribution<int>  dist{ 0, 1999 };
+    double operator()() { return dist( rng ) * PERTURBATION; }
+};
+
+} // anonymous namespace
+
 using namespace std;
 
 namespace csmp {
@@ -227,12 +241,13 @@ void create_1Square_VSet(VSet<2U>& vset, double length_of_sides, bool bSkewed )
   	px[2]=length_of_sides;  py[2]=length_of_sides;    pz[2]=0;
   	px[3]=0;                py[3]=length_of_sides;    pz[3]=0;
   	
+  	SkewDisplacement displace;
   	if( bSkewed )
   	 for ( unsigned int i = 0; i < 8; i++)
   	  {
-  	    px[i]+= (rand()%2000)*PERTURBATION;
-  	    py[i]+= (rand()%2000)*PERTURBATION;
-  	    pz[i]+= (rand()%2000)*PERTURBATION;
+  	    px[i]+= displace();
+  	    py[i]+= displace();
+  	    pz[i]+= displace();
   	  }
   	  	
   	//load nodes
@@ -1103,13 +1118,14 @@ void create_1Hexahedron_VSet(VSet<3U>& vset, bool bSkewed)
     deque<double> pz = {0.0, 0.0, 0.0, 0.0, 1.0, 1.0, 1.0, 1.0};
 
     // Apply random perturbations if skewed
+    SkewDisplacement displace;
     if (bSkewed)
     {
         for (size_t i = 0; i < nodes; ++i)
         {
-            px[i] += (rand() % 2000) * PERTURBATION;
-            py[i] += (rand() % 2000) * PERTURBATION;
-            pz[i] += (rand() % 2000) * PERTURBATION;
+            px[i] += displace();
+            py[i] += displace();
+            pz[i] += displace();
         }
     }
 
@@ -1187,6 +1203,7 @@ void create_Hexahedra_VSet(VSet<3U>& vset, bool bSkewed)
     deque<double> py(nodes);
     deque<double> pz(nodes);
   
+    SkewDisplacement displace;
     for(size_t k{0}; k < iDim_k; k++) // z (back to front)
         for(size_t j{0}; j < iDim_j; j++) // y (bottom to top)
             for(size_t i{0}; i < iDim_i; i++) // x (left to right)
@@ -1194,9 +1211,9 @@ void create_Hexahedra_VSet(VSet<3U>& vset, bool bSkewed)
                 size_t iNode = k*iDim_k2 + j*iDim_j + i;
                 if(bSkewed)
                 {
-                    px[iNode] = i + (rand()%2000)*PERTURBATION;
-                    py[iNode] = j + (rand()%2000)*PERTURBATION;
-                    pz[iNode] = k + (rand()%2000)*PERTURBATION;
+                    px[iNode] = i + displace();
+                    py[iNode] = j + displace();
+                    pz[iNode] = k + displace();
                 }
                 else
                 {
@@ -1400,12 +1417,13 @@ void create_SlitRectangle_VSet( VSet<2U>& vset, size_t x_dimension, size_t y_dim
     double delta_x = x_length / static_cast<double>(x_dimension);
     double delta_y = y_length / static_cast<double>(y_dimension);
 
+    SkewDisplacement displace;
     for (size_t j = 0; j < iDim_j; ++j) { // y
         for (size_t i = 0; i < iDim_i; ++i) { // x
             size_t idx = iDim_i * j + i;
             if (bSkewed) {
-                px[idx] = i * delta_x + (rand() % 2000) * PERTURBATION;
-                py[idx] = j * delta_y + (rand() % 2000) * PERTURBATION;
+                px[idx] = i * delta_x + displace();
+                py[idx] = j * delta_y + displace();
                 pz[idx] = 0.0;
             } else {
                 px[idx] = i * delta_x;
@@ -2295,12 +2313,13 @@ void create_1Prism_VSet(VSet<3U>& vset, bool bSkewed )
   	px[4]=1;py[4]=0;pz[4]=1;
   	px[5]=1;py[5]=1;pz[5]=1;
   	
+  	SkewDisplacement displace;
   	if( bSkewed )
   	 for ( size_t i = 0; i < 6; i++)
   	  {
-  	    px[i]+= (rand()%2000)*PERTURBATION;
-  	    py[i]+= (rand()%2000)*PERTURBATION;
-  	    pz[i]+= (rand()%2000)*PERTURBATION;
+  	    px[i]+= displace();
+  	    py[i]+= displace();
+  	    pz[i]+= displace();
   	  }
   	  
   	//load nodes

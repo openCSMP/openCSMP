@@ -1,0 +1,2 @@
+name	MParameter	unit	index	min.	max.	place
+porosity	PHI	X	1	0.00E+00	1.00E+00	element

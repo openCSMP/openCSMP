@@ -219,7 +219,7 @@ void LinearElasticity_Example::Run()
         vtk_output.OutputDataToVTK( model, "displacement", "displacement", 0, true );
         if ( with_pore_pressure ) printRangeOfVariable( model, "fluid pressure" );
         // solving the mechanics problem on whole model
-        deformation.IntegrateOver( model_domain );
+        deformation.IntegrateOver( model, model_domain ); // the model is needed for the boundary integrals (boundary stresses)
       }
     // note! - the model must be supplied here so that the algorithm can search for boundaries that touch the computational domain
     else {

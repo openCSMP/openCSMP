@@ -26,7 +26,7 @@ void StatisticalAnalyzer_Example::Specifications()
   AddDescription( "generate histograms with csmp::StatisticalAnalyzer" );
   AddDescription( "source file in: StatisticalAnalyzer_Example.cpp" );
   AddRequirement( "LeftRight (CSMP binary files))" );
-  AddRequirement( "variable file (StatisticalAnalyzer_Example_var.txt)" );
+  AddRequirement( "variable file (StatisticalAnalyzer_Example-variables.txt)" );
 }
 
 
@@ -50,7 +50,7 @@ void StatisticalAnalyzer_Example::Run()
   const bool binary_file( true );
   mesh_interface.Read_ANSYS_Mesh( model_name.c_str(), mesh_container, mesh_topology, binary_file, true );
 
-  Model<2U> reservoir_model( mesh_topology, mesh_container, "StatisticalAnalyzer_Example_var.txt", true );
+  Model<2U> reservoir_model( mesh_topology, mesh_container, "StatisticalAnalyzer_Example-variables.txt", true );
   */
 
   string model_name;
@@ -61,10 +61,9 @@ void StatisticalAnalyzer_Example::Run()
 
   //find the name of current example source file
   string file_name = GetExampleFileName(__FILE__);
-  string variable_file = "StatisticalAnalyzer_Example_var.txt";
-  string config_file = model_name;
+  string variable_file = "StatisticalAnalyzer_Example-variables.txt";
   //create of directory with current example name, go into this directory, and copy input files into it.
-  CreateWorkingDirectoryAndCopyInputModelFiles(file_name, model_name, variable_file, config_file);
+  CreateWorkingDirectoryAndCopyInputModelFiles(file_name, model_name, variable_file);  // no configuration file needed
   //reads model from CSMP's native binary files, but creating (additional) storage based on supplied variable file
   Model<2U>  reservoir_model(model_name, variable_file);
 

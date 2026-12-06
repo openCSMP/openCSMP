@@ -40,13 +40,14 @@ void LinearSolver_Example
         //off-diagonal elements
         auto row=r/BW2;
         auto col=r%BW2;
-        if (col-1>=0)
+        // row and col are unsigned (size_t): test col >= 1 instead of col-1 >= 0, which is always true
+        if (col >= 1)
             for (size_t i=0; i<BlockSize; i++)
                 A.Assign(r+i,r+i-1,-1.0);
         if (col+1<BW2)
             for (size_t i=0; i<BlockSize; i++)
                 A.Assign(r+i,r+i+1,-1.0);
-        if (row-1>=0)
+        if (row >= 1)
             for (size_t i=0; i<BlockSize; i++)
                 A.Assign(r+i,r+i-BW2,-1.0);
         if (row+1<BW2)

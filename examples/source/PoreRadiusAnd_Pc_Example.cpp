@@ -64,7 +64,7 @@ void PoreRadiusAnd_Pc_Example::Specifications()
   AddAuthor( "SKM" );
   AddDescription( "as presented in Akanjii (2009, TIPM)" );
   AddDescription( "source in: PoreRadiusAnd_Pc_Example.cpp" );
-  AddRequirement( "input file: 'tubes_quadra', 3D-model in ANSYS format");
+  AddRequirement( "native model 'tubes_quadra_linearized' (built from the ANSYS 3D model by Interfaces_Example) and 'pore_scale-variables.txt'");
 }
 
 
@@ -99,7 +99,11 @@ void PoreRadiusAnd_Pc_Example::Run()
 //  ANSYS_Model2D  model( input_file.c_str(), "pore_scale-variables.txt" );
   ANSYS_Model2D  model( input_file.c_str(), "pore_scale_quadratic-variables.txt" );
 #elif DIM == 3
-  ANSYS_Model3D model( input_file.c_str(), "pore_scale-variables.txt" );
+  // CSMP native model built from the ANSYS model by Interfaces_Example (preprocessing), copied into
+  // example_outputs/PoreRadiusAnd_Pc_Example/ together with the variables file
+  const string variables_file("pore_scale-variables.txt");
+  CreateWorkingDirectoryAndCopyInputModelFiles( GetExampleFileName(__FILE__), input_file, variables_file );
+  Model<DIM> model( input_file, variables_file );
 // scale the model size by 1/value
 //	if ( fabs(scaling_factor-1.) > numeric_limits<double>::epsilon() ) scaleModel( model, 1./scaling_factor );
 #elif

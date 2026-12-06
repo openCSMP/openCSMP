@@ -148,6 +148,7 @@
 // PDE integrators
 #include "PDE_Integrator_Computation_Test.h"
 #include "PDE_Integrator_Test.h"
+#include "PDE_Integrator_BoundaryIntegral_Test.h"
 #include "PDE_Integrator_Transient_Test.h"
 
 // --- constitutive relationships ---
@@ -532,6 +533,7 @@ refactored.addTest( new KurganovSinglePhase_Transport_Test() );
 
       // computations
       composite.addTest( new PDE_Integrator_Test() );
+      composite.addTest( new PDE_Integrator_BoundaryIntegral_Test() );
       composite.addTest( new PDE_Integrator_Transient_Test() );
       composite.addTest( new PDE_Integrator_Computation_Test() ); // TODO: use PETSc instead of Eigen
       composite.addTest( new ExplicitTransport_Test("BOX40x3x10m","ExplicitTransport_Test-variables.txt") );

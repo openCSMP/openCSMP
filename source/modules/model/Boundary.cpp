@@ -211,7 +211,9 @@ template<uint32_t dim>
 bool Boundary<dim>::ValidVariable( const char* variableName ) const noexcept
   {
     const PLACEMENT p( this->pref_.Placement( variableName ) );
-    if ( p == NODE || p == FACE || p == BOUNDARY )
+    // variables of the boundary's nodes and faces, including those at the integration points of the faces
+    if ( p == NODE || p == FACE || p == BOUNDARY ||
+         p == FACE_INTEGRATION_POINT || p == FACE_SECTOR_INTEGRATION_POINT || p == FACE_FACET_INTEGRATION_POINT )
       return true;
     return false;
   }

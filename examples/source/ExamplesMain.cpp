@@ -184,7 +184,6 @@ int main( int argc, char* argv[] )
             examplesSuite.RegisterExample( new PressureDiffusion_Example() );
             examplesSuite.RegisterExample( new TransientPressure_Example() );
             examplesSuite.RegisterExample( new ParallelPlateFracture_Example() );
-            examplesSuite.RegisterExample( new EffectiveStressDilatation2D_Example() ); // TODO: incomplete! - refactor
             examplesSuite.RegisterExample( new StreamFunction_Example() );
             examplesSuite.RegisterExample( new TopographyDrivenFlow_Example() );
             examplesSuite.RegisterExample( new QuadraticPressure_parallelPlatePermeability_Example() );

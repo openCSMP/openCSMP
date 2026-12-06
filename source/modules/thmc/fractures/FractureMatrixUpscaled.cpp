@@ -6,6 +6,8 @@
 #include "PropertyDatabase.h"
 #include "Element.h"
 
+#include <algorithm>
+
 using namespace std;
 
 namespace csmp {
@@ -249,14 +251,15 @@ double FractureMatrixUpscaled<dim>::krn_Phase() const
     a Brooks-Corey parameter of zero. For these the expression above is 0 * infinity = NaN, whatever the saturation.
     Therefore: without an entry pressure the capillary pressure is zero, and with a Brooks-Corey parameter of zero
     (no dependence on saturation) it is the entry pressure.
+    The capillary pressure is capped at MAX_CAPILLARY_PRESSURE_ (sw -> 0 gives an infinite value otherwise).
 */
 template<uint32_t dim>
 double FractureMatrixUpscaled<dim>::pc_Phase( ) const
 {
    if ( pd_ == 0. )      return 0.;
-   if ( lambda_ <= 0. )  return pd_;
+   if ( lambda_ <= 0. )  return std::min( pd_, TwoPhaseModel<dim>::MAX_CAPILLARY_PRESSURE_ );
    GenericTransferFunction  gtf( phim_, pd_, lambda_, this->muw_, this->mun_ );
-   return gtf.Pc( this->sat_ );
+   return std::min( gtf.Pc( this->sat_ ), TwoPhaseModel<dim>::MAX_CAPILLARY_PRESSURE_ );
 }
 
 

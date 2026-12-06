@@ -230,7 +230,7 @@ void PETSc_Example::Run()
         
         // solving the mechanics problem on whole model
         // ============================================
-        deformation.IntegrateOver( model_domain );
+        deformation.IntegrateOver( model, model_domain ); // the model is needed for the boundary integrals (boundary stresses)
       }
     else {
         // printing the variable values that enter the equations for the whole model domain

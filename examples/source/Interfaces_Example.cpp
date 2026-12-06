@@ -126,8 +126,9 @@ void Interfaces_Example::Run()
         cout << "      3.) 2000x1000_mesh" << endl;
         cout << "      4.) Jura-slope1" << endl;
         cout << "      5.) LeftRight" << endl;
-        cout << "      6.) build all above models" << endl;
-        cout << "      7.) specify another model name" << endl;
+        cout << "      6.) fractured_slate" << endl;
+        cout << "      7.) build all above models" << endl;
+        cout << "      8.) specify another model name" << endl;
         int sub_option(0U);
         cin >> sub_option;
         if (sub_option == 1) BuildFromANSYS2DModel("box2d_fault");
@@ -135,13 +136,15 @@ void Interfaces_Example::Run()
         else if (sub_option == 3) BuildFromANSYS2DModel("2000x1000_mesh");
         else if (sub_option == 4) BuildFromANSYS2DModel("Jura-slope1");
         else if (sub_option == 5) BuildFromANSYS2DModel("LeftRight");
-        else if (sub_option == 6) {
+        else if (sub_option == 6) BuildFromANSYS2DModel("fractured_slate");
+        else if (sub_option == 7) {
           BuildFromANSYS2DModel("box2d_fault");
           BuildFromANSYS2DModel("pores");
           BuildFromANSYS2DModel("2000x1000_mesh");
           BuildFromANSYS2DModel("Jura-slope1");
           BuildFromANSYS2DModel("LeftRight");
-        } else if (sub_option == 7) {
+          BuildFromANSYS2DModel("fractured_slate");
+        } else if (sub_option == 8) {
           cerr << "\n        Please type in a model name" << endl;
           string model_name;
           cin >> model_name;
@@ -164,8 +167,9 @@ void Interfaces_Example::Run()
         cout << "      4.) one_sphere_0.45_tetra" << endl;
         cout << "      5.) FracBox" << endl;
         cout << "      6.) 3D_box" << endl;
-        cout << "      7.) build all above models" << endl;
-        cout << "      8.) specify another model name" << endl;
+        cout << "      7.) tubes_quadra_linearized" << endl;
+        cout << "      8.) build all above models" << endl;
+        cout << "      9.) specify another model name" << endl;
         int sub_option(0U);
         cin >> sub_option;
         if (sub_option == 1) BuildFromANSYS3DModel("hex2_3");
@@ -174,14 +178,16 @@ void Interfaces_Example::Run()
         else if (sub_option == 4) BuildFromANSYS3DModel("one_sphere_0.45_tetra");
         else if (sub_option == 5) BuildFromANSYS3DModel("FracBox");
         else if (sub_option == 6) BuildFromANSYS3DModel("3D_box");
-        else if (sub_option == 7) {
+        else if (sub_option == 7) BuildFromANSYS3DModel("tubes_quadra_linearized");
+        else if (sub_option == 8) {
           BuildFromANSYS3DModel("hex2_3");
           BuildFromANSYS3DModel("prism_test");
           BuildFromANSYS3DModel("fracs4");
           BuildFromANSYS3DModel("one_sphere_0.45_tetra");
           BuildFromANSYS3DModel("FracBox");
           BuildFromANSYS3DModel("3D_box");
-        } else if (sub_option == 8) {
+          BuildFromANSYS3DModel("tubes_quadra_linearized");
+        } else if (sub_option == 9) {
           cerr << "\n        Please type in a model name" << endl;
           string model_name;
           cin >> model_name;
@@ -415,6 +421,7 @@ void Interfaces_Example::Run()
       BuildFromANSYS2DModel("2000x1000_mesh");
       BuildFromANSYS2DModel("Jura-slope1");
       BuildFromANSYS2DModel("LeftRight");
+      BuildFromANSYS2DModel("fractured_slate");
 
       BuildFromANSYS3DModel("hex2_3");
       BuildFromANSYS3DModel("prism_test");
@@ -422,6 +429,7 @@ void Interfaces_Example::Run()
       BuildFromANSYS3DModel("one_sphere_0.45_tetra");
       BuildFromANSYS3DModel("FracBox");
       BuildFromANSYS3DModel("3D_box");
+      BuildFromANSYS3DModel("tubes_quadra_linearized");
 
       BuildFromTRIANGLEModel("well.1");
       BuildFromTRIANGLEModel("veins_20k.1");

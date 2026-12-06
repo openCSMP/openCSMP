@@ -1,0 +1,33 @@
+'gravels_klingbeil99-configuration.txt' single-phase transient pressure diffusion (RegionMonitor_Example); model from Ralf Klingbeil (Teutsch group Tuebingen)
+
+#----------------------------------------------------------------
+# (1) global material properties
+#----------------------------------------------------------------
+# gets applied to region UNDEFINED
+permeability					1.0e-10
+porosity					0.3
+storativity					1.0e-9
+fluid pressure					1.5e7
+fluid volume source				0.
+
+#----------------------------------------------------------------
+# (2) local material properties of the gravel facies
+#----------------------------------------------------------------
+BM	complete	permeability	1.160E-10
+BM	complete	porosity	0.3
+M	complete	permeability	5.370E-10
+M	complete	porosity	0.27
+OW	complete	permeability	2.520E-07
+OW	complete	porosity	0.36
+P_T_H	complete	permeability	3.960E-09
+P_T_H	complete	porosity	0.27
+S	complete	permeability	1.100E-09
+S	complete	porosity	0.42
+
+#----------------------------------------------------------------
+# (3) essential conditions on model boundaries
+#----------------------------------------------------------------
+# higher pressure on the inflow boundary
+LEFT		Dirichlet	fluid pressure	1.5001e7	1.5001e7
+# constant pressure outflow boundary
+RIGHT		Dirichlet	fluid pressure	1.5e7	1.5e7

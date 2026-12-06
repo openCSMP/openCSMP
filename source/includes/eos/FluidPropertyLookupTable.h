@@ -31,6 +31,11 @@ class FluidPropertyLookupTable
 
     double IntFluidProp(double p,size_t prop_index);
 
+    /// bubble-point (saturation) pressure from the table header, in Pa
+    double BubblePointPressure() const { return psat * 6894.757; }
+    /// temperature of the table from its header (field units: F), in degrees C
+    double Temperature() const { return ( tres - 32. ) / 1.8; }
+
     std::vector<std::vector<double > > BOLookup;
 
   private:

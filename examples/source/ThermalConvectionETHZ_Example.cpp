@@ -95,6 +95,13 @@ namespace csmp {
     Model<DIM>* model(0);
     double& model_time( ModelTime::Instance().modelTime );
 
+    // output directory example_outputs/ThermalConvectionETHZ_Example/ with copies of the mesh, variables and configuration files
+    CreateWorkingDirectoryAndCopyInputFiles( GetExampleFileName(__FILE__),
+                                             { "input_meshes/" + geometry_name + ".asc",
+                                               "input_meshes/" + geometry_name + ".dat",
+                                               "variables_and_configuration_files/" + vars_name,
+                                               "variables_and_configuration_files/" + config_name + "-configuration.txt" } );
+
     if (!restart) {
       model = new ANSYS_Model3D(geometry_name.c_str(),
                                 regions_name.c_str(),

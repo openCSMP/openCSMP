@@ -2658,7 +2658,7 @@ learn more about this specific output.
 template<uint32_t dim>
 void Model<dim>::Apply( PDE_Integrator<dim,Element>& problem, bool debug )
 {
-  problem.IntegrateOver( this->Region( "Model" ), debug );
+  Apply( problem, "Model", debug );
 }
 
 
@@ -2673,16 +2673,19 @@ void Model<dim>::Apply( PDE_Integrator<dim,Face>& problem, bool debug )
 
 
 /**
-   Application of PDE_Integrator to model subregions, searching for boundaries touching these in case the integrator contains
-   boundary integrals.
+   Application of PDE_Integrator to the model or to model subregions.
+
+   Boundary and split-boundary integrals can only be accumulated by PDE_Integrator::IntegrateOver( model, region ),
+   which needs the Model to reach its Boundary and SplitBoundary objects. For the region "Model" this is cheap (all
+   boundaries are used directly); for subregions the Faces touching the region are searched once.
+   Without such integrals the cheaper IntegrateOver( region ) is used.
 */
 template<uint32_t dim>
 void Model<dim>::Apply( PDE_Integrator<dim,Element>& problem, const char* region_name, bool debug )
 {
-  // do boundary integrals have to be considered?
-  if ( string("Model") != region_name && problem.HasBoundaryIntegrals() )
+  if ( problem.HasBoundaryIntegrals() || problem.HasSplitBoundaryIntegrals() )
     problem.IntegrateOver( *this, this->Region( region_name ), debug );
-  else // cheaper version without boundary searcn
+  else
     problem.IntegrateOver( this->Region( region_name ), debug );
 }
 

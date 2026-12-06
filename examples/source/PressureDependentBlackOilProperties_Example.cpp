@@ -4,9 +4,9 @@
 
 //
 //  PressureDependentBlackOilProperties_Example.cpp
-//  csmp
 //
 //  Created by Lukas Mosser on 7/7/14.
+//  Documentation of the example: see PressureDependentBlackOilProperties_Example.h
 //
 
 #include "PressureDependentBlackOilProperties_Example.h"
@@ -14,6 +14,7 @@
 #include "Triangulator.h"
 
 #include <filesystem>
+#include <fstream>
 #include "Model.h"
 #include "Region.h"
 
@@ -40,8 +41,10 @@
 
 // example specific include files
 #include "UndersaturatedBOCorrelations.h"
-#include "BO_LookupVisitor.h"
 #include "FluidPropertyLookupTable.h"
+#include "PVT_TableBlackOil.h"
+#include "Standard_IO_Handler.h"
+#include "BO_LookupVisitor.h"
 
 using namespace std;
 
@@ -49,46 +52,45 @@ namespace csmp {
   
 void PressureDependentBlackOilProperties_Example::Specifications()
 {
-  SetTitle( "Calculating Pressure dependent properties for Black Oil form Lookup Tables" );
+  SetTitle( "Calculating pressure-dependent black-oil properties from PVT tables or correlations" );
   SetDifficulty( 2 );
   SetCategory( "Simulation of Physical Processes" );
   AddAuthor( "Lukas J. Mosser" );
-  AddDescription( "Calculation of pressure dependent black oil properties using Picard iteration." );
-  AddDescription( "source in: PressureDependentBlackOilProperties_Example.cpp" );
-  AddRequirement( "variables file is: 'tutorial1_variables.txt'");
-  AddRequirement( "Triangulator mesher input file: 'tutorial1_input'");
-  AddRequirement( "correlation table: 'BlackOilProject.ptb' must also be present in run directory." );
+  AddDescription( "transient single-phase flow of undersaturated oil whose density, viscosity and compressibility depend on pressure;" );
+  AddDescription( "the non-linear pressure equation is solved by Picard iteration in each time step until steady state" );
+  AddDescription( "oil properties from a PVT table (Petroleum Experts export) or from black-oil correlations initialised from it;" );
+  AddDescription( "both apply above the bubble point only (no separate gas phase)" );
+  AddDescription( "writes 'BlackOil_correlations_vs_PVT_table.csv' (plot: examples/tools/plot_BlackOil_correlations_vs_PVT_table.py) and VTU files" );
+  AddDescription( "documentation: PressureDependentBlackOilProperties_Example.h; source: PressureDependentBlackOilProperties_Example.cpp, PVT_TableBlackOil.h" );
+  AddRequirement( "PVT table: 'BlackOilProject.ptb' (in variables_and_configuration_files/)" );
+  AddRequirement( "variables file: 'PressureDependentBlackOilProperties_Example-variables.txt'" );
+  AddRequirement( "pixel file for the mesh: 'tutorial1_input' (in input_meshes/), model dimensions 100 x 80 m" );
 }
  
   
 void PressureDependentBlackOilProperties_Example::Run()
   {
-    // -------------------------------------
-    // 0.0 Set the global variables for CSMP
-    // -------------------------------------
-    double model_time =  0.0; // time
-    
+    double model_time =  0.0; // simulated time in seconds
+
     // -----------------------------------------------------------------------
-    // 1.0 Build the CSMP Model from a simple color-coded text input file
-    //     that generates a uniform triangular FE mesh. The function
-    //     readTextPixelData() reads in the file, generates the FE mesh
-    //     (of uniform triangles) and returns it as a VSet
+    // 1. Build the CSMP model from a colour-coded text (pixel) file:
+    //    readTextPixelData() asks for the file name ('tutorial1_input') and
+    //    the model dimensions (100 80), generates a uniform mesh of linear
+    //    triangles and returns it as a VSet
     // -----------------------------------------------------------------------
     std::filesystem::current_path( "input_meshes" ); // contains the color-coded geometry files, e.g. 'tutorial1_input'
     auto       vset = readTextPixelData();
     std::filesystem::current_path( ".." );
     // output directory example_outputs/PressureDependentBlackOilProperties_Example/ with a copy of the variables file
     CreateWorkingDirectoryAndCopyInputFiles( GetExampleFileName(__FILE__),
-                                             { "variables_and_configuration_files/tutorial1-variables.txt" } );
-    Model<2U>  model( vset, "tutorial1-variables.txt" ); // txt file defines the physical variables to be used in the simulation
+                                             { "variables_and_configuration_files/PressureDependentBlackOilProperties_Example-variables.txt",
+                                               "variables_and_configuration_files/BlackOilProject.ptb" } );
+    Model<2U>  model( vset, "PressureDependentBlackOilProperties_Example-variables.txt" ); // txt file defines the physical variables to be used in the simulation
     // give the model dimensions
     printModelDimensions( model, true );
       
     
-    // -----------------------------------------------------------------------
-    // 2.0 Now we apply boundary and initial conditions (this can also be done,
-    //     more conveniently, in a configuration file for more realistic runs
-    // -----------------------------------------------------------------------
+    // variables written to the VTU files (view them in ParaView)
     std::list<string> property_names;
     property_names.push_back("fluid pressure");
     property_names.push_back("viscosity oil");
@@ -102,58 +104,97 @@ void PressureDependentBlackOilProperties_Example::Run()
     
     
     // -----------------------------------------------------------------------
-    // 3.0 PetroleumExperts - PVT table from file
+    // 2. PVT table and the two sources of oil properties
     // -----------------------------------------------------------------------
-    /*
-    string file_name = "BlackOilProject.ptb";
-    std::vector<string> properties;
-    properties.push_back("viscosity oil");
-    properties.push_back("density oil");
-    properties.push_back("compressibility oil");
-    //properties.push_back("compressibility oil");
-    FluidPropertyLookupTable  table( file_name.c_str() ); // TODO: reading this table does not work under linux ?!
-    */
+    // PVT table exported from the PVT software of Petroleum Experts (field units; converted to SI units when read;
+    // for the required layout see PVT_TableBlackOil.h)
+    const string pvt_table_file = "BlackOilProject.ptb";
+    FluidPropertyLookupTable  table( pvt_table_file.c_str() );
     
-    // Oil properties from   - BO_PropertyCalculatorInterface
-    // ------------------------------------------------------
-    double p = 3.0e7;  // 300 bars
-    double T = 120.;   // 120 degrees C
-    BO_InputProperties    bo_input_props; // TODO: this struct must be initialised from property table
-    BO_PropertyCalculator bo_calculator( bo_input_props );
-    bo_calculator.Update( p, T );
+    // Both sources implement BO_PropertyCalculatorInterface: Update(p,T) computes density, viscosity and
+    // compressibility of the undersaturated oil (SI units) and throws a csmp::Exception below the bubble point.
+    // a) correlations (BO_PropertyCalculator) whose input properties are initialised from the PVT table:
+    //    bubble-point pressure, Rsb, Bob and oil viscosity at the bubble point from the table; API and gas
+    //    gravity such that the correlations reproduce Rs(Pb) and the oil density at Pb (see PVT_TableBlackOil.h)
+    BO_InputProperties  bo_input_props = blackOilCorrelationInputsFromPVTTable( table );
+    const double T = table.Temperature();          // temperature of the PVT table in degrees C
+    cout << "\nBlack-oil correlation inputs initialised from '" << pvt_table_file << "':"
+         << "\n  bubble-point pressure Pb = " << bo_input_props.Pb << " psia (" << table.BubblePointPressure() << " Pa)"
+         << "\n  Rsb = " << bo_input_props.Rsb << " scf/STB, Bob = " << bo_input_props.Bob << " bbl/STB, oil viscosity at Pb = "
+         << bo_input_props.my_ob << " cP"
+         << "\n  API gravity = " << bo_input_props.gamma_API << ", gas gravity = " << bo_input_props.gamma_g
+         << ", oil specific gravity = " << bo_input_props.gamma_o
+         << "\n  separator: " << bo_input_props.P_sep << " psia, " << bo_input_props.T_sep << " F"
+         << "\n  temperature of the table: " << T << " C" << endl;
+    BO_PropertyCalculator  bo_correlations( bo_input_props );
+
+    // b) the PVT table itself, through the same interface
+    PVT_TableBO_PropertyCalculator  bo_table( table );
+
+    // -----------------------------------------------------------------------
+    // 3. Comparison of the correlations with the PVT table above the bubble point (SI units)
+    // -----------------------------------------------------------------------
+    {
+      std::ofstream ofs( "BlackOil_correlations_vs_PVT_table.csv" );
+      ofs << "pressure [Pa],table oil density [kg/m3],correlation oil density [kg/m3],"
+             "table oil viscosity [Pa s],correlation oil viscosity [Pa s],"
+             "table oil compressibility [1/Pa],correlation oil compressibility [1/Pa]\n";
+      ofs.precision( 8 );
+      for ( size_t i = 0; i < table.BOLookup[PVT_PRESSURE].size(); ++i ) {
+           const double pi = table.BOLookup[PVT_PRESSURE][i];
+           if ( pi <= table.BubblePointPressure() * 1.0001 ) continue;   // undersaturated oil only
+           bo_correlations.Update( pi, T );
+           bo_table.Update( pi, T );
+           ofs << pi <<","<< bo_table.getUndersaturatedOilDensity()         <<","<< bo_correlations.getUndersaturatedOilDensity()
+                     <<","<< bo_table.getUndersaturatedOilViscosity()       <<","<< bo_correlations.getUndersaturatedOilViscosity()
+                     <<","<< bo_table.getUndersaturatedOilCompressibility() <<","<< bo_correlations.getUndersaturatedOilCompressibility() <<"\n";
+        }
+      cout << "\nPVT table vs. correlations written to 'BlackOil_correlations_vs_PVT_table.csv'" << endl;
+    }
+
+    // -----------------------------------------------------------------------
+    // 4. Choice of the oil properties used in the simulation (see "PVT table or correlations?" in the .h file)
+    // -----------------------------------------------------------------------
+    Standard_IO_Handler  stdio;
+    const bool use_pvt_table = stdio.YesNo( "Use the oil properties of the PVT table directly (y) or the correlations initialised from it (n)?" );
+    BO_PropertyCalculatorInterface&  bo_calculator = use_pvt_table ? static_cast<BO_PropertyCalculatorInterface&>( bo_table )
+                                                                   : static_cast<BO_PropertyCalculatorInterface&>( bo_correlations );
+    cout << "\nOil properties from " << ( use_pvt_table ? "the PVT table" : "the correlations" ) << endl;
   
-    // water properties from - ReservoirWaterPropertyCalculatorInterface
-    // -----------------------------------------------------------------
-    // ReservoirWaterPropertyCalculatorInterface     compressibility, density, viscosity
+    // -----------------------------------------------------------------------
+    // 5. Material properties, initial and boundary conditions (SI units)
+    // -----------------------------------------------------------------------
+    // water properties (compressibility [1/Pa], density [kg/m3], viscosity [Pa s]), required by BO_LookupVisitor;
+    // they are stored but not used in the single-phase oil pressure equation of this example
     ConstantReservoirWaterProperties  water_input_properties( 1.e-09,  1000.0,    0.0001 );
-    
-    // visitor that computes the property distribution across the model
-    // ----------------------------------------------------------------
-    // (first the model must be initialised with some p, T distribution)
+
+    // visitor that stores the oil (and water) properties at the nodes for the current fluid pressure and temperature
     BO_LookupVisitor<2>  bovisit( model, bo_calculator, water_input_properties );
-    
-    // assigning material properties
-    model.InputPropertyValue( "porosity",         makeScalar(PLAIN,0.1) );     // always as a fraction
-    model.InputPropertyValue( "permeability",     makeScalar(PLAIN,1.0e-15) ); // always in m2 (comment out if heterogeneous k-field is used in input file)
-    model.InputPropertyValue( "compressibility",  makeScalar(PLAIN,5.0e-10) ); // for fluid and rock, in Pa-1
+
+    // material properties; the oil properties below are only starting values: they are replaced by the
+    // pressure-dependent values of the PVT table or correlations before the first time step
+    model.InputPropertyValue( "porosity",         makeScalar(PLAIN,0.1) );     // fraction
+    model.InputPropertyValue( "permeability",     makeScalar(PLAIN,1.0e-15) ); // m2 (uniform)
+    model.InputPropertyValue( "compressibility",  makeScalar(PLAIN,5.0e-10) ); // 1/Pa; replaced by the oil compressibility
     model.InputPropertyValue( "nodal compressibility",  makeScalar(PLAIN,5.0e-10) );
-    model.InputPropertyValue( "viscosity oil", makeScalar(PLAIN,1e-03));
+    model.InputPropertyValue( "viscosity oil", makeScalar(PLAIN,1e-03));        // Pa s
     model.InputPropertyValue( "oil viscosity element", makeScalar(PLAIN,1e-03));
-    model.InputPropertyValue( "density oil", makeScalar(PLAIN,1e03));
-    model.InputPropertyValue( "conductivity", makeScalar(PLAIN, 1.0E-15/1.0E-03));
-    // assigning initial conditions
-    model.InputPropertyValue( "fluid pressure",      makeScalar(PLAIN,1.0e+07) );
-    model.InputPropertyValue( "previous fluid pressure", makeScalar(PLAIN,1.0e+07) );  // always in Pascal
-    model.InputPropertyValue( "trial fluid pressure", makeScalar(PLAIN,1.0e+07) );
-    model.InputPropertyValue( "fluid volume source", makeScalar(PLAIN,0.0) );      // no sources/sinks (units m3 m-2 s-1)
-    // assigning boundary conditions for fluid pressure at the LEFT and RIGHT model boundaries
-    // such that a pressure wave travels from left to right through the model
-    model.InputBoundaryValue( LEFT,  "fluid pressure", makeScalar(DIRICH,3.0e+07) );
-    model.InputBoundaryValue( RIGHT, "fluid pressure", makeScalar(DIRICH,1.0e+07) );
-    model.InputBoundaryValue( LEFT,  "previous fluid pressure", makeScalar(DIRICH,3.0e+07) );
-    model.InputBoundaryValue( RIGHT, "previous fluid pressure", makeScalar(DIRICH,1.0e+07) );
-    model.InputBoundaryValue( LEFT,  "trial fluid pressure", makeScalar(DIRICH,3.0e+07) );
-    model.InputBoundaryValue( RIGHT, "trial fluid pressure", makeScalar(DIRICH,1.0e+07) );
+    model.InputPropertyValue( "density oil", makeScalar(PLAIN,1e03));           // kg/m3
+    model.InputPropertyValue( "conductivity", makeScalar(PLAIN, 1.0E-15/1.0E-03)); // k / mu in m2/(Pa s)
+    // initial conditions: 25 MPa everywhere, i.e. above the bubble point (22.3 MPa); temperature of the PVT table
+    model.InputPropertyValue( "fluid pressure",      makeScalar(PLAIN,2.5e+07) );     // Pa
+    model.InputPropertyValue( "previous fluid pressure", makeScalar(PLAIN,2.5e+07) ); // pressure at the previous time step
+    model.InputPropertyValue( "trial fluid pressure", makeScalar(PLAIN,2.5e+07) );    // pressure of the previous Picard iteration
+    model.InputPropertyValue( "fluid volume source", makeScalar(PLAIN,0.0) );         // no sources or sinks (wells)
+    model.InputPropertyValue( "fluid temperature", makeScalar(PLAIN,T) );             // degrees C, read by BO_LookupVisitor
+    // boundary conditions: 35 MPa on the LEFT and 25 MPa on the RIGHT model boundary, so that a pressure front
+    // moves from left to right until a steady, linear pressure profile is reached
+    model.InputBoundaryValue( LEFT,  "fluid pressure", makeScalar(DIRICH,3.5e+07) );
+    model.InputBoundaryValue( RIGHT, "fluid pressure", makeScalar(DIRICH,2.5e+07) );
+    model.InputBoundaryValue( LEFT,  "previous fluid pressure", makeScalar(DIRICH,3.5e+07) );
+    model.InputBoundaryValue( RIGHT, "previous fluid pressure", makeScalar(DIRICH,2.5e+07) );
+    model.InputBoundaryValue( LEFT,  "trial fluid pressure", makeScalar(DIRICH,3.5e+07) );
+    model.InputBoundaryValue( RIGHT, "trial fluid pressure", makeScalar(DIRICH,2.5e+07) );
     
     csmp::Index fluid_pressure_key = model.Database().StorageKey("fluid pressure");
     csmp::Index previous_fluid_pressure_key = model.Database().StorageKey("previous fluid pressure");
@@ -164,7 +205,8 @@ void PressureDependentBlackOilProperties_Example::Run()
     csmp::Index permeability_key = model.Database().StorageKey("permeability");
     csmp::Index nodal_compressibility_key = model.Database().StorageKey("compressibility");
     
-    //Update Properties at t=0 to Bo Properties at t=0
+    // initial oil properties for the initial pressure: oil viscosity and compressibility are interpolated from the
+    // nodes to the elements, where the conductivity k / mu and the compressibility of the pressure equation are needed
     model.Accept( bovisit );
     
     Region<2U>& model_domain = model.Region("Model");
@@ -174,6 +216,7 @@ void PressureDependentBlackOilProperties_Example::Run()
     double cond_temp = 0.0;
     
     model_domain.InterpolateNodeToCellProperty( "viscosity oil", "oil viscosity element" );
+    model.CopyReplace( "compressibility oil", "nodal compressibility" );  // oil compressibility from table or correlations
     model_domain.InterpolateNodeToCellProperty( "nodal compressibility", "compressibility");
     
     for( auto itel = model_domain.CellsBegin(); itel!=model_domain.CellsEnd(); ++itel )
@@ -183,9 +226,10 @@ void PressureDependentBlackOilProperties_Example::Run()
       cond_temp = permeab_temp/visc_temp;
       (*itel)->Store(conductivity_key, makeScalar(PLAIN,cond_temp));
     }
-    //End Update Properties
-    
-    //Collocate the PDE Integrator
+
+    // -----------------------------------------------------------------------
+    // 6. Finite-element assembly of  c dp/dt - div( k/mu grad p ) = q  and time loop
+    // -----------------------------------------------------------------------
 #ifdef CSMP_WITH_SAMG_SOLVER
     SAMG_Settings settings;
     SAMG_Solver   solver(&settings);
@@ -224,11 +268,7 @@ void PressureDependentBlackOilProperties_Example::Run()
     fluid_pressure.Add( &mass_matrix_lhs );
     fluid_pressure.Add( &mass_matrix_rhs );
     
-    // -----------------------
-    // 5.0 Time Loop Variables
-    // -----------------------
-    
-    // define some constant variables
+    // time stepping
     const double     hour(3600.0);
     double           time_increment = 2 * hour; // timestep 2 hours
     long	           time;
@@ -245,16 +285,14 @@ void PressureDependentBlackOilProperties_Example::Run()
     double error    = 0.;
     double l2norm   = 1.0;
     double l2steady = 1000.0;
-    double epsilon  = 1E-5;
-    double steady_state_criterion = 1.0E+02;
+    double epsilon  = 1E-5;                  // Picard iteration converged: L2 norm of the pressure change < 1e-5 Pa
+    double steady_state_criterion = 1.0E+02; // steady state: L2 norm of the pressure change in a time step < 100 Pa
     
     bool converged          = false;
     size_t total_iterations = 0;
     size_t iteration        = 0;
     
-    // -----------------------
-    // 6.0 Transient loop
-    // -----------------------
+    // transient loop: in each time step, Picard iterations update the pressure-dependent oil properties
     while ( l2steady > steady_state_criterion )
     {
       model.CopyReplace("fluid pressure", "previous fluid pressure");
@@ -271,6 +309,7 @@ void PressureDependentBlackOilProperties_Example::Run()
         //Update the Properties
         model.Accept(bovisit);
         model_domain.InterpolateNodeToCellProperty( "viscosity oil", "oil viscosity element" );
+        model.CopyReplace( "compressibility oil", "nodal compressibility" );  // oil compressibility from table or correlations
         model_domain.InterpolateNodeToCellProperty( "nodal compressibility", "compressibility");
         
         //Iterate over the elements to update conductivity at each element from oil viscosity and permeability
@@ -283,7 +322,7 @@ void PressureDependentBlackOilProperties_Example::Run()
         }
         //end Update properties
         
-        //Calculate Error between P at t0 +dt with initial properties with P at t0 + dt with properties at P at t0 + dt
+        // pressure change between this and the previous Picard iteration
         for(auto itnod = model_domain.NodesBegin(); itnod!=model_domain.NodesEnd(); ++itnod )
         {
           error += std::pow(std::fabs((*itnod)->Read(fluid_pressure_key) - (*itnod)->Read(trial_fluid_pressure_key)),2);
@@ -294,7 +333,7 @@ void PressureDependentBlackOilProperties_Example::Run()
         
         
         //Check for Convergence
-        if(l2norm > epsilon){ //Compare P(1,1) to P(1,0)
+        if(l2norm > epsilon){
           model.CopyReplace("fluid pressure", "trial fluid pressure");
           cout << "Iteration: "<< iteration << endl;
           ++iteration;
@@ -308,7 +347,7 @@ void PressureDependentBlackOilProperties_Example::Run()
       }
       vtu.OutputDataToVTU("TransientModel",property_names,"Model",model_time);
       
-      //Calculate if steady state criterion met.
+      // steady state reached? (pressure change during the time step)
       error = 0.;
       l2steady = 1.0E+3;
       for( auto itnod = model_domain.NodesBegin(); itnod!=model_domain.NodesEnd(); ++itnod )

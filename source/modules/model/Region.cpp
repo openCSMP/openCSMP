@@ -207,7 +207,9 @@ template<uint32_t dim>
 bool Region<dim>::ValidVariable( const char* variableName ) const noexcept
 {
   const PLACEMENT p( this->pref_.Placement( variableName ) );
-  if ( p == NODE || p == ELEMENT || p == REGION )
+  // variables of the region's nodes and elements, including those at the integration points of the elements
+  if ( p == NODE || p == ELEMENT || p == REGION ||
+       p == ELEMENT_INTEGRATION_POINT || p == SECTOR_INTEGRATION_POINT || p == FACET_INTEGRATION_POINT )
     return true;
   return false;
 }
@@ -454,9 +456,12 @@ void Region<dim>::OutputTo( VSet<dim>& vset, bool with_properties ) const
     counter++;
   }
 
-  if ( n_etypes.size() == 1U ) etypes.resize( 1U );
-
-  vset.Resize( etypes, nodes_per_element, elements_per_element, this->node_vec_.size(), 0, 0 );
+  // single element type: the hybrid-mesh variant of VSet::Resize() does not accept this case
+  if ( n_etypes.size() == 1U )
+    vset.Resize( nodes_per_element[0], elements_per_element[0], etypes[0],
+                 this->node_vec_.size(), this->cell_vec_.size() );
+  else
+    vset.Resize( etypes, nodes_per_element, elements_per_element, this->node_vec_.size(), 0, 0 );
 
   nodes_per_element.clear();
   elements_per_element.clear();
@@ -490,7 +495,9 @@ void Region<dim>::OutputTo( VSet<dim>& vset, bool with_properties ) const
   }
 
   // 4. writing nodal boundary flags
-  vector<std::int8_t>  bflags( this->PerimeterNodes(), IRREGULAR_OUTSIDE );
+  // one flag per node of the VSet (as VSet::AddBFlags() requires); interior nodes are not on a boundary,
+  // the perimeter nodes (from first_bd_node_ on) keep their BOX_BOUNDARY flags
+  vector<std::int8_t>  bflags( this->node_vec_.size(), NOT );
   for ( size_t i=this->first_bd_node_; i<this->node_vec_.size(); i++ )
     bflags[i] = this->node_vec_[i]->AtBoundary();
 

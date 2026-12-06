@@ -1,0 +1,8 @@
+'gravels_klingbeil99-regions.txt' domain selection file
+no properties
+OW
+BM
+P_T_H
+S
+M
+UNDEFINED

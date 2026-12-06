@@ -21,6 +21,7 @@
 // FE operators — mechanical block
 #include "NumIntegral_BT_D_B_dV.h"
 #include "NumIntegral_PT_op_dV.h"
+#include "NumIntegral_PT_op_dS.h"
 
 // FE operators — fluid block
 #include "NumIntegral_NT_lhsop_N_dV.h"
@@ -33,8 +34,10 @@
 // post-processing
 #include "StressesAndStrains.h"
 
-// mesh and model I/O
+// mesh, model I/O and configuration
 #include "ANSYS_Model2D.h"
+#include "InputDataManager.h"
+#include "ComputationalSettings.h"
 
 // utilities
 #include "CSMP_definitions.h"
@@ -69,10 +72,9 @@ namespace csmp {
   - Set the lateral boundaries to zero flux (no drainage)
   - Observe that interior pore pressure initially exceeds the applied stress
 
-  @subsection 2. Undrained Loading — Hydrostatic to Near-Lithostatic Pore Pressure
+  @subsection 2. Undrained Loading — the snow load computed by this example
 
-  This is the scenario you describe. When loading is fast relative to the drainage timescale (undrained conditions),
-  the pore pressure response approaches:
+  When loading is fast relative to the drainage timescale (undrained conditions), the pore pressure response approaches:
   
   Δp = B · Δσ_mean
   
@@ -83,24 +85,17 @@ namespace csmp {
   For α = 1 and a stiff skeleton (K_dr >> 1/M), B → 1 and the pore pressure increment equals the mean stress increment
   — approaching lithostatic pressure under full overburden loading.
 
-  Set this up by:
-  
-  @code
-    // overburden stress [Pa] — e.g. 2 km of rock at 2500 kg/m³
-    constexpr double sigma_v = 2500. * 9.81 * 2000.;  // ~49 MPa
-
-    // apply as Neumann traction on TOP boundary
-    model.InputBoundaryValue( TOP,
-        "Neumann stress",
-        makeVector( NEUMANN,NEUMANN, 0., -sigma_v ) );
-
-    // undrained: no drainage boundaries — all boundaries zero flux
-    // (do NOT apply Dirichlet pressure conditions)
-
-    // very low permeability to simulate undrained response
-    model.InputPropertyValue( "Biot modulus", makeScalar( PLAIN, 1.0e-10 ) );
-  @endcode
-  The expected result is that pore pressure throughout the domain rises to approximately B · σ_v.
+  Run() computes this for a sudden snowfall of 150 cm (fresh snow, 100 kg/m3, i.e. w = 1471 Pa per horizontal area)
+  on the slope 'Jura-slope1', parameterised by 'Jura-slope1-configuration.txt' (as in SlopeMechanics_Example):
+  - the surface boundary IRREGULAR consists of Face objects whose unit normal n points out of the model; snow lies on
+    the faces with n_y > 0 (neither vertical nor overhanging) and loads them with the traction t = (0, -w n_y), i.e. the
+    weight of the snow above the horizontal projection of each face;
+  - the traction is integrated by NumIntegral_PT_op_dS (Neumann stress on the faces); the system is solved with
+    PDE_Integrator::IntegrateOver( model, region ), which includes such boundary integrals;
+  - the system has no flow term, so that the computed pressure is the instantaneous (undrained) pore-pressure change;
+    it is zero where the configuration prescribes the fluid pressure (atmospheric at IRREGULAR and LEFT).
+  With the low Biot alpha of the configuration (0.05) the pore pressure rises by a few Pa in most of the slope and by
+  several tens of Pa in units of low storativity (reef dolomite).
   
   @subsection 3. Consolidation — Drainage Over Time
   
@@ -145,13 +140,12 @@ void PoroElasticity_Example::Specifications()
     SetDifficulty( 4 );
     SetCategory( "Simulation of Physical Processes" );
     AddAuthor( "SKM" );
-    AddDescription( "2D quasi-static Biot consolidation in plane strain" );
-    AddDescription( "Block-structured coupled FE assembly via PDE_Integrator" );
-    AddDescription( "Displacement (vector) coupled with fluid pressure (scalar)" );
-    AddDescription( "Dirichlet elimination of essential boundary conditions" );
+    AddDescription( "undrained pore-pressure response of a slope (Jura-slope1, plane strain) to a sudden 150 cm snowfall" );
+    AddDescription( "snow load (fresh snow, 100 kg/m3) on the faces of the surface boundary IRREGULAR that are neither vertical nor overhanging" );
+    AddDescription( "block-structured coupled FE assembly of displacement (vector) and fluid pressure (scalar) via PDE_Integrator" );
     AddDescription( "Source: PoroElasticity_Example.cpp" );
-    AddRequirement( "2D mesh file compatible with ANSYS_Model2D" );
-    AddRequirement( "Variable file: PoroElasticity_Example-variables.txt" );
+    AddRequirement( "native model 'Jura-slope1' and its parameterisation 'Jura-slope1-configuration.txt'" );
+    AddRequirement( "variables file: CSMP_field_scale_mechanics_variables.txt" );
 }
 
 
@@ -205,119 +199,106 @@ void PoroElasticity_Example::Specifications()
 void PoroElasticity_Example::Run()
 {
     // =========================================================================
-    //  Model parameters
+    //  Load case: sudden snowfall of 150 cm on the slope surface
     // =========================================================================
 
-    // elastic properties (plane strain, carbonate-like)
-    constexpr double E   = 10000.;   // Young's modulus [Pa]
-    constexpr double nu  = 0.25;     // Poisson's ratio [-]
-
-    // Biot poromechanical parameters
-    constexpr double alpha    = 1.0;     // Biot coefficient [-]
-    constexpr double biot_M   = 1.0e-5; // 1/M — inverse Biot modulus [Pa⁻¹]
-                                         // M = Ks / (alpha - phi + phi*Ks/Kf)
-
-    // boundary conditions
-    constexpr double u_x_right  =  0.01;  // prescribed horizontal displacement [m]
-    constexpr double p_left     =  0.;    // drained left boundary [Pa]
-    constexpr double p_right    =  500.;  // applied fluid pressure on right [Pa]
+    constexpr double snow_depth   = 1.5;      // m
+    constexpr double snow_density = 100.;     // kg/m3, fresh snow
+    constexpr double g            = 9.80665;  // m/s2
+    const double     snow_load    = snow_density * g * snow_depth;  // Pa per horizontal area (= 1471 Pa)
 
     // =========================================================================
-    //  Model construction
+    //  Model, variables and material properties
     // =========================================================================
 
-    //  Load the mesh and variable definitions.
-    //  The variable file must define at minimum:
-    //    "displacement"      — vector, node
-    //    "fluid pressure"    — scalar, node
-    //    "Young's modulus"   — scalar, element
-    //    "Poisson's ratio"   — scalar, element
-    //    "Biot alpha"        — scalar, element
-    //    "Biot modulus"      — scalar, element  (stores 1/M)
-    //    "gravity term"      — vector, element  (body force = rho*g)
-    //    "fluid volume source" — scalar, element
-    //    "stress"            — tensor, ipoint
-    //    "strain"            — tensor, ipoint
-    //    "mean stress"       — scalar, ipoint
-
+    //  Model 'Jura-slope1' (2D cross section of a slope, y = elevation) and its parameterisation in
+    //  'Jura-slope1-configuration.txt' (shared with SlopeMechanics_Example): Young's modulus, Poisson's ratio,
+    //  Biot alpha, storativity etc., globally and for the main geological units, and the boundary conditions
+    //  (fluid pressure: atmospheric at the surface IRREGULAR and at LEFT; displacement: BOTTOM fixed vertically,
+    //  RIGHT fixed horizontally). The variables are defined in 'CSMP_field_scale_mechanics_variables.txt'.
     string model_name;
-    cout << "\nEnter mesh name (or ENTER for default 'poroelasticity_tiny'): ";
+    cout << "\nEnter mesh name (or ENTER for default 'Jura-slope1'): ";
     cin.ignore();
     getline( cin, model_name );
-    if ( model_name.empty() ) model_name = "poroelasticity_tiny";
+    if ( model_name.empty() ) model_name = "Jura-slope1";
 
-    const string variable_file = "PoroElasticity_Example-variables.txt";
+    const string variable_file = "CSMP_field_scale_mechanics_variables.txt";
+    const string config_file   = model_name;    // <model name>-configuration.txt
     const string file_name     = GetExampleFileName( __FILE__ );
-    CreateWorkingDirectoryAndCopyInputModelFiles( file_name, model_name,
-                                                  variable_file );
+    CreateWorkingDirectoryAndCopyInputModelFiles( file_name, model_name, variable_file, config_file );
 
     Model<2U> model( model_name, variable_file );
     printModelDimensions( model, true );
 
-    // =========================================================================
-    //  Material properties
-    // =========================================================================
+    InputDataManager<2U>   model_configuration;
+    ComputationalSettings  settings;
+    model_configuration.ConfigureFromFile( model, config_file.c_str(),
+                                           false,  // region name from parameter range
+                                           true,   // default property values
+                                           true,   // regional property values
+                                           true,   // boundary conditions for box-shaped model
+                                           true,   // essential conditions for regions
+                                           true,   // boundary conditions for arbitrary-shaped model
+                                           settings );
 
-    // assign uniform material properties to the entire model domain
-    model.InputPropertyValue( "Young's modulus",    makeScalar( PLAIN, E       ) );
-    model.InputPropertyValue( "Poisson's ratio",    makeScalar( PLAIN, nu      ) );
-    model.InputPropertyValue( "Biot alpha",         makeScalar( PLAIN, alpha   ) );
-    model.InputPropertyValue( "Biot modulus",       makeScalar( PLAIN, biot_M  ) );
+    // inverse Biot modulus 1/M: approximated by the storativity of the configuration (stiff skeleton)
+    model.CopyReplace( "storativity", "Biot modulus" );
 
-    // zero body force and fluid source — modify here to add gravity or injection
-    model.InputPropertyValue( "gravity term",       makeVector( PLAIN,PLAIN, 0.,0. ) );
-    model.InputPropertyValue( "fluid volume source",makeScalar( PLAIN, 0.          ) );
+    // the response to the snow load alone is computed (linear problem): no body force, no fluid source,
+    // starting from zero displacement; the fluid pressure starts from the configured atmospheric pressure
+    model.InputPropertyValue( "gravity term",        makeVector( PLAIN,PLAIN, 0.,0. ) );
+    model.InputPropertyValue( "fluid volume source", makeScalar( PLAIN, 0. ) );
+    model.InputPropertyValue( "mean stress",         makeScalar( PLAIN, 0. ) );
+    // The coupled system computes the change of the pore pressure caused by the load (it has no history term):
+    // the fluid pressure is therefore set to zero before solving, keeping the Dirichlet status of the nodes where the
+    // configuration prescribes it (i.e. no pressure change there), and the initial pressure is added again afterwards.
+    const csmp::Index p_key( model.Database().StorageKey( "fluid pressure" ) );
+    const double      p_initial = (*model.Region("Model").NodesBegin())->Read( p_key );   // atmospheric (configuration)
+    for ( auto nit = model.Region("Model").NodesBegin(); nit != model.Region("Model").NodesEnd(); ++nit )
+      (*nit)->Store( p_key, makeScalar( (*nit)->Status( p_key ), 0. ) );
 
-    // initialise solution variables to zero
-    model.InputPropertyValue( "displacement",   makeVector( PLAIN,PLAIN, 0.,0. ) );
-    model.InputPropertyValue( "fluid pressure", makeScalar( PLAIN, 0.          ) );
-    model.InputPropertyValue( "mean stress",    makeScalar( PLAIN, 0.          ) );
-
-    // =========================================================================
-    //  Boundary conditions
-    // =========================================================================
-
-    // --- displacement ---
-    // Left boundary: fully fixed (no horizontal or vertical displacement)
-    model.InputBoundaryValue( LEFT,
-        "displacement", makeVector( DIRICH,DIRICH, 0., 0. ) );
-
-    // Bottom boundary: roller — no vertical displacement, free horizontally
-    model.InputBoundaryValue( BOTTOM,
-        "displacement", makeVector( PLAIN,DIRICH, 0., 0. ) );
-
-    // Right boundary: prescribed horizontal displacement, free vertically
-    model.InputBoundaryValue( RIGHT,
-        "displacement", makeVector( DIRICH,PLAIN, u_x_right, 0. ) );
-
-    // --- fluid pressure ---
-    // Left boundary: drained (zero pressure)
-    model.InputBoundaryValue( LEFT,
-        "fluid pressure", makeScalar( DIRICH, p_left ) );
-
-    // Right boundary: applied fluid pressure
-    model.InputBoundaryValue( RIGHT,
-        "fluid pressure", makeScalar( DIRICH, p_right ) );
+    printRangeOfVariable( model, "Youngs modulus" );
+    printRangeOfVariable( model, "Poissons ratio" );
+    printRangeOfVariable( model, "Biot alpha"     );
+    printRangeOfVariable( model, "Biot modulus"   );
+    printRangeOfVariable( model, "fluid pressure" );
 
     // =========================================================================
-    //  Diagnostic output of input state
+    //  Snow load on the slope surface IRREGULAR
     // =========================================================================
 
-    printRangeOfVariable( model, "Young's modulus"  );
-    printRangeOfVariable( model, "Poisson's ratio"  );
-    printRangeOfVariable( model, "Biot alpha"       );
-    printRangeOfVariable( model, "Biot modulus"     );
-    printRangeOfVariable( model, "displacement"     );
-    printRangeOfVariable( model, "fluid pressure"   );
+    //  Boundary IRREGULAR (the topography) consists of Face objects whose unit normal points out of the model.
+    //  Snow settles where the surface faces upwards (normal component n_y > 0), not on vertical (n_y = 0) or
+    //  overhanging (n_y < 0) faces. The snow load w per horizontal area acts vertically; per unit length of an
+    //  inclined face it is w * cos(dip) = w * n_y, so that each face carries the snow above its horizontal projection.
+    {
+      const csmp::Index neumann_key( model.Database().StorageKey( "Neumann stress" ) );
+      Boundary<2U>& surface = model.Boundary( "IRREGULAR" );
+      size_t loaded{ 0 }, not_loaded{ 0 };
+      double loaded_length{ 0. }, horizontal_projection{ 0. };
+      for ( auto fit = surface.CellsBegin(); fit != surface.CellsEnd(); ++fit ) {
+           const Point<2U> n = (*fit)->UnitNormal();
+           if ( n[1] > 1.e-6 ) {
+                (*fit)->Store( neumann_key, makeVector( NEUMANN,NEUMANN, 0., -snow_load * n[1] ) );
+                ++loaded;
+                loaded_length         += (*fit)->Area();
+                horizontal_projection += (*fit)->Area() * n[1];
+             }
+           else ++not_loaded;
+        }
+      cout << "\nSnow load " << snow_load << " Pa (" << snow_depth << " m of snow, " << snow_density
+           << " kg/m3) on " << loaded << " faces of IRREGULAR (length " << loaded_length << " m, horizontal projection "
+           << horizontal_projection << " m); " << not_loaded << " vertical or overhanging faces carry no snow." << endl;
+    }
 
     // =========================================================================
     //  Solver
     // =========================================================================
 
 #ifdef CSMP_WITH_SAMG_SOLVER
-    SAMG_Settings settings;
-    settings.Set_napproach( 2 );
-    SAMG_Solver solver( &settings );
+    SAMG_Settings samg_settings;
+    samg_settings.Set_napproach( 2 );
+    SAMG_Solver solver( &samg_settings );
     PDE_Integrator<2U,Element> poromechanics( solver );
 #else
     CSMP_DEFAULT_LINEAR_SOLVER solver;
@@ -332,16 +313,14 @@ void PoroElasticity_Example::Run()
     // Assembles the plane-strain elastic stiffness matrix.
     // (basic=displacement, test=displacement) → K block
     NumIntegral_BT_D_B_dV<2U> lhs_K( model.Database(),
-                                       "Young's modulus",
-                                       "Poisson's ratio",
+                                       "Youngs modulus",
+                                       "Poissons ratio",
                                        "displacement",
                                        "displacement" );
     poromechanics.Add( &lhs_K );
 
     // --- Storage matrix S: ∫ Nᵀ (1/M) N dV ---
-    // Assembles the fluid compressibility / storage matrix.
     // (basic=fluid pressure, test=fluid pressure) → S block
-    // Lumped formulation is appropriate when 1/M is element-constant.
     NumIntegral_NT_lhsop_N_dV<2U> lhs_S( model.Database(),
                                            "Biot modulus",
                                            "fluid pressure",
@@ -350,10 +329,8 @@ void PoroElasticity_Example::Run()
     poromechanics.Add( &lhs_S );
 
     // --- Biot coupling Q: -α ∫ Bᵀ m N dV ---
-    // Assembles the upper off-diagonal coupling block.
     // m = [1,1,0]ᵀ extracts volumetric strain from the strain vector.
-    // SubtractAccumulate: pore pressure reduces effective compressive stress
-    //   σ' = σ - α p I  →  negative sign on coupling term.
+    // SubtractAccumulate: pore pressure reduces effective compressive stress σ' = σ - α p I.
     // (basic=fluid pressure, test=displacement) → Q block
     NumJacobianIntegral_BT_m_N_dV<2U> lhs_Q( model.Database(),
                                                "Biot alpha",
@@ -363,9 +340,6 @@ void PoroElasticity_Example::Run()
     poromechanics.Add( &lhs_Q );
 
     // --- Biot coupling Qᵀ: -α ∫ Nᵀ mᵀ B dV ---
-    // Assembles the lower off-diagonal coupling block (transpose of Q).
-    // For a symmetric system, Qᵀ = Qᵀ exactly.
-    // SubtractAccumulate: same sign convention as Q.
     // (basic=displacement, test=fluid pressure) → Qᵀ block
     NumJacobianIntegral_N_mT_B_dV<2U> lhs_QT( model.Database(),
                                                 "Biot alpha",
@@ -374,19 +348,19 @@ void PoroElasticity_Example::Run()
     lhs_QT.SubtractAccumulate();
     poromechanics.Add( &lhs_QT );
 
-    // --- Mechanical body force f_u: ∫ Pᵀ f dV ---
-    // Integrates the gravitational body force over the element volume.
-    // Set "gravity term" = rho*g vector to activate; zero by default.
-    // (test=displacement) → f_u vector
+    // --- Mechanical body force f_u: ∫ Pᵀ f dV --- (zero here, see above)
     NumIntegral_PT_op_dV<2U> rhs_fu( model.Database(),
                                       "gravity term",
                                       "displacement" );
     poromechanics.Add( &rhs_fu );
 
-    // --- Fluid source f_p: ∫ Nᵀ q N dV ---
-    // Integrates the volumetric fluid source over the element volume.
-    // Set "fluid volume source" > 0 for injection, < 0 for production.
-    // (test=fluid pressure) → f_p vector
+    // --- Boundary traction f_t: ∫ Pᵀ t dS over the faces with NEUMANN status (the snow-covered surface) ---
+    NumIntegral_PT_op_dS<2U> rhs_ft( model.Database(),
+                                      "Neumann stress",
+                                      "displacement" );
+    poromechanics.AddBoundaryIntegral( &rhs_ft );
+
+    // --- Fluid source f_p: ∫ Nᵀ q N dV --- (zero here)
     NumIntegral_NT_rhsop_N_dV<2U> rhs_fp( model.Database(),
                                             "fluid volume source",
                                             "fluid pressure" );
@@ -396,35 +370,58 @@ void PoroElasticity_Example::Run()
     //  Post-processing: stress and strain invariants
     // =========================================================================
 
-    // StressesAndStrains computes principal stresses (sigma1, sigma2, sigma3),
-    // principal strains, mean stress and von Mises stress from the computed
-    // displacement field. Results are stored at element integration points.
-    constexpr bool output_principal_vectors    { true  };
-    constexpr bool extrapolate_results_to_nodes{ false };
+    // StressesAndStrains<2U>( model, E, nu, displacement, plane_strain, principal_vectors ): stress and strain tensors,
+    // principal stresses/strains (sigma1, sigma2, strain1, strain2), mean stress and dilatation at the integration points
+    constexpr bool plane_strain      { true };   // no displacement perpendicular to the 2D cross section
+    constexpr bool principal_vectors { true };   // also compute principal stresses/strains and the mean stress
     StressesAndStrains<2U> postpro( model,
-                                    "Young's modulus",
-                                    "Poisson's ratio",
+                                    "Youngs modulus",
+                                    "Poissons ratio",
                                     "displacement",
-                                    output_principal_vectors,
-                                    extrapolate_results_to_nodes );
+                                    plane_strain,
+                                    principal_vectors );
     poromechanics.AddPostProcess( &postpro );
 
     // =========================================================================
-    //  Solve
+    //  Solve: undrained response to the sudden snow load
     // =========================================================================
 
-    // IntegrateOver assembles the full block system, applies Dirichlet
-    // elimination, solves the reduced system, and back-substitutes the
-    // solution into the model's nodal variables.
-    model.Apply( poromechanics );
+    // The system contains no flow term (no fluid can move during the sudden loading): the pressure equation
+    // (1/M) p - α div(u) = q is the undrained constitutive relation, so that the computed pressure change is the
+    // instantaneous (undrained) pore-pressure increase; the pressure stays atmospheric where it is prescribed.
+    // IntegrateOver( model, region ) also accumulates the boundary integrals (the snow load on IRREGULAR).
+    poromechanics.IntegrateOver( model, model.Region( "Model" ) );
 
     // =========================================================================
-    //  Diagnostic output of solution
+    //  Results
     // =========================================================================
 
+    // pore-pressure change caused by the snow load; afterwards the initial pressure is added to obtain the pore pressure
+    {
+      double dp_min{ numeric_limits<double>::max() }, dp_max{ -numeric_limits<double>::max() };
+      for ( auto nit = model.Region("Model").NodesBegin(); nit != model.Region("Model").NodesEnd(); ++nit ) {
+           const double dp = (*nit)->Read( p_key );
+           dp_min = min( dp_min, dp );
+           dp_max = max( dp_max, dp );
+           (*nit)->Store( p_key, makeScalar( (*nit)->Status( p_key ), p_initial + dp ) );
+        }
+      cout << "\nPore-pressure change caused by the snow load: " << dp_min << " to " << dp_max << " Pa" << endl;
+    }
     printRangeOfVariable( model, "displacement"   );
     printRangeOfVariable( model, "fluid pressure" );
     printRangeOfVariable( model, "mean stress"    );
+
+    // estimate with Skempton's coefficient B = α / (α² + K_dr/M) for the global rock properties of the configuration:
+    // under a uniform load w, plane-strain mean stress change Δσ_mean ≈ (1+ν)/3 * w (laterally confined), Δp ≈ B Δσ_mean
+    {
+      const double E_rock = 2.5e10, nu_rock = 0.23, alpha_rock = 0.05, invM_rock = 1.0e-9;
+      const double K_dr   = E_rock / ( 3. * ( 1. - 2. * nu_rock ) );
+      const double B      = alpha_rock / ( alpha_rock * alpha_rock + K_dr * invM_rock );
+      cout << "\nEstimate for the global rock properties: Skempton B = " << B
+           << ", undrained pore-pressure increase below a uniform snow cover ~ " << B * ( 1. + nu_rock ) / 3. * snow_load
+           << " Pa (small because of the low Biot alpha of " << alpha_rock << ");\n  units with a low storativity "
+              "(e.g. REEF_DOLOMITE, 1/M = 3.65e-11 1/Pa: B ~ 0.1) respond with pore-pressure increases of several tens of Pa" << endl;
+    }
 
     // =========================================================================
     //  VTU output
@@ -436,49 +433,15 @@ void PoroElasticity_Example::Run()
     const set<string> output_variables {
         "displacement",    // nodal displacement vector [m]
         "fluid pressure",  // nodal fluid pressure [Pa]
-        "stress",          // Cauchy stress tensor at integration points [Pa]
+        "stress",          // stress tensor at integration points [Pa]
         "strain",          // strain tensor at integration points [-]
-        "mean stress",     // isotropic stress p = (σ₁+σ₂+σ₃)/3 [Pa]
+        "mean stress",     // isotropic stress [Pa]
         "sigma1",          // maximum principal stress [Pa]
         "sigma2",          // minimum principal stress [Pa]
         "strain1",         // maximum principal strain [-]
         "strain2"          // minimum principal strain [-]
     };
-
-    vtu.OutputDataToVTU( "PoroElasticity_result", output_variables, "Model", 0 );
-    
- 
-    // =========================================================================
-    // --- interactive exploration ---
-    // =========================================================================
- 
-    cout << "\nEnter overburden stress [Pa] (e.g. 49e6 for 2 km depth): ";
-    double sigma_v;
-    cin >> sigma_v;
-
-    cout << "\nEnter Biot coefficient alpha [0-1]: ";
-    double alpha_user;
-    cin >> alpha_user;
-
-    model.InputPropertyValue( "Biot alpha", makeScalar( PLAIN, alpha_user ) );
-    model.InputBoundaryValue( TOP,
-        "Neumann stress",
-        makeVector( NEUMANN,NEUMANN, 0., -sigma_v ) );
-
-    // re-solve
-    model.Apply( poromechanics );
-
-    // report Skempton B and expected undrained pressure
-    const double K_dr    = E / ( 3. * ( 1. - 2.*nu ) );
-    const double biot_M_val = /* read from model */ 1.0e-5;
-    const double B_skempton = alpha_user * biot_M_val
-                            / ( 1./K_dr + alpha_user*alpha_user * biot_M_val );
-    cout << "\nSkempton B = " << B_skempton << "\n";
-    cout << "Expected undrained Δp = " << B_skempton * sigma_v / 3. << " Pa\n";
-    cout << "Lithostatic pressure  = " << sigma_v << " Pa\n";
-
-    printRangeOfVariable( model, "fluid pressure" );
-    printRangeOfVariable( model, "mean stress"    );
+    vtu.OutputDataToVTU( "PoroElasticity_snow_load", output_variables, "Model", 0 );
 
     cout << "\nPoroElasticity_Example: complete.\n";
 

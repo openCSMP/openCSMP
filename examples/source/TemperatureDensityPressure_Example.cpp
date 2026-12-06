@@ -160,7 +160,7 @@ void TemperatureDensityPressure_Example::Run()
     csmp::Index     pfa_key  = model.Database().StorageKey("fluid pressure analytic");
     ScalarVariable  pf_top(DIRICH,101325.); // 1 bar
     // the last node (id=n_nodes) is located at the top of the model (by anology with the Y-axis)
-    model.InputBoundaryValue( CNR1, "fluid pressure", pf_top );
+    model.InputBoundaryValue( CNR2, "fluid pressure", pf_top );  // 1 bar at the top (CNR2, where T_top is set)
     model.InputBoundaryValue( CNR2, "fluid pressure analytic", pf_top );
   
 

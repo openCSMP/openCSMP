@@ -55,20 +55,23 @@ void RegionMonitor_Example::Specifications()
      AddAuthor( "SKM" );
      AddDescription( "transient pressure diffusion around a well at a rate that depends of heterogeneous structure");
      AddDescription( "source in: RegionMonitor_Example.cpp" );
-     AddRequirement( "any ANSYS model with multiple unique Region objects" );
+     AddRequirement( "ANSYS model 'gravels_klingbeil99' (any ANSYS model with multiple unique Region objects), its configuration file and 'RegionMonitor_Example-variables.txt'" );
   }
 
 
 void RegionMonitor_Example::Run()
  {
   constexpr uint32_t dim{2};
-  const string       model_name("Frewens3"); // TODO: choose an ANSYS model available to you!
-  // output directory example_outputs/RegionMonitor_Example/ with copies of the ANSYS mesh and variables files
+  const string       model_name("gravels_klingbeil99"); // heterogeneous gravel deposit (R. Klingbeil, Teutsch group Tuebingen)
+  const string       variables_file("RegionMonitor_Example-variables.txt");
+  // output directory example_outputs/RegionMonitor_Example/ with copies of the ANSYS mesh, regions, configuration and variables files
   CreateWorkingDirectoryAndCopyInputFiles( GetExampleFileName(__FILE__),
                                            { "input_meshes/" + model_name + ".asc",
                                              "input_meshes/" + model_name + ".dat",
-                                             "variables_and_configuration_files/TransientPressure_Example-variables.txt" } );
-  ANSYS_Model2D      model( model_name.c_str(), "TransientPressure_Example-variables.txt");
+                                             "input_meshes/" + model_name + "-regions.txt",
+                                             "variables_and_configuration_files/" + model_name + "-configuration.txt",
+                                             "variables_and_configuration_files/" + variables_file } );
+  ANSYS_Model2D      model( model_name.c_str(), variables_file.c_str() );
 
 
   // 1. Properties from file and hydraulic conductivity from permeability via Interrelation
@@ -196,8 +199,9 @@ void RegionMonitor_Example::Run()
       monitor.ScalarPropertyRanges( model, model_time );
 
       // pressure in the well
-      well_pressure = model.Region("WELL").Average( "fluid pressure" );
-      cout << "\nWell pressure: " << well_pressure << " Pa " << endl;
+      // average pressure of the highly permeable open-work gravel facies (OW)
+      well_pressure = model.Region("OW").Average( "fluid pressure" );
+      cout << "\nAverage pressure in region OW: " << well_pressure << " Pa " << endl;
       // if well pressure is negative, prompt user to continue the simulation
       if ( well_pressure <= 0. )
         if ( (stdio.YesNo("Do you want to continue")) == false ) terminate();
