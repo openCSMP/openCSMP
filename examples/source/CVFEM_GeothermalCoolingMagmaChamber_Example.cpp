@@ -88,7 +88,7 @@ void CVFEM_GeothermalCoolingMagmaChamber_Example<dim>::Specifications() {
     SetCategory("Hydrothermal Systems (CVFEM)");
     AddAuthor("JK");
     AddDescription("source in: CVFEM_GeothermalCoolingMagmaChamber_Example.cpp");
-    AddDescription("2D cooling of a magma chamber driving H₂O–NaCl hydrothermal convection, CVFEM pressure–enthalpy–salinity (PHX) scheme");
+    AddDescription("2D cooling of a magma chamber driving pure water hydrothermal convection, CVFEM pressure–enthalpy–salinity (PHX) scheme");
     AddDescription("long simulation (20000 years with Δt ≤ 1 year by default); VTU output every 100 years");
     AddDescription("H₂O–NaCl lookup tables are computed on the first run (slow) and cached in example_inputs/H2O_NaCl_LookUpTables/");
     AddRequirement("ANSYS mesh '2D-intrusion' (.asc, .dat, -regions.txt) in input_meshes/ (no conversion with Interfaces_Example needed)");
@@ -821,7 +821,7 @@ void CVFEM_GeothermalCoolingMagmaChamber_Example<dim>::InitializeHydrostaticPres
         k++;
     }
 
-    // Store reference pressure (background state without intrusion; the intrusion is added afterwards in AddMagmaticIntrusion)
+    // Store reference pressure (background state without intrusion)
     model->CopyReplace("fluid pressure", "reference pressure");
 
 } // end InitializeHydrostaticPressure

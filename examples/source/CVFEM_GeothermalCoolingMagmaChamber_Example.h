@@ -7,7 +7,7 @@
 
 /** @file CVFEM_GeothermalCoolingMagmaChamber_Example.h
  *  @author Jonas Köpping
- *  @brief Cooling of a magmatic intrusion ('CHAMBER') driving multiphase H₂O–NaCl hydrothermal convection (2D).
+ *  @brief Cooling of a magmatic intrusion ('CHAMBER') driving pure water, multiphase hydrothermal convection (2D).
  *  @details Uses CVFEM for the pressure–enthalpy–salinity (PHX) formulation of flow and transport
  *  (CVFEM_PHX_Scheme, H₂O–NaCl lookup tables cached in example_inputs/H2O_NaCl_LookUpTables).
  *  Input: ANSYS mesh '2D-intrusion' (.asc, .dat, -regions.txt) and CVFEM_geothermal-configuration.txt;
@@ -16,12 +16,12 @@
  *  - background temperature from steady conduction with a bottom heat flux q_b: ∇·(λ∇T) + q_b = 0
  *  - hydrostatic pressure from ∇·(k(∇p − ρ_f g)) = 0, iterated with the fluid properties ρ_f(p,T,X)
  *    until max|Δp| < 1000 Pa
- *  - intrusion temperature in region CHAMBER, optionally with a conductive halo
- *    (one implicit step of ρc ∂T/∂t = ∇·(λ∇T) over the "initial T diffusion time")
- *  - lithostatic pressure from ∇·(k(∇p_l − ρ_r g)) = 0, optionally imposed where T ≥ BDT end temperature
+ *  - intrusion temperature in region CHAMBER, with a conductive halo
+ *    (one implicit step of ρc ∂T/∂t = ∇·(λ∇T) over the "initial T diffusion time" = 1000 years)
+ *  - lithostatic pressure from ∇·(k(∇p_l − ρ_r g)) = 0, imposed where T ≥ BDT end temperature
  *  Time loop: adaptive time step (largest Δt and duration from the configuration file, in years),
- *  permeability updated by PermeabilityVisitor (depth/temperature/pore-fluid-factor dependence,
- *  optional hydrofracturing via FailureModeVisitor); VTU output every "output time" years.
+ *  permeability updated by PermeabilityVisitor (temperature dependence)
+ *  and hydrofracturing via FailureModeVisitor); VTU output every "output time" years.
  *  @date 15.09.2026
  */
 
