@@ -7,9 +7,9 @@ nodal velocity			nV		m s-1		2		-1.00E+02	1.00E+02	node
 nodal velocity x		nVx		m s-1		1		-1.00E+02	1.00E+02	node
 nodal velocity y		nVy		m s-1		1		-1.00E+02	1.00E+02	node
 nodal velocity z		nVy		m s-1		1		-1.00E+02	1.00E+02	node
-Neumann traction x		Tx		kg m s-2	1		0.00E+00	1.00E+07	node
-Neumann traction y		Ty		kg m s-2	1		0.00E+00	1.00E+07	node
-Neumann traction z		Ty		kg m s-2	1		0.00E+00	1.00E+07	node
+Neumann traction x		Tx		kg m s-2	1		0.00E+00	1.00E+07	face
+Neumann traction y		Ty		kg m s-2	1		0.00E+00	1.00E+07	face
+Neumann traction z		Ty		kg m s-2	1		0.00E+00	1.00E+07	face
 Neumann traction		Ty		kg m s-2	1		-1.00E+07	1.00E+07	face
 porosity			PHI		X		1	1.00E-05	1.00E+01	element
 permeability			k		m2		1	1.00E-21	1.00E-07	element

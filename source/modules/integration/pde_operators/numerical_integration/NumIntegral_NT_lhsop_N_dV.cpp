@@ -72,10 +72,13 @@ void NumIntegral_NT_lhsop_N_dV<dim,CELL>::GetOperands( const CELL<dim>& e )
           {
             const auto n_ip{ e.IntegrationPoints() };
             op_.resize( n_ip );
+            // values interpolated to the integration points (consistent formulation) ...
             for ( uint32_t i{0U}; i < n_ip; ++i )
               {
                 op_[i] = e.PropertyValueAtIntegrationPoint( MathOperatorLHS<dim,CELL>::MaterialOperandKey(), i );
               }
+            // ... and the nodal values themselves (lumped formulation)
+            e.NodePropertyVector( MathOperatorLHS<dim,CELL>::MaterialOperandKey(), nodal_op_ );
           }
           break;
 
@@ -125,8 +128,10 @@ void NumIntegral_NT_lhsop_N_dV<dim,CELL>::ComputeContribution( const CELL<dim>& 
         }
         else if ( node_placed )
         {
+            // each node gets its own nodal value (op_ holds integration-point values)
+            assert( nodal_op_.size() == n_nodes );
             for ( uint32_t j{0U}; j < n_nodes; ++j )
-                MathOperatorLHS<dim,CELL>::LHS(j, j) = op_[j] * share;
+                MathOperatorLHS<dim,CELL>::LHS(j, j) = nodal_op_[j]() * share;
         }
         else 
         {
@@ -160,13 +165,10 @@ void NumIntegral_NT_lhsop_N_dV<dim,CELL>::ComputeContribution( const CELL<dim>& 
         {
             op_val = op_[0U];
         }
-        else if ( node_placed )
-        {
-            for ( uint32_t j{0U}; j < n_nodes; ++j )
-                op_val += e.FE()->NRST[j] * op_[j];
-        }
         else
         {
+            // integration-point placement, or node placement already interpolated to the
+            // integration points in GetOperands()
             op_val = op_[i];
         }
 

@@ -13,7 +13,7 @@ namespace csmp {
     @brief Interactive demonstration of FEM mesh convergence using
            the method of manufactured solutions.
 
-    Solves the Poisson equation with a known exact solution on
+    Solves the Poisson equation −∇²p = f with a known exact solution on
     successively refined meshes, measuring the L2 error norm at
     each refinement level for both linear and quadratic triangles.
 */
@@ -27,4 +27,3 @@ public:
 } // csmp
 
 #endif // MESH_CONVERGENCE_EXAMPLE_H
-

@@ -18,21 +18,22 @@ namespace csmp{
 
 void StatisticalAnalyzer_Example::Specifications()
 {
-  SetTitle( "StatisticalAnalyzer: creation of flow velocity histograms" );
+  SetTitle( "StatisticalAnalyzer: creation of porosity histograms" );
   SetDifficulty( 2 );
   SetCategory( "Software Functionality" );
   AddAuthor( "Shaho" );
   AddDescription( "source in: StatisticalAnalyzer_Example.cpp" );
-  AddDescription( "generate histograms with csmp::StatisticalAnalyzer" );
-  AddDescription( "source file in: StatisticalAnalyzer_Example.cpp" );
-  AddRequirement( "LeftRight (CSMP binary files))" );
+  AddDescription( "assigns a random, normally distributed element porosity (mean 0.5, σ = 0.1, truncated to [0,1]) and generates per-region histograms (30 equal bins on [0,1]) with csmp::StatisticalAnalyzer" );
+  AddDescription( "output: Maple abundance polygons <region>_porosity.txt (e.g. M_LEFT_porosity.txt, M_RIGHT_porosity.txt)" );
+  AddRequirement( "LeftRight (CSMP native format files)" );
   AddRequirement( "variable file (StatisticalAnalyzer_Example-variables.txt)" );
 }
 
 
 
 /**
-    Reads ANSYS 2D model and analyzes statistical properties.
+    Reads the 2D CSMP native model (default 'LeftRight'), assigns a normally distributed
+    random porosity to each element and outputs porosity histograms for each region.
 */
 void StatisticalAnalyzer_Example::Run()
 {
@@ -118,7 +119,9 @@ void StatisticalAnalyzer_Example::Run()
 
 
 /**
-     Generates a normal distribution of variable values.
+     Generates a normally distributed random value (Box–Muller transform,
+     z = √(−2 ln x₁)·cos(2π x₂) or sin(2π x₂)), result = mean + z·sd,
+     redrawn until minimum ≤ result ≤ maximum.
 */
 double StatisticalAnalyzer_Example::NormalDistributionGenerator( double mean, double sd,
                                                                   double minimum, double maximum )

@@ -17,10 +17,11 @@ void ModelANSYS_Example::Specifications()
   SetDifficulty( 1 );
   SetCategory( "Meshing Interfaces" );
   AddAuthor( "P. Lang" );
-  AddDescription( "how to use CSMP's ANSYS interface" );
+  AddDescription( "how to use CSMP's ANSYS interface: builds an ANSYS_Model3D (irregular mesh) and reports success;" );
+  AddDescription( "no configuration, computation or output is done" );
   AddDescription( "source in: ModelANSYS_Example.cpp" );
-  AddRequirement( "a binary ansys mesh (.asc & .dat), e.g., fracs4");
-  AddRequirement( "CSMP-1phase-variables.txt" );
+  AddRequirement( "an ANSYS mesh (ASCII .asc header & binary .dat) in input_meshes (prompted, default: fracs4)");
+  AddRequirement( "CSMP-1phase-variables.txt in variables_and_configuration_files" );
 } 
 
 
@@ -42,7 +43,7 @@ void ModelANSYS_Example::Run() {
 
   cout<<"\nANSYS model '"<<model_name<<"' is loaded successfully"<<endl;
 
-  // now you need to onfigure the model from file and you can start your calculation
+  // now you would configure the model from file (InputDataManager) and start your calculation
 
   filesystem::current_path("../../example_inputs/");
 

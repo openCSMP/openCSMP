@@ -12,7 +12,7 @@ namespace csmp {
 /**
     @brief Interactive introduction to solving a PDE with CSMP.
 
-    Solves steady-state heat conduction in a layered geological model
+    Solves steady-state heat conduction, ∇·(λ∇T) = 0, in a layered geological model
     with Dirichlet (fixed temperature) and Neumann (heat flux) boundary
     conditions. No equation of state or transient effects.
 */

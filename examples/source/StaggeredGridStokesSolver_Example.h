@@ -16,8 +16,11 @@ template<uint32_t> class Region;
 
 /** @brief StaggeredGridStokesSolver
      Since the Stokes equation is linear, it can be solved directly in a two step process:
-     1) compute pressure on a fine grid using LFEM (linear finite element method)
-     2) compute velocity on a coarser but node-matched grid using QFEM (quadratic finite element method)
+     1) compute pressure, ∇²p = 0, on a fine grid using LFEM (linear finite element method)
+     2) compute velocity, μ∇²v = ∇p, on a coarser but node-matched grid using QFEM (quadratic finite element method)
+     with no-slip (v = 0) on the pore walls; flow is computed for each pair of opposite box boundaries
+     (LEFT-RIGHT, BOTTOM-TOP, BACK-FRONT) that the model contains, and the equivalent permeability
+     k = q·μ/|∇p| is derived for each direction.
      This example illustrates this consistent (ability to resolve parabolic flow profile within a single quadratic FEM) and therefore highly accurate approach which does not require stabilisation by comparison with Tutorial4_Example
 */
 class  StaggeredGridStokesSolver_Example : public Example {

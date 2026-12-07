@@ -40,10 +40,11 @@ void TransientPressure_Example::Specifications()
   SetDifficulty( 3 );
   SetCategory( "Simulation of Physical Processes" );
   AddAuthor( "SKM" );
+  AddDescription( "transient calculation of constant-rate draw down (or injection) at a well near a fault zone, 2D" );
+  AddDescription( "S ∂p/∂t − ∇·(K ∇p) = Q with K = k/μ, quadratic triangles, backward-Euler time stepping (Δt = 0.5 day, 20 days)" );
+  AddDescription( "prompts: input model (default 'well.1'), highly permeable fault (y/n), pumping rate, output frequency" );
   AddDescription( "source in: TransientPressure_Example.cpp" );
-  AddDescription( "transient calculation constant rate draw down, 2D" );
-  AddDescription( "source in: TransientPressure_Example.cpp" );
-  AddRequirement( "file set well.1, variable_file(TransientPressure_Example-variables.txt)" );
+  AddRequirement( "CSMP native model well.1 (csmp_native_format_models/), variable file TransientPressure_Example-variables.txt" );
 }
 
 
@@ -51,10 +52,17 @@ void TransientPressure_Example::Specifications()
 
 /** *****************************************************************************************
 
-  (4) 2D transient calculation constant rate draw down from a pumping well near a highly
-      permeable fault. Model uses a 'Triangle' generated input mesh (file set well.1)
-  
-      Use example_viewer.tcl to visualize vtk output
+  2D transient calculation of constant-rate draw down from a pumping well near a fault zone.
+  The model is the CSMP native model 'well.1' (quadratic triangles, originally generated with 'Triangle').
+  The fault zone is of low permeability (k = 10⁻¹⁹ … 10⁻¹⁶ m²) unless the user chooses to make it
+  highly permeable (k = 10⁻⁷ m²).
+
+      S ∂p/∂t − ∇·(K ∇p) = Q,     K = k/μ,  μ = 10⁻³ Pa·s
+
+  Initial condition p = 10⁷ Pa; Dirichlet p = 10⁷ Pa on LEFT and RIGHT; Q = pumping rate in region 'well'.
+  Output: hydraulic-conductivity0.vtk, fluid-pressure<n>.vtk, velocity<n>.vtk, volume-flux<n>.vtk
+  (every 'save frequency' steps) and the average well pressure versus time in well-pressure.txt.
+  Use ParaView (or another VTK viewer) to visualize the vtk output.
  
       Vary the draw down rate and observe at which rate the fluid pressure becomes negative
       and the computation breaks down. Observe further how the presence of a highly-
@@ -80,9 +88,8 @@ void TransientPressure_Example::Run()
   mesh_interface.ReadTriangle2DMesh( file_name, mesh_container );
   mesh_converter.ConvertLinearToQuadraticTriangles( mesh_container );
 
-  // 2.0 Building the Region named "model"
-  // set boolean for isoparametric elements to true
-  // -----------------------------------------------
+  // 2.0 Building the Model from the (quadratic) mesh
+  // -------------------------------------------------
   Model<2U>   model( mesh_container, "TransientPressure_Example-variables.txt" );
 #else
   // ------------------------------------------------------------
@@ -102,8 +109,8 @@ void TransientPressure_Example::Run()
   Model<2U>  model(model_name, variable_file);
 #endif
 
-  // 3.0 Input the initial conditions
-  // --------------------------------
+  // 3.0 Input the material properties and the initial condition (p = 10⁷ Pa)
+  // ------------------------------------------------------------------------
   model.InputPropertyValue( "fluid volume source", makeScalar(PLAIN,0.0) );
   model.InputPropertyValue( "porosity",            makeScalar(PLAIN,0.2) );
   model.InputPropertyValue( "storativity",         makeScalar(PLAIN,2.0e-9) );
@@ -137,8 +144,8 @@ void TransientPressure_Example::Run()
    }
 
 
-  // 5. Calculating hydraulic conductivity from permeability using Interrelation subclass
-  // ------------------------------------------------------------------------------------
+  // 5. Calculating hydraulic conductivity K = k/μ from permeability using Interrelation subclass
+  // ---------------------------------------------------------------------------------------------
   const double fluid_viscosity(1.0e-03);
   ConstantFactor<2U,divides>  conductivity( model.Database(),
                                            "conductivity", "permeability",
@@ -169,7 +176,7 @@ void TransientPressure_Example::Run()
 #ifdef CSMP_WITH_IMAGE_OUTPUT
   JPEG_RegionInterface  jpg_output( model, "fault zone" );
 #endif
-  const double day(86400.);  // 1 year in seconds
+  const double day(86400.);  // 1 day in seconds; simulated time 20 days, Δt = 0.5 day
   double maxtime(20. * day), time_increment(0.5 * day), well_pressure;
   long   timestep(1), save_counter(1), save_frequency;
   cout << "\nEnter after how many steps you would like to save the results (1 = every step) " << endl;
@@ -183,14 +190,14 @@ void TransientPressure_Example::Run()
   strcat( outfile, ".txt" );
   ofstream ofs;
   ofs.open( outfile, ios::out|ios::trunc );
-  ofs << "Fluid pressure in the well with an extraction rate of " << pumping_rate << " m3 m-2 s-1" <<  endl;
+  ofs << "Fluid pressure in the well with a pumping rate (positive: injection, negative: extraction) of " << pumping_rate << " m3 m-2 s-1" <<  endl;
   ofs << "Time [sec]\tPressure [Pa] " << endl;
   ofs << "0\t1.0e+07 " << endl; // initial condition
 
 
   // 10. Build a transient fluid pressure algorithm using Backward-Euler time-stepping
   // ----------------------------------------------------------------------------------
-  // ([C] + dt[K]){p}t+dt = [C]{p}t + dt {Q}t+dt
+  // ([C] + Δt[K]){p}ⁿ⁺¹ = [C]{p}ⁿ + Δt{Q}ⁿ⁺¹   (C: lumped storativity matrix, K: conductance matrix)
   PDE_Integrator<2U,Element>  transient_pressure;
 #ifdef CSMP_WITH_SAMG_SOLVER
   SAMG_Solver  samg_solver;
@@ -226,7 +233,7 @@ void TransientPressure_Example::Run()
 
   // 11. Transient loop: Compute fluid pressure during each time-step and output the results for each time step
   // ----------------------------------------------------------------------------------------------------------
-  while ( model_time <= maxtime )
+  while ( model_time < maxtime )
     {
       cout << "\n\nmain: COMPUTING TIMESTEP " << timestep << endl;
 
@@ -245,7 +252,7 @@ void TransientPressure_Example::Run()
 
       // if well pressure is negative, prompt user to continue the simulation
       if ( well_pressure <= 0. )
-        if ( (stdio.YesNo("Do you want to continue")) == false ) terminate();
+        if ( (stdio.YesNo("Do you want to continue")) == false ) break;  // ends the time loop
 
 
       // output variables file every x steps (defined by user)

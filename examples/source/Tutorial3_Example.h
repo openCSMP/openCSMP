@@ -12,7 +12,7 @@
 
 namespace csmp {
 
-/// incompressible two-phase flow of immiscible fluids
+/// incompressible two-phase flow of immiscible fluids (IMPES/IMPIS: FE pressure ∇·(λ_t ∇p) = 0, FV saturation transport) on the native model 'box2d_fault'
 class  Tutorial3_Example : public Example
 {
 
@@ -23,7 +23,7 @@ public:
 
 private:
 
-    /// function computes the total mobility lambda_t  from the relative permeability curves defined in the chosen relative permeability model
+    /// function computes S_w = 1 − S_o at the nodes and the total mobility λ_t at the elements from the relative permeability curves defined in the chosen relative permeability model
     void computeTotalMobility( Model<2U>& mdl, TwoPhaseModel<2U>& relperm );
 
 };

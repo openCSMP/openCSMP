@@ -23,6 +23,7 @@ void VariablesBasic_Example::Specifications()
   SetCategory( "Software Functionality" );
   AddDescription( "source in: VariablesBasic_Example.cpp" );
   AddDescription( "basic operations with csmp variable types Scalar, Vector, Tensor" );
+  AddDescription( "prints s = 5·5 = 25, the cross product e₁ × e₂ = e₃, T − T = 0 and the vector-tensor product v·T" );
 }
 
 
@@ -31,7 +32,7 @@ void VariablesBasic_Example::Run()
   // a scalar variable, flagged PLAIN, instantiated with value of 5.
   ScalarVariable       sc( PLAIN, 5. );
   //                       ^^^^^ enumeration for later use in computations
-  // may be used like built-in double
+  // may be used like built-in double (sc = 5 · 5 = 25)
   sc *= 5.;
   // accessing the flag
   sc.Flag() = ANY;
@@ -50,16 +51,20 @@ void VariablesBasic_Example::Run()
   // copying a variable
   TensorVariable<DIM>  ts3( ts );
 
+  // tensor product T·T (overwritten below, not printed)
   TensorVariable<DIM>  ts4 = ts * ts3;
 
   VectorVariable<DIM> result;
 
+  // operator% is the cross product: e₁ × e₂ = (0, 0, 1)
   result = vc1 % vc2 ;
   result.Out();
 
+  // T − T = 0
   ts4 = ts - ts3;
   ts4.Out();
 
+  // vector-tensor product v·T: (1,2,3)·T = (30, 36, 42)
   VectorVariable<DIM> res = vc * ts;
   res.Out();
 

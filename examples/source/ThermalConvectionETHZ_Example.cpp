@@ -63,9 +63,16 @@ namespace csmp {
     SetDifficulty( 3 );
     SetCategory( "Simulation of Physical Processes" );
     AddAuthor( "JWP+SKM+TD" );
-    AddDescription( "Detailed description will follow" );
-    AddDescription( "source file in: ThermalConvectionETHZ_Example" );
-    AddRequirement( "mesh(3D_box), configuration(compressible_flow-variables.txt)" );
+    AddDescription( "Transient compressible thermal convection of H2O (H2OLookup equation of state) in porous rock: "
+                    "steady-state conduction ∇·(λ∇T) + H = 0 with basal heat flow, 3 iterations of the mass-based "
+                    "steady-state pressure equation ∇·((ρk/μ)(∇p − ρg)) = 0, then a time loop with Courant-limited Δt: "
+                    "FE temperature equation (lumped heat capacity, nodal heat sources), explicit node-centred FV advection "
+                    "of fluid mass and enthalpy, thermal fluid-rock equilibration at the FV sector integration points, "
+                    "FE pressure equation (lumped total compressibility, nodal fluid sources), fluid property update" );
+    AddDescription( "VTK output of p, T, densities, mass flux, sources etc. at every time step" );
+    AddDescription( "source file in: ThermalConvectionETHZ_Example.cpp" );
+    AddRequirement( "ANSYS mesh 3D_box (3D_box.asc, 3D_box.dat), variables file compressible_flow-variables.txt, "
+                    "configuration file 3D_box-configuration.txt (must also define the run duration)" );
   }
 
 
@@ -79,6 +86,17 @@ namespace csmp {
   */
 
   //=================================================================================================
+  /**
+     Steps:
+     1. configuration of the ANSYS model '3D_box' from 3D_box-configuration.txt
+     2. initial temperature ∇·(λ∇T) + H = 0 (Neumann basal heat flow) and 3 iterations of the
+        steady-state, mass-based pressure equation ∇·((ρk/μ)∇p) = ∇·((ρ²k/μ) g), g = (0, −9.80665, 0) m/s²
+     3. set-up of the transient FE algorithms
+           pressure:     β_t ∂p/∂t − ∇·((ρk/μ)(∇p − ρg)) = Q_m,   β_t = ρ(φβ_f + (1 − φ)β_r)
+           temperature:  (ρc)_t ∂T/∂t − ∇·(λ∇T) = H,                (ρc)_t = φ m_t c_f + (1 − φ)ρ_r c_r
+        and of the explicit FV transport of fluid mass and enthalpy
+     4. time loop until the configured run duration, with Δt from the anisotropic Courant criterion
+  */
   void ThermalConvectionETHZ_Example::Run()
   {
     const  uint32_t DIM(3U);
@@ -178,7 +196,7 @@ namespace csmp {
         
       printRangeOfVariable( *model, "temperature");
 
-      //! computation of initial steady-state fluid pressure
+      //! computation of initial steady-state fluid pressure: ∇·((ρk/μ)∇p) = ∇·((ρ²k/μ) g)
       #ifdef CSMP_WITH_SAMG_SOLVER
       PDE_Integrator<DIM,Element>     steady_state_pressure( *(new SAMG_Solver(&settings) ));
       #else
@@ -684,8 +702,8 @@ namespace csmp {
     const csmp::Index mu_key    = model.Database().StorageKey("fluid viscosity");
     const csmp::Index gv_key    = model.Database().StorageKey("gravity vector");
 
-    const csmp::Index mc_key    = model.Database().StorageKey("mass conductivity");           // (rho k) / mu
-    const csmp::Index rhogt_key = model.Database().StorageKey("gravity term times density");  // (rho^2 k g) / mu
+    const csmp::Index mc_key    = model.Database().StorageKey("mass conductivity");           // ρk/μ
+    const csmp::Index rhogt_key = model.Database().StorageKey("gravity term times density");  // (ρ²k g)/μ
     const csmp::Index gt_key    = model.Database().StorageKey("gravity term");
     
    
@@ -708,7 +726,7 @@ namespace csmp {
           // computing and storing mass mobility value at the integration point
           (*it)->Store( i, mc_key, makeScalar(PLAIN, (k * rho) / mu ) );
            
-          // computing the gravity term (mass-based p-equation, i.e. rho^2) for the righthand side
+          // computing the gravity term (mass-based p-equation, i.e. ρ²) for the righthand side
           gv *= (k / mu) * rho;
           (*it)->Store( i, gt_key, gv );
           gv *= rho;
@@ -739,7 +757,7 @@ namespace csmp {
     const csmp::Index gv_key     = model.Database().StorageKey("gravity vector");
     const csmp::Index gt_key     = model.Database().StorageKey("gravity term");
     const csmp::Index rhogt_key  = model.Database().StorageKey("gravity term times density");
-    const csmp::Index mc_key     = model.Database().StorageKey("mass conductivity"); // (rho k) / mu
+    const csmp::Index mc_key     = model.Database().StorageKey("mass conductivity"); // ρk/μ
     const csmp::Index betat_key  = model.Database().StorageKey("total compressibility"); // at integration point
     const csmp::Index cpt_key    = model.Database().StorageKey("total heat capacity");
     
@@ -838,7 +856,7 @@ namespace csmp {
     const csmp::Index sW_key         = model.Database().StorageKey("sector weight");
     const csmp::Index smW_key        = model.Database().StorageKey("sector mass weight");
     const csmp::Index sm_key         = model.Database().StorageKey("sector mass");
-    // mt = fluid mass / pore volume
+    // m_t = fluid mass / pore volume
     const csmp::Index mt_key         = model.Database().StorageKey("fluid density"); // at node
     const csmp::Index rln_key        = model.Database().StorageKey("density liquid");
     const csmp::Index rl_key         = model.Database().StorageKey("sector density liquid");
@@ -1021,7 +1039,7 @@ namespace csmp {
   void ThermalConvectionETHZ_Example::nodalSourceOperands( Model<3U>& model, Region<3U>& ref, H2OLookup& water, const double& time_increment )
   {
     // for the nodal source term in the pressure equation
-    // mt = fluid mass / pore volume
+    // m_t = fluid mass / pore volume
     const csmp::Index mt_key     = model.Database().StorageKey("fluid density");
     // actual thermodynamic density at current T,p
     const csmp::Index FVphi_key  = model.Database().StorageKey("FV pore volume");
@@ -1075,10 +1093,10 @@ namespace csmp {
     // required input variables
     const csmp::Index p_key   = model.Database().StorageKey("fluid pressure");
     const csmp::Index gt_key  = model.Database().StorageKey("gravity term");
-    const csmp::Index mc_key  = model.Database().StorageKey("mass conductivity"); // (rho k) / mu
+    const csmp::Index mc_key  = model.Database().StorageKey("mass conductivity"); // ρk/μ
     const csmp::Index rho_key = model.Database().StorageKey("density liquid");
     // output variables of this function
-    const csmp::Index qm_key  = model.Database().StorageKey("mass flux"); // (rho k) / mu (grad p + rho g)
+    const csmp::Index qm_key  = model.Database().StorageKey("mass flux"); // −(ρk/μ)(∇p − ρg)
     const csmp::Index qme_key = model.Database().StorageKey("average mass flux"); // element
     const csmp::Index vD_key  = model.Database().StorageKey("Darcy velocity");
    

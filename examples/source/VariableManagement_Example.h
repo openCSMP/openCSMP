@@ -15,7 +15,8 @@ namespace csmp {
 
 /**
     Shows how to selectively load variables from CSMP binary files and store
-    them back again.
+    them back again (Minimum-variables.txt, CSMP-1phase-variables.txt; output: VariableManagement_Example_model,
+    ..._model1, ..._model2 and the header file VariableManagement_Example_variable_set).
 */
 class VariableManagement_Example : public Example {
   public:

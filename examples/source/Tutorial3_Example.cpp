@@ -42,19 +42,27 @@ void Tutorial3_Example::Specifications()
   SetDifficulty( 3 );
   SetCategory( "Tutorials (composite functionality)" );
   AddAuthor( "Sebastian Geiger" );
-  AddDescription( "A CSMP main file that uses an ANSYS-ICEM FE mesh to build the Model and simulate" );
+  AddDescription( "A CSMP main file that uses the CSMP native model 'box2d_fault' (originally an ANSYS-ICEM FE mesh) to build the Model and simulate" );
   AddDescription( "incompressible two-phase flow using an IMPES (Implicit Pressure Explicit Saturation) or" );
-  AddDescription( "IMPIS (Implicit Pressure Implicit Saturation) approach based on the FE-FV scheme of CSMP." );
-  AddDescription( "Output is written to Matlab files and individual regions are monitored");
-  AddRequirement( "box2d_fault, tutorial3_variables.txt");
+  AddDescription( "IMPIS (Implicit Pressure Implicit Saturation) approach based on the FE-FV scheme of CSMP:" );
+  AddDescription( "∇·(λ_t ∇p) = 0 for the pressure (FE), Brooks-Corey relative permeabilities, FV transport of the saturations." );
+  AddDescription( "Output is written to Matlab and VTU files and individual regions are monitored");
+  AddRequirement( "CSMP native model box2d_fault, box2d_fault-configuration.txt, tutorial3_variables.txt");
 }
 
 /** **********************************************************************************************
 
-Example program that uses a mesh created with ANSYS-ICEM FE  to build the Model and simulate
+Example program that uses a mesh created with ANSYS-ICEM FE (loaded as the CSMP native model
+'box2d_fault', configured with box2d_fault-configuration.txt) to build the Model and simulate
 incompressible two-phase flow using an IMPES (Implicit Pressure Explicit Saturation) or
-IMPIS (Implicit Pressure Implicit Saturation) approach based on the FE-FV scheme of CSMP.
-Output is written to Matlab files and individual groups are monitored
+IMPIS (Implicit Pressure Implicit Saturation) approach based on the FE-FV scheme of CSMP:
+
+      ∇·(λ_t ∇p) = 0                (FE, steady state each time step; λ_t = total mobility, Brooks-Corey)
+      φ ∂S_o/∂t + ∇·(f_o v) = 0     (node-centred FV transport, explicit or implicit; S_w = 1 − S_o)
+
+Δt = 1 day for 100 days; capillary spreading is disabled in the explicit scheme (see exercise 7).
+Output is written to Matlab and VTU files (saturation_oil, fluid_pressure; every 5 days) and the
+regions are monitored (RegionMonitor output '<model>_range_properties').
 
 Tasks and exercises:
 
@@ -75,10 +83,10 @@ Tasks and exercises:
    variables are not defined)
    
 6. Program a function that computes the capillary pressure at the element center as well as
-   the derivative dpc/dS
+   the derivative dp_c/dS
    
 7. Program a diffusion algorithm, using the FE method, to solve the non-linear diffusion
-   equation for the capillary pressure, i.e. phi dS/dt = div * ( lambda_star dpc/dS grad S )
+   equation for the capillary pressure, i.e. φ ∂S/∂t = ∇·(λ* (dp_c/dS) ∇S)
    
 8. Compare simulations with and without capillary effects for explicit/implicit FV schemes
    and different time-steps. Analyse how the FV simulation of capillary spreading compares
@@ -158,9 +166,9 @@ void Tutorial3_Example::Run()
     printRangeOfVariable( model, "total mobility" );
 
     // ------------------------------------------------------------------------------------------
-    // 5.0 Setting up an FE algorithm to solve the diffusion equation 0 = div(lambda_t grad p)
+    // 5.0 Setting up an FE algorithm to solve the diffusion equation 0 = ∇·(λ_t ∇p)
     //
-    //     lambda_t = total mobility
+    //     λ_t = total mobility
     //     p = fluid pressure
     // ------------------------------------------------------------------------------------------
 
@@ -228,7 +236,7 @@ void Tutorial3_Example::Run()
                                                                                               "nodal fluid volume source",
                                                                                               false );
 
-        dynamic_cast<TwoPhaseExplicitNodeCenteredFVTransport<2U,ExplicitStencilProcessor>*>(transport)->DisableCapillarySpreading(); // simulate via FE method
+        dynamic_cast<TwoPhaseExplicitNodeCenteredFVTransport<2U,ExplicitStencilProcessor>*>(transport)->DisableCapillarySpreading(); // to be simulated via an FE method (exercise 7; not implemented here)
       }
 
     model.InputPropertyValue( "nodal fluid volume source", makeScalar( PLAIN,0.0) ); // no FV sources/sinks
@@ -236,7 +244,7 @@ void Tutorial3_Example::Run()
 
 
     // ----------------------------------------------------
-    // 12. Monitor the properties of the different groups
+    // 7.1 Monitor the properties of the different regions
     // ----------------------------------------------------
     // output names
     string ranges(input_file);
@@ -260,7 +268,7 @@ void Tutorial3_Example::Run()
     const double    day(86400.0);
     const double    max_time (100. * day);   // run for 100 days
     double          time_increment(day);     // timestep 1 day
-    const long        save_frequency(5);       // write results to file every 10 day
+    const long        save_frequency(5);       // write results to file every 5 days
     size_t	          time, save_counter(1);
 
     // -----------------------
@@ -319,7 +327,7 @@ void Tutorial3_Example::Run()
 
     // clocking the runtime
     clock_t end(clock());
-    cerr << "\nmain: CPU time was " << static_cast<double>((end-start)/CLOCKS_PER_SEC) << " seconds " << endl;
+    cerr << "\nmain: CPU time was " << static_cast<double>(end-start)/CLOCKS_PER_SEC << " seconds " << endl;
 
     // terminate
     cerr << "\nmain: That's it..."<< endl;
@@ -339,7 +347,7 @@ void  Tutorial3_Example::computeTotalMobility( Model<2U>& mdl, TwoPhaseModel<2U>
     double        sw;
     ScalarVariable  mob_t;
 
-    // 1. Computing the saturation of water = 1 - So
+    // 1. Computing the saturation of water S_w = 1 − S_o
     //    loop over the FE nodes
     Region<2U>& mref = mdl.Region("Model");
     for ( auto nit = mref.NodesBegin(); nit != mref.NodesEnd(); nit++ )
@@ -360,13 +368,13 @@ void  Tutorial3_Example::computeTotalMobility( Model<2U>& mdl, TwoPhaseModel<2U>
          relperm.InitializeForBaryCenter( *(*eit) );
          relperm.EffectiveSaturation();
 
-         // 2. total mobility
-         // -----------------
+         // 2. total mobility λ_t
+         // -------------------
          mob_t = relperm.TotalMobility();
          (*eit)->Store( mobt_key, mob_t );
       }
 
 
-} // end compute2PhaseFlowProperties
+} // end computeTotalMobility
 
 } // csmp

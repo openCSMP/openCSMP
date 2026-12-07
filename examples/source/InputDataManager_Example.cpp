@@ -40,8 +40,13 @@ void InputDataManager_Example::Specifications()
                     "configuration files, the PropertyDatabase, "
                     "variable ranges, whitespace rules, and "
                     "ComputationalSettings." );
-    AddRequirement( "fault_boundary_test (CSMP binary files, "
-                    "-configuration.txt), heat_conduction-variables.txt" );
+    AddDescription( "Writes fault_boundary_test-configuration.txt step by step, configures the 3D model with it and "
+                    "solves steady-state heat conduction −∇·(λ∇T) = H with T = 15 °C on TOP and a basal heat flow on BOTTOM." );
+    AddDescription( "Interactive: press ENTER to advance; the model name is prompted (default fault_boundary_test)." );
+    AddRequirement( "CSMP native format model 'fault_boundary_test' in csmp_native_format_models "
+                    "(generated from input_meshes/fault_boundary_test.asc by 'Build CSMP native format models using various interfaces')" );
+    AddRequirement( "fault_boundary_test-configuration.txt (copied, then overwritten by the generated file) and "
+                    "SteadyStateHeatConduction_Example-variables.txt in variables_and_configuration_files" );
 }
 
 
@@ -127,8 +132,7 @@ string WriteConfigurationFile( const string& model_name )
     // -----------------------------------------------------------------------
     ofs << "# Block 6: boundary conditions for arbitrary-shaped boundaries\n";
     ofs << "# Format: BOUNDARY_NAME<TAB>part<TAB>flag<TAB>variable_name<TAB>value\n";
-    ofs << "# Used for boundaries that are NOT box boundaries.\n";
-    ofs << "# The boundary name must contain the string 'BOUNDARY'.\n";
+    ofs << "# Used for CSMP Boundary objects (any shape), addressed by their name.\n";
     ofs << "BOTTOM\tcomplete\tNeumann\tbasal heat flow\t0.030\n";
 
     ofs << "\n";  // blank line ends Block 6
@@ -211,12 +215,22 @@ string WriteConfigurationFile( const string& model_name )
 
     We use 'fault_boundary_test' -- the same layered geological model
     as in Example 4. We write a configuration file for it step by step,
-    then load and verify it.
+    then load and verify it, and finally solve steady-state heat conduction
+
+        −∇·(λ ∇T) = H ,   T = 15 °C on TOP ,   −λ ∂T/∂n = q_b on BOTTOM (Block 6, q_b = 0.030 W/m²)
+
+    Note: InputDataManager reads the blocks positionally. Block 5 is present in the generated file
+    (comments only), so ConfigureFromFile() is called with block5 = true; with block5 = false
+    the Block 6 reader would consume Block 5 and the basal heat flow would never be assigned.
+
+    Output (VTK): temperature1.vtk, thermal-conductivity1.vtk.
 
     @section requirements Requirements
 
-    - fault_boundary_test  (CSMP binary files + -configuration.txt)
-    - heat_conduction-variables.txt  (variable definition file)
+    - fault_boundary_test  (CSMP native binary files; fault_boundary_test-configuration.txt is
+      copied but overwritten by the file this example writes)
+    - SteadyStateHeatConduction_Example-variables.txt  (variable definition file; variables that are
+      neither in it nor in the native model are created in the code)
 
     @author S.K. Matthai
 */
@@ -345,15 +359,16 @@ void InputDataManager_Example::Run()
 
     subheading( "Variable file format" );
     code(
-"# Each line defines one variable.\n"
+"# First line is a header; each further line defines one variable.\n"
 "# Columns separated by TABS:\n"
-"# name<TAB>notation<TAB>unit<TAB>type<TAB>vmin<TAB>vmax<TAB>placement\n"
+"# name<TAB>notation<TAB>unit<TAB>index<TAB>min.<TAB>max.<TAB>place\n"
+"# (index: 1 = scalar, 2 = vector, 3 = tensor)\n"
 "\n"
-"# Example lines from heat_conduction-variables.txt:\n"
-"temperature<TAB>T<TAB>degC<TAB>SCALAR<TAB>-273<TAB>1000<TAB>NODE\n"
-"thermal conductivity<TAB>lambda<TAB>W/(m K)<TAB>SCALAR<TAB>0<TAB>100<TAB>ELEMENT\n"
-"heat source<TAB>q<TAB>W/m3<TAB>SCALAR<TAB>-1e6<TAB>1e6<TAB>ELEMENT\n"
-"basal heat flow<TAB>q_b<TAB>W/m2<TAB>SCALAR<TAB>0<TAB>1<TAB>FACE\n"
+"# Example lines (illustrative):\n"
+"temperature<TAB>T<TAB>oC<TAB>1<TAB>-273<TAB>1000<TAB>node\n"
+"thermal conductivity<TAB>KT<TAB>W m-1 K-1<TAB>1<TAB>0<TAB>100<TAB>element\n"
+"heat source<TAB>Q<TAB>W m-3<TAB>1<TAB>-1e6<TAB>1e6<TAB>element\n"
+"basal heat flow<TAB>HFU<TAB>W m-2<TAB>1<TAB>0<TAB>1<TAB>face\n"
 "\n"
 "# Note: variable names CAN contain spaces.\n"
 "# This is why TAB is the only valid token separator."
@@ -407,8 +422,8 @@ void InputDataManager_Example::Run()
 "model.IsWithinRange( \"thermal conductivity\", \"LAYER_TOP\" );\n"
 "\n"
 "// The range is defined in the variable file:\n"
-"// thermal conductivity: vmin=1, vmax=10 W/(m K)\n"
-"// If any element has lambda < 1 or lambda > 10, IsWithinRange returns false."
+"// e.g. thermal conductivity: vmin=1, vmax=10 W/(m·K)\n"
+"// If any element has λ < 1 or λ > 10, IsWithinRange returns false."
     );
     pause();
 
@@ -536,7 +551,7 @@ void InputDataManager_Example::Run()
 "temperature<TAB>0.0\n"
 "basal heat flow<TAB>0.0\n"
 "\n"
-"# This sets lambda = 2.0 W/(m K) everywhere.\n"
+"# This sets λ = 2.0 W/(m·K) everywhere.\n"
 "# Block 3 will then override this for specific regions."
     );
     pause();
@@ -682,7 +697,7 @@ void InputDataManager_Example::Run()
 "Block 4 uses BOX_BOUNDARY identifiers (TOP, BOTTOM, etc.) to assign boundary conditions.\n"
 "It only works for box-shaped models.\n"
 "\n"
-"Block 6 uses the actual CSMP Boundary object names containing the string \"boundary\".\n"
+"Block 6 uses the actual CSMP Boundary object names (e.g. BOTTOM).\n"
 "It works for any model shape, including irregular boundaries.\n"
 "\n"
 "For the fault_boundary_test model:\n"
@@ -977,7 +992,7 @@ void InputDataManager_Example::Run()
     explain(
 "'conservative' -- small global time steps, more stable, slower\n"
 "'aggressive'   -- large global time steps, faster, may diverge\n"
-"'asynchronous' -- adaptive locally optimaltime steps, fast in heterogeneous models\n"
+"'asynchronous' -- adaptive locally optimal time steps, fast in heterogeneous models\n"
 "\n"
 "The actual time step size is computed by the transport scheme used\n"
 "(e.g. Courant number criterion or other). The strategy keyword modifies\n"
@@ -996,7 +1011,7 @@ void InputDataManager_Example::Run()
 "    true,    // block2: default property values\n"
 "    true,    // block3: regional property values\n"
 "    true,    // block4: box boundary conditions\n"
-"    false,   // block5: essential conditions for regions\n"
+"    true,    // block5: essential conditions for regions\n"
 "    true,    // block6: arbitrary boundary conditions\n"
 "    run_settings );  // reads ComputationalSettings block\n"
 "\n"
@@ -1033,8 +1048,11 @@ void InputDataManager_Example::Run()
 "  block6 -- arbitrary boundary conditions\n"
 "\n"
 "You can skip blocks by passing false.\n"
-"Skipped blocks are treated as empty -- the parser advances\n"
-"past the blank line that would end that block."
+"IMPORTANT: the parser is positional. A block switched off with\n"
+"false is NOT skipped in the file -- the next enabled block reads\n"
+"the next non-blank lines. A disabled block must therefore be\n"
+"absent from the file. If the block is present (even if it only\n"
+"contains comments, like Block 5 here), pass true for it."
     );
     pause();
 
@@ -1042,7 +1060,7 @@ void InputDataManager_Example::Run()
     code(
 "InputDataManager<dim>  config;\n"
 "\n"
-"// Simple overload (reads all blocks 1-5, box-shaped model):\n"
+"// Simple overload (reads blocks 1-5, box-shaped model):\n"
 "config.ConfigureFromFile( model, model_name.c_str() );\n"
 "\n"
 "// Full overload (choose which blocks to read):\n"
@@ -1053,14 +1071,14 @@ void InputDataManager_Example::Run()
 "    true,    // block2\n"
 "    true,    // block3\n"
 "    true,    // block4\n"
-"    false,   // block5\n"
+"    true,    // block5 (present in the file, comments only)\n"
 "    true );  // block6\n"
 "\n"
 "// With ComputationalSettings:\n"
 "ComputationalSettings  settings;\n"
 "config.ConfigureFromFile(\n"
 "    model, model_name.c_str(),\n"
-"    false, true, true, true, false, true,\n"
+"    false, true, true, true, true, true,\n"
 "    settings );"
     );
     pause();
@@ -1117,7 +1135,7 @@ void InputDataManager_Example::Run()
 "  3. Check boundary conditions using ::IsWithinRange() or other functionality \n"
 "\n"
 "These checks catch the most common configuration errors:\n"
-"  - Wrong units (e.g. mW/m2 instead of W/m2)\n"
+"  - Wrong units (e.g. mW/m² instead of W/m²)\n"
 "  - Wrong sign (e.g. positive heat sink)\n"
 "  - Missing values (NaN from uninitialised variables)\n"
 "  - Wrong region name (typo -- region not found, value not set)"
@@ -1136,7 +1154,7 @@ void InputDataManager_Example::Run()
         // making sure the necessary parameters are there
         // NOTE: when defining parameters, name and notation must be unique
         if ( !model.Database().IsDefined("thermal conductivity") )
-          model.CreateProperty("thermal conductivity", "K_t", "W m-2", SCALAR, ELEMENT );
+          model.CreateProperty("thermal conductivity", "K_t", "W m-1 K-1", SCALAR, ELEMENT );
         if ( !model.Database().IsDefined("heat source") )
           model.CreateProperty("heat source", "Q", "W m-3", SCALAR, ELEMENT );
         if ( !model.Database().IsDefined("basal heat flow") )
@@ -1152,7 +1170,7 @@ void InputDataManager_Example::Run()
             true,    // block2: default values
             true,    // block3: regional values
             true,    // block4: box BCs
-            false,   // block5: no regional flags
+            true,    // block5: present in the file (comments only); must be read, see Step 13
             true );  // block6: arbitrary BCs
 
         output( "Configuration applied." );
@@ -1166,10 +1184,10 @@ void InputDataManager_Example::Run()
         printRangeOfVariable( model, "NORMAL_FAULT",    "thermal conductivity" );
 
         // Verify boundary conditions
-        output( "Temperature at TOP boundary (should be 15 degC):" );
+        output( "Temperature at TOP boundary (should be 15 °C):" );
         printRangeOfVariable( model, "TOP", "temperature" );
 
-        output( "Basal heat flow at BOTTOM boundary (should be 0.030 W/m2):" );
+        output( "Basal heat flow at BOTTOM boundary (should be 0.030 W/m²):" );
         printRangeOfVariable( model, "BOTTOM", "basal heat flow" );
 
         // Count Dirichlet nodes
@@ -1213,7 +1231,8 @@ void InputDataManager_Example::Run()
 "  1. Load the model\n"
 "  2. Apply the configuration file\n"
 "  3. Verify the configuration\n"
-"  4. Solve the heat equation\n"
+"  4. Solve the steady heat equation −∇·(λ∇T) = H\n"
+"     (T = 15 °C on TOP, basal heat flow on BOTTOM)\n"
 "  5. Output results\n"
 "\n"
 "This is the complete workflow for a CSMP simulation\n"
@@ -1231,7 +1250,7 @@ void InputDataManager_Example::Run()
 "InputDataManager<dim>  config;\n"
 "config.ConfigureFromFile(\n"
 "    model, model_name.c_str(),\n"
-"    false, true, true, true, false, true );\n"
+"    false, true, true, true, true, true );\n"
 "\n"
 "// 3. Verify\n"
 "printRangeOfVariable( model, \"thermal conductivity\" );\n"
@@ -1239,11 +1258,11 @@ void InputDataManager_Example::Run()
 "// 4. Solve\n"
 "CSMP_DEFAULT_LINEAR_SOLVER   solver;\n"
 "PDE_Integrator<dim,Element>  heat_conductor( solver );\n"
-"NumIntegral_dNT_dN_dV<dim>   conductance( model.Database(),\n"
+"NumIntegral_dNT_lhsop_dN_dV<dim> conductance( model.Database(),\n"
 "    \"thermal conductivity\", \"temperature\", \"temperature\" );\n"
 "NumIntegral_NT_rhsop_N_dV<dim> heat_source( model.Database(),\n"
 "    \"heat source\", \"temperature\" );\n"
-"NumIntegral_NT_op_dS<dim,Face> basal_flux( model.Database(),\n"
+"NumIntegral_NT_op_N_dS<dim>  basal_flux( model.Database(),\n"
 "    \"basal heat flow\", \"temperature\" );\n"
 "heat_conductor.Add( &conductance );\n"
 "heat_conductor.Add( &heat_source );\n"
@@ -1268,7 +1287,7 @@ void InputDataManager_Example::Run()
         // making sure the necessary parameters are there
         // NOTE: when defining parameters, name and notation must be unique
         if ( !model.Database().IsDefined("thermal conductivity") )
-          model.CreateProperty("thermal conductivity", "K_t", "W m-2", SCALAR, ELEMENT );
+          model.CreateProperty("thermal conductivity", "K_t", "W m-1 K-1", SCALAR, ELEMENT );
         if ( !model.Database().IsDefined("heat source") )
           model.CreateProperty("heat source", "Q", "W m-3", SCALAR, ELEMENT );
         if ( !model.Database().IsDefined("basal heat flow") )
@@ -1279,7 +1298,7 @@ void InputDataManager_Example::Run()
         InputDataManager<dim>  config;
         config.ConfigureFromFile(
             model, model_name.c_str(),
-            false, true, true, true, false, true );
+            false, true, true, true, true, true );  // block5 must be read: it is present in the file
 
         output( "Configuration applied. Solving..." );
         cout.flush();
@@ -1311,7 +1330,7 @@ void InputDataManager_Example::Run()
         output( "Solve complete." );
         output( "Temperature range:" );
         printRangeOfVariable( model, "Model", "temperature" );
-        output( "TOP boundary (should be ~15 degC):" );
+        output( "TOP boundary (should be ≈15 °C):" );
         printRangeOfVariable( model, "TOP", "temperature" );
         output( "BOTTOM boundary:" );
         printRangeOfVariable( model, "BOTTOM", "temperature" );
@@ -1319,8 +1338,8 @@ void InputDataManager_Example::Run()
         VTK_Interface<dim>  vtk;
         vtk.OutputDataToVTK( model, "temperature",          "temperature",          1 );
         vtk.OutputDataToVTK( model, "thermal-conductivity", "thermal conductivity", 1 );
-        output( "Written: temperature_1.vtu" );
-        output( "Written: thermal-conductivity_1.vtu" );
+        output( "Written: temperature1.vtk" );
+        output( "Written: thermal-conductivity1.vtk" );
         output( "Open in ParaView to visualise the layered temperature field." );
     }
     pause();

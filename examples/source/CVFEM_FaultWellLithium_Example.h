@@ -16,6 +16,12 @@ namespace csmp {
 template<uint32_t> class Model;
 template<uint32_t> class CVFEM_PHX_Scheme;
 
+/** 3D CVFEM simulation of geothermal heat and lithium co-production from a fault-hosted
+    reservoir (Rittershoffen-like doublet; Lamy-Chappuis et al.): ANSYS-ICEM mesh
+    'CVFEM_fault_well_lithium_example_mesh' with the fault FAULT2D_HOST turned into a
+    split boundary, INJECTOR and PRODUCER wellbore models (rate control ±50 kg/s,
+    80 °C re-injection), H2O-NaCl EOS, lithium partitioning and a passive tracer.
+    Runs 50 days of model time; see the file header of the .cpp for inputs, steps and output. */
 class  CVFEM_FaultWellLithium_Example : public Example {
 
 public:
@@ -35,14 +41,14 @@ private:
         double thickness;             ///< out-of-plane thickness [m], normal elements
         double thickness_LD;          ///< fault aperture [m], lower-dimensional elements
         double pressure_top;          ///< TOP boundary fluid pressure [Pa]
-        double temperature_top;       ///< TOP boundary temperature [oC]
-        double thermal_conductivity;  ///< uniform value used by the transient run [W/m/K]
-        double heat_capacity_rock;    ///< [J/kg/K]
-        double density_rock;          ///< [kg/m3]
-        double compressibility_rock;  ///< [1/Pa]
+        double temperature_top;       ///< TOP boundary temperature [°C]
+        double thermal_conductivity;  ///< uniform value used by the transient run [W/(m·K)]
+        double heat_capacity_rock;    ///< [J/(kg·K)]
+        double density_rock;          ///< [kg/m³]
+        double compressibility_rock;  ///< [Pa⁻¹]
         double porosity;              ///< background porosity [-]
-        double total_heat_capacity;   ///< cp_rock * rho_rock * (1 - porosity)
-        double salinity;              ///< background salinity [-]
+        double total_heat_capacity;   ///< c_p,rock · ρ_rock · (1 − φ) [J/(m³·K)]
+        double salinity;              ///< background salinity [wt% NaCl] (overwritten by SpecialSalinity())
         double largest_time_step;     ///< [s] — already scaled by the time unit
         bool   with_well;
         bool   with_lithium;

@@ -13,8 +13,8 @@ density			RHO	kg m-3		1	 0.20E+03	1.00E+04	element	CSP variable	see documentatio
 fluid density			RHO	kg m-3	1	 0.20E+03	1.00E+04	element	CSP variable	see documentation	CSP User's Guide
 porosity			PHI	m3	1	 1.00E-03	1.00E+01	element	CSP variable	see documentation	CSP User's Guide
 fluid volume source	QV	m3		1	-1.00E+08	1.00E+08	element	CSP variable	see documentation	CSP User's Guide
-Young's modulus		E	Pa-1		1	 0.00E+00	1.00E+15	element	CSP variable	see documentation	CSP User's Guide
-Poisson's ratio		NU	Pa-1		1	 0.00E+00	1.00E+06	element	CSP variable	see documentation	CSP User's Guide
+Young's modulus		E	Pa		1	 0.00E+00	1.00E+15	element	CSP variable	see documentation	CSP User's Guide
+Poisson's ratio		NU	X		1	 0.00E+00	5.00E-01	element	CSP variable	see documentation	CSP User's Guide
 displacement		UV	m		2	-1.00E+03	1.00E+03	node	CSP variable	see documentation	CSP User's Guide
 prescribed displacement	UVP	m	2	-1.00E+03	1.00E+03	node	CSP variable	see documentation	CSP User's Guide
 force			F	N		2	-1.00E+12	1.00E+12	node	CSP variable	see documentation	CSP User's Guide

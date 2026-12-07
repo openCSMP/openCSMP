@@ -40,8 +40,11 @@ void Interfaces_Example::Specifications()
   AddAuthor( "Qi Shao" );
   AddDescription( "Build CSMP native format models (binary files) using various interfaces, including ANSYS, SKUA, ECLIPSE, RHINO, TRIANGLE, etc.");
   AddDescription( "These CSMP native format models are to be used in other examples");
-  AddRequirement( "source files: 'Interfaces_Example.cpp' and '*.h'" );
-  AddRequirement( "input mesh files that can be read by csmp.");
+  AddDescription( "Interactive menu: choose an interface and model, or 10 = build all models (Eclipse and GeoModeller" );
+  AddDescription( "models are excluded as they currently fail; Rhino only via option 9); optional region-id VTU output." );
+  AddDescription( "Native models (*.vset, *_boundaries.dat, *_regions.dat, *_variables.dat) are written to example_inputs/csmp_native_format_models/" );
+  AddRequirement( "input mesh files in example_inputs/input_meshes/ (ANSYS .asc/.dat, Triangle .node/.ele/..., SKUA, .grdecl, .mesh, .raw, pixel images)" );
+  AddRequirement( "initial-variables.txt and SKUA_model-variables.txt in example_inputs/input_meshes/" );
 } 
 
 
@@ -53,7 +56,7 @@ void Interfaces_Example::Specifications()
     @attention To run the OpenCSMP examples, please copy the 'example_inputs/' directory to a location outside of the open-csmp repository
     as you do not want the repository to track your experimentation with the examples..
     Set this new directory as the working directory of your IDE (CLion, XCode, QT_Creator, MS Vis Studio etc.).
-    Look at the 3 sub directories of example_inputs/ after running the example. They should contain:
+    Look at the sub directories of example_inputs/ after running the example. They should contain:
 
 	- "input_meshes/" contains mesh files that can be read by OpenCSMP interfaces;
 
@@ -65,14 +68,19 @@ void Interfaces_Example::Specifications()
 
   @note Typically the name of these files represents the name of the model with an argument like '-variables.txt' of '-configuration.txt' see CSMP users guide.
 
-  Creating new subdirectories in your new working directory, this  Run() functions will:
+  Unlike the other examples, this Run() function does not create an 'example_outputs/<example_name>/' directory.
+  It will:
 
-	1) create an example directory from its name (i.e., 'example_outputs/example_name/');
+	1) change into 'example_inputs/input_meshes/' and read the selected mesh files there
+     (using 'initial-variables.txt', or 'SKUA_model-variables.txt' for SKUA models, from the same directory);
 
-	2) recover default input files from the 'example_inputs/' directory,
-     copy them into the example directory
+	2) write the native model files (<model>.vset, <model>_boundaries.dat, <model>_regions.dat, <model>_variables.dat)
+     to 'example_inputs/csmp_native_format_models/' (created if needed; existing files are overwritten);
 
-	3) produce all outputs in the created example directory (note: if an example directory already exists, it will be overwritten). 
+	3) optionally write '<model>-region_id_Model_(REGION).vtu' there to visualise the unique regions.
+
+  The other examples (e.g. ErrorMetric, LinearElasticity, ParallelPlateFracture, Geothermal) then create
+  'example_outputs/<example_name>/' and copy these native model files into it.
 
   @note to use your own inputs, please copy the input files into corresponding sub directories of 'example_inputs/'
   
@@ -400,7 +408,7 @@ void Interfaces_Example::Run()
         cout << "      2.) specify another Rhino model name" << endl;
         int sub_option(0U);
         cin >> sub_option;
-        if (sub_option == 1) BuildFromRhinoModel("example20.rawh");
+        if (sub_option == 1) BuildFromRhinoModel("example20");  // RhinoSurfaceReader appends ".raw"
         else if (sub_option == 2) {
           cout << "\n        Please type in a model name" << endl;
           string model_name;
@@ -457,7 +465,7 @@ void Interfaces_Example::Run()
 
 // TODO:      BuildFromGeoModellerModel("Mansfield_H8_NoOrphans.mesh"); // fails in MeshManager::Initialise()
 
-// TODO:      BuildFromRhinoModel("example20"); // fails in RhinoSurfaceReader::CreateNeighborPData() line 288 because it uses old VData where bflags was map!
+// TODO:      BuildFromRhinoModel("example20"); // works again via menu option 9 (CreateNeighborPData fixed); not yet part of 'build all'
 
       break;
     }
@@ -697,7 +705,7 @@ void Interfaces_Example::BuildFromEclipseModel(const string& model_name) {
   std::string   permeability_name("tensor permeability");
   VARIABLE_TYPE permeability_type(TENSOR);
   PLACEMENT     permeability_place(ELEMENT);
-  std::string   permeability_unit("mD"); // other options m2,D
+  std::string   permeability_unit("mD"); // other options m²,D
   settings.PermPropertySetup(permeability_name,permeability_type,
                              permeability_place,permeability_unit);
   // rock type
@@ -723,7 +731,7 @@ void Interfaces_Example::BuildFromEclipseModel(const string& model_name) {
   auto&  model_domain(modelOut.Region("Model"));
   modelOut.Region("Model").UpdateMemberIndexes();
 
-  // 3. eliminating any potentially dysfunctional elements / cells from the model
+  // eliminating any potentially dysfunctional elements / cells from the model
   // ----------------------------------------------------------------------------
   // elements that have a negative Jacobian determinant are assumed to be degenerate and flagged for deletion
   vector<size_t> degenerate_elements;
@@ -731,7 +739,7 @@ void Interfaces_Example::BuildFromEclipseModel(const string& model_name) {
   for (auto it = model_domain.CellsBegin(); it != model_domain.CellsEnd(); ++it) {
     // find broken elements
     // (an element is regarded as broken if the determinant of its Jacobian inverse is negative at least
-    //  at one of the integration points
+    //  at one of the integration points; here det J ≤ 0 is tested)
     bool broken_elmt(false);
     for (uint32_t ipoint = 0U; ipoint<(*it)->IntegrationPoints(); ++ipoint)
       if ((*it)->det_J_AtIntegrationPoint(ipoint) <= 0.) {

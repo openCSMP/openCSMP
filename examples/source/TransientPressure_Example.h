@@ -9,6 +9,10 @@
 
 namespace csmp {
 
+/**
+   2D transient pressure diffusion, S ∂p/∂t − ∇·(k/μ ∇p) = Q, around a pumping well near a fault zone
+   (CSMP native model 'well.1', backward-Euler time stepping, VTK output and well-pressure.txt).
+ */
 class  TransientPressure_Example : public Example{
 public:
   virtual void Run();

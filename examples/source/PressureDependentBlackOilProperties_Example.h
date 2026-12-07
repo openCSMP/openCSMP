@@ -27,20 +27,20 @@ such a PVT table. Users can apply the same steps to the PVT table of their own r
 
 The example solves transient, isothermal, single-phase flow of undersaturated oil (Darcy flow) on a 2D model:
 
-    c(p) dp/dt - div( k / mu(p) grad p ) = q
+    c(p) ∂p/∂t − ∇·( k/μ(p) ∇p ) = q
 
-with the fluid pressure p [Pa], the oil compressibility c [1/Pa], the permeability k [m2], the oil viscosity mu [Pa s]
+with the fluid pressure p [Pa], the oil compressibility c [Pa⁻¹], the permeability k [m²], the oil viscosity μ [Pa·s]
 and the volumetric source q (zero here). Because c and mu depend on the pressure, the equation is non-linear. In each
 time step it is therefore solved repeatedly (Picard iteration): solve for p with the current properties, update the
-properties for the new p, and repeat until the pressure changes by less than 1e-5 Pa (L2 norm over all nodes).
+properties for the new p, and repeat until the pressure changes by less than 10⁻⁵ Pa (L2 norm over all nodes).
 The time loop ends when the pressure change during a time step falls below 100 Pa, i.e. at steady state.
 The equation is discretised by linear finite elements in space (lumped mass matrices) and backward Euler in time.
 
-The model is the 100 m x 80 m box built from the pixel file 'tutorial1_input' (uniform triangular mesh; the
-dimensions are typed in when the example asks for them). Porosity 0.1 and permeability 1e-15 m2 are uniform.
+The model is the 100 m × 80 m box built from the pixel file 'tutorial1_input' (uniform triangular mesh; the
+dimensions are typed in when the example asks for them). Porosity φ = 0.1 and permeability k = 10⁻¹⁵ m² are uniform.
 Initially the pressure is 25 MPa everywhere; then 35 MPa is kept on the LEFT and 25 MPa on the RIGHT boundary,
 so that a pressure front moves from left to right until a steady, linear pressure profile is reached
-(time step: 2 hours). The oil properties are updated at the nodes by csmp::BO_LookupVisitor.
+(time step: Δt = 2 hours). The oil properties are updated at the nodes by csmp::BO_LookupVisitor.
 
 @section blackoil Black-oil terms used
 
@@ -50,8 +50,8 @@ so that a pressure front moves from left to right until a steady, linear pressur
 - Solution gas-oil ratio Rs [scf/STB]: gas dissolved per stock-tank barrel of oil; constant (= Rsb) above Pb.
 - Oil formation volume factor Bo [bbl/STB]: reservoir volume of oil (with its dissolved gas) per stock-tank barrel;
   Bob is its value at Pb.
-- API gravity: oil density measure at stock-tank conditions, API = 141.5 / gamma_o - 131.5 (gamma_o = specific
-  gravity of the oil relative to water); gas gravity gamma_g: gas density relative to air.
+- API gravity: oil density measure at stock-tank conditions, API = 141.5/γ_o − 131.5 (γ_o = specific
+  gravity of the oil relative to water); gas gravity γ_g: gas density relative to air.
 - Separator pressure and temperature: conditions at which gas and oil were separated; they enter the Vasquez-Beggs
   correction of the gas gravity.
 
@@ -92,7 +92,7 @@ All outputs are written to example_outputs/PressureDependentBlackOilProperties_E
   (run it in the output directory; requires numpy and matplotlib).
 - 'Model_*.vtu' (initial state) and 'TransientModel_*.vtu' (one file per time step, the number is the time in
   seconds): open them in ParaView. Interesting variables: 'fluid pressure', 'density oil', 'viscosity oil',
-  'compressibility' and 'conductivity' (= k / mu).
+  'compressibility' and 'conductivity' (= k/μ).
 
 @section results Expected results
 
@@ -101,8 +101,8 @@ The correlations initialised from 'BlackOilProject.ptb' agree with the table abo
 - oil compressibility (Vasquez-Beggs): about 17 to 20 % lower than the table
 - oil viscosity (Abdul-Majeed): practically constant at the bubble-point value, i.e. up to 16 % lower than the
   table at 37 MPa
-In the simulation (25 to 35 MPa) the oil density ranges from about 583 to 603 kg/m3, the viscosity from about
-0.093 to 0.109 mPa s and the compressibility from about 2.2e-9 to 3.8e-9 1/Pa, depending on the choice above.
+In the simulation (25 to 35 MPa) the oil density ranges from about 583 to 603 kg/m³, the viscosity from about
+0.093 to 0.109 mPa·s and the compressibility from about 2.2·10⁻⁹ to 3.8·10⁻⁹ Pa⁻¹, depending on the choice above.
 The run takes several hundred time steps (414 with the correlations, 546 with the table).
 
 @section limitations Limitations

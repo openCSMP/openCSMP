@@ -28,17 +28,20 @@ void UG4_ProMeshOutput_Example::Specifications()
   SetDifficulty( 1 );
   SetCategory( "Meshing Interfaces" );
   AddAuthor( "SKM" );
-  AddDescription( "Demonstrates the use of interfaces/UG4_UGX_FileExport" );
+  AddDescription( "Demonstrates the use of interfaces/UG4_UGX_FileExport: reads a 'Triangle' mesh, configures it from file," );
+  AddDescription( "and writes <name>.ugx (UG4/ProMesh), <name>_Model_(REGION).vtu and the CSMP native binary files of the model" );
   AddDescription( "source in: UG4_ProMeshOutput_Example.cpp" );
-  AddRequirement( "input file set: 'blunt30deg.1', blunt30deg.1-configuration.txt, UG4_ProMeshOutput_Example-variables.txt or other files");
+  AddRequirement( "Triangle input file set (e.g. 'blunt30deg.1') in input_meshes/, <name>-configuration.txt and UG4_ProMeshOutput_Example-variables.txt in variables_and_configuration_files/");
 }
 
 
 
 /** *****************************************************************************************
 
-   Reads a model from the desired InterFace and outputs it as a '*.ugx' file for processinfg it with UG4's ProMesh graphical
-   preprocessor..
+   Reads a model from a 'Triangle' mesh file set (the user enters its name, e.g. blunt30deg.1), configures it with
+   <name>-configuration.txt and outputs it as a '<name>.ugx' file for processing it with UG4's ProMesh graphical
+   preprocessor. The assigned properties are also written to '<name>_Model_(REGION).vtu' and the model is saved
+   in CSMP's native binary format (<name>.vset, <name>_regions.dat, <name>_boundaries.dat, ...).
 
    *****************************************************************************************
 
@@ -47,7 +50,7 @@ void UG4_ProMeshOutput_Example::Run()
 {
     // ---------------------------------------------------------------------------------------
     // 0. Import model from Shewchuk's Triangle mesher
-    //    (for other input formats, see CSMPInterfaces_Example, or use CSMP
+    //    (for other input formats, see Interfaces_Example)
     // ---------------------------------------------------------------------------------------
     TRIANGLE_Interface  mesh_interface;
     VSet<2U>            mesh_container;

@@ -54,8 +54,10 @@ void StreamFunction_Example::Specifications()
   AddDescription( "post-processing of the velocity field using the streamfunction that can be contoured" );
   AddDescription( "steady-state analysis of flow and fluid pressure in heterogeneous medium" );
   AddDescription( "source in StreamFunction_Example.cpp" );
-  AddRequirement( "file set: 'example21.1', example21.1-configuration.txt");
-  AddRequirement( "variable file (example21.txt), 'example21_histogram.bin'");
+  AddDescription( "solves ∇·((k/μ)∇p) + Q = 0 (quadratic triangles), then the streamfunction ψ from ∇·((μ/k)∇ψ) = rhs built from the rotated (orthogonal) pressure gradient with ψ = 0 and ψ = total throughput on the two boundaries parallel to flow" );
+  AddDescription( "prompts: flow direction (1 = X, 2 = Y) for the effective permeability; optional permeability sensitivity test for one region" );
+  AddRequirement( "file set: 'example21.1' (CSMP native format), example21.1-configuration.txt");
+  AddRequirement( "variable file (example21.txt), histogram bins 'example21_histogram.bins'");
 }
 
 
@@ -63,14 +65,23 @@ void StreamFunction_Example::Specifications()
 /** *****************************************************************************************
 
   Analysis of steady-state fluid pressure and velocity distributions in fractured medium
-  using quadratic FEM.
- 
-  Post-processing of the streamfunction that can be contoured to get streamlines.
- 
-  Example also allows to vary the permeability of model subregions (addressed by 
-  their name) and calculates its effective permeability.
+  using quadratic FEM (isoparametric quadratic triangles):
 
-  Try 'example21.1'  input file set.
+      ∇·((k/μ)∇p) + Q = 0,   v = −(k/μ)∇p,   μ = 10⁻³ Pa·s
+
+  Volume-flux histograms per region (Maple files <region>_volume_flux.txt), region monitor
+  output (CSMP-monitored-regions), and the effective permeability k_eff = Q_tot·μ/(|Δp|/L · W)
+  for the flow direction entered by the user (1 = X, 2 = Y).
+
+  Post-processing of the streamfunction that can be contoured to get streamlines:
+  ∇·((μ/k)∇ψ) = rhs from the rotated pressure gradient (NumIntegral_op_NT_dN_orthogonal_dV), with ψ = 0 on one boundary parallel to flow and ψ = Q_tot on the opposite one.
+
+  Example also allows to vary the permeability of a model subregion (addressed by
+  its name) and recomputes pressure and velocity (sensitivity test).
+
+  VTK output: conductivity0.vtk, fluid-pressure0.vtk, velocity0.vtk, volume-flux0.vtk, stream-function0.vtk.
+
+  Default input file set: 'example21.1' (CSMP native format).
 
 ***************************************************************************************** */
 void StreamFunction_Example::Run()
@@ -151,7 +162,7 @@ void StreamFunction_Example::Run()
 
 
  // ------------------------------------------------------------------------------------
- // 2. Calculating hydraulic conductivity from permeability using Interrelation subclass
+ // 2. Calculating the "conductivity" K = k/μ and the "resistivity" R = 1/K = μ/k (PropertyHandle arithmetic)
  // ------------------------------------------------------------------------------------
    constexpr double fluid_viscosity(1.0e-03);
    PropertyHandle<2U> k( model, "permeability", SCALAR, ELEMENT );
@@ -167,7 +178,7 @@ void StreamFunction_Example::Run()
 
 
  // ------------------------------------------------------------------------------------
- // 3. Steady-state fluid pressure computation [K]{p} = {Q}
+ // 3. Steady-state fluid pressure computation [K]{p} = {Q}, i.e. ∇·(K∇p) + Q = 0
  // ------------------------------------------------------------------------------------
    EigenSolver                 verification_solver;
    PDE_Integrator<2U,Element>  fluid_pressure(verification_solver);
@@ -232,14 +243,14 @@ void StreamFunction_Example::Run()
    if ( flow_direction == 1U ) {
         farfield_pf_gradient = (pmax - pmin) / xsec_X;
         // from Darcy's law
-        //        effective permeability = (q * mu) / grad_P
+        //        effective permeability k = (q·μ) / |∇p|,  q = Q_tot / width
         k_effective  = model_throughput / farfield_pf_gradient;
         k_effective /= xsec_Y;
      }
    else if ( flow_direction == 2U ) {
         farfield_pf_gradient = (pmax - pmin) / xsec_Y;
         // from Darcy's law
-        //        effective permeability = (q * mu) / grad_P
+        //        effective permeability k = (q·μ) / |∇p|,  q = Q_tot / width
         k_effective  = model_throughput / farfield_pf_gradient;
         k_effective /= xsec_X;
      }
@@ -257,7 +268,7 @@ void StreamFunction_Example::Run()
 
 
  // ------------------------------------------------------------------------------------
- // 4. Compute the streamfunction which corresponds to solution
+ // 5. Compute the streamfunction which corresponds to solution
  // ------------------------------------------------------------------------------------
    if ( flow_direction == 1 ) computeStreamFunction( model, BOTTOM, TOP, model_throughput, "stream function" );
    else                       computeStreamFunction( model, LEFT, RIGHT, model_throughput, "stream function" );
@@ -283,7 +294,7 @@ void StreamFunction_Example::Run()
 
 
  // ------------------------------------------------------------------------------------
- // 4. Sensitivity test for a single region
+ // 6. Sensitivity test for a single region
  // ------------------------------------------------------------------------------------
    string region_name;
 
@@ -345,21 +356,16 @@ void  StreamFunction_Example::AnalyseSensitivity( Model<2U>& model, const char* 
 
 /**
 
-bool integrateDomainBoundaryFlux( Region<3>& sg, double& inflow, double& outflow )
+double integrateDomainBoundaryFlux( Model<dim>& sg )
 
 @section description Description
 
-For all boundary Faces of the current mesh,
-from the fluid pressures at the nodes, velocities were found at the
-integration points. These velocities are extrapolated to the nodes
-points of each face and then integrated
-by the faces over the faces.
+For all boundary Faces of the model, the element "velocity" of the
+adjacent (INSIDE) element is projected onto the outward unit face normal
+and multiplied by the face area (v·n A); positive contributions count as
+outflux, negative ones as influx.
 
-Method returns total throughput through the model.
-
-@return The results of the computation are returned into second and third
-method arguments. They represent the total inflow and outflow of the
-model, respectively.
+@return total throughput through the model, (Σ influx + Σ outflux)/2.
 
 @section application Application
 
@@ -383,7 +389,7 @@ double StreamFunction_Example::integrateDomainBoundaryFlux( Model<dim>& sg )
 
   // integrating fluxes over the faces and adding ensuing contributions to flux balances
   // -----------------------------------------------------------------------------------
-  double  velocity, flux(0.);
+  double  velocity, flux(0.);   // flux across the current face
   double  sum_influx(0.), sum_outflux(0.);
 
   for ( auto bit=sg.BoundariesBegin(); bit!=sg.BoundariesEnd(); bit++ )
@@ -401,7 +407,7 @@ double StreamFunction_Example::integrateDomainBoundaryFlux( Model<dim>& sg )
          auto velo = (*fit)->Parent(INSIDE)->ReadVector( ve_key );
          // projecting flux onto facet normal
          velocity = dotProduct(normal,velo);
-         flux    += (*fit)->Area() * velocity;
+         flux     = (*fit)->Area() * velocity;
 
          // recording the integrated fluxes
          // -------------------------------------------------------------------------------------------

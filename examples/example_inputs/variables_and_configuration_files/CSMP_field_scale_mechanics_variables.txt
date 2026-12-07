@@ -15,7 +15,7 @@ overburden pressure	CP	Pa	1	0.00E+00	1.00E+09	node	computed
 gravity force		GF	N	2	-1.00E+15	1.00E+15	element	computed
 gravity term		GT	m	2	-1.00E+08	1.00E+08	element	computed
 permeability		k	m2	1	1.00E-25	1.00E+02	element	input
-conductivity		K	m s-1	1	1.00E-25	1.00E+02	element	computed
+conductivity		K	m2 Pa-1 s-1	1	1.00E-25	1.00E+02	element	computed
 bulk density		RHOR	kg m-3	1	2.00E+02	1.00E+04	element	input
 dry rock density	RHOR	kg m-3	1	2.00E+02	1.00E+04	element	computed
 fluid density		RHOF	kg m-3	1	2.00E+02	1.00E+04	node	computed
@@ -38,7 +38,7 @@ sigma1			SI1	Pa m-2	2	-1.00E+12	1.00E+12	ipoint	computed
 sigma2			SI2	Pa m-2	2	-1.00E+12	1.00E+12	ipoint	computed
 sigma3			SI3	Pa m-2	2	-1.00E+12	1.00E+12	ipoint	computed
 stress-y		SY	Pa m-2	1	-1.00E+12	1.00E+12	ipoint	computed
-storativity		ct	Pa m-1	1	1.00E-18	1.00E-06	element	computed
+storativity		ct	Pa-1	1	1.00E-18	1.00E-06	element	computed
 mean stress		SM	Pa m-2	1	-1.00E+12	1.00E+12	ipoint	computed
 max shear stress	SSmax	Pa n-2	1	-1.00E+10	1.00E+10	ipoint	computed
 normal stress		SN	Pa	1	-1.00E+12	1.00E+12	face	input
@@ -59,7 +59,6 @@ friction angle		ALPHA	o	1	0.		90.		element	input
 failure			F	X	1	-10		10		element	computed
 tensile failure		F1	X	1	-10		10		element	computed
 Neumann stress		SN	Pa	2	-1.00E+12	1.00E+12	face	computed
-storativity		BC	m3 Pa-1	1	1.00E-12	1.00E-06	element	computed
 density		RHO		kg m-3	1	2.00E+02	1.00E+04	element	computed
 vertical stress	SV	N m-2	1	-1.00E+08	1.00E+12	node	input
 max horizontal stress ratio	SH	N m-2	1	-1.0	1.0	model	input

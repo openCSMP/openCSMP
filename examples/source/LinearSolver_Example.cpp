@@ -15,7 +15,10 @@ void LinearSolver_Example::Specifications()
   SetDifficulty( 1 );
   SetCategory( "Numerical Methods" );
   AddAuthor( "Roman M.N." );
-  AddDescription( "Solving simple linear equation: A*x=b " );
+  AddDescription( "Solving a sparse linear system A·x = b: A is the N × N (N = 31² = 961) five-point-stencil matrix" );
+  AddDescription( "(4 on the diagonal, −1 for the neighbours), b = A·x for the known solution x₀ = 1, x_960 = 2, all other xᵢ = 0;" );
+  AddDescription( "the system is solved with csmp::GaussJordan_Solver (DUNE-ISTL solvers selectable when built with DUNE)" );
+  AddDescription( "and the exact solution, the rhs and the numerical solution r are printed" );
   AddDescription( "source in: LinearSolver_Example.cpp" );
 }
 
@@ -24,7 +27,8 @@ void LinearSolver_Example
 {
     // define Types
     const int BlockSize = 1;
-    // make a block compressed row matrix with five point stencil
+    // make a sparse matrix with five point stencil on a 31 × 31 grid (N = 961):
+    // Aᵢᵢ = 4, Aᵢⱼ = −1 for the left/right/lower/upper grid neighbours j
     const int BW2=31, N=BW2*BW2;
     const double factor( static_cast<double>(4+(BlockSize-1)) );
     A.Resize(N);
@@ -59,6 +63,7 @@ void LinearSolver_Example
     x[0]=1.0;
     x[N-1]=2.0;
 
+    // the known (exact) solution, printed for comparison
     //cout<<"\nmatrix:\n";
     //A.Out();
     cout<<"\nsolution:\n";
@@ -80,11 +85,11 @@ void LinearSolver_Example
     x[0]=1.0;
     x[N-1]=2.0;
 
-    // set right hand side accordingly
+    // set right hand side accordingly: b = A·x
     b.resize(N,0.0);
     A.MultiplyWith(x,b);
 
-    // initial guess
+    // initial guess xᵢ = 0.1·i
     fill( x.begin(),x.end(), 1.0 ) ;
     for (size_t i=0; i<N; i++)
       x[i] = static_cast<double>(i)*0.1;
@@ -120,7 +125,8 @@ void LinearSolver_Example
     for (int i=0; i<BlockSize; i++)
       E[i][i] = -1;
 
-    // make a block compressed row matrix with five point stencil
+    // make a block compressed row matrix with five point stencil on a 31 × 31 grid (N = 961):
+    // Aᵢᵢ = 4, Aᵢⱼ = −1 for the left/right/lower/upper grid neighbours j
     const int BW2=31, N=BW2*BW2;
     A.setSize( N,N,5*N );
     A.setBuildMode(Dune::BCRSMatrix<MB>::row_wise);
@@ -173,7 +179,7 @@ void LinearSolver_Example
     x[0]=1;
     x[N-1]=2;
 
-    // set right hand side accordingly
+    // set right hand side accordingly: b = A·x
     b.resize(N);
     b=0;
     A.umv(x,b);

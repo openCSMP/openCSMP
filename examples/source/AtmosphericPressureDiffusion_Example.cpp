@@ -54,7 +54,7 @@ void AtmosphericPressureDiffusion_Example::Specifications()
     AddDescription( "Transient pressure diffusion driven by atmospheric "
                     "pressure fluctuations. Verified against the analytical "
                     "solution in 1D, then applied to a 2D field-scale "
-                    "geological cross-section of the Swiss Jura Mountains." );
+                    "geological cross-section of the Swabian Jura (southern Germany)." );
     AddRequirement( "Jura-slope1 (CSMP binary files, -configuration.txt), "
                     "CSMP_field_scale_mechanics_variables.txt" );
 }
@@ -69,11 +69,11 @@ namespace {
 /**
     Analytical solution for pressure diffusion from a step change at z=0.
 
-    p(z,t) = p_low + (p_high - p_low) * erf( z / (2*sqrt(D*t)) )
+    p(z,t) = p_low + (p_high − p_low) · erf( z / (2√(D·t)) )
 
     @param z      depth below surface [m]
     @param t      time since step change [s]
-    @param D      hydraulic diffusivity [m^2/s]
+    @param D      hydraulic diffusivity [m²/s]
     @param p_high initial pressure (t<0) [Pa]
     @param p_low  surface pressure after step change [Pa]
     @return       pressure at depth z and time t [Pa]
@@ -108,39 +108,58 @@ double analytical_pressure( double z, double t,
     Stage 1 -- 1D analytical verification:
       A sudden pressure drop at the surface (from 104000 Pa to 96000 Pa,
       simulating a weather system passing through) diffuses into a
-      homogeneous half-space. The CSMP result is compared with the
-      analytical solution and both are written to the same VTU file.
+      8000 m long graded 1D column (Model1D, 181 nodes, ErfDensity grading,
+      no-flux base). The CSMP result is compared with the analytical
+      half-space solution at t = 1, 10 and 100 days and both are written
+      to the same VTU files (1D_verification_Model_(REGION)[_<day>].vtu).
+      The column is long enough for the pressure front not to reach the
+      no-flux base within 100 days (2√(D·t) ≈ 1.35 km), so the semi-infinite
+      analytical solution applies throughout.
 
     Stage 2 -- 2D field-scale simulation:
-      The same pressure drop is applied to the surface of the
-      Jura-slope1 model, a 2D geological cross-section of the
-      Swiss Jura Mountains containing five contrasting formations.
+      The same pressure drop is applied to the topographic surface
+      (boundary IRREGULAR) of the Jura-slope1 model, a 2D geological
+      cross-section of the Swabian Jura (southern Germany) with 16 regions,
+      five of which are given contrasting hydraulic properties; it is run
+      for 100 years with Δt growing from 5 s by a factor 1.2 up to 14 days.
 
     @section physics Physics
 
     The governing equation is the pressure diffusion equation:
 
-        beta_t * dp/dt = div( k/mu * grad p )
+        β_t ∂p/∂t = ∇·( (k/μ) ∇p )
 
     where:
-        beta_t = phi*beta_f + Kb  [Pa^-1]  total system compressibility
-        k      [m^2]               permeability
-        mu     [Pa s]              fluid viscosity
+        β_t = φ·β_f + β_b  [Pa⁻¹]  total system compressibility
+              (β_f fluid compressibility, β_b = 1/K_dr drained bulk compressibility)
+        k                  [m²]    permeability
+        μ                  [Pa·s]  fluid viscosity (1·10⁻³ Pa·s in the code)
 
     The hydraulic diffusivity is:
-        D = k / (mu * beta_t)     [m^2/s]
+        D = k / (μ β_t)     [m²/s]
 
     The analytical solution for a step change at the surface is:
-        p(z,t) = p_low + (p_high - p_low) * erf( z / (2*sqrt(D*t)) )
+        p(z,t) = p_low + (p_high − p_low) · erf( z / (2√(D·t)) )
 
     @section model The Jura-slope1 Model
 
-    A 2D cross-section of the Jura Mountains in southern Germany containing:
-        REEF_DOLOMITE    -- stiff carbonate, high diffusivity
-        IRON_SANDSTONE   -- iron-cemented sandstone
-        OPALINUS_CLAY    -- soft clay shale (Mont Terri formation)
-        AMALTHEA_CLAY    -- soft clay, very low diffusivity
-        RHAET_SANDSTONE  -- Rhaetian sandstone, higher porosity
+    A 2D cross-section of the Swabian Jura in southern Germany with 16 regions
+    (AMALTHEA_CLAY, BURG_SANDSTEIN, CRETACEOUS_MARL, FEUERLETTEN, IRON_SANDSTONE,
+    MARLY_LIMESTONE, NUMISMALIS_MARL, OOLITE_CLAY, OPALINUS_CLAY, POSIDONIA_SHALE,
+    REEF_DOLOMITE, REEF_LIMESTONE, RHAET_MUDSTONE, RHAET_SANDSTONE, UPPER_MARLY_LST,
+    WERK_LIMESTONE) and boundaries BOTTOM, IRREGULAR (topographic surface), LEFT, RIGHT.
+    Region-specific properties (permeability from Jura-slope1-configuration.txt,
+    storativity set in the code) are given only to:
+        REEF_DOLOMITE    -- stiff carbonate, high diffusivity   (k = 10⁻¹³ m²)
+        IRON_SANDSTONE   -- iron-cemented sandstone             (k = 10⁻¹⁵ m²)
+        OPALINUS_CLAY    -- soft clay shale (Mont Terri formation) (k = 10⁻¹⁸ m²)
+        AMALTHEA_CLAY    -- soft clay, very low diffusivity     (k = 5·10⁻¹⁸ m²)
+        RHAET_SANDSTONE  -- Rhaetian sandstone, higher porosity (k = 10⁻¹⁴ m²)
+    All other regions keep the global values of the configuration file
+    (k = 10⁻¹⁵ m², φ = 0.08, storativity 10⁻⁹ Pa⁻¹).
+    Only IRREGULAR carries a Dirichlet condition (p = p_low); the Dirichlet
+    fluid pressure on LEFT from the configuration file is overwritten by the
+    initial condition (flag ANY), so LEFT, RIGHT and BOTTOM are no-flux.
  
     @section requirements Requirements
 
@@ -198,19 +217,20 @@ void AtmosphericPressureDiffusion_Example::Run()
 "\n"
 "The governing equation is:\n"
 "\n"
-"    beta_t * dp/dt = div( k/mu * grad p )\n"
+"    β_t ∂p/∂t = ∇·( (k/μ) ∇p )\n"
 "\n"
 "where:\n"
-"    beta_t = phi*beta_f + Kb   [Pa^-1]  total system compressibility\n"
-"    k                          [m^2]    permeability\n"
-"    mu                         [Pa s]   fluid viscosity\n"
+"    β_t = φ·β_f + β_b   [Pa⁻¹]   total system compressibility\n"
+"                                (β_b = 1/K_dr: drained bulk compressibility)\n"
+"    k                   [m²]     permeability\n"
+"    μ                   [Pa·s]   fluid viscosity\n"
 "\n"
-"The hydraulic diffusivity D = k / (mu * beta_t) [m^2/s]\n"
+"The hydraulic diffusivity D = k / (μ β_t) [m²/s]\n"
 "controls how fast the signal propagates.\n"
 "\n"
 "The skin depth (depth at which amplitude decays to 1/e) is:\n"
 "\n"
-"    delta = sqrt( D * T / pi )\n"
+"    δ = √( D·T / π )\n"
 "\n"
 "where T is the period of the pressure signal."
     );
@@ -218,21 +238,21 @@ void AtmosphericPressureDiffusion_Example::Run()
 
     subheading( "The CSMP discretisation -- Backward Euler" );
     code(
-"// Backward Euler: ([S]/dt + [C]){p}^{t+dt} = [S]/dt * {p}^t + {Q}\n"
+"// Backward Euler: ([S]/Δt + [C]){p}^{t+Δt} = [S]/Δt · {p}^t + {Q}\n"
 "\n"
 "// LHS: conductance matrix [C]\n"
 "NumIntegral_dNT_lhsop_dN_dV<dim>  conductance(\n"
 "    model.Database(), \"conductivity\",\n"
 "    \"fluid pressure\", \"fluid pressure\" );\n"
 "\n"
-"// LHS: storage matrix [S]/dt\n"
+"// LHS: storage matrix [S]/Δt\n"
 "NumIntegral_NT_lhsop_N_dV<dim>  capacitance_lhs(\n"
 "    model.Database(), \"storativity\",\n"
 "    \"fluid pressure\", \"fluid pressure\" );\n"
 "capacitance_lhs.LumpedFormulation(true);\n"
 "capacitance_lhs.MultiplyWithTimeIncrement(true);\n"
 "\n"
-"// RHS: initial conditions [S]/dt * {p}^t\n"
+"// RHS: initial conditions [S]/Δt · {p}^t\n"
 "NumIntegral_NT_rhsop_N_dV<dim>  capacitance_rhs(\n"
 "    model.Database(), \"storativity\", \"fluid pressure\" );\n"
 "capacitance_rhs.LumpedFormulation(true);\n"
@@ -241,13 +261,13 @@ void AtmosphericPressureDiffusion_Example::Run()
     pause();
 
     keypoint(
-"The hydraulic diffusivity related storage term [S]/dt (S ~= beta_t)\n"
+"The hydraulic diffusivity related storage term [S]/Δt (S ≈ β_t)\n"
 " appears on BOTH sides of the time-discretized equation.\n"
-"LHS: capacitance_lhs -- the implicit part (unknown p^{t+dt})\n"
+"LHS: capacitance_lhs -- the implicit part (unknown p^{t+Δt})\n"
 "RHS: capacitance_rhs -- the explicit part (known p^t)\n"
 "LumpedFormulation(true) uses volume-weighted nodal lumping.\n"
-"MultiplyWithTimeIncrement(true) means the operator stores beta_t,\n"
-"and the integrator divides by dt automatically."
+"MultiplyWithTimeIncrement(true) means the operator integrates β_t and\n"
+"multiplies it by the factor set with TimeIncrement(1/Δt), i.e. divides by Δt."
     );
     pause();
 
@@ -264,7 +284,7 @@ void AtmosphericPressureDiffusion_Example::Run()
 "We model a sudden pressure drop from a high to a low as transmitted to the pore pressure:\n"
 "    p_high = 104000 Pa  (1040 hPa -- strong anticyclone)\n"
 "    p_low  =  96000 Pa  ( 960 hPa -- deep cyclone)\n"
-"    Delta p = 8000 Pa   (  80 hPa)\n"
+"    Δp = 8000 Pa        (  80 hPa)\n"
 "\n"
 "This is a step function in time -- the simplest possible signal.\n"
 "It allows comparison with the analytical error function solution.\n"
@@ -280,7 +300,7 @@ void AtmosphericPressureDiffusion_Example::Run()
 "This experiment is directly relevant to:\n"
 "\n"
 "  Borehole monitoring: pressure sensors in boreholes record\n"
-"  atmospheric loading. The barometric efficiency B = dp_bh/dp_atm\n"
+"  atmospheric loading. The barometric efficiency B = Δp_bh/Δp_atm\n"
 "  depends on the storativity and Biot coefficient.\n"
 "\n"
 "  Sealing capabilities of Opalinus clay: atmospheric pressure variations have\n"
@@ -311,31 +331,33 @@ void AtmosphericPressureDiffusion_Example::Run()
 "\n"
 "The exact solution is:\n"
 "\n"
-"    p(z,t) = p_low + (p_high - p_low) * erf( z / (2*sqrt(D*t)) )\n"
+"    p(z,t) = p_low + (p_high − p_low) · erf( z / (2√(D·t)) )\n"
 "\n"
 "where erf() is the error function.\n"
 "\n"
 "Key properties:\n"
 "  - At z=0: p = p_low for all t > 0  (BC enforced)\n"
-"  - At z=inf: p = p_high for all t   (undisturbed)\n"
-"  - The 'penetration depth' ~ 2*sqrt(D*t) grows as sqrt(t)\n"
-"  - Doubling the time increases penetration by sqrt(2) ~ 41%"
+"  - At z→∞: p = p_high for all t    (undisturbed)\n"
+"  - The 'penetration depth' ≈ 2√(D·t) grows as √t\n"
+"  - Doubling the time increases penetration by √2 ≈ 41 %"
     );
     pause();
 
     subheading( "Skin depth for different rock types" );
     {
-        constexpr double mu      = 1.0e-3;   // Pa s (water at 20 degC)
+        constexpr double mu      = 1.0e-3;   // Pa·s (water at 20 °C)
         constexpr double T_year  = 365.*86400.; // annual period [s]
         constexpr double T_day   = 86400.;      // daily period [s]
 
         // Rock properties
         struct RockType {
             const char* name;
-            double k;        // permeability [m^2]
-            double beta_t;   // total compressibility [Pa^-1]
+            double k;        // permeability [m²]
+            double beta_t;   // total compressibility [Pa⁻¹]
         };
 
+        // illustrative values; note that the 2D Jura-slope1 model uses the clay permeabilities of its
+        // configuration file (OPALINUS_CLAY 10⁻¹⁸ m², AMALTHEA_CLAY 5·10⁻¹⁸ m²), not 10⁻²⁰ m²
         const RockType rocks[] = {
             { "Amalthea/Opalinus Clay", 1e-20, 5.275e-10 },
             { "Iron Sandstone",         1e-15, 9.5e-11   },
@@ -364,11 +386,13 @@ void AtmosphericPressureDiffusion_Example::Run()
     pause();
 
     keypoint(
-"The skin depth delta = sqrt(D*T/pi) tells you how deep the signal\n"
-"penetrates in one period T. For the annual cycle:\n"
+"The skin depth δ = √(D·T/π) tells you how deep the signal\n"
+"penetrates in one period T. For the daily cycle (table above):\n"
 "  Clay: ~cm  -->  atmospheric signal barely enters\n"
-"  Sandstone: ~10-40 m  -->  signal penetrates tens of metres\n"
-"  Dolomite: ~100s m  -->  signal felt hundreds of metres deep\n"
+"  Sandstone: ~17-38 m  -->  signal penetrates tens of metres\n"
+"  Dolomite: ~270 m  -->  signal felt hundreds of metres deep\n"
+"For the annual cycle the depths are ≈20× larger (clay ≈0.4 m,\n"
+"sandstone ≈300-700 m, dolomite ≈5 km).\n"
 "This contrast is what makes the Jura cross-section so instructive."
     );
     pause();
@@ -385,24 +409,27 @@ void AtmosphericPressureDiffusion_Example::Run()
 "1D column.\n"
 "\n"
 "We use a single representative hydraulic diffusivity:\n"
-"    k       = 1e-14 m^2   (Rhaet Sandstone)\n"
-"    beta_t  = 1.9e-10 Pa^-1\n"
-"    mu      = 1e-3 Pa s\n"
-"    D       = k/(mu*beta_t) = 5.26e-2 m^2/s\n"
+"    k       = 10⁻¹⁴ m²     (Rhaet Sandstone)\n"
+"    β_t     = 1.9·10⁻¹⁰ Pa⁻¹\n"
+"    μ       = 10⁻³ Pa·s\n"
+"    D       = k/(μ β_t) = 5.26·10⁻² m²/s\n"
 "\n"
-"The mesh is graded: fine (1 m) near the surface where gradients\n"
-"are steep, coarsening to 50 m at depth. This keeps the total\n"
-"node count manageable while resolving the sharp front.\n"
+"The mesh is graded (ErfDensity): fine (≈1.1 m; requested minimum 1 m)\n"
+"near the surface where gradients are steep, coarsening with depth\n"
+"(181 nodes over 8000 m). This keeps the node count small while\n"
+"resolving the sharp front.\n"
 "\n"
 "Boundary conditions:\n"
 "    x=0 (surface, CNR1): p = p_low  = 96000 Pa  (Dirichlet)\n"
-"    x=2000 m (CNR2):     no-flux               (natural Neumann)\n"
+"    x=8000 m (CNR2):     no-flux               (natural Neumann)\n"
 "\n"
 "Initial condition:\n"
 "    p = p_high = 104000 Pa everywhere\n"
 "\n"
 "The analytical solution is:\n"
-"    p(x,t) = p_low + (p_high - p_low) * erf( x / (2*sqrt(D*t)) )\n"
+"    p(x,t) = p_low + (p_high − p_low) · erf( x / (2√(D·t)) )\n"
+"(valid for a semi-infinite column, i.e. as long as the front has\n"
+"not reached the no-flux base at 8000 m, which it does not within 100 days)\n"
 "\n"
 "Both CSMP and analytical solutions are stored as NODE variables\n"
 "and written to the same VTU file for direct comparison in ParaView."
@@ -414,20 +441,21 @@ void AtmosphericPressureDiffusion_Example::Run()
 "// Model1D with graded mesh:\n"
 "// - min_size = 1 m  (near surface, where gradient is steep)\n"
 "// - max_size = 50 m (at depth, where solution is smooth)\n"
-"// - transition zone = 200 m (gradual coarsening)\n"
+"// - transition zone = 1000 m (gradual coarsening)\n"
 "\n"
 "const vector<double>  no_splitnodes;\n"
 "const Point<1U>  origin(    0. );\n"
-"const Point<1U>  destination( 2000. );\n"
+"const Point<1U>  destination( 8000. );\n"
+"ErfDensity  density;   // grading function erf(3t)\n"
 "\n"
 "Model1D<1U>  model_1d(\n"
 "    \"1D_column\",\n"
 "    \"CSMP_field_scale_mechanics_variables.txt\",\n"
-"    2000.,    // total length [m]\n"
+"    8000.,    // total length [m]\n"
 "    1.,       // min element size [m]  -- near surface\n"
 "    50.,      // max element size [m]  -- at depth\n"
-"    200.,     // width of transition zone [m]\n"
-"    nullptr,  // MeshDensity* (nullptr = default linear grading)\n"
+"    1000.,    // width of transition zone [m]\n"
+"    &density, // MeshDensity* (nullptr = default linear grading)\n"
 "    no_splitnodes,\n"
 "    origin,\n"
 "    destination );\n"
@@ -442,15 +470,15 @@ void AtmosphericPressureDiffusion_Example::Run()
             // ------------------------------------------------------------------
             // Physical parameters
             // ------------------------------------------------------------------
-            constexpr double k_1d      = 1.0e-14;   // m^2  (Rhaet Sandstone)
-            constexpr double beta_t_1d = 1.9e-10;   // Pa^-1
-            constexpr double mu_1d     = 1.0e-3;    // Pa s
+            constexpr double k_1d      = 1.0e-14;   // m²  (Rhaet Sandstone)
+            constexpr double beta_t_1d = 1.9e-10;   // Pa⁻¹
+            constexpr double mu_1d     = 1.0e-3;    // Pa·s
             constexpr double D_1d      = k_1d / ( mu_1d * beta_t_1d );
             constexpr double p_high    = 104000.;   // Pa
             constexpr double p_low     =  96000.;   // Pa
             constexpr double day       = 86400.;    // s
 
-            output( "D       = " + sci_str(D_1d,3) + " m^2/s" );
+            output( "D       = " + sci_str(D_1d,3) + " m²/s" );
             output( "Skin depth (1 day)    = "
                     + dbl_str(sqrt(D_1d*1.*day/M_PI),0)   + " m" );
             output( "Skin depth (10 days)  = "
@@ -466,16 +494,16 @@ void AtmosphericPressureDiffusion_Example::Run()
 
             const vector<double>  no_splitnodes;
             const Point<1U>  origin(      0.    );
-            const Point<1U>  destination( 2000. );
+            const Point<1U>  destination( 8000. );
 
             ErfDensity  density;   // default: a=3.0, b=1.0
-                                   // density(t) = erf(3*t)
+                                   // density(t) = erf(3·t)
                                    // rapid coarsening away from surface
 
             Model1D<1U>  model_1d(
                 "1D_column",
                 "CSMP_field_scale_mechanics_variables.txt",
-                2000.,          // total length [m]
+                8000.,          // total length [m]
                 1.,             // dx_min [m]  -- finest element at surface
                 50.,            // dx_max [m]  -- coarsest element at depth
                 1000.,          // width of transition zone [m]
@@ -506,7 +534,7 @@ void AtmosphericPressureDiffusion_Example::Run()
                     "conductivity", "permeability", mu_1d );
                 model_1d.Apply( conductivity );
             }
-            output( "conductivity = " + sci_str(k_1d/mu_1d,3) + " m^2/(Pa s)" );
+            output( "conductivity = " + sci_str(k_1d/mu_1d,3) + " m²/(Pa·s)" );
 
             // ------------------------------------------------------------------
             // Create 'analytical pressure' variable
@@ -524,7 +552,7 @@ void AtmosphericPressureDiffusion_Example::Run()
             // Surface (CNR1, x=0): Dirichlet p = p_low
             model_1d.InputBoundaryValue( CNR1, "fluid pressure",
                                          makeScalar(DIRICH, p_low) );
-            // Base (CNR2, x=2000 m): no BC -- natural Neumann = 0
+            // Base (CNR2, x=8000 m): no BC -- natural Neumann = 0
 
             output( "Initial p = " + dbl_str(p_high/100.,0) + " hPa everywhere." );
             output( "BC at surface (CNR1): DIRICH p = "
@@ -595,17 +623,18 @@ void AtmosphericPressureDiffusion_Example::Run()
 
             vtu_1d.OutputDataToVTU( "1D_verification",
                                     output_vars, gref_1d, 0 );
-            output( "Written: 1D_verification_0.vtu  (initial state)" );
+            output( "Written: 1D_verification_Model_(REGION).vtu  (initial state)" );
             output( "\n   Check results and BE PATIENT: we are using very small time-steps and a serial direct solver..." );
             pause();
 
             // ------------------------------------------------------------------
             // Time loop: solve and compare at t = 1, 10, 100 days
             // ------------------------------------------------------------------
-            // Time step: Courant condition for the finest element (1 m)
-            // dt_courant = dx_min^2 / (2*D) = 1^2 / (2*5.26e-2) ~ 9.5 s
-            // Use dt = 10 s initially, allow geometric growth but cap at
-            // dt_max = dx_min^2 / D = 19 s to maintain accuracy near surface
+            // Time step: explicit-scheme stability limit for the finest element (1 m), used here for accuracy
+            // (Backward Euler itself is unconditionally stable):
+            // Δt_start = Δx_min² / (2D) = 1² / (2·5.26·10⁻²) ≈ 9.5 s
+            // grow Δt by a factor 1.05 per step, capped at
+            // Δt_max = Δx_min² / D ≈ 19 s to maintain accuracy near the surface
             constexpr double dx_min    = 1.;
             constexpr double dt_start  = 0.5 * dx_min * dx_min / D_1d;
             constexpr double dt_max    = dx_min * dx_min / D_1d;
@@ -632,7 +661,7 @@ void AtmosphericPressureDiffusion_Example::Run()
                 model_time_1d += dt_1d;
                 step_1d++;
 
-                // Gradually increase dt but cap at dt_max
+                // Gradually increase Δt (×1.05) but cap at Δt_max
                 dt_1d = min( dt_1d * 1.05, dt_max );
 
                 // Check whether we have reached the next output time
@@ -722,8 +751,8 @@ void AtmosphericPressureDiffusion_Example::Run()
                     output( "Max error (all " + to_string(nodes_by_depth.size())
                             + " nodes): " + dbl_str(max_error,2)
                             + " Pa  = " + dbl_str(max_error_pct,3)
-                            + "% of Delta p" );
-                    output( "Written: 1D_verification_"
+                            + "% of Δp" );
+                    output( "Written: 1D_verification_Model_(REGION)_"
                             + to_string(static_cast<long>(t_days)) + ".vtu" );
                     blank();
 
@@ -739,25 +768,27 @@ void AtmosphericPressureDiffusion_Example::Run()
             cout << "  1D VERIFICATION SUMMARY\n";
             divider('-');
             cout << "  Rock type:  Rhaet Sandstone\n"
-                 << "  k       = " << sci_str(k_1d,2)      << " m^2\n"
-                 << "  beta_t  = " << sci_str(beta_t_1d,2) << " Pa^-1\n"
-                 << "  D       = " << sci_str(D_1d,3)       << " m^2/s\n"
-                 << "  Mesh:     graded 1-50 m, 2000 m total\n"
+                 << "  k       = " << sci_str(k_1d,2)      << " m²\n"
+                 << "  β_t     = " << sci_str(beta_t_1d,2) << " Pa⁻¹\n"
+                 << "  D       = " << sci_str(D_1d,3)       << " m²/s\n"
+                 << "  Mesh:     graded 1-50 m (requested), 8000 m total\n"
                  << "  Nodes:    " << nodes_by_depth.size() << "\n\n"
                  << "  Files written:\n"
-                 << "    1D_verification_0.vtu    (initial state)\n"
-                 << "    1D_verification_1.vtu    (t = 1 day)\n"
-                 << "    1D_verification_10.vtu   (t = 10 days)\n"
-                 << "    1D_verification_100.vtu  (t = 100 days)\n\n"
+                 << "    1D_verification_Model_(REGION).vtu      (initial state)\n"
+                 << "    1D_verification_Model_(REGION)_1.vtu    (t = 1 day)\n"
+                 << "    1D_verification_Model_(REGION)_10.vtu   (t = 10 days)\n"
+                 << "    1D_verification_Model_(REGION)_100.vtu  (t = 100 days)\n\n"
                  << "  In ParaView:\n"
                  << "    1. Open all four files as a group\n"
                  << "    2. Apply 'Plot Over Line' filter along x-axis\n"
                  << "    3. Plot 'fluid pressure' and 'analytical pressure'\n"
                  << "       on the same axis\n"
                  << "    4. The two curves should overlap closely\n"
-                 << "    5. Largest errors near x=0 (steep gradient)\n\n"
+                 << "    5. Early times: largest errors in the steep-gradient zone;\n"
+                 << "       the front does not reach the no-flux base at 8000 m\n"
+                 << "       within 100 days, so the half-space solution applies\n\n"
                  << "  Acceptance criterion:\n"
-                 << "    Max error < 1% of Delta p = "
+                 << "    Max error < 1% of Δp = "
                  << dbl_str(0.01*(p_high-p_low),0) << " Pa\n";
             divider('-');
 
@@ -765,7 +796,7 @@ void AtmosphericPressureDiffusion_Example::Run()
         pause();
 
         keypoint(
-"Model1D with graded mesh: fine near surface (1 m), coarse at depth (50 m).\n"
+"Model1D with graded mesh: fine near surface (~1 m), coarse at depth (~50 m).\n"
 "Nodes are NOT stored in x-order -- build a map<double,Node*> sorted by depth.\n"
 "Iterate over the sorted map to update analytical solution and print table.\n"
 "Print all nodes in the fine region (<=50 m) to show the steep gradient.\n"
@@ -780,8 +811,8 @@ void AtmosphericPressureDiffusion_Example::Run()
     heading( 5, 10, "Hydraulic diffusivity of Jurassic succession in southern Germany" );
 
     explain(
-"The Jura-slope1 model contains five geological formations\n"
-"with very different hydraulic properties:\n"
+"The Jura-slope1 model contains 16 regions; five geological formations\n"
+"are given very different hydraulic properties:\n"
 "\n"
 "  REEF_DOLOMITE    -- Reef dolomite (stiff carbonate)\n"
 "  IRON_SANDSTONE   -- Iron-cemented sandstone (Dogger beta)\n"
@@ -789,37 +820,40 @@ void AtmosphericPressureDiffusion_Example::Run()
 "  AMALTHEA_CLAY    -- Amalthea member, soft clay\n"
 "  RHAET_SANDSTONE  -- Rhaetian sandstone (important aquifer)\n"
 "\n"
-"The contrast in hydraulic diffusivity spans 7 orders of magnitude."
+"The contrast in hydraulic diffusivity spans ~8 orders of magnitude for the\n"
+"parameters of the table in Step 3 (clay k = 10⁻²⁰ m²) and ~6 orders in the\n"
+"2D model, whose clay permeabilities (10⁻¹⁸ and 5·10⁻¹⁸ m²) come from\n"
+"Jura-slope1-configuration.txt."
     );
     pause();
 
     subheading( "Storativity calculation" );
     code(
 "// Total system compressibility:\n"
-"// beta_t = phi * beta_f + Kb\n"
+"// β_t = φ·β_f + β_b\n"
 "//\n"
-"// beta_f = 4.5e-10 Pa^-1  (water compressibility)\n"
-"// Kb = 1/K_dr             (drained bulk compressibility)\n"
+"// β_f = 4.5·10⁻¹⁰ Pa⁻¹    (water compressibility)\n"
+"// β_b = 1/K_dr            (drained bulk compressibility)\n"
 "\n"
-"// Amalthea/Opalinus Clay: phi=0.15, K_dr=2.2 GPa\n"
-"// beta_t = 0.15 * 4.5e-10 + 4.6e-10 = 5.275e-10 Pa^-1\n"
+"// Amalthea/Opalinus Clay: φ=0.15, K_dr=2.2 GPa\n"
+"// β_t = 0.15 · 4.5·10⁻¹⁰ + 4.6·10⁻¹⁰ = 5.275·10⁻¹⁰ Pa⁻¹\n"
 "model.Region(\"AMALTHEA_CLAY\").InputPropertyValue(\n"
 "    \"storativity\", makeScalar(FIELD_DATA, 5.275e-10) );\n"
 "model.Region(\"OPALINUS_CLAY\").InputPropertyValue(\n"
 "    \"storativity\", makeScalar(FIELD_DATA, 5.275e-10) );\n"
 "\n"
-"// Iron Sandstone: phi=0.10, K_dr=20 GPa\n"
-"// beta_t = 0.10 * 4.5e-10 + 5.0e-11 = 9.5e-11 Pa^-1\n"
+"// Iron Sandstone: φ=0.10, K_dr=20 GPa\n"
+"// β_t = 0.10 · 4.5·10⁻¹⁰ + 5.0·10⁻¹¹ = 9.5·10⁻¹¹ Pa⁻¹\n"
 "model.Region(\"IRON_SANDSTONE\").InputPropertyValue(\n"
 "    \"storativity\", makeScalar(FIELD_DATA, 9.5e-11) );\n"
 "\n"
-"// Rhaet Sandstone: phi=0.20, K_dr=10 GPa\n"
-"// beta_t = 0.20 * 4.5e-10 + 1.0e-10 = 1.9e-10 Pa^-1\n"
+"// Rhaet Sandstone: φ=0.20, K_dr=10 GPa\n"
+"// β_t = 0.20 · 4.5·10⁻¹⁰ + 1.0·10⁻¹⁰ = 1.9·10⁻¹⁰ Pa⁻¹\n"
 "model.Region(\"RHAET_SANDSTONE\").InputPropertyValue(\n"
 "    \"storativity\", makeScalar(FIELD_DATA, 1.9e-10) );\n"
 "\n"
-"// Reef Dolomite: phi=0.05, K_dr=70 GPa\n"
-"// beta_t = 0.05 * 4.5e-10 + 1.4e-11 = 3.65e-11 Pa^-1\n"
+"// Reef Dolomite: φ=0.05, K_dr=70 GPa\n"
+"// β_t = 0.05 · 4.5·10⁻¹⁰ + 1.4·10⁻¹¹ = 3.65·10⁻¹¹ Pa⁻¹\n"
 "model.Region(\"REEF_DOLOMITE\").InputPropertyValue(\n"
 "    \"storativity\", makeScalar(FIELD_DATA, 3.65e-11) );"
     );
@@ -841,10 +875,10 @@ void AtmosphericPressureDiffusion_Example::Run()
     pause();
 
     keypoint(
-"Storativity beta_t = phi * beta_f + (1-phi) * Kb combines fluid and rock compressibility.\n"
+"Storativity β_t = φ·β_f + β_b combines fluid and rock compressibility.\n"
 "Use FIELD_DATA flag for material properties -- prevents accidental overwrite.\n"
-"The 7-order-of-magnitude contrast in D across the Jura formations\n"
-"means that atmospheric pressure variations penetrates cm in clay but hm in dolomite."
+"The 6-8 order-of-magnitude contrast in D across the Jura formations\n"
+"means that atmospheric pressure variations penetrate cm in clay but hm in dolomite."
     );
     pause();
 
@@ -863,7 +897,8 @@ void AtmosphericPressureDiffusion_Example::Run()
 "the topography and is where the atmospheric pressure BC is applied.\n"
 "\n"
 "The model is loaded from CSMP binary files and configured\n"
-"using the InputDataManager as in Example 5."
+"using the InputDataManager as in Example 5\n"
+"(Jura-slope1-configuration.txt: global and region properties)."
     );
     pause();
 
@@ -887,11 +922,12 @@ void AtmosphericPressureDiffusion_Example::Run()
         explain(
 "Two derived properties must be computed before the PDE solve:\n"
 "\n"
-"  1. Hydraulic conductivity = k / mu\n"
+"  1. Hydraulic conductivity = k / μ  (μ = 10⁻³ Pa·s)\n"
 "     Computed from permeability using a ConstantFactor -> Interrelation subclass.\n"
 "\n"
-"  2. Storativity = phi*beta_f + Kb\n"
-"     Assigned per region using the values derived in Step 5."
+"  2. Storativity = φ·β_f + β_b\n"
+"     Assigned per region using the values derived in Step 5\n"
+"     (the other regions keep 10⁻⁹ Pa⁻¹ from the configuration file)."
         );
         pause();
 
@@ -922,7 +958,7 @@ void AtmosphericPressureDiffusion_Example::Run()
 
         subheading( "Computing hydraulic conductivity" );
         {
-            constexpr double fluid_viscosity = 1.0e-3;  // Pa s (water at 20 degC)
+            constexpr double fluid_viscosity = 1.0e-3;  // Pa·s (water at 20 °C); the configuration file's 'fluid viscosity' is not used
             ConstantFactor<dim,divides>  conductivity(
                 model.Database(), "conductivity", "permeability", fluid_viscosity );
             model.Apply( conductivity );
@@ -933,8 +969,9 @@ void AtmosphericPressureDiffusion_Example::Run()
 
         subheading( "Assigning storativity per region" );
         {
-            // Total compressibility beta_t = phi*beta_f + Kb [Pa^-1]
-            // beta_f = 4.5e-10 Pa^-1 (water at 20 degC)
+            // Total compressibility β_t = φ·β_f + β_b [Pa⁻¹]
+            // β_f = 4.5·10⁻¹⁰ Pa⁻¹ (water at 20 °C); overrides the configuration-file values
+            // (e.g. OPALINUS_CLAY 10⁻⁸ Pa⁻¹); the remaining regions keep the global 10⁻⁹ Pa⁻¹
             model.Region("AMALTHEA_CLAY").InputPropertyValue(
                 "storativity", makeScalar(FIELD_DATA, 5.275e-10) );
             model.Region("OPALINUS_CLAY").InputPropertyValue(
@@ -960,11 +997,12 @@ void AtmosphericPressureDiffusion_Example::Run()
         explain(
 "The transient pressure solver uses Backward Euler time-stepping.\n"
 "This is unconditionally stable -- however, time step size is capped to 14 days.\n"
-"This is because accuracy requires dt << L^2/D (diffusion timescale).\n"
+"This is because accuracy requires Δt ≪ L²/D (diffusion timescale).\n"
 "\n"
 "We start with a small time step (5 seconds) and gradually\n"
-"increase it by a factor of 1.2 each step. This geometric\n"
-"progression efficiently covers many orders of magnitude in time."
+"increase it by a factor of 1.2 each step until the 14-day cap is\n"
+"reached. This geometric progression efficiently covers many orders\n"
+"of magnitude in time."
         );
         pause();
 
@@ -996,14 +1034,14 @@ void AtmosphericPressureDiffusion_Example::Run()
 "    model.Database(), \"conductivity\",\n"
 "    \"fluid pressure\", \"fluid pressure\" );\n"
 "\n"
-"// LHS: storage [S]/dt\n"
+"// LHS: storage [S]/Δt\n"
 "NumIntegral_NT_lhsop_N_dV<dim>  capacitance_lhs(\n"
 "    model.Database(), \"storativity\",\n"
 "    \"fluid pressure\", \"fluid pressure\" );\n"
 "capacitance_lhs.LumpedFormulation(true);\n"
 "capacitance_lhs.MultiplyWithTimeIncrement(true);\n"
 "\n"
-"// RHS: initial conditions [S]/dt * p^t\n"
+"// RHS: initial conditions [S]/Δt · p^t\n"
 "NumIntegral_NT_rhsop_N_dV<dim>  capacitance_rhs(\n"
 "    model.Database(), \"storativity\", \"fluid pressure\" );\n"
 "capacitance_rhs.LumpedFormulation(true);\n"
@@ -1066,10 +1104,10 @@ void AtmosphericPressureDiffusion_Example::Run()
 
         keypoint(
 "Backward Euler: storage appears on BOTH LHS and RHS.\n"
-"LHS capacitance_lhs: implicit term (unknown p^{t+dt})\n"
+"LHS capacitance_lhs: implicit term (unknown p^{t+Δt})\n"
 "RHS capacitance_rhs: explicit term (known p^t)\n"
-"MultiplyWithTimeIncrement(true): operator stores total systems compressibility, beta_t.\n"
-"                                 integrator divides by dt.\n"
+"MultiplyWithTimeIncrement(true): operator integrates the total system compressibility β_t\n"
+"                                 and multiplies it by TimeIncrement(1/Δt).\n"
 "AddAccumulateLater(): source term is added to RHS after initial conditions."
         );
         pause();
@@ -1086,14 +1124,15 @@ void AtmosphericPressureDiffusion_Example::Run()
 "  2. Calls model.Apply() to assemble and solve\n"
 "  3. Monitors variable ranges\n"
 "  4. Writes output at user-specified frequency\n"
-"  5. Increases the time step geometrically\n"
+"  5. Increases the time step geometrically (up to 14 days)\n"
 "\n"
 "The geometric time step increase (factor 1.2 per step) is a\n"
 "common strategy for diffusion problems:\n"
 "  - Early times: small steps needed (sharp gradients)\n"
 "  - Late times: large steps acceptable (smooth solution)\n"
-"  - Total steps: ~log(t_max/t_0) / log(1.2) ~ 200 steps\n"
-"    to cover 4 orders of magnitude in time"
+"  - Growing from 5 s to the 14-day cap (≈5.4 orders of magnitude)\n"
+"    takes ln(14 d/5 s)/ln(1.2) ≈ 68 steps; the remaining ~100 years\n"
+"    are then covered by ≈2600 steps of 14 days (≈2670 steps in total)"
         );
         pause();
 
@@ -1103,6 +1142,7 @@ void AtmosphericPressureDiffusion_Example::Run()
 "double       model_time    = 0.;\n"
 "double       maxtime       = 100. * 365. * day; // 100 years\n"
 "double       time_increment = 5.;              // start: 5 seconds\n"
+"const double max_time_increment = 14. * day;   // cap: 1 fortnight\n"
 "size_t       timestep      = 1;\n"
 "size_t       save_counter  = 0;\n"
 "size_t       save_frequency = 5;              // user-defined\n"
@@ -1113,8 +1153,7 @@ void AtmosphericPressureDiffusion_Example::Run()
 "    transient_pressure.TimeIncrement( 1. / time_increment );\n"
 "    model.Apply( transient_pressure );\n"
 "\n"
-"    // 2. Monitor\n"
-"    printRangeOfVariable( model, \"fluid pressure\" );\n"
+"    // 2. Monitor (ranges are also printed at selected times)\n"
 "    monitor.ScalarPropertyRanges( model, model_time );\n"
 "\n"
 "    // 3. Output at user-specified frequency\n"
@@ -1123,13 +1162,14 @@ void AtmosphericPressureDiffusion_Example::Run()
 "            (model_name + \"_output\").c_str(),\n"
 "            runtime_variables,\n"
 "            model.Region(\"Model\"),\n"
-"            static_cast<long>(model_time/day) );\n"
+"            static_cast<long>(timestep) );\n"
 "        save_counter = 0;\n"
 "    }\n"
 "\n"
 "    // 4. Advance time and increase step\n"
 "    model_time      += time_increment;\n"
-"    time_increment  *= 1.2;   // geometric increase\n"
+"    if ( time_increment < max_time_increment )\n"
+"        time_increment  *= 1.2;   // geometric increase\n"
 "    timestep++;\n"
 "    save_counter++;\n"
 "}"
@@ -1155,8 +1195,8 @@ void AtmosphericPressureDiffusion_Example::Run()
 
         keypoint(
 "Use either model.Apply() or IntegrateOver() for solves. The latter has more features.\n"
-"Geometric time step increase: dt *= 1.2 each step.\n"
-"This covers 6 orders of magnitude in ~200 steps."
+"Geometric time step increase: Δt *= 1.2 each step up to a cap of 14 days.\n"
+"This covers ≈5.4 orders of magnitude (5 s → 14 days) in ≈68 steps."
         );
         pause();
 
@@ -1168,7 +1208,8 @@ void AtmosphericPressureDiffusion_Example::Run()
 
         explain(
 "We now run the full transient simulation.\n"
-"You will be asked how often to save output files.\n"
+"You will be asked how often to save output files\n"
+"(file index = model time in whole days, so outputs within the same day overwrite each other).\n"
 "\n"
 "The simulation runs from t=0 to t=100 years,\n"
 "but the interesting physics happens in the first few years:\n"
@@ -1219,7 +1260,7 @@ void AtmosphericPressureDiffusion_Example::Run()
                 (string(model.Name()) + "_material_properties").c_str(),
                 material_props,
                 model.Region("Model"), 0 );
-            output( "Written: " + model_name + "_material_properties_0.vtu" );
+            output( "Written: " + model_name + "_material_properties_Model_(REGION).vtu" );
 
             // Region monitor
             string first_integral_property{ "volume flux" };
@@ -1242,14 +1283,14 @@ void AtmosphericPressureDiffusion_Example::Run()
 
             while ( model_time <= maxtime )
             {
-                // 1. Solve - divide the storage (=capacitance) matrices by the time increment as in the Backward-Euler discretisation shown above
+                // 1. Solve - divide the storage (=capacitance) matrices by the time increment Δt as in the Backward-Euler discretisation shown above
                 transient_pressure.TimeIncrement( 1. / time_increment );
                 model.Apply( transient_pressure );
 
                 // 2. Monitor
                 monitor.ScalarPropertyRanges( model, model_time );
 
-                // 4. Screen output at key times
+                // 3. Screen output at key times
                 const double t_days = model_time / day;
                 if ( timestep <= 5 ||
                      ( t_days >= 1.   && t_days < 1.1   ) ||
@@ -1263,19 +1304,19 @@ void AtmosphericPressureDiffusion_Example::Run()
                     printRangeOfVariable( model, "fluid pressure" );
                 }
 
-                // 5. Save output
+                // 4. Save output (file index = time step number, so that every output has its own file)
                 if ( save_counter == save_frequency ) {
                     vtu_output.OutputDataToVTU(
                         (string(model.Name()) + "_output").c_str(),
                         runtime_variables,
                         model.Region("Model"),
-                        static_cast<long>(model_time / day) );
+                        static_cast<long>(timestep) );
                     save_counter = 0;
                     output( "Written output at t = "
                             + dbl_str(model_time/day,1) + " days" );
                 }
 
-                // 6. Advance time
+                // 5. Advance time; Δt grows by 1.2 until it reaches 14 days
                 model_time += time_increment;
                 if ( time_increment < max_time_increment ) time_increment  *= 1.2;
                 timestep++;
@@ -1287,7 +1328,7 @@ void AtmosphericPressureDiffusion_Example::Run()
                 (string(model.Name()) + "_output").c_str(),
                 runtime_variables,
                 model.Region("Model"),
-                static_cast<long>(model_time / day) );
+                static_cast<long>(timestep) );
 
             monitor.Out( model.Name() );
 
@@ -1301,11 +1342,12 @@ void AtmosphericPressureDiffusion_Example::Run()
         explain(
 "Open the output files in ParaView:\n"
 "\n"
-"  Jura-slope1_material_properties_0.vtu\n"
+"  Jura-slope1_material_properties_Model_(REGION).vtu\n"
 "    -- shows permeability, porosity, storativity\n"
-"    -- note the 7-order-of-magnitude contrast in permeability\n"
+"    -- note the 5-order-of-magnitude contrast in permeability (10⁻¹⁸ to 10⁻¹³ m²)\n"
 "\n"
-"  Jura-slope1_output_*.vtu  (time series)\n"
+"  Jura-slope1_output_Model_(REGION)_<step>.vtu  (time series, numbered by time step;\n"
+"    the time of each step is in the monitor file)\n"
 "    -- 'fluid pressure': CSMP transient solution\n"
 "\n"
 "What to look for:\n"
@@ -1348,12 +1390,12 @@ void AtmosphericPressureDiffusion_Example::Run()
          << "   10.  Results and interpretation\n\n"
          << "  Key concepts:\n\n"
          << "    - Backward Euler: storage on BOTH LHS and RHS\n"
-         << "    - MultiplyWithTimeIncrement(true): operator stores beta_t\n"
+         << "    - MultiplyWithTimeIncrement(true): operator integrates β_t, scaled by 1/Δt\n"
          << "    - model.Apply() reuses matrix structure in time loops\n"
-         << "    - Geometric time step: dt *= 1.2 covers 6 orders of magnitude\n"
+         << "    - Geometric time step: Δt *= 1.2 from 5 s up to a 14-day cap\n"
          << "    - 'analytical pressure' variable enables direct VTU comparison\n"
          << "    - FIELD_DATA flag protects material properties\n"
-         << "    - 7-order-of-magnitude contrast in D across Jura formations\n\n"
+         << "    - 6-8 order-of-magnitude contrast in D across Jura formations\n\n"
          << "  Next: Example 7 -- Mesh convergence study\n\n";
     divider();
     pause( "  [ Press ENTER to exit ]" );

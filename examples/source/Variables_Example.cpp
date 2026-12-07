@@ -22,15 +22,17 @@ void Variables_Example::Specifications()
     SetCategory( "Software Functionality" );
     AddAuthor( "P. Lang" );
     AddDescription( "source in: Variables_Example.cpp" );
-    AddDescription( "basic operations with csmp variables" );
-    AddRequirement( "input model: 'FracBox'");
+    AddDescription( "basic operations with csmp variables: storing/reading Scalar, Vector, Tensor and Array variables on the model," );
+    AddDescription( "boundaries, a split boundary created from region FRACTURE, nodes, elements, FE and FV integration points;" );
+    AddDescription( "output: VTU1_* and VTU2_* files (VTU2 after displacing split-boundary nodes by 0.3 m in z)" );
+    AddRequirement( "CSMP native input model: 'FracBox'");
     AddRequirement( "variable file (VariablesTutorial.txt)");
   }
 
 
 void Variables_Example::Run()
   {
-    // creating a model from an ANSYS mesh and inserting a  split boundary
+    // loading the CSMP native model 'FracBox' (originally an ANSYS mesh) and inserting a split boundary from region FRACTURE
     const size_t D(3);
     //ANSYS_Model3D model( "FracBox", "VariablesTutorial.txt", true );
 
@@ -116,7 +118,7 @@ void Variables_Example::Run()
     SplitBoundary<D>& splitboundary = model.SplitBoundary( (*boundary_patches.first.begin()).c_str() );
     splitboundary.Store( splitBoundaryVectorKey, vectorVariable );
     splitboundary.Read( splitBoundaryVectorKey, vectorVariablePlain );
-    cout << "\nSplitBoundary scalar: " << vectorVariablePlain << endl;
+    cout << "\nSplitBoundary vector: " << vectorVariablePlain << endl;
 
     // nodal operation
     const vector<Node<D>*>::const_iterator modelNodesEnd( model.Region("Model").NodesEnd() );
@@ -136,7 +138,7 @@ void Variables_Example::Run()
           (*it)->Store( ip, elementIpVectorKey, vectorVariable );
       }
 
-    // instatiate a finite volume scheme to establish fv ip variables
+    // instantiate a finite volume scheme to establish fv ip variables
     NodeCenteredFiniteVolumeTransport<3> fvModule( "Model", model, "element scalar", "nodal scalar", "element vector", "nodal scalar", false, false );
 
     // finite volume integration points
@@ -186,7 +188,7 @@ void Variables_Example::Run()
     vtu.OutputDataToVTU( "VTU1", "face scalar", model.Boundary("BOUNDARY6"), static_cast<int>(0) );
 
 
-    // displace nodes of splitboudnaries
+    // displace nodes of split boundaries (first node of each InterFace moved by +0.3 m in z) and store the volume of its inner parent element
     //SplitBoundary<D>& fractureSplitBoundary = model.SplitBoundary( "SPLITBOUNDARY_FRACTURE" );
     SplitBoundary<D>& fractureSplitBoundary = model.SplitBoundary( boundary_name);
     const auto elementsEnd( fractureSplitBoundary.CellsEnd() );

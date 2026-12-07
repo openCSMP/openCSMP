@@ -13,7 +13,8 @@ namespace csmp {
 template<uint32_t> class Model;
 
 /**
-    Single-phase flow through the pore-space of a sandstone as modelled with the Stokes lubrication equation.
+    Single-phase flow through the pore-space of a rock as modelled with the Stokes equations,
+    −μ∇²u + ∇p = 0 and ∇·u = 0 (equal-order FEs with pressure stabilization), on the native model 'pores'.
     @author Jan Zaretsky, model later refactored by Hani Akbari
     @date 2018
 */

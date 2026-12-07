@@ -82,13 +82,13 @@ namespace csmp {
   
   B = α M / (K_dr + α² M)
 
-  For α = 1 and a stiff skeleton (K_dr >> 1/M), B → 1 and the pore pressure increment equals the mean stress increment
-  — approaching lithostatic pressure under full overburden loading.
+  For α = 1 and a skeleton that is compliant relative to the pore fluid (K_dr ≪ M, i.e. K_dr/M ≪ 1), B → 1 and the pore
+  pressure increment equals the mean stress increment — approaching lithostatic pressure under full overburden loading.
 
-  Run() computes this for a sudden snowfall of 150 cm (fresh snow, 100 kg/m3, i.e. w = 1471 Pa per horizontal area)
+  Run() computes this for a sudden snowfall of 150 cm (fresh snow, 100 kg/m³, i.e. w = ρ g h ≈ 1471 Pa per horizontal area)
   on the slope 'Jura-slope1', parameterised by 'Jura-slope1-configuration.txt' (as in SlopeMechanics_Example):
   - the surface boundary IRREGULAR consists of Face objects whose unit normal n points out of the model; snow lies on
-    the faces with n_y > 0 (neither vertical nor overhanging) and loads them with the traction t = (0, -w n_y), i.e. the
+    the faces with n_y > 0 (neither vertical nor overhanging) and loads them with the traction t = (0, −w n_y), i.e. the
     weight of the snow above the horizontal projection of each face;
   - the traction is integrated by NumIntegral_PT_op_dS (Neumann stress on the faces); the system is solved with
     PDE_Integrator::IntegrateOver( model, region ), which includes such boundary integrals;
@@ -184,7 +184,7 @@ void PoroElasticity_Example::Specifications()
     The coupling matrices Q and Qᵀ use `SubtractAccumulate()` because
     the Biot effective stress principle gives:
 
-        σ' = σ - α p I
+        σ' = σ − α p I
 
     so pore pressure reduces the effective compressive stress. The negative
     sign is absorbed into the accumulation mode of the operator.
@@ -203,9 +203,9 @@ void PoroElasticity_Example::Run()
     // =========================================================================
 
     constexpr double snow_depth   = 1.5;      // m
-    constexpr double snow_density = 100.;     // kg/m3, fresh snow
+    constexpr double snow_density = 100.;     // kg/m³, fresh snow
     constexpr double g            = 9.80665;  // m/s2
-    const double     snow_load    = snow_density * g * snow_depth;  // Pa per horizontal area (= 1471 Pa)
+    const double     snow_load    = snow_density * g * snow_depth;  // w = ρ g h, Pa per horizontal area (≈ 1471 Pa)
 
     // =========================================================================
     //  Model, variables and material properties
@@ -270,7 +270,7 @@ void PoroElasticity_Example::Run()
     //  Boundary IRREGULAR (the topography) consists of Face objects whose unit normal points out of the model.
     //  Snow settles where the surface faces upwards (normal component n_y > 0), not on vertical (n_y = 0) or
     //  overhanging (n_y < 0) faces. The snow load w per horizontal area acts vertically; per unit length of an
-    //  inclined face it is w * cos(dip) = w * n_y, so that each face carries the snow above its horizontal projection.
+    //  inclined face it is w · cos(dip) = w · n_y, so that each face carries the snow above its horizontal projection.
     {
       const csmp::Index neumann_key( model.Database().StorageKey( "Neumann stress" ) );
       Boundary<2U>& surface = model.Boundary( "IRREGULAR" );
@@ -328,9 +328,9 @@ void PoroElasticity_Example::Run()
     lhs_S.LumpedFormulation( true );
     poromechanics.Add( &lhs_S );
 
-    // --- Biot coupling Q: -α ∫ Bᵀ m N dV ---
+    // --- Biot coupling Q: −α ∫ Bᵀ m N dV ---
     // m = [1,1,0]ᵀ extracts volumetric strain from the strain vector.
-    // SubtractAccumulate: pore pressure reduces effective compressive stress σ' = σ - α p I.
+    // SubtractAccumulate: pore pressure reduces effective compressive stress σ' = σ − α p I.
     // (basic=fluid pressure, test=displacement) → Q block
     NumJacobianIntegral_BT_m_N_dV<2U> lhs_Q( model.Database(),
                                                "Biot alpha",
@@ -339,7 +339,7 @@ void PoroElasticity_Example::Run()
     lhs_Q.SubtractAccumulate();
     poromechanics.Add( &lhs_Q );
 
-    // --- Biot coupling Qᵀ: -α ∫ Nᵀ mᵀ B dV ---
+    // --- Biot coupling Qᵀ: −α ∫ Nᵀ mᵀ B dV ---
     // (basic=displacement, test=fluid pressure) → Qᵀ block
     NumJacobianIntegral_N_mT_B_dV<2U> lhs_QT( model.Database(),
                                                 "Biot alpha",
@@ -371,7 +371,7 @@ void PoroElasticity_Example::Run()
     // =========================================================================
 
     // StressesAndStrains<2U>( model, E, nu, displacement, plane_strain, principal_vectors ): stress and strain tensors,
-    // principal stresses/strains (sigma1, sigma2, strain1, strain2), mean stress and dilatation at the integration points
+    // principal stresses/strains (sigma1 = σ₁, sigma2 = σ₂, strain1 = ε₁, strain2 = ε₂), mean stress and dilatation at the integration points
     constexpr bool plane_strain      { true };   // no displacement perpendicular to the 2D cross section
     constexpr bool principal_vectors { true };   // also compute principal stresses/strains and the mean stress
     StressesAndStrains<2U> postpro( model,
@@ -387,7 +387,7 @@ void PoroElasticity_Example::Run()
     // =========================================================================
 
     // The system contains no flow term (no fluid can move during the sudden loading): the pressure equation
-    // (1/M) p - α div(u) = q is the undrained constitutive relation, so that the computed pressure change is the
+    // (1/M) p − α ∇·u = q is the undrained constitutive relation, so that the computed pressure change is the
     // instantaneous (undrained) pore-pressure increase; the pressure stays atmospheric where it is prescribed.
     // IntegrateOver( model, region ) also accumulates the boundary integrals (the snow load on IRREGULAR).
     poromechanics.IntegrateOver( model, model.Region( "Model" ) );
@@ -412,7 +412,7 @@ void PoroElasticity_Example::Run()
     printRangeOfVariable( model, "mean stress"    );
 
     // estimate with Skempton's coefficient B = α / (α² + K_dr/M) for the global rock properties of the configuration:
-    // under a uniform load w, plane-strain mean stress change Δσ_mean ≈ (1+ν)/3 * w (laterally confined), Δp ≈ B Δσ_mean
+    // under a uniform load w, plane-strain mean stress change Δσ_mean ≈ (1+ν)/3 · w (laterally confined), Δp ≈ B Δσ_mean
     {
       const double E_rock = 2.5e10, nu_rock = 0.23, alpha_rock = 0.05, invM_rock = 1.0e-9;
       const double K_dr   = E_rock / ( 3. * ( 1. - 2. * nu_rock ) );

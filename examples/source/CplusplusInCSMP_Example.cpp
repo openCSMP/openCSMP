@@ -843,7 +843,7 @@ void CplusplusInCSMP_Example::Run()
 
         explain(
 "Every CSMP simulation follows this structure.\n"
-"The letters (a)-(j) correspond to the concepts you have just learned."
+"The letters (a)-(i) label the steps; the comments name the related concepts."
         );
         pause();
 
@@ -939,7 +939,7 @@ void CplusplusInCSMP_Example::Run()
          << "    13.  [[nodiscard]]\n"
          << "    14.  static_assert\n"
          << "    15.  A complete simulation skeleton\n\n"
-         << "  Next: Example 2 -- Building and Querying a CSMP Model\n\n";
+         << "  Next: Example 2 -- Building a CSMP Model\n\n";
     divider();
     pause( "  [ Press ENTER to exit ]" );
 

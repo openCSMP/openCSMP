@@ -33,7 +33,8 @@ void StokesDiscrepancyMeasure_Example::Specifications()
                     "approximation relative to Stokes flow by computing a synthetic "
                     "second-derivative (Hessian) term from the parabolic scalar field "
                     "and the FEM pressure solution." );
-    AddRequirement( "one_sphere_0.45_tetra (CSMP binary files, -configuration.txt), "
+    AddRequirement( "one_sphere_0.45_tetra (CSMP native format files), "
+                    "one_sphere_0.45_tetra-configuration.txt (p = 5·10⁶ Pa at BACK, 10⁵ Pa at FRONT), "
                     "example25.txt (variable file)" );
 }
 
@@ -49,7 +50,7 @@ void StokesDiscrepancyMeasure_Example::Specifications()
 
     In pore-scale flow modelling, the Darcy velocity field can be approximated
     by solving a Poisson equation with a parabolic (Poiseuille-like) scalar
-    field psi as the permeability operator.  The resulting velocity field
+    field ψ as the permeability operator, v = −(ψ/μ)∇p.  The resulting velocity field
     satisfies the Darcy equation exactly but deviates from the true Stokes
     solution by a truncation error that depends on the second derivatives of
     the pressure field.
@@ -58,16 +59,17 @@ void StokesDiscrepancyMeasure_Example::Specifications()
     error measure E defined in Lateef's thesis:
 
     @code
-        E = || 2 (grad psi . nabla) grad p  +  psi grad(Laplacian p) ||
-            -------------------------------------------------------
-                            || grad p ||
+        E = ‖ 2 (∇ψ·∇)∇p  +  ψ ∇(∇²p) ‖
+            ─────────────────────────────
+                       ‖ ∇p ‖
     @endcode
 
     where:
-      - psi   is the parabolic function (solution of Laplacian psi = -1
-              with psi = 0 on pore walls), whose maximum value equals the
-              local pore radius squared / 8.
-      - p     is the fluid pressure (solution of div(psi grad p) = 0).
+      - ψ     is the parabolic function (solution of ∇²ψ = −1
+              with ψ = 0 on pore walls); its local maximum scales with the
+              square of the local pore size (e.g. h²/8 for a slot of aperture h,
+              R²/4 for a circular tube of radius R).
+      - p     is the fluid pressure (solution of ∇·(ψ∇p) = 0).
       - The numerator is the synthetic second-derivative (Hessian) term
               that represents the Taylor-series truncation error of the
               Darcy approximation relative to the full Stokes operator.
@@ -75,22 +77,26 @@ void StokesDiscrepancyMeasure_Example::Specifications()
 
     @section algorithm Algorithm
 
-    1. Solve Laplacian(psi) = -1 with psi = 0 on pore walls to obtain
-       the parabolic function.
-    2. Compute grad(psi) and map psi to element centres.
-    3. Solve div(psi grad p) = 0 with pressure boundary conditions to
-       obtain the fluid pressure.
-    4. Compute the Hessian of p as grad(grad p) via two successive
+    1. Solve ∇²ψ = −1 with ψ = 0 on pore walls (all perimeter nodes except the
+       interior nodes of FRONT and BACK) to obtain the parabolic function.
+    2. Map ψ to element centres and compute ∇ψ and |∇ψ|.
+    3. Solve ∇·(ψ∇p) = 0 with the Dirichlet pressures of the configuration file
+       (5·10⁶ Pa at BACK, 10⁵ Pa at FRONT) to obtain the fluid pressure.
+    4. Compute the Hessian of p as ∇(∇p) via two successive
        gradient operations with cell-to-node extrapolation.
     5. Assemble the truncation error vector:
-           term1 = 2 * Hessian(p) * grad(psi)
-           term2 = psi * grad(Laplacian(p))
+           term1 = 2 H(p)·∇ψ
+           term2 = ψ ∇(∇²p)      with ∇²p = trace H(p)
            E_vec = term1 + term2
-    6. Normalise by || grad p || to obtain the scalar measure E.
+    6. Normalise by ‖∇p‖ to obtain the scalar measure E.
+
+    Output (VTK): parabolic-function1.vtk, fluid-pressure1.vtk, fluid-pressure-gradient1.vtk,
+    hessian1.vtk, laplacian-pressure1.vtk, grad-laplacian-pressure1.vtk,
+    Stokes-discrepancy-vector1.vtk, Stokes-discrepancy-measure1.vtk.
 
     @section requirements Requirements
 
-    - one_sphere_0.45_tetra  (CSMP binary mesh files + -configuration.txt)
+    - one_sphere_0.45_tetra  (CSMP native format files + one_sphere_0.45_tetra-configuration.txt)
     - example25.txt          (variable definition file)
 
     @author S.K. Matthai
@@ -131,10 +137,10 @@ void StokesDiscrepancyMeasure_Example::Run()
 
 
     // -----------------------------------------------------------------------
-    // 1. Parabolic function psi: solve Laplacian(psi) = -1, psi = 0 on walls
+    // 1. Parabolic function ψ: solve ∇²ψ = −1, ψ = 0 on walls
     //
-    //    The maximum value of psi equals the local pore radius squared / 8,
-    //    making it a proxy for the local hydraulic aperture.
+    //    The local maximum of ψ scales with the square of the local pore size
+    //    (h²/8 for a slot of aperture h), making it a proxy for the local hydraulic aperture.
     // -----------------------------------------------------------------------
     PropertyHandle<dim>  src( model, "source term",        SCALAR, ELEMENT ); src = 1.;
     PropertyHandle<dim>  pbf( model, "parabolic function", SCALAR, NODE    );
@@ -161,10 +167,10 @@ void StokesDiscrepancyMeasure_Example::Run()
     parabolic_profile.Add( &laplacian );
     parabolic_profile.Add( &rhs );
 
-    // Dirichlet: psi = 0 on pore walls (all perimeter nodes)
+    // Dirichlet: ψ = 0 on pore walls (all perimeter nodes)
     gref.InputPropertyValue( "parabolic function", makeScalar(DIRICH, 0.), PERIMETER );
 
-    // Release Dirichlet at inlet (FRONT) and outlet (BACK) so that psi
+    // Release Dirichlet at inlet (BACK) and outlet (FRONT) so that ψ
     // is free to take non-zero values there — we cannot use the standard
     // boundary functions here because we must not release the condition
     // at the edges of those faces, only at the interior face nodes.
@@ -180,7 +186,7 @@ void StokesDiscrepancyMeasure_Example::Run()
     // -----------------------------------------------------------------------
     // 2. Gradient of the parabolic function
     //
-    //    psi is mapped to element barycentres for use as the permeability
+    //    ψ is mapped to element barycentres for use as the permeability
     //    operator in the pressure solve (step 3).
     // -----------------------------------------------------------------------
     PropertyHandle<dim>  lapbc( model, "element parabolic function", SCALAR, ELEMENT );
@@ -210,9 +216,10 @@ void StokesDiscrepancyMeasure_Example::Run()
 
 
     // -----------------------------------------------------------------------
-    // 3. Fluid pressure: solve div(psi grad p) = 0
+    // 3. Fluid pressure: solve ∇·(ψ∇p) = 0
     //
-    //    psi acts as the spatially varying permeability (Poiseuille weight).
+    //    ψ acts as the spatially varying permeability (Poiseuille weight);
+    //    Dirichlet pressures (BACK 5·10⁶ Pa, FRONT 10⁵ Pa) come from the configuration file.
     // -----------------------------------------------------------------------
 #ifdef CSMP_WITH_SAMG_SOLVER
     SAMG_Solver                  samg_solver;
@@ -243,7 +250,7 @@ void StokesDiscrepancyMeasure_Example::Run()
 
 
     // -----------------------------------------------------------------------
-    // 4. Hessian of fluid pressure: H(p) = grad(grad p)
+    // 4. Hessian of fluid pressure: H(p) = ∇(∇p)
     //
     //    Two successive gradient operations with cell-to-node extrapolation
     //    yield the second-derivative (Hessian) tensor at element centres.
@@ -270,11 +277,11 @@ void StokesDiscrepancyMeasure_Example::Run()
     //    Following Lateef's thesis, the discrepancy between the Darcy
     //    approximation and the full Stokes solution is:
     //
-    //        E = || term1 + term2 || / || grad p ||
+    //        E = ‖term1 + term2‖ / ‖∇p‖
     //
     //    where:
-    //        term1 = 2 * H(p) * grad(psi)          [Hessian contracted with grad psi]
-    //        term2 = psi * grad(Laplacian(p))       [psi times gradient of pressure Laplacian]
+    //        term1 = 2 H(p)·∇ψ          [Hessian contracted with ∇ψ]
+    //        term2 = ψ ∇(∇²p)           [ψ times gradient of pressure Laplacian]
     //
     //    E = 0 everywhere would indicate that the Darcy approximation is exact.
     //    Large values of E identify regions where higher-order Stokes terms
@@ -284,7 +291,7 @@ void StokesDiscrepancyMeasure_Example::Run()
     PropertyHandle<dim>  hessian( model, "fluid pressure gradient2", TENSOR, ELEMENT );
     PropertyHandle<dim>  term1(   model, "term1",                    VECTOR, ELEMENT );
 
-    // --- term1 = 2 * H(p) * grad(psi) ---
+    // --- term1 = 2 H(p)·∇ψ ---
     {
         TensorVariable<dim>  ts;
         VectorVariable<dim>  vc;
@@ -295,7 +302,7 @@ void StokesDiscrepancyMeasure_Example::Run()
         }
     }
 
-    // --- Laplacian(p) = trace of H(p) ---
+    // --- ∇²p = trace of H(p) ---
     PropertyHandle<dim>  lap_p( model, "laplacian of pressure", SCALAR, ELEMENT );
     {
         TensorVariable<dim>  ts;
@@ -313,7 +320,7 @@ void StokesDiscrepancyMeasure_Example::Run()
     vtk_output.OutputDataToVTK( model, "laplacian-pressure",
                                 "laplacian of pressure", 1 );
 
-    // --- term2 = psi * grad(Laplacian(p)) ---
+    // --- term2 = ψ ∇(∇²p) ---
     PropertyHandle<dim>  nlap_pf( model, "nodal laplacian of pressure", SCALAR, NODE );
     model.ExtrapolateCellToNodeProperty( "laplacian of pressure",
                                          "nodal laplacian of pressure" );
@@ -331,10 +338,10 @@ void StokesDiscrepancyMeasure_Example::Run()
         ScalarVariable       sc;
         VectorVariable<dim>  vc;
         for ( auto& eit : gref.CellVector() ) {
-            eit->Read( lapbc.Key(), sc );   // psi at element centre
-            eit->Read( term2.Key(), vc );   // grad(Laplacian(p))
+            eit->Read( lapbc.Key(), sc );   // ψ at element centre
+            eit->Read( term2.Key(), vc );   // ∇(∇²p)
             vc *= sc;
-            // term2 now holds psi * grad(Laplacian(p)) — overwrites intermediate gradient
+            // term2 now holds ψ ∇(∇²p) — overwrites intermediate gradient
             eit->Store( term2.Key(), vc );
         }
     }
@@ -342,7 +349,7 @@ void StokesDiscrepancyMeasure_Example::Run()
     // --- Numerator: term1 + term2 ---
     term1 += term2;
 
-    // --- Normalise by || grad p || to obtain scalar measure E ---
+    // --- Normalise by ‖∇p‖ to obtain scalar measure E ---
     PropertyHandle<dim>  gradp(  model, "fluid pressure gradient",   VECTOR, ELEMENT );
     PropertyHandle<dim>  E_vec(  model, "Stokes Discrepancy vector", VECTOR, ELEMENT );
     PropertyHandle<dim>  E_mag(  model, "Stokes Discrepancy Measure",SCALAR, ELEMENT );

@@ -9,6 +9,9 @@
 #include "VTU_Interface.h"
 #include "PL_Utilities.h"
 
+#include <map>
+#include <utility>
+
 using namespace std;
 
 namespace csmp {
@@ -19,7 +22,9 @@ void Averaging_Example::Specifications()
     SetDifficulty( 2 );
     SetCategory( "Software Functionality" );
     AddAuthor( "P. Lang" );
-    AddDescription( "Comparison of element to node extrapolation approaches" );
+    AddDescription( "Comparison of element to node extrapolation approaches: inverse-distance weighting vs. element-volume weighting" );
+    AddDescription( "the element field 'fluid volume source' (constant 1, then randomly perturbed by up to 20 %) is extrapolated to the nodes" );
+    AddDescription( "'ExtrapolationByCount': arithmetic average of the adjacent element values (equal weights)" );
     AddDescription( "Illustration of VTU Interface" );
     AddDescription( "source in: Averaging_Example.cpp" );
     AddRequirement( "file set: 'LeftRight'");
@@ -30,7 +35,32 @@ void Averaging_Example::Specifications()
 
 /**
     Visualisation of element-to-node extrapolation options within csmp.
+
+    Steps: read the model (default 'LeftRight'), set "fluid volume source" = 1 in all elements, extrapolate it to the
+    nodes by inverse distance (vₙ = Σₑ (vₑ/dₑₙ) / Σₑ (1/dₑₙ)) and by element volume (vₙ = Σₑ (vₑ Vₑ) / Σₑ Vₑ), write VTU files
+    (time index 0); then subtract a uniform random value in [0, 0.2·max] from each element value (randomPerturb), repeat the
+    extrapolation and write VTU files with time index 1. "nodal fluid volume source count" is the arithmetic average of the adjacent element values.
 */
+/// arithmetic average of the values of the elements sharing a node (equal weights, "by count")
+static void extrapolateByCount( Model<2U>& model, Region<2U>& region, const char* eprop, const char* nprop )
+{
+    const csmp::Index e_key( model.Database().StorageKey( eprop ) );
+    const csmp::Index n_key( model.Database().StorageKey( nprop ) );
+    std::map<const Node<2U>*, std::pair<double,size_t>> sums;
+    for ( auto& e : region.CellVector() )
+      for ( uint32_t i{0U}; i < e->Nodes(); ++i ) {
+           auto& s = sums[ e->N(i) ];
+           s.first += e->Read( e_key );
+           ++s.second;
+        }
+    for ( auto& n : region.NodeVector() ) {
+         const auto it = sums.find( n );
+         if ( it != sums.end() && it->second.second > 0 )
+           n->Store( n_key, makeScalar( n->Status( n_key ), it->second.first / static_cast<double>( it->second.second ) ) );
+      }
+}
+
+
 void Averaging_Example::Run()
 {
   string model_name;
@@ -75,23 +105,28 @@ void Averaging_Example::Run()
   // creating a reference to the model region
   Region<2U>& region( model.Region( "Model" ) );
 
-  // using the ModelSubDomain methods to extrapolate single-valued field
+  // using the ModelSubDomain methods to extrapolate single-valued field (default by_distance=true: inverse-distance weighting;
+  // false: element-volume weighting)
   region.ExtrapolateCellToNodeProperty( "fluid volume source", "nodal fluid volume source distance" );
   region.ExtrapolateCellToNodeProperty( "fluid volume source", "nodal fluid volume source volume", false );
+  // arithmetic average of the adjacent element values (equal weights)
+  extrapolateByCount( model, region, "fluid volume source", "nodal fluid volume source count" );
 
   // output
   vtu.OutputDataToVTU( "ExtrapolationByDistance", "nodal fluid volume source distance", "Model", static_cast<int>(0) );
   vtu.OutputDataToVTU( "ExtrapolationByVolume", "nodal fluid volume source volume", "Model", static_cast<int>(0) );
   vtu.OutputDataToVTU( "ExtrapolationByCount", "nodal fluid volume source count", "Model", static_cast<int>(0) );
 
-  // creating a perturbed field and extrapolating this
+  // creating a perturbed field and extrapolating this: each element value is reduced by a uniform random value in [0, 0.2·max]
   randomPerturb( model, "fluid volume source", 20. );
 
-  // weight_element_influence_by_distance_of barycentre to node
+  // weighting each element value by the inverse distance 1/d from its barycentre to the node
   const bool by_distance{true};
   region.ExtrapolateCellToNodeProperty( "fluid volume source", "nodal fluid volume source distance", by_distance );
-  // weighting by element area (opposite effect)
+  // weighting by element area (volume in 2D) (opposite effect: large elements dominate)
   region.ExtrapolateCellToNodeProperty( "fluid volume source", "nodal fluid volume source volume", false );
+  // equal weights for all adjacent elements
+  extrapolateByCount( model, region, "fluid volume source", "nodal fluid volume source count" );
 
   vtu.OutputDataToVTU( "PerturbedFluidVolumeSource", "fluid volume source", "Model", static_cast<int>(1) );
   vtu.OutputDataToVTU( "ExtrapolationByDistance", "nodal fluid volume source distance", "Model", static_cast<int>(1) );

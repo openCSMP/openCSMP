@@ -164,7 +164,7 @@ void PressureDependentBlackOilProperties_Example::Run()
     // -----------------------------------------------------------------------
     // 5. Material properties, initial and boundary conditions (SI units)
     // -----------------------------------------------------------------------
-    // water properties (compressibility [1/Pa], density [kg/m3], viscosity [Pa s]), required by BO_LookupVisitor;
+    // water properties (compressibility [Pa⁻¹], density [kg/m³], viscosity [Pa·s]), required by BO_LookupVisitor;
     // they are stored but not used in the single-phase oil pressure equation of this example
     ConstantReservoirWaterProperties  water_input_properties( 1.e-09,  1000.0,    0.0001 );
 
@@ -174,13 +174,13 @@ void PressureDependentBlackOilProperties_Example::Run()
     // material properties; the oil properties below are only starting values: they are replaced by the
     // pressure-dependent values of the PVT table or correlations before the first time step
     model.InputPropertyValue( "porosity",         makeScalar(PLAIN,0.1) );     // fraction
-    model.InputPropertyValue( "permeability",     makeScalar(PLAIN,1.0e-15) ); // m2 (uniform)
-    model.InputPropertyValue( "compressibility",  makeScalar(PLAIN,5.0e-10) ); // 1/Pa; replaced by the oil compressibility
+    model.InputPropertyValue( "permeability",     makeScalar(PLAIN,1.0e-15) ); // m² (uniform)
+    model.InputPropertyValue( "compressibility",  makeScalar(PLAIN,5.0e-10) ); // Pa⁻¹; replaced by the oil compressibility
     model.InputPropertyValue( "nodal compressibility",  makeScalar(PLAIN,5.0e-10) );
-    model.InputPropertyValue( "viscosity oil", makeScalar(PLAIN,1e-03));        // Pa s
+    model.InputPropertyValue( "viscosity oil", makeScalar(PLAIN,1e-03));        // Pa·s
     model.InputPropertyValue( "oil viscosity element", makeScalar(PLAIN,1e-03));
-    model.InputPropertyValue( "density oil", makeScalar(PLAIN,1e03));           // kg/m3
-    model.InputPropertyValue( "conductivity", makeScalar(PLAIN, 1.0E-15/1.0E-03)); // k / mu in m2/(Pa s)
+    model.InputPropertyValue( "density oil", makeScalar(PLAIN,1e03));           // kg/m³
+    model.InputPropertyValue( "conductivity", makeScalar(PLAIN, 1.0E-15/1.0E-03)); // k/μ in m²/(Pa·s)
     // initial conditions: 25 MPa everywhere, i.e. above the bubble point (22.3 MPa); temperature of the PVT table
     model.InputPropertyValue( "fluid pressure",      makeScalar(PLAIN,2.5e+07) );     // Pa
     model.InputPropertyValue( "previous fluid pressure", makeScalar(PLAIN,2.5e+07) ); // pressure at the previous time step
@@ -206,7 +206,7 @@ void PressureDependentBlackOilProperties_Example::Run()
     csmp::Index nodal_compressibility_key = model.Database().StorageKey("compressibility");
     
     // initial oil properties for the initial pressure: oil viscosity and compressibility are interpolated from the
-    // nodes to the elements, where the conductivity k / mu and the compressibility of the pressure equation are needed
+    // nodes to the elements, where the conductivity k/μ and the compressibility of the pressure equation are needed
     model.Accept( bovisit );
     
     Region<2U>& model_domain = model.Region("Model");
@@ -228,7 +228,9 @@ void PressureDependentBlackOilProperties_Example::Run()
     }
 
     // -----------------------------------------------------------------------
-    // 6. Finite-element assembly of  c dp/dt - div( k/mu grad p ) = q  and time loop
+    // 6. Finite-element assembly of  c ∂p/∂t − ∇·( k/μ ∇p ) = q  and time loop
+    //    backward Euler: ([C]/Δt + [K]){p}ⁿ⁺¹ = [C]/Δt {p}ⁿ + {Q}; the mass matrices are multiplied with the
+    //    integrator's time increment, which is set to 1/Δt below
     // -----------------------------------------------------------------------
 #ifdef CSMP_WITH_SAMG_SOLVER
     SAMG_Settings settings;
@@ -250,7 +252,7 @@ void PressureDependentBlackOilProperties_Example::Run()
     // RHS mass vector for integrating source term
     Integral_NT_op_N_dV<2U>    source_term( model.Database(), "fluid volume source", "fluid pressure" );
     
-    // mass matrices for dp/dt term must be divided by time increment
+    // mass matrices for ∂p/∂t term must be divided by time increment Δt
     mass_matrix_lhs.MultiplyWithTimeIncrement(true);
     mass_matrix_rhs.MultiplyWithTimeIncrement(true);
     
@@ -259,7 +261,7 @@ void PressureDependentBlackOilProperties_Example::Run()
     mass_matrix_rhs.LumpedFormulation(true);
     source_term.LumpedFormulation(true);
     
-    // evalute source term last
+    // evaluate source term last
     source_term.AddAccumulateLater();
     
     // now add each FE operation (i.e., PDE Operator) to the FE algorithm
@@ -285,7 +287,7 @@ void PressureDependentBlackOilProperties_Example::Run()
     double error    = 0.;
     double l2norm   = 1.0;
     double l2steady = 1000.0;
-    double epsilon  = 1E-5;                  // Picard iteration converged: L2 norm of the pressure change < 1e-5 Pa
+    double epsilon  = 1E-5;                  // Picard iteration converged: L2 norm of the pressure change < 10⁻⁵ Pa
     double steady_state_criterion = 1.0E+02; // steady state: L2 norm of the pressure change in a time step < 100 Pa
     
     bool converged          = false;

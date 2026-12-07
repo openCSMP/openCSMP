@@ -25,8 +25,10 @@ void Visitor_Example::Specifications()
   SetCategory( "Software Functionality" );
   AddAuthor( "Shaho" );
   AddDescription( "source in: Visitor_Example.cpp" );
-  AddDescription( "application and implementation of csmp::Visitor" );
-  AddRequirement( "LeftRight (CSMP binary files)" );
+  AddDescription( "application and implementation of csmp::Visitor: PressureSaturationInitializer visits the nodes of the model" );
+  AddDescription( "and initializes hydrostatic water/oil pressures and saturations (Brooks-Corey capillary pressure);" );
+  AddDescription( "output: oil-pressure0.vtk, water-pressure0.vtk, saturation-oil0.vtk, saturation-water0.vtk" );
+  AddRequirement( "LeftRight (CSMP native binary files)" );
   AddRequirement( "variable file (VisitorExample-var.txt)" );
 }
 
@@ -68,6 +70,8 @@ void Visitor_Example::Run()
   //reads model from CSMP's native binary files, but creating (additional) storage based on supplied variable file
   Model<2U>  reservoir_model(model_name, variable_file);
 
+  // arguments: saturation and pressure variables, ρ_w = 1000 kg/m³, ρ_o = 700 kg/m³, water-oil contact = 3 m,
+  // reference depth = 5 m, reference pressure = 10⁵ Pa, Brooks-Corey λ = 2, entry pressure = 10⁴ Pa, S_wc = 0, S_or = 0
   PressureSaturationInitializer<2U> pressure_saturation_initializer ( reservoir_model,
                                                                       "saturation water", "saturation oil",
                                                                       "water pressure", "oil pressure",

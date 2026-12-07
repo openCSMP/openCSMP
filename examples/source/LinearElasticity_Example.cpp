@@ -44,6 +44,7 @@
 #include "VelocityAndVolumeFlux.h"
 
 // comment-in this preprocessor directive if you want to run directly with the Triangle mesher input file deck
+// (linear triangles are then converted to quadratic triangles)
 // #define RUN_DIRECTLY_WITH_TRIANGLE_INPUT_FILE
 
 using namespace std;
@@ -56,24 +57,48 @@ void LinearElasticity_Example::Specifications()
   SetDifficulty( 3 );
   SetCategory( "Simulation of Physical Processes" );
   AddAuthor( "SKM" );
-  AddDescription( "Linear elasticity with fractures and regional computations" );
+  AddDescription( "Linear elasticity with fractures and regional computations (2D, quadratic triangles, plane strain" );
+  AddDescription( "or plane stress): ∇·(σ' − α p I) + ρg = 0, σ' = D : ε(u), α = 1; optional steady pore pressure" );
+  AddDescription( "−∇·((k/μ)∇p) = Q_v; interactive y/n choices: restrict to region 'rock', plane stress, boundary stresses," );
+  AddDescription( "body forces, pore pressure, volume strains" );
+  AddDescription( "NOTE: in blunt30deg.1-configuration.txt the only boundary stress (RIGHT Neumann stress) is commented out," );
+  AddDescription( "so the 'boundary stresses' option currently applies no load; 'dilatation' is 0, so 'volume strains' has no effect" );
   AddDescription( "source in: LinearElasticity_Example.cpp" );
-  AddRequirement( "input file set: 'blunt30deg.1', blunt30deg.1-configuration.txt, LinearElasticity_Example-variables.txt");
+  AddRequirement( "CSMP native format model 'blunt30deg.1' (prompted, default) in csmp_native_format_models" );
+  AddRequirement( "  (generated from the Triangle files input_meshes/blunt30deg.1.* by 'Build CSMP native format models using various interfaces')" );
+  AddRequirement( "blunt30deg.1-configuration.txt and LinearElasticity_Example-variables.txt in variables_and_configuration_files" );
 }
 
 
 
 /** *****************************************************************************************
 
-   Linear elasticity with option of restriction to region 'rock' 
+   Linear elasticity with option of restriction to region 'rock'
    and (optionally) taking into account the effect of pore fluid pressure assuming a
-   Biot coefficient of 1.
- 
+   Biot coefficient α = 1:
+
+        ∇·(σ' − α p I) + f = 0 ,   σ' = D : ε(u) ,   ε = ½(∇u + ∇uᵀ)
+
+   D is built from Young's modulus E and Poisson's ratio ν (plane strain, or plane stress
+   on request); f = "gravity force" (ρg, body forces option) plus the "Neumann stress"
+   boundary tractions (boundary stresses option) and the optional volume strain term
+   ("dilatation"). The pore pressure is obtained first from the steady-state equation
+        −∇·( (k/μ) ∇p ) = Q_v ,   μ = 1.0×10⁻³ Pa·s
+   over the whole model (Dirichlet p on TOP and BOTTOM).
+
    use 'blunt30deg.1'  an inclined blunt-tip fracture for example calculation
 
    for this model you have the option to include or exclude the fracture interior from the calculation.
    If you would like to specify fluid pressure in the fracture (as computed from the
    boundary conditions) you need to include it in the computations.
+
+   Note: with the current blunt30deg.1-configuration.txt the RIGHT boundary Neumann stress line is
+   commented out, so 'boundary stresses' applies zero traction, and TOP and BOTTOM both have
+   p = 9.6×10⁷ Pa, so the computed pore pressure is uniform.
+
+   Output: permeability0.vtk, fluid-pressure0/1.vtk (pore pressure option), [rock_]displacement0.vtk and
+   <model>_QFEM_results[_rock]_(REGION).vtu on the deformed mesh with fluid pressure, displacement, strain,
+   stress, mean stress, stress-y, stress-xy, sigma1, sigma2 and dilatation.
 
    @attention 2-dimensional example but with DIM=3 code also works for a 3-dimensional model (use StressesAndStrains.h)
 
@@ -136,7 +161,7 @@ void LinearElasticity_Example::Run()
   // ---------------------------------------------------------------------------------------
     Region<2U>& model_domain(model.Region("Model"));
     double  volume = model_domain.Volume();
-    cout <<"\nmain: The model has a volume of: "<< volume <<" m^3."<< endl;
+    cout <<"\nmain: The model has a volume (2D: area) of: "<< volume <<" m²."<< endl;
 
   // ---------------------------------------------------------------------------------------
   // 3. Material properties, groups etc. & initial & essential conditions
@@ -162,7 +187,7 @@ void LinearElasticity_Example::Run()
 
 
   // ---------------------------------------------------------------------------------------
-  // 5. Computing fluid pressure
+  // 4. Computing fluid pressure: −∇·((k/μ)∇p) = Q_v, with "conductivity" = k/μ
   // ---------------------------------------------------------------------------------------
   if ( with_pore_pressure ) {
       // interrelation demontrating the use of STL unary functions
@@ -180,7 +205,7 @@ void LinearElasticity_Example::Run()
     }
 
   // ---------------------------------------------------------------------------------------
-  // 4. Defining and computing linear elastic response
+  // 5. Defining and computing linear elastic response: ∇·(σ' − p I) + f = 0
   // ---------------------------------------------------------------------------------------
     // CSMP_DEFAULT_LINEAR_SOLVER  solver;// use for larger problems
     EigenSolver solver;
@@ -283,8 +308,9 @@ void LinearElasticity_Example::Run()
 
 /**
    For the pressure applied at the model TOP and BOTTOM boundary, this
-   method computes the pore pressure in the region of interest.
-   Subsequently, the Darcy velocity is computed in a post-processing step.
+   method computes the steady-state pore pressure −∇·((k/μ)∇p) = Q_v over region 'Model'
+   (also when the mechanics is restricted to 'rock').
+   Subsequently, the Darcy velocity q = −(k/μ)∇p is computed in a post-processing step.
 */
 void LinearElasticity_Example::PorePressure( Model<2U>& model )
  {

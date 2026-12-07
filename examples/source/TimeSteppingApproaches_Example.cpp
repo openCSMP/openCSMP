@@ -46,7 +46,10 @@ void TimeSteppingApproaches_Example::Specifications()
   SetDifficulty( 2 );
   SetCategory( "Numerical Methods" );
   AddAuthor( "SKM" );
-  AddDescription( "illustration of Backward-Euler-, Crank-Nicholson, and explicit time discretization of pressure equation in 1D" );
+  AddDescription( "illustration of two Crank-Nicolson variants and Backward-Euler time discretization of the 1D pressure equation S ∂p/∂t − ∂/∂x((k/μ) ∂p/∂x) = Q" );
+  AddDescription( "10 m long model of 10 linear bars, k = 10⁻¹⁴ m² (last element 10⁻⁹ m²), μ = 10⁻³ Pa·s, S = 10⁻⁹ Pa⁻¹; prompts: left/right pressure, run time (years), Δt (s) and ramp factor, scheme (1-3)" );
+  AddDescription( "output: Maple files of the fluid pressure for every time step" );
+  AddRequirement( "variable file example22.txt; no mesh files (the 1D mesh is built in the code)" );
   AddDescription( "source in: TimeSteppingApproaches_Example.cpp" );
 }
 
@@ -54,8 +57,8 @@ void TimeSteppingApproaches_Example::Specifications()
 
 /** *****************************************************************************************
 
-   (17) 1D fluid pressure diffusion comparing Crank-Nicholson time-stepping with other
-        approaches.
+   (17) 1D fluid pressure diffusion, S ∂p/∂t = ∂/∂x((k/μ) ∂p/∂x) + Q, comparing two
+        Crank-Nicolson formulations with Backward-Euler time-stepping.
 
         Use Maple or Excel to visualize the output.
 
@@ -74,10 +77,10 @@ void TimeSteppingApproaches_Example::Run()
   //create of directory with current example name, go into this directory, and copy input files into it.
   CreateWorkingDirectoryAndCopyInputModelFiles(file_name, model_name, variable_file);
 
-  // 1. 1D mesh with 100 elements
+  // 1. 1D mesh with 10 elements (10 m long)
    // --------------------------------------------
    VSet<DIM>  mesh_container;
-   //         min_element_size, max_size, width_transition_zone, model_length
+   //                     model_length (m), number of elements
    LineElementMesher<DIM>  mesher;
    mesher.BuildUniformMesh( mesh_container, 10., 10 ); // 10 m sample
 
@@ -85,7 +88,7 @@ void TimeSteppingApproaches_Example::Run()
    set<string>    fem_types; fem_types.insert("LINEAR_BAR");
    ModelTopology  mesh_topology(true);  // isoparametric
 
-   // making a rock and a fracture region of elements
+   // making a single region 'ROCK' of all elements
    vector<size_t>  elms;
    for ( size_t i=0; i<mesh_container.Elements(); i++ ) elms.push_back(i);
    mesh_topology.AddDomain( "ROCK", fem_types, elms );
@@ -108,7 +111,7 @@ void TimeSteppingApproaches_Example::Run()
    model.InputPropertyValue( "fluid volume source",   		    makeScalar(PLAIN,0.) );
 
 
-   // 4. Calculating hydraulic conductivity
+   // 4. Calculating hydraulic conductivity K = k/μ
    // --------------------------------------
    const double fluid_viscosity(1.0e-03);
    ConstantFactor<DIM,divides>  conductivity( model.Database(),
@@ -118,7 +121,7 @@ void TimeSteppingApproaches_Example::Run()
    printRangeOfVariable( model, "conductivity" );
 
 
-   // 5. Dirichlet boundary conditions for pressure and temperature
+   // 5. Initial pressure (= right pressure) and Dirichlet boundary conditions for pressure
    // -------------------------------------------------------------
    cout <<"\nmain: Enter left and right fluid pressure: ";
    double pleft, pright;
@@ -131,7 +134,7 @@ void TimeSteppingApproaches_Example::Run()
  //  model.AssignConstraint( "fluid pressure", mesh_container.Vertices(), bpright );
    model.Region("Model").N(mesh_container.Vertices()-1U)->Store( model.Database().StorageKey("fluid pressure"), bpright );
 
-   // giving the first element a high permeability
+   // giving the last element a high permeability (k = 10⁻⁹ m², i.e. K = k/μ = 10⁻⁶)
    ScalarVariable  K_fracture( PLAIN, 1.0e-9 / 1.0e-3 );
  //  model.AssignConstraint( "conductivity", 1U, k_fracture );
    model.Region("Model").E(mesh_container.Elements()-1U)->Store( model.Database().StorageKey("conductivity"), K_fracture );
@@ -143,7 +146,7 @@ void TimeSteppingApproaches_Example::Run()
    //
    // Build a transient fluid pressure algorithm using Crank-Nicholson time-stepping:
    //
-   //  Vs.1:   ([C] + dt/2 [K]){p}t+dt = ([C] - dt/2 [K]){p}t + dt/2 ({Q}t + {Q}t+dt)
+   //  Vs.1:   ([C] + Δt/2 [K]){p}(t+Δt) = ([C] − Δt/2 [K]){p}(t) + Δt/2 ({Q}(t) + {Q}(t+Δt))
    //
    // ------------------------------------------------------------------------------------
    PDE_Integrator<DIM,Element>  CrankNicholson1_pf;
@@ -155,12 +158,12 @@ void TimeSteppingApproaches_Example::Run()
    CrankNicholson1_pf.SetSolver( solver );
    #endif
 
-   // conductance matrix dt/2 * [K] at pressure t+dt
+   // conductance matrix Δt/2 [K] at pressure t+Δt
    NumIntegral_dNT_lhsop_dN_dV<DIM>  CN1_conductance1( model.Database(), "conductivity",  "fluid pressure", "fluid pressure" );
                                             CN1_conductance1.MultiplyWithTimeIncrement(true);
                                             CN1_conductance1.LumpedFormulation(true);
 
-   // conductance matrix dt/2 * [K] at pressure t
+   // conductance matrix Δt/2 [K] at pressure t
    NumIntegral_dNT_rhsop_dN_dV<DIM>  CN1_conductance2( model.Database(), "conductivity", "fluid pressure" );
                                                CN1_conductance2.MultiplyWithTimeIncrement(true);
                                                CN1_conductance2.SubtractAccumulate();
@@ -173,13 +176,13 @@ void TimeSteppingApproaches_Example::Run()
    NumIntegral_NT_rhsop_N_dV<DIM>  CN1_capacitance_rhs( model.Database(), "storativity",  "fluid pressure" );
                                           CN1_capacitance_rhs.LumpedFormulation(true);
 
-   // source vector at dt * {Q} at current pressure
+   // source vector Δt/2 {Q}(t) (previous source; time increment is set to Δt/2)
    NumIntegral_NT_rhsop_N_dV<DIM>  CN1_source1( model.Database(), "previous fluid volume source",  "fluid pressure" );
                                           CN1_source1.MultiplyWithTimeIncrement(true);
                                           CN1_source1.AddAccumulateLater();
                                           CN1_source1.LumpedFormulation(true);
 
-   // source vector at dt * {Q} at current pressure
+   // source vector Δt/2 {Q}(t+Δt)
    NumIntegral_NT_rhsop_N_dV<DIM>  CN1_source2( model.Database(), "fluid volume source",  "fluid pressure" );
                                           CN1_source2.MultiplyWithTimeIncrement(true);
                                           CN1_source2.AddAccumulateLater();
@@ -205,7 +208,7 @@ void TimeSteppingApproaches_Example::Run()
    // ------------------------------------------------------------------------------------
    // Build a transient fluid pressure algorithm using Crank-Nicholson time-stepping:
    //
-   // Vs. 2    ([C]/dt + 1/2 [K]){p}t+dt = ([C]/dt - 1/2 [K]){p}t + 1/2 ({Q}t + {Q}t+dt)
+   // Vs. 2    ([C]/Δt + 1/2 [K]){p}(t+Δt) = ([C]/Δt − 1/2 [K]){p}(t) + 1/2 ({Q}(t) + {Q}(t+Δt))
    //
    // ------------------------------------------------------------------------------------
    PDE_Integrator<DIM,Element>  CrankNicholson2_pf;
@@ -217,11 +220,11 @@ void TimeSteppingApproaches_Example::Run()
    CrankNicholson2_pf.SetSolver(linear_solver);
 #endif
 
-   // conductance matrix dt/2 * [K] at pressure t+dt
+   // conductance matrix 1/2 [K] at pressure t+Δt
    NumIntegral_dNT_lhsop_dN_dV<DIM>  CN2_conductance1( model.Database(), "conductivity",  "fluid pressure", "fluid pressure" );
                                             CN2_conductance1.MultiplyBy( 1./2. );
 
-   // conductance matrix dt/2 * [K] at pressure t
+   // conductance matrix 1/2 [K] at pressure t
    NumIntegral_dNT_rhsop_dN_dV<DIM>  CN2_conductance2( model.Database(), "conductivity", "fluid pressure" );
                                                CN2_conductance2.MultiplyBy( 1./2. );
                                                CN2_conductance2.SubtractAccumulate();
@@ -236,13 +239,13 @@ void TimeSteppingApproaches_Example::Run()
                                           CN2_capacitance_rhs.MultiplyWithTimeIncrement(true);
                                           CN2_capacitance_rhs.LumpedFormulation(true);
 
-   // source vector at dt * {Q} at current pressure
+   // source vector 1/2 {Q}(t)
    NumIntegral_NT_rhsop_N_dV<DIM>  CN2_source1( model.Database(), "previous fluid volume source",  "fluid pressure" );
                                           CN2_source1.MultiplyBy( 1./2. );
                                           CN2_source1.AddAccumulateLater();
                                           CN2_source1.LumpedFormulation(true);
 
-   // source vector at dt * {Q} at current pressure
+   // source vector 1/2 {Q}(t+Δt)
    NumIntegral_NT_rhsop_N_dV<DIM>  CN2_source2( model.Database(), "fluid volume source",  "fluid pressure" );
                                           CN2_source2.MultiplyBy( 1./2. );
                                           CN2_source2.AddAccumulateLater();
@@ -267,7 +270,7 @@ void TimeSteppingApproaches_Example::Run()
    // ------------------------------------------------------------------------------------
    // 6. Backward Euler but with divided capacitance (WORKS BEST)
    //
-   //     ([C]/dt + [K]){p}t+dt = ([C]/dt){p}t + ({Q}t+dt)
+   //     ([C]/Δt + [K]){p}(t+Δt) = ([C]/Δt){p}(t) + {Q}(t+Δt)
    //
    // NB: It is not a good idea to lump the conductance matrix
    //
@@ -279,7 +282,7 @@ void TimeSteppingApproaches_Example::Run()
    BackwardEuler_pf.SetSolver( solver );
    #endif
 
-   // conductance matrix dt * [K] at pressure t+dt
+   // conductance matrix [K] at pressure t+Δt
    NumIntegral_dNT_lhsop_dN_dV<DIM>  BE_conductance( model.Database(), "conductivity",  "fluid pressure", "fluid pressure" );
 
    // left-hand side capacitance matrix [C]
@@ -292,7 +295,7 @@ void TimeSteppingApproaches_Example::Run()
                                           BE_capacitance_rhs.MultiplyWithTimeIncrement(true);
                                           BE_capacitance_rhs.LumpedFormulation(true);
 
-   // source vector at dt * {Q} at current pressure
+   // source vector {Q}(t+Δt)
    NumIntegral_NT_rhsop_N_dV<DIM>  BE_source( model.Database(), "fluid volume source",  "fluid pressure" );
                                           BE_source.AddAccumulateLater();
                                           BE_source.LumpedFormulation(true);
@@ -322,7 +325,7 @@ void TimeSteppingApproaches_Example::Run()
    cin  >> time_increment >> ramp_factor;
 
 
-   // 7. Transient loop: Compute fluid pressure during each time-step and output the results for each time step
+   // 8. Transient loop: Compute fluid pressure during each time-step and output the results for each time step
    // ---------------------------------------------------------------------------------------------------------
    cout <<"\nmain: Choose timestepping method Cranck-Nicholson vs. 1 (1), Cranck-Nicholson vs. 2 (2), Backward-Euler (3): ";
    int32_t  answer(0);

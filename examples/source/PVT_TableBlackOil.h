@@ -25,7 +25,7 @@
      of the file, followed by one line per pressure, in increasing pressure order
    - the columns in the order PRES GOR OFVF OVIS ODEN OCOM GFVF GVIS ZFAC GDEN, as in 'BlackOilProject.ptb'
      (compare the header of your file with that of 'BlackOilProject.ptb')
-   csmp::FluidPropertyLookupTable converts the values to SI units (Pa, Pa s, kg/m3, 1/Pa); GOR and FVF are unchanged.
+   csmp::FluidPropertyLookupTable converts the values to SI units (Pa, Pa·s, kg/m³, Pa⁻¹); GOR and FVF are unchanged.
 */
 
 #include "FluidPropertyLookupTable.h"
@@ -73,10 +73,10 @@ inline BO_InputProperties blackOilCorrelationInputsFromPVTTable( FluidPropertyLo
     b.Pb    = Pb_SI / psi_to_Pa;                                     // psia
     b.Rsb   = table.IntFluidProp( Pb_SI, PVT_GOR );                  // scf/STB
     b.Bob   = table.IntFluidProp( Pb_SI, PVT_OIL_FVF );              // bbl/STB
-    b.my_ob = table.IntFluidProp( Pb_SI, PVT_OIL_VISCOSITY ) * 1.e3; // Pa s -> cP
+    b.my_ob = table.IntFluidProp( Pb_SI, PVT_OIL_VISCOSITY ) * 1.e3; // Pa·s → cP
     const double rho_ob = table.IntFluidProp( Pb_SI, PVT_OIL_DENSITY ) / lbft3_to_kgm3; // lb/ft3
 
-    // residuals: Standing's Rs(Pb)/Rsb - 1 and Standing's oil density at Pb / tabulated density - 1
+    // residuals: Standing's Rs(Pb)/Rsb − 1 and Standing's oil density at Pb / tabulated density − 1
     auto residuals = [&]( double API, double gamma_g ) {
         const double gamma_o = 141.5 / ( API + 131.5 );
         const double Rs_b = gamma_g * std::pow( ( 0.055 * b.Pb + 1.4 ) * std::pow( 10., 0.0125 * API )
@@ -134,9 +134,9 @@ public:
         viscosity_       = table_.IntFluidProp( P, PVT_OIL_VISCOSITY );
         compressibility_ = table_.IntFluidProp( P, PVT_OIL_COMPRESSIBILITY );
     }
-    double getUndersaturatedOilDensity() const override         { return density_; }          // kg/m3
-    double getUndersaturatedOilCompressibility() const override { return compressibility_; }  // 1/Pa
-    double getUndersaturatedOilViscosity() const override       { return viscosity_; }        // Pa s
+    double getUndersaturatedOilDensity() const override         { return density_; }          // kg/m³
+    double getUndersaturatedOilCompressibility() const override { return compressibility_; }  // Pa⁻¹
+    double getUndersaturatedOilViscosity() const override       { return viscosity_; }        // Pa·s
     void   Out() const override {
         std::cout << density_ << " " << compressibility_ << " " << viscosity_ << std::endl;
     }

@@ -48,16 +48,19 @@ void StaggeredGridStokesSolver_Example::Specifications() {
   SetDifficulty( 3 );
   SetCategory( "Simulation of Physical Processes" );
   AddAuthor( "Stephan Matthai, 15 Dec. 2016." );
-  AddDescription( "Sequential pressure (piecewise linear) - velocity (piecewise quadratic) FEM solver for incompressible Stokes lubrication equation." );
-  AddDescription( "Note: uses node-matched staggered tetrahedral element meshes as input; each quadratic tetrahedron consists of 10 linear tetrahedra." );
+  AddDescription( "Sequential pressure (piecewise linear, ∇²p = 0) - velocity (piecewise quadratic, μ∇²v = ∇p) FEM solver for incompressible Stokes flow in the pore space." );
+  AddDescription( "Note: uses node-matched staggered tetrahedral element meshes as input; each quadratic tetrahedron is subdivided into 8 linear tetrahedra sharing its 10 nodes." );
+  AddDescription( "Pressure gradient ρg with ρ = 10⁶ kg/m³ (≈ 9.8·10⁶ Pa/m) is applied between each pair of opposite box boundaries present in the model; μ = 10⁻³ Pa·s." );
+  AddDescription( "Outputs: VTU files of pressure and velocity, velocity histograms (PORES_nodal_velocity<n>.txt), equivalent permeabilities, CSMP native files *_csmp_LFEM and *_csmp_QFEM." );
   AddRequirement( "1. input:  mesh-files from ANSYS (*.asc and *.dat), created using CSP-output interface;" );
-  AddRequirement( "2 sets of files containing linear and quadratic meshes, respectively." );
+  AddRequirement( "2. two sets of files containing linear and quadratic meshes, respectively." );
   AddRequirement( "3. Input models: must be box-shaped, consisting of contiguous mesh domains. \
                       Side boundaries must be labeled LEFT, RIGHT etc., see CSMP User's guide." );
   AddRequirement( "Models must contain a region that denotes the pore space called 'PORES' \
                    and the intersection curves of the grain boundaries with the box boundaries." );
   AddRequirement( "This line-element region must be called 'PORE_EDGE'." );
-  AddRequirement( "Input model in example data that fulfills these needs is 'tubes'." );
+  AddRequirement( "Input models used: 'spiral_quadra_linearized' (linear) and 'spiral_quadra' (quadratic); they only have BACK and FRONT boundaries, so only the Z direction is computed." );
+  AddRequirement( "Variables files: staggered_grid_stokes_variables_p.txt, staggered_grid_stokes_variables_u.txt; histogram bins: pore_velocity_bins.bins" );
 }
 
 
@@ -81,7 +84,7 @@ void StaggeredGridStokesSolver_Example::Run()
 
 // EXAMPLE MODELS
 
-// Attention: THis model only has BACK and FRONT (Z-axis flow from back to front): only the Z direction is computed
+// Attention: this model only has BACK and FRONT (Z-axis flow from back to front): only the Z direction is computed
     const string input_model_linear("spiral_quadra_linearized");
     const string input_model_quadratic("spiral_quadra");
 
@@ -114,7 +117,7 @@ void StaggeredGridStokesSolver_Example::Run()
     const string      pore_edge("PORE_EDGE");
     const double      viscosity(1.0e-3);
     const double      patm(100325.);
-    const double      hydrostatic_grad(1.e+6 * 9.80665); // hydrostatic pressure gradient to drive flow
+    const double      hydrostatic_grad(1.e+6 * 9.80665); // pressure gradient ρg (ρ = 10⁶ kg/m³) in Pa/m to drive flow
 
     // SAMG solver and integrator for linear algebraic system
 #ifdef CSMP_WITH_SAMG_SOLVER
@@ -152,7 +155,7 @@ void StaggeredGridStokesSolver_Example::Run()
       linear_model.RegionsOut();
       linear_model.BoundariesOut();
      
-      // FEM assembly for pressure equation: Laplacian = 0
+      // FEM assembly for pressure equation: ∇²p = 0
       PDE_Integrator<dim,Element>  pressure_solver(solver);
       /* exactly integrated elements
       LHS_Integral_dNT_dN_dV<dim>  laplacian( linear_model.Database(), "fluid pressure", "fluid pressure" );
@@ -311,12 +314,12 @@ void StaggeredGridStokesSolver_Example::Run()
     // (by default 4-point rule, Zienkiewicz and Taylor, Vol I, page 223, the gauss-quadrature points are already away from the corners)
     //dynamic_cast<IsoparametricQuadraticTetrahedron*>( quadratic_model.FE_Manager().E(ISOPARAMETRIC_QUADRATIC_TETRAHEDRON) )->QuadratureRules_11Points();
 
-    // 1. QFEM algorithm: mu laplacian u = grad p
+    // 1. QFEM algorithm: μ∇²v = ∇p (one scalar equation per velocity component)
     // ------------------------------------------  
 #ifdef CSMP_WITH_SAMG_SOLVER
     SAMG_Settings settings2;
     // settings usually used to compute solution for quadratic FEM
-    settings.Set_napproach(2); // interpolation separate for each unknown
+    settings2.Set_napproach(2); // interpolation separate for each unknown
     settings2.Set_ndefault(26);
     SAMG_Solver   solver2(&settings2);
 #else
@@ -723,8 +726,8 @@ double StaggeredGridStokesSolver_Example::EquivalentPermeabilityQuadraticFEM( Mo
          length = length_z;
          area   = length_x * length_y;
       }
-    double xsect_area(length * length);
-    cout<<"\n\t"<<" length (m): "<< length <<", cross-sectional area (m2) of inflow boundary."<< endl;
+    const double xsect_area(area);
+    cout<<"\n\t"<<" length (m): "<< length <<", cross-sectional area (m²) of inflow boundary: "<< xsect_area << endl;
    
     // 2. calculating the far-field fluid pressure gradient
     // -----------------------------------------------------
@@ -1287,7 +1290,7 @@ void nodesToFile( const Model<3U>& model, const char* region, SUBDOMAIN_PART par
      
      TESTING RESULTS
      ===============
-     Alternative choice of integration rule for quadratic tetrahedron (by default the Gauss-Points are at midside nodes !
+     Alternative choice of integration rule for quadratic tetrahedron (by default the 4-point Gauss rule is used)
        (none of the schemes gave a significant improvement)
     
     FAIL dynamic_cast<IsoparametricQuadraticTetrahedron*>(quadratic_model.FE_Manager().E(ISOPARAMETRIC_QUADRATIC_TETRAHEDRON))->QuadratureRules_11Points();

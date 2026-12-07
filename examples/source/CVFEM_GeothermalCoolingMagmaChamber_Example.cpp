@@ -35,8 +35,10 @@ Model<3U>* CVFEM_GeothermalCoolingMagmaChamber_Example<3U>::CreateANSYSModel(
 }
 
 // ── Constructor ──────────────────────────────────────────────────────────────
-// argv[1] = mesh file basename, argv[2] = region file basename,
-// argv[3] = output path, argv[4] = output name.
+// argv[1] = mesh (geometry) basename, also used for the region file <basename>-regions.txt
+//           (default "2D-intrusion"),
+// argv[2] = configuration file basename, i.e. <basename>-configuration.txt (default "CVFEM_geothermal"),
+// argv[3] = output path (default "./"), argv[4] = output name (default "CVFEM_geothermal_example").
 template<uint32_t dim>
 CVFEM_GeothermalCoolingMagmaChamber_Example<dim>::CVFEM_GeothermalCoolingMagmaChamber_Example(int argc, char** argv)
     : geometry_name_(argc > 1 ? argv[1] : "2D-intrusion"),
@@ -86,6 +88,9 @@ void CVFEM_GeothermalCoolingMagmaChamber_Example<dim>::Specifications() {
     SetCategory("Hydrothermal Systems (CVFEM)");
     AddAuthor("JK");
     AddDescription("source in: CVFEM_GeothermalCoolingMagmaChamber_Example.cpp");
+    AddDescription("2D cooling of a magma chamber driving H₂O–NaCl hydrothermal convection, CVFEM pressure–enthalpy–salinity (PHX) scheme");
+    AddDescription("long simulation (20000 years with Δt ≤ 1 year by default); VTU output every 100 years");
+    AddDescription("H₂O–NaCl lookup tables are computed on the first run (slow) and cached in example_inputs/H2O_NaCl_LookUpTables/");
     AddRequirement("ANSYS mesh '2D-intrusion' (.asc, .dat, -regions.txt) in input_meshes/ (no conversion with Interfaces_Example needed)");
     AddRequirement("CVFEM_geothermal-configuration.txt in variables_and_configuration_files/");
 }
@@ -149,7 +154,7 @@ void CVFEM_GeothermalCoolingMagmaChamber_Example<dim>::Run() {
         InstantiateFailureModeVisitor();
 
     //! Initialize background temperature and hydrostatic pressure
-    // Temperature defined by assigned bottom heat flux
+    // Temperature defined by assigned bottom heat flux: steady conduction ∇·(λ∇T) + q_b = 0
     ApplyBottomHeatFlux();
     InitializeTemperature();
 
@@ -157,7 +162,7 @@ void CVFEM_GeothermalCoolingMagmaChamber_Example<dim>::Run() {
     model->Region("Model").Accept( *permeability_visitor );
     permeability_visitor->AssignPermeabilityTensor(*model);
 
-    // Hydrostatic pressure
+    // Hydrostatic pressure: ∇·(k(∇p − ρ_f g)) = 0, iterated with ρ_f(p,T,X)
     InitializeHydrostaticPressure();
 
     //! Emplace magmatic intrusion
@@ -625,12 +630,12 @@ void CVFEM_GeothermalCoolingMagmaChamber_Example<dim>::InstantiatePermeabilityVi
     permeability_visitor->ComputeSimpleFracturableFlag(); // set fracturing reference to 1 in case T < solidus temperature
 
     permeability_visitor->ChangeBrittleDuctileTransitionTemperature(change_brittle_ductile_transtion_T, // bool
-                                                                    brittle_ductile_transition_start,   // default: 360 degC
-                                                                    brittle_ductile_transition_ductile, // default: 400 degC
-                                                                    brittle_ductile_transition_end,     // default: 500 degC
-                                                                    log_k_start,                        // default: -15 m2
-                                                                    log_k_duct,                         // default: -17 m2
-                                                                    log_k_end);                         // default: -22 m2
+                                                                    brittle_ductile_transition_start,   // default: 360 °C
+                                                                    brittle_ductile_transition_ductile, // default: 400 °C
+                                                                    brittle_ductile_transition_end,     // default: 500 °C
+                                                                    log_k_start,                        // default: log₁₀k = −15 (k in m²)
+                                                                    log_k_duct,                         // default: log₁₀k = −17 (k in m²)
+                                                                    log_k_end);                         // default: log₁₀k = −22 (k in m²)
     permeability_visitor->SetIntrusionRegionID( intrusion_ID );
 
     model->InterpolateNodeToCellProperty("temperature", "temperature element"); // used for temperature-dependent permeability
@@ -739,7 +744,8 @@ void CVFEM_GeothermalCoolingMagmaChamber_Example<dim>::AddMagmaticIntrusion()
     {
         model->Region("CHAMBER").InputPropertyValue("temperature", ScalarVariable(ANY, starting_temperature));
 
-        //! Calculate initial temperature diffusion to mimic heat diffusion during magma emplacement
+        //! Calculate initial temperature diffusion to mimic heat diffusion during magma emplacement:
+        //! one implicit step (ρc/Δt)(T − Tⁿ) = ∇·(λ∇T) + q_b with Δt = "initial T diffusion time", CHAMBER held fixed (DIRICH)
         if (with_temperature_halo)
         {
             model->Region("CHAMBER").ChangePropertyStatus("temperature", DIRICH);
@@ -774,9 +780,9 @@ void CVFEM_GeothermalCoolingMagmaChamber_Example<dim>::InitializeHydrostaticPres
         // a conditioning problem, not a matrix-format one: the same failure occurs
         // with SparseMatrix and with CompressedRowMatrix.
         //
-        // A direct factorisation is affordable at this size and exact. If it turns
-        // out too slow, "gmres" + "gamg" is the iterative alternative and a far
-        // stronger preconditioner than ILU for this system.
+        // GMRES with the algebraic multigrid preconditioner GAMG is used instead
+        // (a far stronger preconditioner than ILU for this system); a direct
+        // factorisation would also be affordable at this size.
         //
         // The transient systems are unaffected: their capacitance term makes the
         // matrix diagonally dominant, so ILU works there (see the PETSc block in
@@ -815,7 +821,7 @@ void CVFEM_GeothermalCoolingMagmaChamber_Example<dim>::InitializeHydrostaticPres
         k++;
     }
 
-    // Store reference pressure and reset temperature to T with intrusion before calculating hydrostatic pressure
+    // Store reference pressure (background state without intrusion; the intrusion is added afterwards in AddMagmaticIntrusion)
     model->CopyReplace("fluid pressure", "reference pressure");
 
 } // end InitializeHydrostaticPressure
@@ -836,9 +842,9 @@ void CVFEM_GeothermalCoolingMagmaChamber_Example<dim>::InitializePressure()
         // a conditioning problem, not a matrix-format one: the same failure occurs
         // with SparseMatrix and with CompressedRowMatrix.
         //
-        // A direct factorisation is affordable at this size and exact. If it turns
-        // out too slow, "gmres" + "gamg" is the iterative alternative and a far
-        // stronger preconditioner than ILU for this system.
+        // GMRES with the algebraic multigrid preconditioner GAMG is used instead
+        // (a far stronger preconditioner than ILU for this system); a direct
+        // factorisation would also be affordable at this size.
         //
         // The transient systems are unaffected: their capacitance term makes the
         // matrix diagonally dominant, so ILU works there (see the PETSc block in
@@ -852,7 +858,8 @@ void CVFEM_GeothermalCoolingMagmaChamber_Example<dim>::InitializePressure()
 
 
 
-    //! Calculate the lithostatic gradient assuming homogeneous rock density (carefull, it doesn't consider the "bulk" density)
+    //! Calculate the lithostatic pressure from ∇·(k(∇p_l − ρ_r g)) = 0 assuming homogeneous rock density ρ_r
+    //! (careful, it doesn't consider the "bulk" density)
     PDE_Integrator<dim>             lithos_pressure(init_bundle.Get());
     NumIntegral_dNT_op_dN_dV<dim>   conductance_p(*pd_ref,"permeability","lithostatic pressure","lithostatic pressure");
     NumIntegral_NT_op_dNi_dV<dim>   density_p(*pd_ref,"nodal density rock","permeability","lithostatic pressure");
@@ -861,7 +868,7 @@ void CVFEM_GeothermalCoolingMagmaChamber_Example<dim>::InitializePressure()
     lithos_pressure.Add(&density_p);
     model->Apply(lithos_pressure);
 
-    //! Hydrostatic pressure
+    //! Hydrostatic pressure: ∇·(k(∇p − ρ_f g)) = 0
     PDE_Integrator<dim>             initial_pressure_(init_bundle.Get());
     NumIntegral_dNT_op_dN_dV<dim>   conductance_hp(*pd_ref,"permeability","fluid pressure","fluid pressure");
     NumIntegral_NT_op_dNi_dV<dim>   density_hp(*pd_ref,"fluid density","permeability","fluid pressure");
@@ -888,7 +895,7 @@ void CVFEM_GeothermalCoolingMagmaChamber_Example<dim>::InitializePressure()
     }
 
 
-    //! Set lithostatic pressure at T>= solidus temperature
+    //! Set lithostatic pressure in the "high temperature region" (T ≥ BDT end temperature, formed in AddMagmaticIntrusion)
     bool with_lithostatic_pressure = model->Read( pd_ref->StorageKey( "with lithostatic pressure" ) );
     if (with_lithostatic_pressure) {
         flag = false; k = 0; diff = 0.; eps = 1000.0;
@@ -942,7 +949,7 @@ void CVFEM_GeothermalCoolingMagmaChamber_Example<dim>::InitializeTotalHeatCapaci
         (*nit)->Read(Cpr_key, Cpr);
         Cp() = 0;
 
-        // calculate total heat capacity
+        // calculate total (rock) heat capacity per unit volume: C = c_r ρ_r (1 − φ)
         Cp() = Cpr() * rho() * (1-phi());
 
         // store nodal value
