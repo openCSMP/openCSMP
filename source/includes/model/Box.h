@@ -159,6 +159,12 @@ std::set<BOX_BOUNDARY> impliedSides(const std::set<BOX_BOUNDARY>& ) noexcept;
 BOX_BOUNDARY uniqueEdgeOrNot(const std::set<BOX_BOUNDARY>&) noexcept;
 BOX_BOUNDARY uniqueImpliedSideOrNot(const std::set<BOX_BOUNDARY>& ) noexcept;
 
+/// rank of the flag in the order of precedence: corner (5) > edge (4) > side (3) > IRREGULAR (2) > INTERNAL (1) > NOT and others (0)
+int boundaryFlagSpecificity( BOX_BOUNDARY ) noexcept;
+
+/// combines the flags of all the boundaries that a node belongs to into the BOX_BOUNDARY flag of this node (see source for the rules)
+BOX_BOUNDARY mostSpecificBoundaryFlag( const std::set<BOX_BOUNDARY>& flags_of_boundaries, uint32_t dim );
+
 /// returns nodes that are either flagged  CNR1 or CNR2 from one-dimensional model
 Node<1U>* const cornerFlaggedNode( Model<1U>&, BOX_BOUNDARY );
 

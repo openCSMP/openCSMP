@@ -23,7 +23,7 @@ class PDE_Integrator_BoundaryIntegral_Test : public Test
   public:
     PDE_Integrator_BoundaryIntegral_Test() = default;
 
-    virtual void run();
+    void run() override;
 };
 
 } // csmp

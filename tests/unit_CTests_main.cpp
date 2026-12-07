@@ -263,7 +263,8 @@ int main( int argc, char* argv[] )
 
 // TODO: put your new or refactored test here!
 //refactored.addTest( new ExplicitTransport_Test("BOX40x3x10m","ExplicitTransport_Test-variables.txt") );
-refactored.addTest( new KurganovSinglePhase_Transport_Test() );
+refactored.addTest( new VData_Test() );
+refactored.addTest( new Region_Test() );
 
        // actually running the test
         refactored.run();

@@ -247,6 +247,9 @@ class ModelTopology {
     bool Infer_BOX_BOUNDARY_EdgeAndCornerFlagsFromSideFlags( const VSet<2U>& ) const;
     
     /// deduces node boundary flags from BOX_BOUNDARY and other regions the name of which contains 'BOUNDARY'
+    /// BOX_BOUNDARY flags of the nodes of a model that is not box-shaped, from its boundary domains and the hull of its mesh
+    template<uint32_t dim>
+    bool  FlagNodesOfIrregularModel( VSet<dim>& vset ) const;
     bool  FlagNodesUsingBoundaryDomains( VSet<2U>& vset ) const;
     bool  FlagNodesUsingBoundaryDomains( VSet<3U>& vset ) const;
 

@@ -5083,11 +5083,11 @@ void VData::InitialiseNodeTopologyIdentifiers()
             } 
             // Otherwise, apply standard hull sliding constraints
             else if (current != EXTERIOR_POINT) {
-                if (dim == 2 && isSide(bflag)) {
+                if (dim == 2 && ( isSide(bflag) || bflag == IRREGULAR )) { // IRREGULAR is an outside boundary, too
                     BREP_Flag(i, static_cast<int8_t>(EXTERIOR_LINE));
                 } else if (dim == 3) {
                     if (isEdge(bflag)) BREP_Flag(i, static_cast<int8_t>(EXTERIOR_LINE));
-                    else if (isSide(bflag)) BREP_Flag(i, static_cast<int8_t>(EXTERIOR_SURFACE));
+                    else if (isSide(bflag) || bflag == IRREGULAR) BREP_Flag(i, static_cast<int8_t>(EXTERIOR_SURFACE));
                 }
             }
         }

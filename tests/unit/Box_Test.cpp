@@ -24,10 +24,115 @@ namespace csmp {
      
      @todo SKM add testing in 2D
 */
+/**
+    mostSpecificBoundaryFlag() combines the flags of the boundaries that a node is part of into the flag of the node, and
+    boundaryFlagSpecificity() ranks the flags: corner > edge > side > IRREGULAR > INTERNAL > NOT.
+
+    Asserted:
+    - the ranking,
+    - a single flag is returned as it is; no flag, NOT and MULTIPLE give NOT,
+    - sides take precedence over IRREGULAR, IRREGULAR over INTERNAL,
+    - two sides give the edge between them in 3D and the corner in 2D; three sides give the corner in 3D,
+    - edge and corner flags count as the sides that they consist of,
+    - sides that do not share an edge or corner give IRREGULAR.
+*/
+void Box_Test::TestMostSpecificBoundaryFlag()
+{
+  using flags = set<BOX_BOUNDARY>;
+
+  // ranking
+  _test( boundaryFlagSpecificity( CNR1 ) > boundaryFlagSpecificity( EDGE1 ) );
+  _test( boundaryFlagSpecificity( CNR8 ) == boundaryFlagSpecificity( CNR1 ) );
+  _test( boundaryFlagSpecificity( EDGE12 ) > boundaryFlagSpecificity( RIGHT ) );
+  _test( boundaryFlagSpecificity( RIGHT ) == boundaryFlagSpecificity( BACK ) );
+  _test( boundaryFlagSpecificity( RIGHT ) > boundaryFlagSpecificity( IRREGULAR ) );
+  _test( boundaryFlagSpecificity( IRREGULAR ) > boundaryFlagSpecificity( INTERNAL ) );
+  _test( boundaryFlagSpecificity( INTERNAL ) > boundaryFlagSpecificity( NOT ) );
+  _test( boundaryFlagSpecificity( MULTIPLE ) == boundaryFlagSpecificity( NOT ) );
+
+  for ( const uint32_t dim : { 2U, 3U } ) {
+       // nothing, and single flags
+       _test( mostSpecificBoundaryFlag( flags{}, dim ) == NOT );
+       _test( mostSpecificBoundaryFlag( flags{ NOT }, dim ) == NOT );
+       _test( mostSpecificBoundaryFlag( flags{ MULTIPLE }, dim ) == NOT );
+       _test( mostSpecificBoundaryFlag( flags{ INTERNAL }, dim ) == INTERNAL );
+       _test( mostSpecificBoundaryFlag( flags{ IRREGULAR }, dim ) == IRREGULAR );
+       for ( const BOX_BOUNDARY side : { LEFT, RIGHT, BOTTOM, TOP } ) {
+            _test( mostSpecificBoundaryFlag( flags{ side }, dim ) == side );
+            // sides take precedence over IRREGULAR and INTERNAL
+            _test( mostSpecificBoundaryFlag( flags{ side, IRREGULAR }, dim ) == side );
+            _test( mostSpecificBoundaryFlag( flags{ side, INTERNAL }, dim ) == side );
+            _test( mostSpecificBoundaryFlag( flags{ side, IRREGULAR, INTERNAL, NOT }, dim ) == side );
+         }
+       // outside takes precedence over inside
+       _test( mostSpecificBoundaryFlag( flags{ IRREGULAR, INTERNAL }, dim ) == IRREGULAR );
+       _test( mostSpecificBoundaryFlag( flags{ INTERNAL, NOT }, dim ) == INTERNAL );
+       // opposite sides do not meet in a box
+       _test( mostSpecificBoundaryFlag( flags{ LEFT, RIGHT }, dim ) == IRREGULAR );
+       _test( mostSpecificBoundaryFlag( flags{ BOTTOM, TOP }, dim ) == IRREGULAR );
+    }
+
+  // 2D: two sides meet in a corner
+  _test( mostSpecificBoundaryFlag( flags{ LEFT, BOTTOM }, 2U ) == CNR1 );
+  _test( mostSpecificBoundaryFlag( flags{ RIGHT, BOTTOM }, 2U ) == CNR2 );
+  _test( mostSpecificBoundaryFlag( flags{ RIGHT, TOP }, 2U ) == CNR3 );
+  _test( mostSpecificBoundaryFlag( flags{ LEFT, TOP }, 2U ) == CNR4 );
+  _test( mostSpecificBoundaryFlag( flags{ LEFT, BOTTOM, INTERNAL, IRREGULAR }, 2U ) == CNR1 );
+  _test( mostSpecificBoundaryFlag( flags{ CNR3, TOP }, 2U ) == CNR3 );
+  _test( mostSpecificBoundaryFlag( flags{ CNR3 }, 2U ) == CNR3 );
+  _test( mostSpecificBoundaryFlag( flags{ LEFT, BOTTOM, RIGHT }, 2U ) == IRREGULAR );
+
+  // 3D: two sides meet in an edge, three in a corner
+  _test( mostSpecificBoundaryFlag( flags{ BACK, BOTTOM }, 3U ) == EDGE1 );
+  _test( mostSpecificBoundaryFlag( flags{ BACK, RIGHT }, 3U ) == EDGE2 );
+  _test( mostSpecificBoundaryFlag( flags{ BACK, TOP }, 3U ) == EDGE3 );
+  _test( mostSpecificBoundaryFlag( flags{ BACK, LEFT }, 3U ) == EDGE4 );
+  _test( mostSpecificBoundaryFlag( flags{ BOTTOM, LEFT }, 3U ) == EDGE5 );
+  _test( mostSpecificBoundaryFlag( flags{ BOTTOM, RIGHT }, 3U ) == EDGE6 );
+  _test( mostSpecificBoundaryFlag( flags{ TOP, RIGHT }, 3U ) == EDGE7 );
+  _test( mostSpecificBoundaryFlag( flags{ TOP, LEFT }, 3U ) == EDGE8 );
+  _test( mostSpecificBoundaryFlag( flags{ FRONT, BOTTOM }, 3U ) == EDGE9 );
+  _test( mostSpecificBoundaryFlag( flags{ FRONT, RIGHT }, 3U ) == EDGE10 );
+  _test( mostSpecificBoundaryFlag( flags{ FRONT, TOP }, 3U ) == EDGE11 );
+  _test( mostSpecificBoundaryFlag( flags{ FRONT, LEFT }, 3U ) == EDGE12 );
+  _test( mostSpecificBoundaryFlag( flags{ BOTTOM, LEFT, IRREGULAR, INTERNAL }, 3U ) == EDGE5 );
+  _test( mostSpecificBoundaryFlag( flags{ FRONT, BACK }, 3U ) == IRREGULAR );
+
+  _test( mostSpecificBoundaryFlag( flags{ LEFT, BOTTOM, BACK }, 3U ) == CNR1 );
+  _test( mostSpecificBoundaryFlag( flags{ RIGHT, BOTTOM, BACK }, 3U ) == CNR2 );
+  _test( mostSpecificBoundaryFlag( flags{ RIGHT, TOP, BACK }, 3U ) == CNR3 );
+  _test( mostSpecificBoundaryFlag( flags{ LEFT, TOP, BACK }, 3U ) == CNR4 );
+  _test( mostSpecificBoundaryFlag( flags{ LEFT, BOTTOM, FRONT }, 3U ) == CNR5 );
+  _test( mostSpecificBoundaryFlag( flags{ RIGHT, BOTTOM, FRONT }, 3U ) == CNR6 );
+  _test( mostSpecificBoundaryFlag( flags{ RIGHT, TOP, FRONT }, 3U ) == CNR7 );
+  _test( mostSpecificBoundaryFlag( flags{ LEFT, TOP, FRONT }, 3U ) == CNR8 );
+  _test( mostSpecificBoundaryFlag( flags{ LEFT, RIGHT, BOTTOM }, 3U ) == IRREGULAR );
+  _test( mostSpecificBoundaryFlag( flags{ LEFT, BOTTOM, BACK, TOP }, 3U ) == IRREGULAR );
+
+  // edges and corners count as the sides that they consist of
+  _test( mostSpecificBoundaryFlag( flags{ EDGE5 }, 3U ) == EDGE5 );
+  _test( mostSpecificBoundaryFlag( flags{ EDGE5, LEFT }, 3U ) == EDGE5 );
+  _test( mostSpecificBoundaryFlag( flags{ EDGE5, BACK }, 3U ) == CNR1 );
+  _test( mostSpecificBoundaryFlag( flags{ EDGE5, EDGE1 }, 3U ) == CNR1 );
+  _test( mostSpecificBoundaryFlag( flags{ CNR7 }, 3U ) == CNR7 );
+  _test( mostSpecificBoundaryFlag( flags{ CNR7, EDGE11, TOP, IRREGULAR }, 3U ) == CNR7 );
+
+  // 1D: the flag with the highest rank
+  _test( mostSpecificBoundaryFlag( flags{ CNR1, INTERNAL }, 1U ) == CNR1 );
+  _test( mostSpecificBoundaryFlag( flags{ INTERNAL }, 1U ) == INTERNAL );
+  _test( mostSpecificBoundaryFlag( flags{}, 1U ) == NOT );
+}
+
+
+
+
 void Box_Test::run()
 {
   // are the static functions parsing correctly ?
   TestParsingOfFlags();
+
+  // which flag does a node get where several boundaries meet?
+  TestMostSpecificBoundaryFlag();
   
   // testing method UnitNormal
   vector<double> unitNormal;
