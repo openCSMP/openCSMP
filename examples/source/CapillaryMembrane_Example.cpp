@@ -12,7 +12,7 @@
 
 // NOT PORTED TO OPEN-CSMP++ YET
 // The entire file is disabled with #if 0: it has no header (.h), is not registered in
-// ExamplesMain.cpp and still contains unresolved merge-conflict markers. It is kept for reference only.
+// ExamplesMain.cpp. It is kept for reference only.
 
 #if 0
 
@@ -174,16 +174,7 @@ bool CapillaryMembrane_Example::RunChecks( const Model<3U>& model ) const {
 /**
     Performs either discrete-event simulation (DES) or time-driven simulation (TDS) of 2-phase flow through a porous medium.
 */
-void CapillaryMembrane_Example::Run()
-
-  {
-      // illustrating Boundary creation for faults
-      // -----------------------------------------
-      const string  input_file("fault_boundary_test");
-      const uint32_t dim(3);
-=======
 void CapillaryMembrane_Example::RunSimulation( Model<3U>& model ) const {
->>>>>>> f1171f99af48ad8765b86abd2ccd22558a98877e
 
     string split_boundary_name = "outer_split_boundary";
     if( !model.ContainsSplitBoundary( split_boundary_name ) ) {

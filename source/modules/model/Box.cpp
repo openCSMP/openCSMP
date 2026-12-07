@@ -256,6 +256,82 @@ BOX_BOUNDARY uniqueEdgeOrNot(const std::set<BOX_BOUNDARY>& flags) noexcept {
 
 
 /**
+    Rank of a BOX_BOUNDARY flag in the order of precedence that applies where boundaries meet:
+    the more specific flag takes precedence over the less specific one,
+
+      corner (5) > edge (4) > side: LEFT, RIGHT, BOTTOM, TOP, FRONT, BACK (3) > IRREGULAR (2) > INTERNAL (1) > NOT (0).
+
+    MULTIPLE and any other value have the rank of NOT.
+*/
+int boundaryFlagSpecificity( BOX_BOUNDARY flag ) noexcept
+{
+  if ( isCorner( flag ) ) return 5;
+  if ( isEdge( flag ) )   return 4;
+  if ( isSide( flag ) )   return 3;
+  if ( flag == IRREGULAR ) return 2;
+  if ( flag == INTERNAL )  return 1;
+  return 0;
+}
+
+
+/**
+    Combines the flags of all the boundaries that a node belongs to into the BOX_BOUNDARY flag of the node.
+
+    Rules:
+    - The sides of the box take precedence over IRREGULAR, IRREGULAR (outside) over INTERNAL, and INTERNAL over NOT.
+    - Where sides meet, the node gets the flag of the edge or corner that they share, which is more specific than either
+      of them: two sides give the edge between them in 3D and the corner in 2D; three sides give the corner in 3D.
+      Edge and corner flags among the input count as the sides that they consist of, so that, for instance,
+      { EDGE5, LEFT } gives EDGE5 and { EDGE5, BACK } gives CNR1.
+    - Sides that do not share an edge or corner of a box (LEFT and RIGHT, more sides than can meet in a point)
+      give IRREGULAR.
+
+    Examples (3D): { LEFT, IRREGULAR } -> LEFT; { LEFT, BOTTOM } -> EDGE5; { LEFT, BOTTOM, BACK } -> CNR1;
+    { IRREGULAR, INTERNAL } -> IRREGULAR; { INTERNAL } -> INTERNAL; {} -> NOT.
+
+    @param flags_of_boundaries the flags of the boundaries that the node is part of (NOT and MULTIPLE are ignored)
+    @param dim spatial dimension of the model; in 1D the flag with the highest rank is returned
+    @see boundaryFlagSpecificity()
+*/
+BOX_BOUNDARY mostSpecificBoundaryFlag( const std::set<BOX_BOUNDARY>& flags_of_boundaries, uint32_t dim )
+{
+  if ( dim == 1U ) {
+       BOX_BOUNDARY best{ NOT };
+       for ( const BOX_BOUNDARY flag : flags_of_boundaries )
+         if ( boundaryFlagSpecificity( flag ) > boundaryFlagSpecificity( best ) ) best = flag;
+       return best;
+    }
+
+  // the sides of the box that the node is located on
+  std::set<BOX_BOUNDARY> sides = impliedSides( flags_of_boundaries );
+  sides.erase( IRREGULAR );
+  if ( dim == 2U ) { // the corners of 2D models are CNR1 to CNR4, which are at the BACK in 3D
+       sides.erase( FRONT );
+       sides.erase( BACK );
+    }
+
+  if ( sides.empty() ) {
+       if ( flags_of_boundaries.count( IRREGULAR ) ) return IRREGULAR;
+       if ( flags_of_boundaries.count( INTERNAL ) )  return INTERNAL;
+       return NOT;
+    }
+  if ( sides.size() == 1U ) return *sides.begin();
+
+  BOX_BOUNDARY shared{ NOT };
+  if ( dim == 2U ) {
+       if ( sides.size() == 2U ) shared = whichCorner( *sides.begin(), *sides.rbegin(), BACK );
+       return isCorner( shared ) ? shared : IRREGULAR;
+    }
+  if ( sides.size() == 2U ) {
+       shared = whichEdge( *sides.begin(), *sides.rbegin() );
+       return isEdge( shared ) ? shared : IRREGULAR;
+    }
+  if ( sides.size() == 3U ) shared = whichCorner( *sides.begin(), *std::next( sides.begin() ), *sides.rbegin() );
+  return isCorner( shared ) ? shared : IRREGULAR;
+}
+
+
+/**
     Finds the corner nodes of a boxed shaped model so that boundary conditions can be assigned.
     Function uses domain 'Model'  to avoid linear search.
     

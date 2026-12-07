@@ -379,7 +379,8 @@ void Model<dim>::Initialize( const char* regions_file_prefix, ///< normally this
 
     // 6. forming Boundaries
     //    - for box-shaped models (albeit perhaps with an irregular top surface)
-    if (  (dim == 2 && mesh_topology.RectangleShapedModel()) || (dim == 3 && mesh_topology.BoxShapedModel()) ) {
+    const bool box_shaped_model{ (dim == 2 && mesh_topology.RectangleShapedModel()) || (dim == 3 && mesh_topology.BoxShapedModel()) };
+    if ( box_shaped_model ) {
          this->EstablishBoxBoundaries();
          cout << "\nModel<dim>::Initialize: Since this is a box-shaped model, corresponding AT_BOUNDARY flags were also created...\n";
       }
@@ -398,6 +399,21 @@ void Model<dim>::Initialize( const char* regions_file_prefix, ///< normally this
     if ( !contiguous_model ) {
          this->DetectAndCreateSplitBoundaries();
          this->SplitBoundariesOut();
+      }
+
+    // 7.1 BOX_BOUNDARY flags of the nodes of irregularly shaped models: regions may have been removed with the regions
+    //     file, which exposes new outside surfaces, and the Boundary objects only flag the nodes on their interior.
+    //     The flags are therefore updated using the Boundary and SplitBoundary objects and the hull of the mesh;
+    //     where these meet, the more specific flag takes precedence (corner > edge > side > IRREGULAR > INTERNAL > NOT).
+    //     Flags from the input that are more specific are kept (sides, edges and corners of a box whose boundary
+    //     regions were not selected in the regions file).
+    //     (in box-shaped models the flags were established from the names of the boundary regions before)
+    if ( !box_shaped_model ) {
+         const bool keep_more_specific_flags{ true };
+         const size_t changed_flags = this->RecreateBoundaryFlagsOfNodes( keep_more_specific_flags );
+         if ( changed_flags > 0 )
+           cout << "\nModel<dim>::Initialize: irregularly shaped model; BOX_BOUNDARY flags of "<< changed_flags
+                << " nodes were updated using the boundaries and the hull of the mesh.\n";
       }
 
     // 8. adding property storage to Model

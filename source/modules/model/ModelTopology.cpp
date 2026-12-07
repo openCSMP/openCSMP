@@ -10,6 +10,8 @@
 #include "Standard_IO_Handler.h"
 #include "TextFileIO.h"
 #include "VSet.h"
+#include "CSMP_ElementSpecifications.h"
+#include "FiniteElement.h"
 #include "Box.h"
 #include "ConsecutiveSequenceChecker.h"
 
@@ -2294,10 +2296,19 @@ bool ModelTopology::EstablishTopology( VSet<dim>& vset,
     // 3. assign boundary flags to box-shaped model
     // --------------------------------------------
     if ( reassign_boundary_flags ) {
-        if ( !AssignBoxShapedModelFlags(vset) )
-          csmp_error.Note( WARNING, "ModelTopology::EstablishTopology:",
-                            "although this claims to be a box-shaped model, a correct BOX_BOUNDARY flagging could not be established." );
-     }
+         bool claims_to_be_box_shaped{ false };
+         if constexpr ( dim == 2U ) claims_to_be_box_shaped = RectangleShapedModel();
+         if constexpr ( dim == 3U ) claims_to_be_box_shaped = BoxShapedModel();
+         if ( claims_to_be_box_shaped ) {
+              if ( !AssignBoxShapedModelFlags(vset) )
+                csmp_error.Note( WARNING, "ModelTopology::EstablishTopology:",
+                                  "although this claims to be a box-shaped model, a correct BOX_BOUNDARY flagging could not be established." );
+           }
+         // In irregularly shaped models, the flags in the input cannot be used, but the element connectivity and the
+         // TOPO_TYPE flags that are established next depend on them.
+         else if constexpr ( dim > 1U )
+           FlagNodesOfIrregularModel( vset );
+      }
      
     // 4. correct surface mesh orientation
     // -----------------------------------
@@ -2563,6 +2574,106 @@ bool  ModelTopology::BoxShapedModel() const
  template bool ModelTopology::AssignBoxShapedModelFlags( VSet<2U>& ) const;
  template bool ModelTopology::AssignBoxShapedModelFlags( VSet<3U>& ) const;
 
+
+
+
+
+/**
+    Assigns the BOX_BOUNDARY flags of the nodes of a model that is not box-shaped, overwriting all existing flags.
+    The flag of a node follows from
+    - the lower-dimensional domains with boundary names that contain it (line elements in 2D, surface elements in 3D):
+      a reserved name (LEFT, RIGHT, BOTTOM, TOP, FRONT, BACK, IRREGULAR, INTERNAL) gives the corresponding flag, another
+      name that contains 'BOUNDARY' gives IRREGULAR ('SPLITBOUNDARY' is not a boundary name);
+    - the hull of the mesh, i.e. the faces of the elements of the dimension of the model that belong to a single
+      element, which gives IRREGULAR. Where two such faces coincide (same node coordinates), the mesh is split along an
+      internal surface; this gives INTERNAL.
+    Where these meet, mostSpecificBoundaryFlag() decides (corner > edge > side > IRREGULAR > INTERNAL > NOT; sides that
+    meet give the edge or corner that they share). All other nodes are flagged NOT.
+
+    The flags in the input cannot be used for such models: for 2D models, ANSYS flags all nodes of the surface mesh.
+    However, the element connectivity and the TOPO_TYPE flags that are established next depend on the flags.
+
+    @note This is the first estimate, made before regions are removed with the regions file and before Boundary objects
+    exist. Model::Initialize() recomputes the flags afterwards (BoundaryInterface::RecreateBoundaryFlagsOfNodes()).
+    @return true if nodes were flagged as located on a boundary
+*/
+template<uint32_t dim>
+bool ModelTopology::FlagNodesOfIrregularModel( VSet<dim>& vset ) const
+  {
+     map<size_t,set<BOX_BOUNDARY>>  flags_of_node;
+     auto element_type = [&vset]( size_t e ) {
+          return static_cast<CSMP_FEM_TYPE>( vset.HybridElementTypeMesh() ? vset.ElementType(e) : vset.ElementType(0) );
+       };
+     auto has_model_dimension = []( CSMP_FEM_TYPE etype ) { return dim == 3U ? isVolumeElement( etype ) : isSurfaceElement( etype ); };
+     auto is_one_dimension_lower = []( CSMP_FEM_TYPE etype ) { return dim == 3U ? isSurfaceElement( etype ) : isLineElement( etype ); };
+
+     // 1. lower-dimensional domains with boundary names
+     for ( const auto& it : model_domains_ ) {
+          const string& name{ it.first };
+          if ( it.second.first.empty() || it.second.second.empty() ) continue;
+          if ( !is_one_dimension_lower( parseFiniteElementType( *it.second.first.begin() ) ) ) continue;
+          BOX_BOUNDARY flag{ NOT };
+          if ( isDiagnosticBoxBoundaryClassifier( name ) || name == "IRREGULAR" || name == "INTERNAL" ) flag = parseBoundary( name );
+          if ( flag == NOT || flag == MULTIPLE ) {
+               // ('SPLITBOUNDARY' regions are located on the inside)
+               if ( name.find("BOUNDARY") == string::npos || name.find("SPLITBOUNDARY") != string::npos ) continue; // not a boundary
+               flag = IRREGULAR;
+            }
+          for ( const size_t cell : it.second.second )
+            for ( auto nit=vset.PlistBegin(cell); nit!=vset.PlistEnd(cell); ++nit )
+              flags_of_node[ *nit ].insert( flag );
+       }
+
+     // 2. hull: faces that belong to a single element of the dimension of the model
+     map<set<size_t>,uint32_t>  elements_of_face; // nodes of face -> number of elements
+     for ( size_t e{0}; e<vset.Elements(); ++e ) {
+          const CSMP_FEM_TYPE etype{ element_type(e) };
+          if ( !has_model_dimension( etype ) ) continue;
+          const uint32_t faces{ CSMP_ElementSpecifications::FacesPerElementOfType( etype ) };
+          for ( uint32_t f{0U}; f<faces; ++f ) {
+               set<size_t> face;
+               const uint32_t nodes{ CSMP_ElementSpecifications::NodesPerFaceForElementOfType( etype, f ) };
+               for ( uint32_t j{0U}; j<nodes; ++j )
+                 face.insert( *( vset.PlistBegin(e) + CSMP_ElementSpecifications::FaceNodeForElementOfType( etype, f, j ) ) );
+               elements_of_face[ face ]++;
+            }
+       }
+     // faces without neighbor that coincide with another one are located on an internal surface along which the mesh is split
+     map<vector<vector<double>>,uint32_t>  faces_at_location;
+     auto location = [&vset]( const set<size_t>& face ) {
+          vector<vector<double>> points;
+          for ( const size_t node : face ) {
+               points.emplace_back();
+               for ( uint32_t c{0U}; c<dim; ++c ) points.back().push_back( vset.P( c, node ) );
+            }
+          sort( points.begin(), points.end() );
+          return points;
+       };
+     for ( const auto& face : elements_of_face )
+       if ( face.second == 1U ) faces_at_location[ location( face.first ) ]++;
+     for ( const auto& face : elements_of_face )
+       if ( face.second == 1U ) {
+            const BOX_BOUNDARY flag{ faces_at_location[ location( face.first ) ] > 1U ? INTERNAL : IRREGULAR };
+            for ( const size_t node : face.first ) flags_of_node[ node ].insert( flag );
+         }
+
+     // 3. assignment
+     for ( auto bit=vset.BFlagsBegin(); bit!=vset.BFlagsEnd(); ++bit ) (*bit) = NOT;
+     size_t flagged{0};
+     for ( const auto& nit : flags_of_node ) {
+          const BOX_BOUNDARY flag{ mostSpecificBoundaryFlag( nit.second, dim ) };
+          vset.BFlag( nit.first, flag );
+          if ( flag != NOT ) flagged++;
+       }
+     if ( ErrorHandler::Instance().Verbose() ) {
+          cout <<"\nModelTopology::FlagNodesOfIrregularModel: the model is not box-shaped; "<< flagged;
+          cout <<" nodes were flagged using the boundary domains and the hull of the mesh."<< endl;
+       }
+     return flagged > 0;
+  } // end FlagNodesOfIrregularModel
+
+template bool ModelTopology::FlagNodesOfIrregularModel( VSet<2U>& ) const;
+template bool ModelTopology::FlagNodesOfIrregularModel( VSet<3U>& ) const;
 
 
 
