@@ -106,6 +106,7 @@
 // --- interfaces to other software: importing ---
 #include "ANSYS_Model2D_Test.h"
 #include "ANSYS_Model3D_Test.h"
+#include "IntrepidInterface_Test.h"
 #include "ANSYS_SplitBoundaryMatch_Test.h"
 #include "CommandLineParser_Test.h"
 #include "createUniqueCombinations_Test.h"
@@ -263,8 +264,7 @@ int main( int argc, char* argv[] )
 
 // TODO: put your new or refactored test here!
 //refactored.addTest( new ExplicitTransport_Test("BOX40x3x10m","ExplicitTransport_Test-variables.txt") );
-refactored.addTest( new VData_Test() );
-refactored.addTest( new Region_Test() );
+refactored.addTest( new VTU_Interface_Test() );
 
        // actually running the test
         refactored.run();
@@ -496,6 +496,7 @@ refactored.addTest( new Region_Test() );
         interfaces.addTest( new ANSYS_SplitBoundaryMatch_Test() );
         interfaces.addTest( new ANSYS_Model2D_Test() );
         interfaces.addTest( new ANSYS_Model3D_Test() );
+        interfaces.addTest( new IntrepidInterface_Test() );
 
         interfaces.addTest( new VTU_Interface_Test() );
         interfaces.addTest( new UG4_UGX_FileExport_Test() );

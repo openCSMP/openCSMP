@@ -24,3 +24,8 @@ density water							RHOW	kg m-3	1	1.00E+01	1.20E+03	node
 saturation oil							SO		X		1	0.00E+00	1.00E+00	node
 saturation water						SW		X		1	0.00E+00	1.00E+00	node
 total mobility							LT		m2		1	1.00E-23	1.00E+00	element
+thermal conductivity					KT		W m-1 K-1	1	1.00E-02	1.00E+01	element
+heat source							QH		W m-3	1	0.00E+00	1.00E-03	element
+basal heat flow						QB		W m-2	1	0.00E+00	1.00E+00	element
+temperature							T		oC		1	0.00E+00	1.00E+03	node
+element volume							VE		m3		1	0.00E+00	1.00E+15	element

@@ -222,6 +222,9 @@ class ModelTopology {
     /// recreates the BOX_BOUNDARY node flags if a problem was detected
     template<uint32_t dim> 
     bool  AssignBoxShapedModelFlags( VSet<dim>& ) const;
+     /// BOX_BOUNDARY flags of the nodes of a model that is not box-shaped, from its boundary domains and the hull of its mesh
+     template<uint32_t dim>
+     bool  FlagNodesOfIrregularModel( VSet<dim>& vset ) const;
 
     template<uint32_t dim>
     void  AssignMaterialProperties( VSet<dim>&,const std::multimap<std::string,std::vector<size_t> >& object_elements );
@@ -247,9 +250,6 @@ class ModelTopology {
     bool Infer_BOX_BOUNDARY_EdgeAndCornerFlagsFromSideFlags( const VSet<2U>& ) const;
     
     /// deduces node boundary flags from BOX_BOUNDARY and other regions the name of which contains 'BOUNDARY'
-    /// BOX_BOUNDARY flags of the nodes of a model that is not box-shaped, from its boundary domains and the hull of its mesh
-    template<uint32_t dim>
-    bool  FlagNodesOfIrregularModel( VSet<dim>& vset ) const;
     bool  FlagNodesUsingBoundaryDomains( VSet<2U>& vset ) const;
     bool  FlagNodesUsingBoundaryDomains( VSet<3U>& vset ) const;
 
