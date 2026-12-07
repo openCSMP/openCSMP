@@ -23,7 +23,6 @@ template<uint32_t> class Node;
 \date      6/12/2017
 \pre       base class for matrix operators
 
-\copyright The University of Melbourne
 
 TODO: move MultiplyWithDt etc to operation
 TODO: find way of treating terms in equation as groups in a specific way

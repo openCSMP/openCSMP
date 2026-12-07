@@ -50,7 +50,6 @@ class NumIntegral_NT_lhsop_N_dV final : public MathOperatorLHS<dim,CELL> {
     DenseMatrix<DM_MIN> TEMP_;  ///< accumulated mass matrix              (nodes x nodes)
 };
 
-/* copyright (c) 1997 by Dr. Stephan K. Matthaei & Stephen G. Roberts */
 
 } // csmp
 

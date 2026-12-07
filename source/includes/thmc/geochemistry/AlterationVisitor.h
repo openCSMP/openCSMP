@@ -11,7 +11,6 @@
 #include "ODE_StiffSolver.h"
 #include "Reactant.h"
 
-// copyright (c) 8-15-1999 by Stephan Matthai and Sebastian Geiger (OSU) 
 // last modified 8-23-99 SG
 // last modified 9-2-99 SKM
 // completely revised and commented 6-10-99 SKM

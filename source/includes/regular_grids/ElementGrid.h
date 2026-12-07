@@ -12,8 +12,6 @@ namespace csmp {
 
 /**
     @brief mapping from triangular finite elements to regular grid 
-    
-    @copyright (c) SKM (1996)
 */
 class ElementGrid {
   public:

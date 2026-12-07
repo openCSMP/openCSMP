@@ -51,7 +51,6 @@ class NumIntegral_NT_mixed_op_dNi_dV : public MathOperatorRHS<dim,CELL> {
 
 /**
  
-copyright (c) 1999 by Dr. Stephan K. Matthaei & Stephen G. Roberts */
 
 }
 

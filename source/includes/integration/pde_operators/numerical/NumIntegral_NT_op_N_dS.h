@@ -41,7 +41,6 @@ class NumIntegral_NT_op_N_dS : public MathOperatorRHS<dim,Face> {
                          RHS_TEMP;
 };
 
-// copyright (c) 2000 by Stephan K. Matthai & Sebastian Geiger
 
 } // csmp
 

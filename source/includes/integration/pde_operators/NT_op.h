@@ -35,7 +35,6 @@ class NT_op : public MathOperatorRHS<dim,CELL> {
     std::vector<ScalarVariable >  M_;
 };
 
-// copyright (c) 2000 by Dr. Stephan K. Matthaei & Stephen G. Roberts
 
 } // csmp
 

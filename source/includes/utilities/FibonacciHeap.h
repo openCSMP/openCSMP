@@ -1,7 +1,4 @@
 // Copyright (c) 2015-2017, Andrew J. Bromage
-// SPDX-FileCopyrightText: © 2026 The openCSMP project
-//
-// SPDX-License-Identifier: LGPL-3.0-only
 
 #ifndef FIBONACCI_HEAP_H
 #define FIBONACCI_HEAP_H

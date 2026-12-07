@@ -31,7 +31,6 @@ template<uint32_t> class Model;
     @author SKM
     @date 25/6/2015
  
-    @copyright Stephan K. Matthai
  
     TODO: account for the effects of potential element based 'fluid volume source' terms.
     TODO: return rates of solute influx/outflux into/from the model
@@ -110,8 +109,6 @@ class ExplicitTransport : public variables::VariableSet_TracerTransfer,
 \pre       high-level class depending on CSMP++ API
 \bug
 \warning
-\copyright Stephan K. Matthai
-
 */
 
 } // end csmp

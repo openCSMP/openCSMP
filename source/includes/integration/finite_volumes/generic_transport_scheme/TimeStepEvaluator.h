@@ -55,7 +55,6 @@ class TimeStepEvaluator {
 \pre       high-level class depending on CSMP++ API
 \bug
 \warning
-\copyright Stephan K. Matthai
 
 @section motivation Motivation
 

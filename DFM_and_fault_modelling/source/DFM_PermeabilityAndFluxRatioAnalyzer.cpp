@@ -53,7 +53,6 @@ DFM_PermeabilityAndFluxRatioAnalyzer<dim>::DFM_PermeabilityAndFluxRatioAnalyzer(
    verbose_(verbose)
 {
   cout <<"\n\nCSMP++ FRACTURE - MATRIX EQUIVALENT PERMEABILITY & FRACTURE-MATRIX FLUX RATIO ANALYZER"<< endl;
-  cout <<"copyright (c) Stephan K. Matthai (2013)."<< endl << endl;
 //  PrintSpecifications();
   // fluid volume source
   model_.InputPropertyValue( "fluid volume source", makeScalar(PLAIN,0.) );

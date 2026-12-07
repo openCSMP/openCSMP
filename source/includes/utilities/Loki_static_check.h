@@ -1,8 +1,5 @@
 // Copyright (c) 2001 by Andrei Alexandrescu
 // Copyright (c) 2001. Addison-Wesley.
-// SPDX-FileCopyrightText: © 2026 The openCSMP project
-//
-// SPDX-License-Identifier: LGPL-3.0-only
 
 #ifndef STATIC_CHECK_INC_
 #define STATIC_CHECK_INC_

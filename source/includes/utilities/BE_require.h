@@ -1,7 +1,4 @@
 // Copyright notice in Copyright.txt
-// SPDX-FileCopyrightText: © 2026 The openCSMP project
-//
-// SPDX-License-Identifier: LGPL-3.0-only
 
 #ifndef REQUIRE_H
 #define REQUIRE_H
