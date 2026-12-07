@@ -217,6 +217,12 @@ void RhinoSurfaceReader::CreateNeighborPData( const map<size_t,vector<size_t> >&
           edge_map.insert( make_pair( make_pair((*pit).second[2], (*pit).second[0]), static_cast<int32_t>((*pit).first) ) );
        }
  
+     // one boundary flag per node (the flags are indexed with the node numbers), initially not at a boundary
+     size_t highest_node_number{0};
+     for ( const auto& triangle : plist )
+       for ( const size_t node : triangle.second ) highest_node_number = std::max( highest_node_number, node );
+     if ( !plist.empty() ) pbflags.assign( highest_node_number + 1, static_cast<int8_t>(NOT) );
+
      // finding the neighbor id's by using the opposite edge definition now to retrieve the neighbor edges
      // if there is no such neighbor, the edge is located on the model boundary and is flagged as IRREGULAR_OUTSIDE
      map<pair<size_t,size_t>,int64_t>::const_iterator  eit;
