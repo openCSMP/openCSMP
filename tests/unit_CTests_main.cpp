@@ -263,8 +263,7 @@ int main( int argc, char* argv[] )
         TestSuite refactored("CSMP-refactored code unit-test suite", &cout );
 
 // TODO: put your new or refactored test here!
-//refactored.addTest( new ExplicitTransport_Test("BOX40x3x10m","ExplicitTransport_Test-variables.txt") );
-refactored.addTest( new VTU_Interface_Test() );
+refactored.addTest( new PDE_Integrator_BoundaryIntegral_Test() );
 
        // actually running the test
         refactored.run();

@@ -1,7 +1,17 @@
-// Copyright (c) 2015-2017, Andrew J. Bromage
+// SPDX-FileCopyrightText: © 2026 The openCSMP project
+//
+// SPDX-License-Identifier: LGPL-3.0-only
 
 #ifndef FIBONACCI_HEAP_H
 #define FIBONACCI_HEAP_H
+
+/**
+@file FibonacciHeap.h
+@brief Fibonacci heap: a priority queue with amortised O(1) insertion and decrease-key and O(log n) extraction of the minimum.
+
+@author Andrew J. Bromage
+@date 2015-2017
+*/
 
 #include <vector>
 #include <limits>
