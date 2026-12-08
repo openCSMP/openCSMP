@@ -1677,13 +1677,11 @@ void CVFEM_FaultWellLithium_Example::CalculateNodalPermeability(Model<MODEL_DIM>
     }
 }
 
-// Depth-dependent initial salinity (the "nodal depth" is the y coordinate, negative
-// downwards): S = −(10/1700)·y for y > −1700 m, S = 10 below: linear from 0 wt% at the surface to 10 wt%
-// at 1700 m depth, constant at 10 wt% below that. This stands in for the
-// observed brine stratification of the Upper Rhine Graben; it is applied ONCE at
-// setup and is then transported like any other solute, so it is an initial
-// condition rather than a constraint. The 1700 m break and the 10 wt% plateau are
-// case-defining values.
+// Depth-dependent initial salinity, in wt% NaCl. "nodal depth" is the y coordinate
+// (negative downwards): S = −(10/1700)·y above −1700 m, S = 10 wt% below.
+// Stands in for the observed brine stratification of the Upper Rhine Graben. Applied
+// once at setup and then transported like any other solute, so it is an initial
+// condition, not a constraint. The 1700 m break and 10 wt% plateau are case-defining.
 void CVFEM_FaultWellLithium_Example::SpecialSalinity(Model<MODEL_DIM> &model) const {
     const Region<MODEL_DIM> &mref = model.Region("Model");
 

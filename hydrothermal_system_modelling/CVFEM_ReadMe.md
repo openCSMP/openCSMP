@@ -72,7 +72,7 @@ Each requested test is added to a `TestSuite`, run, and checked against the corr
 ```
 examples/source/CVFEM_GeothermalCoolingMagmaChamber_Example.cpp / .h
 examples/source/CVFEM_FaultWellLithium_Example.cpp / .h
-examples/source/CVFEM_TopographyMagmaAir_Example.cpp / .h
+examples/source/CVFEM_TopographyAir_Example.cpp / .h
 ```
 
 `CVFEM_FaultWellLithium_Example` demonstrates how to configure and run a simulation with a fault combined with injection and production wells. The fault is represented as a split-boundary object and a LithiumModel is applied to simulate metal transport via the brine. It reads the following input files:
@@ -80,9 +80,9 @@ examples/source/CVFEM_TopographyMagmaAir_Example.cpp / .h
 - `examples/example_inputs/CVFEM_fault_well_lithium_example_mesh.dat / .asc` — unstructured grid.
 - `examples/example_inputs/CVFEM_fault_well_lithium_example-regions.txt` — list of regions within the model.
 
-`CVFEM_TopographyMagmaAir_Example` demonstrates how to configure and run a simulation with unsaturated flow using a mesh with topography and magmatic intrusion. It reads the following input files:
-- `examples/example_inputs/CVFEM_topo_magma_air_example_mesh.dat / .asc` — unstructured grid.
-- `examples/example_inputs/CVFEM_topo_magma_air_example-regions.txt` — list of regions within the model.
+`CVFEM_TopographyAir_Example` demonstrates how to configure and run a simulation with unsaturated flow using a mesh with topography and magmatic intrusion. It reads the following input files:
+- `examples/example_inputs/CVFEM_topo_air_example_mesh.dat / .asc` — unstructured grid.
+- `examples/example_inputs/CVFEM_topo_air_example-regions.txt` — list of regions within the model.
 
 `CVFEM_GeothermalCoolingMagmaChamber_Example` demonstrates how to configure and run a simulation with a magmatic intrusion that drives hydrothermal convection. It reads the following input files:
 - `examples/example_inputs/CVFEM_geothermal-configuration.txt` — configuration of initial values and boundary conditions.

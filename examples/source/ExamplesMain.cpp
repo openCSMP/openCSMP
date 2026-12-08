@@ -205,7 +205,7 @@ int main( int argc, char* argv[] )
 
       // CVFEM
             examplesSuite.RegisterExample( new CVFEM_FaultWellLithium_Example() );
-            examplesSuite.RegisterExample( new CVFEM_TopographyMagmaAir_Example() );
+            examplesSuite.RegisterExample( new CVFEM_TopographyAir_Example() );
             examplesSuite.RegisterExample( new CVFEM_GeothermalCoolingMagmaChamber_Example<2U>() );
 
       // TUTORIALS
