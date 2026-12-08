@@ -158,7 +158,6 @@ int main( int argc, char* argv[] )
     {
         std::cerr << "Invalid input. Please enter a non-empty path: ";
     }
-    // benchmarkDir = "/home/jkoepping/Documents/0_modelling/openCSMP_2026_github/openCSMP-v3/tests/data-tests_CVFEM"; // JK
 
 
     // define which suite(s) to run:

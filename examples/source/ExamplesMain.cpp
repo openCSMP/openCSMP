@@ -45,8 +45,8 @@ filesystem::path expandHome( const string& directory )
       2. the directory in the environment variable CSMP_EXAMPLES_DIR,
       3. the parent of the current working directory, if the latter is named 'example_inputs'
          (this is the setup in which an IDE has been given this working directory),
-      4. the directory chosen when openCSMP was configured with CMake (CSMP_EXAMPLES_WORKSPACE;
-         default: ~/openCSMP/examples).
+      4. the directory chosen when CSMP++ was configured with CMake (CSMP_EXAMPLES_WORKSPACE;
+         default: ~/CSMP-pp/examples).
 
     @return false if the workspace does not contain an 'example_inputs/' directory
 */
@@ -79,7 +79,7 @@ bool selectExamplesWorkspace( int argc, char* argv[] )
 #ifdef CSMP_EXAMPLES_WORKSPACE_DEFAULT
     if ( workspace.empty() ) {
          workspace = CSMP_EXAMPLES_WORKSPACE_DEFAULT;
-         chosen_by = "default set when openCSMP was configured";
+         chosen_by = "default set when CSMP++ was configured";
       }
 #endif
 
@@ -88,20 +88,20 @@ bool selectExamplesWorkspace( int argc, char* argv[] )
     const filesystem::path inputs         = workspace_path / "example_inputs";
 
     if ( workspace.empty() || !filesystem::is_directory( inputs, error ) ) {
-         cout <<"\nopenCSMP examples: no example inputs found in the examples workspace\n"
+         cout <<"\nCSMP++ examples: no example inputs found in the examples workspace\n"
               <<"   workspace: "<< ( workspace.empty() ? string("(none)") : workspace_path.string() );
          if ( !chosen_by.empty() ) cout <<"   ("<< chosen_by <<")";
          cout <<"\n   expected:  "<< inputs.string() <<"\n\n"
-              <<"Create the workspace from your openCSMP build directory with\n\n"
+              <<"Create the workspace from your CSMP++ build directory with\n\n"
               <<"   cmake --build . --target setup_examples\n\n"
               <<"or copy the directory 'examples/example_inputs' of the repository to a place outside\n"
               <<"of the repository and start the examples with\n\n"
-              <<"   openCSMP-examples --workspace <directory that contains example_inputs>\n"<< endl;
+              <<"   CSMP-examples --workspace <directory that contains example_inputs>\n"<< endl;
          return false;
       }
 
     filesystem::current_path( inputs );
-    cout <<"\nopenCSMP examples workspace ("<< chosen_by <<")\n"
+    cout <<"\nCSMP++ examples workspace ("<< chosen_by <<")\n"
          <<"   inputs are read from:   "<< inputs.string() <<"\n"
          <<"   results are written to: "<< ( workspace_path / "example_outputs" / "<example name>" ).string() <<"\n"<< endl;
     return true;

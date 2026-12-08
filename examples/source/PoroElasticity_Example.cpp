@@ -4,7 +4,6 @@
 
 /*
  *  PoroElasticity_Example.cpp
- *  opencsmp
  *
  *  Biot poromechanics — coupled displacement and fluid pressure.
  *  Demonstrates block-structured assembly using PDE_Integrator.

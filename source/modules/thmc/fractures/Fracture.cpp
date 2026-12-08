@@ -18,7 +18,7 @@
 
 
 // Fracture<dim>::AnalyticalPressure() needs the Gauss hypergeometric function of the GNU Scientific Library
-// (GSL) for its viscosity-dominated regime. GSL is not a dependency of openCSMP: that regime throws a
+// (GSL) for its viscosity-dominated regime. GSL is not a dependency of CSMP++: that regime throws a
 // csmp::Exception, see the explanation there. To enable it, link GSL and include:
 //#include <gsl/gsl_sf_hyperg.h>
 
@@ -1117,9 +1117,9 @@ double Fracture<dim>::AnalyticalPressure(double t, double x)
     if ( Mv > M_dominant || Kt < K_small )
     {
         // NOT AVAILABLE: this regime needs the Gauss hypergeometric function 2F1(a,b;c;z), which
-        // neither the C++ standard library nor openCSMP provides. The implementation below was
+        // neither the C++ standard library nor CSMP++ provides. The implementation below was
         // written against the GNU Scientific Library (gsl_sf_hyperg_2F1 from <gsl/gsl_sf_hyperg.h>),
-        // but GSL is not a dependency of openCSMP. Until now a placeholder macro replaced the GSL
+        // but GSL is not a dependency of CSMP++. Until now a placeholder macro replaced the GSL
         // function by NAN, so that this branch silently returned NaN. It now throws instead.
         //
         // To enable it: make GSL available to the build (macOS: brew install gsl, Linux:
@@ -1130,7 +1130,7 @@ double Fracture<dim>::AnalyticalPressure(double t, double x)
         throw csmp::Exception(ERROR,
             "Fracture<dim>::AnalyticalPressure(double, double)",
             "The viscosity-dominated regime is not available: it requires the Gauss hypergeometric "
-            "function 2F1 (e.g. gsl_sf_hyperg_2F1 of the GNU Scientific Library), which openCSMP is "
+            "function 2F1 (e.g. gsl_sf_hyperg_2F1 of the GNU Scientific Library), which CSMP++ is "
             "not built with. See the comment in Fracture.cpp at this location.");
 
         // ---- disabled implementation (requires gsl_sf_hyperg_2F1) ----

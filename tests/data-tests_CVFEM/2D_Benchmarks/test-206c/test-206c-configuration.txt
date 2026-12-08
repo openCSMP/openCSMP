@@ -2,7 +2,7 @@ SQUARE CAVITY THERMAL CONVECTION, Ra = 300 (CVFEM_SquareCavityConvection_Test; G
 
 # (block2) default property values
 # Benchmark of Geiger, Driesner, Heinrich & Matthai (2006), Transport in Porous Media 63, 435-461, sec. 3.2.2 / Table II.
-# Geiger et al. solved the Boussinesq problem (linear rho(T), constant mu; no temperatures given). openCSMP uses real
+# Geiger et al. solved the Boussinesq problem (linear rho(T), constant mu; no temperatures given). CSMP++ uses real
 # water, so 140-150 C at 5 MPa is chosen to stay close to that limit (mu varies +-3.6 %); see CVFEM_SquareCavityConvection_Test.h.
 # Closed square 100 m x 100 m, base 150 C, top 140 C, pressure fixed at one top corner node by the test (closed top).
 # Permeability from Ra = drho g H k / (mu kappa), kappa = lambda / (rho c_p)_water, with IAPWS water at 145 C and 5 MPa:

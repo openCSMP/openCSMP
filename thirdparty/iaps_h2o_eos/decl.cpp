@@ -13,7 +13,7 @@
 #-------------------------------------------------------------------*/
 
 /*
- * Modified by "The openCSMP project", 2026:
+ * Modified by "The CSMP++ project", 2026:
  * - Ported from decl.c to decl.cpp for C++ compilation
  */
 

@@ -7,7 +7,7 @@
 
 /** @file CVFEM_SquareCavityConvection_Test.h
  *  @author Samuel Scott
- *  @brief Thermal convection in a closed porous square: openCSMP against the CSMP benchmark of Geiger et al. (2006).
+ *  @brief Thermal convection in a closed porous square: CSMP++ against the CSMP benchmark of Geiger et al. (2006).
  *  @details Purpose: assess how the current CVFEM PHX scheme performs on the closed-square thermal convection
  *  benchmark that Geiger, Driesner, Heinrich & Matthai (2006, "Multiphase thermohaline convection in the Earth's
  *  crust: II. Benchmarking and application of a finite element - finite volume solution technique with a NaCl-H2O
@@ -31,7 +31,7 @@
  *  Ra = (rho_top - rho_base) g H k / (mu kappa), kappa = lambda / (rho c_p)_fluid (eq. 10).
  *
  *  Differences from Geiger et al. (2006): they solved the Boussinesq problem with a density linear in T and constant
- *  viscosity, and give no temperatures (only Ra matters there). openCSMP uses the full pure-water equation of state
+ *  viscosity, and give no temperatures (only Ra matters there). CSMP++ uses the full pure-water equation of state
  *  and is not Boussinesq, so the temperatures matter. They are chosen to stay close to the Boussinesq limit:
  *  140-150 C at 5 MPa, where the viscosity varies by +-3.6 % across the cell and the density nearly linearly
  *  (rho_top - rho_base = 9.07 kg m-3); at 10-20 C the viscosity would vary by ~30 %. The permeability of each case

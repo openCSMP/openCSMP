@@ -1,10 +1,10 @@
 <!--
-SPDX-FileCopyrightText: © 2026 The openCSMP project
+SPDX-FileCopyrightText: © 2026 The CSMP++ project
 
 SPDX-License-Identifier: LGPL-3.0-only
 -->
 
-# CSMP PDE Operator Naming Convention — Summary
+# CSMP++ PDE Operator Naming Convention — Summary
 
 ## Token Reference
 

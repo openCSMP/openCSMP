@@ -13,7 +13,7 @@
 #-------------------------------------------------------------------*/
 
 /*
- * Modified by "The openCSMP project", 2026-09-01:
+ * Modified by "The CSMP++ project", 2026-09-01:
  * - Renamed variable PMIN to P_MIN
  */
 

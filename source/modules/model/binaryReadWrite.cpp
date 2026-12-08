@@ -64,7 +64,7 @@ constexpr size_t CSMP_LEGACY_BINARY_FILE_HDR_SIZE = CSMP_BINARY_FILE_HDR_SIZE - 
 
 
 /**
-    Files written by older openCSMP versions have 8-byte section tags without the null
+    Files written by older CSMP++ versions have 8-byte section tags without the null
     terminator. The format of a stream is decided at the first tag read from it: if the
     8 tag characters match and the following byte is not null, the file is a legacy one
     and all its tags are read with 8 bytes. (A legacy file is misdetected only if the data

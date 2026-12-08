@@ -7,7 +7,7 @@
 //  "Numerical Modeling of Geothermal Heat and Lithium Co-Production
 //   in Fault-Hosted Reservoirs"  (Lamy-Chappuis et al., G-Cubed)
 //
-//  Simulation platform: OpenCSMP++ (Matthai et al., 2026)
+//  Simulation platform: CSMP++ (Matthai et al., 2026)
 //  Method: 3D control-volume finite-element (CVFEM) scheme with the
 //          fault represented as a discrete discontinuity (split
 //          boundary). The coupled scheme solves fluid mass, salt,

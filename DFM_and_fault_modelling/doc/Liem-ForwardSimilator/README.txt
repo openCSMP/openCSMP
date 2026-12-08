@@ -1,4 +1,4 @@
-Forward simulators developed on the basis of OpenCSMP.
+Forward simulators developed on the basis of CSMP++.
 - Load CSMP native model
 - Read aperture values from file
 - Calculate steady-state pressure and velocity fields

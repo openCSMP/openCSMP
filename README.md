@@ -1,13 +1,13 @@
-# openCSMP
+# CSMP++
 
 ## Background
 
-openCSMP (Complex Systems Modelling Platform) supports the coupled simulation of
+CSMP++ (Complex Systems Modelling Platform) supports the coupled simulation of
 thermal–hydrological–mechanical–chemical (THMC) processes in complex subsurface
 systems on a range of length scales.
 
 This GitHub repository contains the C++23 ANSI / ISO standard-compliant
-application programming interface (API) of openCSMP with examples and applications
+application programming interface (API) of CSMP++ with examples and applications
 to Discrete Fracture & Matrix (DFM) modelling (`DFM_and_fault_modelling/`),
 reservoir simulation in 2D (`FECFVM_simulator/`), and hydrothermal fluid flow
 including magmatic intrusions, faults, and wells (`hydrothermal_system_modelling/`).
@@ -23,7 +23,7 @@ properties over time, and multi-domain simulations, where different physics are
 modelled in different regions, are supported using multi-models.
 
 In addition to solution methods for elliptic-parabolic and hyperbolic partial
-differential equations, openCSMP provides libraries of:
+differential equations, CSMP++ provides libraries of:
 
 - Polytype linear and quadratic finite elements, with exact integration as well as
   with quadrature rules
@@ -34,10 +34,10 @@ differential equations, openCSMP provides libraries of:
 - Local (asynchronous) time-stepping methods and support for dynamic mesh
   adaptivity, facilitating goal-based simulation
 
-The openCSMP library forms the basis of a wide variety of simulation programmes,
+The CSMP++ library forms the basis of a wide variety of simulation programmes,
 including discrete fracture and matrix modelling, upscaling and reservoir
 simulation. 50+ examples illustrate these capabilities and the input and output
-interfaces, and also provide a structured introduction to openCSMP.
+interfaces, and also provide a structured introduction to CSMP++.
 
 ---
 
@@ -49,8 +49,8 @@ installation of the prerequisites in step 2.
 
 1. **Clone the repository:**
    ```bash
-   git clone https://github.com/openCSMP/openCSMP.git
-   cd openCSMP
+   git clone https://github.com/CSMP-pp/CSMP-pp.git
+   cd CSMP-pp
    ```
 
 2. **Install the prerequisites** (details: [Prerequisites](#prerequisites)):
@@ -61,7 +61,7 @@ installation of the prerequisites in step 2.
                     libopenmpi-dev openmpi-bin \
                     petsc-dev libjpeg-dev libcgns-dev
    ```
-   openCSMP needs CMake 3.29 or later. Check with `cmake --version`; Ubuntu 24.04
+   CSMP++ needs CMake 3.29 or later. Check with `cmake --version`; Ubuntu 24.04
    ships CMake 3.28, in which case a current version can be installed with
    `pip install cmake` (or from <https://cmake.org/download/>).
 
@@ -79,7 +79,7 @@ installation of the prerequisites in step 2.
    ```
    This creates the directory `build/` and reports which libraries were found.
 
-4. **Build the openCSMP library, the examples and the tests:**
+4. **Build the CSMP++ library, the examples and the tests:**
    ```bash
    cmake --build build --parallel
    ```
@@ -92,19 +92,19 @@ installation of the prerequisites in step 2.
    ```bash
    cmake --build build --target setup_examples
    ```
-   This copies the example inputs to `~/openCSMP/examples/example_inputs/` and
+   This copies the example inputs to `~/open-pp/examples/example_inputs/` and
    prints the location. Files that already exist there are never overwritten. It
-   also writes the launcher `~/openCSMP/examples/openCSMP-examples`, which starts
+   also writes the launcher `~/CSMP-pp/examples/CSMP-examples`, which starts
    the examples program of your build in this workspace. See
    [Running the Examples](#running-the-examples) to use a different directory.
 
-6. **Explore openCSMP via the examples:**
+6. **Explore CSMP++ via the examples:**
    ```bash
-   cd ~/openCSMP/examples
-   ./openCSMP-examples
+   cd ~/CSMP-pp/examples
+   ./CSMP-examples
    ```
-   (or `build/openCSMP-examples` from the repository; on Windows the launcher is
-   `openCSMP-examples.cmd`)
+   (or `build/CSMP-examples` from the repository; on Windows the launcher is
+   `CSMP-examples.cmd`)
    The program reports where it reads inputs and writes results, and then shows a
    menu of examples:
 
@@ -118,7 +118,7 @@ installation of the prerequisites in step 2.
      combining functionality from the other examples.
 
    Each example writes its results to
-   `~/openCSMP/examples/example_outputs/<example name>/`; open the files there
+   `~/CSMP-pp/examples/example_outputs/<example name>/`; open the files there
    with ParaView.
 
 7. **Run the tests:**
@@ -155,10 +155,10 @@ do when something does not work is in [`examples/README.md`](examples/README.md)
 ### The examples workspace
 
 ```
-~/openCSMP/examples/                 the workspace (default location)
-├── openCSMP-examples                launcher written by 'setup_examples' (Windows: openCSMP-examples.cmd)
+~/CSMP-pp/examples/                 the workspace (default location)
+├── CSMP-examples                launcher written by 'setup_examples' (Windows: openCSMP-examples.cmd)
 ├── example_inputs/                  copied from examples/example_inputs/ by 'setup_examples'
-│   ├── input_meshes/                mesh files that can be read by the openCSMP interfaces
+│   ├── input_meshes/                mesh files that can be read by the CSMP++ interfaces
 │   ├── variables_and_configuration_files/
 │   ├── bitmaps_and_other/
 │   ├── CVFEM_examples/
@@ -175,13 +175,13 @@ To use your own inputs, place them into the corresponding subdirectory of
 
 ### Choosing a different workspace
 
-`openCSMP-examples` determines the workspace in this order:
+`CSMP-examples` determines the workspace in this order:
 
 1. the command-line option `--workspace <dir>`,
 2. the environment variable `CSMP_EXAMPLES_DIR`,
 3. the current working directory, if it is a directory named `example_inputs`
    (its parent is then the workspace),
-4. the location set when openCSMP was configured: `~/openCSMP/examples`, or the
+4. the location set when CSMP++ was configured: `~/CSMP-pp/examples`, or the
    value of `-DCSMP_EXAMPLES_WORKSPACE=<dir>`.
 
 The `setup_examples` target always uses the location of point 4. For example, to
@@ -190,10 +190,10 @@ keep everything in `~/csmp/sandbox`:
 ```bash
 cmake -S . -B build -DCSMP_EXAMPLES_WORKSPACE=~/csmp/sandbox
 cmake --build build --target setup_examples
-~/csmp/sandbox/openCSMP-examples
+~/csmp-pp/sandbox/CSMP-examples
 ```
 
-The launcher `<workspace>/openCSMP-examples` passes `--workspace <workspace>` to the
+The launcher `<workspace>/CSMP-examples` passes `--workspace <workspace>` to the
 examples program of the build directory that wrote it, so it can be started from any
 directory. `setup_examples` re-writes it every time; run it again after moving or
 re-creating the build directory.
@@ -203,7 +203,7 @@ a directory inside of it.
 
 ### Running from an IDE
 
-Either add `--workspace <dir>` to the program arguments of the `openCSMP-examples`
+Either add `--workspace <dir>` to the program arguments of the `CSMP-examples`
 target, or set its working directory to `<workspace>/example_inputs` (Xcode:
 Product → Scheme → Edit Scheme → Options → custom working directory; CLion: Run →
 Edit Configurations → Working directory).
@@ -213,8 +213,8 @@ Edit Configurations → Working directory).
 Without CMake, copy the directory itself (not only its contents):
 
 ```bash
-mkdir -p ~/openCSMP/examples
-cp -r examples/example_inputs ~/openCSMP/examples/
+mkdir -p ~/CSMP-pp/examples
+cp -r examples/example_inputs ~/CSMP-pp/examples/
 ```
 
 ---
@@ -256,7 +256,7 @@ connection is needed the first time you configure.
 
 | Dependency   | CMake option         | Purpose                                            | Notes |
 |--------------|----------------------|----------------------------------------------------|-------|
-| CGNS         | *(auto-detected)*    | CFD General Notation System I/O                    | `sudo apt install libcgns-dev` / `brew install cgns`. Without the library, openCSMP compiles against a bundled header, but programs that use the CGNS interface do not link. Treat it as required for the examples and tests. |
+| CGNS         | *(auto-detected)*    | CFD General Notation System I/O                    | `sudo apt install libcgns-dev` / `brew install cgns`. Without the library, CSMP++ compiles against a bundled header, but programs that use the CGNS interface do not link. Treat it as required for the examples and tests. |
 | IAPS H2O EOS | *(auto-detected)*    | H₂O equation of state                              | Built from the source in `thirdparty/iaps_h2o_eos/` |
 | OpenNURBS    | `-DOPENNURBS_ENABLE=ON` | NURBS geometry kernel (McNeel & Associates)     | Uses the checkout given with `-DOPENNURBS_ROOT=<dir>`; otherwise cloned into `build/_deps/` (branch `OPENNURBS_GIT_BRANCH`, default `8.x`). Needs zlib. |
 | SAMG         | `-DSAMG_ENABLE=ON`   | Fraunhofer algebraic multigrid solver (commercial) | See [SAMG Solver](#samg-solver-commercial) |
@@ -291,7 +291,7 @@ chosen.
 header-only libraries.
 
 **Windows (WSL).** Inside WSL the build is the Linux build. Clone the repository
-into the Linux file system (for example `~/openCSMP`), not under `/mnt/c/`, where
+into the Linux file system (for example `~/CSMP-pp`), not under `/mnt/c/`, where
 compilation is much slower.
 
 **macOS, Apple Silicon.** The native arm64 build uses the Homebrew packages listed
@@ -305,7 +305,7 @@ binaries are x86_64 only.
 ## SAMG Solver (Commercial)
 
 SAMG (algebraic multigrid) is a high-performance commercial solver from Fraunhofer
-SCAPOS. It is **not required** for a standard build; openCSMP defaults to the
+SCAPOS. It is **not required** for a standard build; CSMP++ defaults to the
 PETSc solver.
 
 To enable SAMG you need:
@@ -330,7 +330,7 @@ single-instance integration.
 ### SAMG on macOS (Apple Silicon)
 
 The SAMG binaries are x86_64, so the whole build, including every library
-openCSMP links against, must be x86_64 and run under Rosetta 2. The extra
+CSMP++ links against, must be x86_64 and run under Rosetta 2. The extra
 requirements are:
 
 1. **Rosetta 2** (`softwareupdate --install-rosetta`).
@@ -388,7 +388,7 @@ library paths itself.
 | `OPENNURBS_ENABLE`        | `OFF`                 | Enable the OpenNURBS geometry kernel                     |
 | `OPENNURBS_ROOT`          | *(empty)*             | Existing OpenNURBS checkout to use                       |
 | `CSMP_FETCH_EIGEN`        | `OFF`                 | Download Eigen even if an installed copy is found        |
-| `CSMP_EXAMPLES_WORKSPACE` | `~/openCSMP/examples` | Where `setup_examples` puts the examples workspace       |
+| `CSMP_EXAMPLES_WORKSPACE` | `~/CSMP-pp/examples`  | Where `setup_examples` puts the examples workspace       |
 | `BUILD_EXAMPLES`          | `ON`                  | Build the examples executable                            |
 | `BUILD_TESTING`           | `ON`                  | Build the test executable                                |
 | `BUILD_CVFEM_TESTS`       | `OFF`                 | Build the CVFEM verification & validation tests          |
@@ -444,7 +444,7 @@ Your examples workspace is not affected by either.
 
 ## Installation
 
-Installing is optional; openCSMP can be used directly from the build directory.
+Installing is optional; CSMP++ can be used directly from the build directory.
 
 ### User-specific installation (recommended for development)
 
@@ -463,8 +463,8 @@ sudo cmake --install build
 ```
 
 This installs the library to `<prefix>/lib`, the headers to
-`<prefix>/include/openCSMP`, the executables `openCSMP-examples` and
-`openCSMP-tests` to `<prefix>/bin`, and the example inputs to
+`<prefix>/include/CSMP-pp`, the executables `CSMP-examples` and
+`CSMP-tests` to `<prefix>/bin`, and the example inputs to
 `<prefix>/example_inputs`.
 
 ### Setting PATH after the installation
@@ -514,19 +514,19 @@ source ~/.zshrc
 
 ## Usage and Documentation
 
-Learn how to use openCSMP with the examples executable (`examples/`), the models
+Learn how to use CSMP++ with the examples executable (`examples/`), the models
 in `examples/data`, and the configuration files. Modify and combine these to
 create new functionality, and place new code into the example template
 `Experimental_Example.cpp`.
 
 We recommend not creating builds of your own programs or simulation output inside the
-openCSMP repository. Work in the examples workspace (see
+CSMP++ repository. Work in the examples workspace (see
 [Running the Examples](#running-the-examples)) or in another directory outside of
 the repository.
 
 Documentation:
 
-- `doc/CSMP_UserGuide.docx`: in-depth description of openCSMP's functionality
+- `doc/CSMP_UserGuide.docx`: in-depth description of CSMP++'s functionality
 - `doc/CSMP_InterfaceGuide.docx` and `doc/CSMP_ModelBuildingAndInterfacesGuide.docx`:
   input and output interfaces and model building
 - `doc/Open_CSMP_detailed_overview.pptx`: overview presentation
@@ -583,7 +583,7 @@ templates.
 
 Contact us via email (stephan.matthai@icloud.com), seek help via the GitHub
 repository site (also consulting its issue tracker), or contact other members of
-the openCSMP community.
+the CSMP++ community.
 
 ## Roadmap
 
@@ -593,7 +593,7 @@ now to improve and extend the code base and the documentation step by step.
 ## Contributing
 
 [Contributions](https://docs.github.com/en/get-started/exploring-projects-on-github/contributing-to-a-project)
-to openCSMP are most welcome. A strict code-review process is in place. To qualify
+to CSMP++ are most welcome. A strict code-review process is in place. To qualify
 for review, source code must be standard-compliant, documented using Doxygen, and
 accompanied by passing unit or integration tests as applicable.
 
@@ -601,4 +601,4 @@ accompanied by passing unit or integration tests as applicable.
 
 ## Licence
 
-openCSMP is licensed under LGPL-3.0-only.
+CSMP++ is licensed under LGPL-3.0-only.

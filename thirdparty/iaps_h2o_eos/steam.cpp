@@ -12,7 +12,7 @@
 #-------------------------------------------------------------------*/
 
 /*
- * Modified by "The openCSMP project", 2026:
+ * Modified by "The CSMP++ project", 2026:
  * - Ported from meta.c to meta.cpp for C++ compilation
  * - Replaced C headers (stdlib.h) with C++ equivalents (cstdlib)
  * - Use of namespace std

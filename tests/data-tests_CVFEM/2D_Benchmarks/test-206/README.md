@@ -1,5 +1,5 @@
 <!--
-SPDX-FileCopyrightText: © 2026 The openCSMP project
+SPDX-FileCopyrightText: © 2026 The CSMP++ project
 
 SPDX-License-Identifier: LGPL-3.0-only
 -->
@@ -23,7 +23,7 @@ predecessor of this code; here it assesses how the current CVFEM PHX scheme, and
 - Nu = −dT̄/dz̄ at the top (eq. 11); Ra = Δρ g H k / (μ κ), κ = λ / (ρ c_p)_water (eq. 10), with Δρ the thermal
   density contrast between base and top at constant pressure.
 - Rock heat capacity 100 J kg⁻¹ K⁻¹ (small, to shorten the transient; steady Nu does not depend on it).
-- Geiger et al. solved the Boussinesq problem (linear ρ(T), constant μ) and give no temperatures. openCSMP uses the
+- Geiger et al. solved the Boussinesq problem (linear ρ(T), constant μ) and give no temperatures. CSMP++ uses the
   full water equation of state, so 140–150 °C at 5 MPa is chosen to stay near the Boussinesq limit (μ varies ±3.6 %,
   Δρ = 9.07 kg m⁻³). Permeability per case from IAPWS water at 145 °C, 5 MPa. Δρ is the thermal contrast at
   constant pressure: the hydrostatic compression of the water with depth (which makes the top-to-base density

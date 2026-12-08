@@ -17,7 +17,7 @@
 **********************************************************************/
 
 /*
- * Modified by "The openCSMP project", 2026:
+ * Modified by "The CSMP++ project", 2026:
  * - Ported from iaps.c to iaps.cpp for C++ compilation
  * - Replaced C headers (float.h, math.h, stdlib.h) with
  *   C++ equivalents (cfloat, cmath, cstdlib)
