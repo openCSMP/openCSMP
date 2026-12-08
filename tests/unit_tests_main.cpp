@@ -107,6 +107,7 @@
 // --- interfaces to other software: importing ---
 #include "ANSYS_Model2D_Test.h"
 #include "ANSYS_Model3D_Test.h"
+#include "IntrepidInterface_Test.h"
 #include "ANSYS_SplitBoundaryMatch_Test.h"
 #include "CommandLineParser_Test.h"
 #include "FEM_Data_Test.h"
@@ -149,6 +150,7 @@
 // PDE integrators
 #include "PDE_Integrator_Computation_Test.h"
 #include "PDE_Integrator_Test.h"
+#include "PDE_Integrator_BoundaryIntegral_Test.h"
 #include "PDE_Integrator_Transient_Test.h"
 
 // --- constitutive relationships flow ---
@@ -445,6 +447,7 @@ int main()
         interfaces.addTest( new ANSYS_SplitBoundaryMatch_Test() );   // WORKS 11/11/2024
         interfaces.addTest( new ANSYS_Model2D_Test() );              // WORKS 11/11/2024
         interfaces.addTest( new ANSYS_Model3D_Test() );              // WORKS 22/10/2024
+        interfaces.addTest( new IntrepidInterface_Test() );
 
         interfaces.addTest( new VTU_Interface_Test() );
         interfaces.addTest( new UG4_UGX_FileExport_Test() );
@@ -481,6 +484,7 @@ int main()
 
       // computations
       composite.addTest( new PDE_Integrator_Test() );
+      composite.addTest( new PDE_Integrator_BoundaryIntegral_Test() );
       composite.addTest( new PDE_Integrator_Transient_Test() );
       composite.addTest( new PDE_Integrator_Computation_Test() );
       composite.addTest( new ExplicitTransport_Test("BOX40x3x10m","ExplicitTransport_Test-variables.txt") );

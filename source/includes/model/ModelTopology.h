@@ -222,6 +222,9 @@ class ModelTopology {
     /// recreates the BOX_BOUNDARY node flags if a problem was detected
     template<uint32_t dim> 
     bool  AssignBoxShapedModelFlags( VSet<dim>& ) const;
+     /// BOX_BOUNDARY flags of the nodes of a model that is not box-shaped, from its boundary domains and the hull of its mesh
+     template<uint32_t dim>
+     bool  FlagNodesOfIrregularModel( VSet<dim>& vset ) const;
 
     template<uint32_t dim>
     void  AssignMaterialProperties( VSet<dim>&,const std::multimap<std::string,std::vector<size_t> >& object_elements );

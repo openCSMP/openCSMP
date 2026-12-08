@@ -30,6 +30,11 @@ void RegionProperties_Example::Specifications()
    AddAuthor( "SKM" );
    AddDescription( "source in: RegionProperties_Example.cpp" );
    AddDescription( "application of interrelations that use REGION variables etc." );
+   AddDescription( "2D model of 4×4 unit squares with two regions: 'region1' (first row of 4 elements, k = 1·10⁻¹² m²)" );
+   AddDescription( "and 'region2' (remaining 12 elements, k = 2·10⁻¹² m²)" );
+   AddDescription( "computes K = k/μ (μ = 1.6·10⁻³ Pa·s) on the element integration points ('hydraulic conductivity')" );
+   AddDescription( "and a REGION property 'average permeability' (arithmetic mean of 'permeability')" );
+   AddDescription( "output: hydraulic-conductivity.txt, permeability0.vtk, fluid-pressure0.vtk, hydraulic-conductivity0.vtk" );
    AddRequirement( "example1.txt" );
 } 
 
@@ -73,7 +78,7 @@ void RegionProperties_Example::Run()
     const bool    isoparametric(true); // quadrilateral exists only in isoparametric form
     create_Square_VSet( mesh_container, n_squares_on_side, DIM, skewed );
     
-    // making two extra regions
+    // making two regions: 'region1' = elements 0..3 (first row), 'region2' = elements 4..15
     set<string>  fem_type;
     fem_type.insert("ISOPARAMETRIC_LINEAR_QUADRILATERAL");
     ModelTopology   mesh_topology( "variable-access-test model", isoparametric );
@@ -88,7 +93,7 @@ void RegionProperties_Example::Run()
     elms.erase( elms.begin(), elms.end() );
     mesh_topology.Out();
  
-    // constructing the model with the constructor for ANSYS meshes 
+    // constructing the model from the ModelTopology and the VSet (variables from example1.txt)
     Model<DIM>  model( mesh_topology, mesh_container, "example1.txt", true );
 
 
@@ -105,13 +110,14 @@ void RegionProperties_Example::Run()
     cout <<"\nmain: creating and initialising the 'hydraulic conductivity' K as constraint point property:\n";
     PropertyHandle<DIM>  K( model, "hydraulic conductivity", SCALAR, ELEMENT_INTEGRATION_POINT );
     
-    // step by step initialisation of the new 'hydraulic conductivity' variable that lives on the element integratioon points
-    cout <<"\nmain: setting K to to permeability:\n";
+    // step by step initialisation of the new 'hydraulic conductivity' variable K = k/μ that lives on the element integration points
+    cout <<"\nmain: setting K to permeability:\n";
     // assign element property 'permeability' to integration points
     ArithmeticMean<DIM,ScalarVariable>  avg( model.Database(), "hydraulic conductivity", "permeability" );
     model.Apply( avg );
     printRangeOfVariable( model, "hydraulic conductivity", true );
-    // divide it by the node variable 'viscosity' to obtain 'hydraulic conductivity' on integration points
+    // divide it by a constant viscosity μ = 1.6·10⁻³ Pa·s to obtain 'hydraulic conductivity' K = k/μ on integration points
+    // (note: this is the mobility k/μ in m²/(Pa·s), not the hydraulic conductivity kρg/μ in m/s)
     cout <<"\nmain: dividing it by a constant viscosity:\n";    
     const double  viscosity(1.6e-3);
     ConstantFactor<DIM,divides>  Kdiv_mu( model.Database(), "hydraulic conductivity", "hydraulic conductivity", viscosity );

@@ -24,9 +24,13 @@ namespace csmp {
 		SetCategory("Input / Output Interfaces");
 		AddAuthor("Roman Manasipov");
 		AddDescription("source in: EclipseMeshInterface_Example.cpp");
-		AddDescription("Example show's how to use EclispeModel constructor.");
-		AddRequirement("One has to have corresponding mesh files to be present.");
-		AddRequirement("by default: NPD5.grdecl, Johansen Data Set ( http://www.sintef.no/projectweb/matmora/downloads/johansen/ )");
+		AddDescription("Example shows how to use the EclipseModel constructor: reads an ECLIPSE corner-point grid");
+		AddDescription("(porosity, permeability in mD, rock type, faults, wells), counts degenerate cells (det J ≤ 0)");
+		AddDescription("and writes the nodal data to VTK (EclipseInterfaceExample*).");
+		AddDescription("NOTE: the Eclipse interface is being rewritten; this example is not fully ported and may not run to completion.");
+		AddRequirement("ECLIPSE model file <model>.grdecl in input_meshes (prompted, default: NPD5.grdecl,");
+		AddRequirement("  Johansen Data Set, http://www.sintef.no/projectweb/matmora/downloads/johansen/ )");
+		AddRequirement("variables file CSMP_Eclipse_example-variables.txt in variables_and_configuration_files");
 	}
 
 	void EclipseMeshInterface_Example::Run()
@@ -66,7 +70,7 @@ namespace csmp {
 		std::string   permeability_name("tensor permeability");
 		VARIABLE_TYPE permeability_type(TENSOR);
 		PLACEMENT     permeability_place(ELEMENT);
-		std::string   permeability_unit("mD"); // other options m2,D
+		std::string   permeability_unit("mD"); // other options m²,D
 		settings.PermPropertySetup(permeability_name,
 			permeability_type,
 			permeability_place,
@@ -95,7 +99,7 @@ namespace csmp {
 		Region<3U>&  model_domain(modelOut.Region("Model"));
 		model_domain.UpdateMemberIndexes();
 
-		// 3. eliminating any potentially disfunctional elements / cells from the model
+		// eliminating any potentially dysfunctional elements / cells from the model
 		// ----------------------------------------------------------------------------
 		// elements that have a negative Jacobian determinant are assumed to be degenerate and flagged for deletion
 		vector<size_t> degenerate_elements;
@@ -103,7 +107,7 @@ namespace csmp {
 		for (auto it = model_domain.CellsBegin(); it != model_domain.CellsEnd(); ++it) {
 			// find broken elements
 			// (an element is regarded as broken if the determinant of its Jacobian inverse is negative at least
-			//  at one of the integration points
+			//  at one of the integration points; here det J ≤ 0 is tested)
 			bool broken_elmt(false);
 			for (uint32_t ipoint = 0U; ipoint<(*it)->IntegrationPoints(); ++ipoint)
 				if ((*it)->det_J_AtIntegrationPoint(ipoint) <= 0.) {

@@ -9,6 +9,7 @@
 
 namespace csmp {
 
+  /// storing and reading csmp variables (scalar, vector, tensor, array) on model, boundaries, split boundaries, nodes, elements and integration points of the native model 'FracBox'
   class  Variables_Example : public Example {
   public:
     virtual void Run();

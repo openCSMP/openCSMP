@@ -41,22 +41,33 @@ void Tutorial2_Example::Specifications()
   SetDifficulty( 3 );
   SetCategory( "Tutorials (composite functionality)" );
   AddAuthor( "Sebastian Geiger" );
-  AddDescription( "A steady state pressure diffusion equation solved using a fully" );
-  AddDescription( "implicit FE discretisation and computes the velocity field averwards. This velocity field is" );
-  AddDescription( "then used to compute the advection of a non-reacting chemical species with the FV method " );
-  AddDescription( "(explicit or implicit). A simple quadrilateral FE mesh is generated automatically in CSMP from" );
-  AddDescription( "which the Model is built. Output is written to VTK and Matlab files." );
-  AddRequirement( " tutorial2_input (10 x 10m), tutorial2_variables.txt");
+  AddDescription( "A steady state pressure equation, ∇·(K ∇p) + S = 0 with K = k/μ, is solved with" );
+  AddDescription( "an FE discretisation and the velocity field is computed afterwards. This velocity field is" );
+  AddDescription( "then used to compute the advection of a non-reacting chemical species, φ ∂c/∂t + ∇·(c v) = Q_c, with the" );
+  AddDescription( "node-centred FV method (explicit or implicit; diffusion is not included, see exercise 3)." );
+  AddDescription( "The quadrilateral FE mesh is read from the CSMP native model 'tutorial2_input'. Output is written to VTK and Matlab files." );
+  AddRequirement( "CSMP native model tutorial2_input (10 m × 10 m), variable file tutorial2_variables.txt");
 }
 
 
 /** **********************************************************************************************
 
-ADE solver that first solves the steady state pressure diffusion equation using a fully
-implicit FE discretisation and computes the velocity field afterwards. This velocity field is
-then used to compute the advection of a non-reacting chemical species with the FV method
-(explicit or implicit). A simple quadrilateral FE mesh is generated automatically in CSMP from
-which the Model is built. Output is written to VTK and Matlab files.
+ADE solver that first solves the steady state pressure equation
+
+      ∇·(K ∇p) + S = 0,     K = k/μ,  μ = 10⁻³ Pa·s
+
+using an FE discretisation and computes the Darcy velocity field v = −K ∇p afterwards. This velocity
+field is then used to compute the advection of a non-reacting chemical species
+
+      φ ∂c/∂t + ∇·(c v) = Q_c
+
+with the node-centred FV method (explicit, first- or second-order in space, or implicit; the user is asked).
+Only advection is computed: the 'diffusivity' (10⁻⁶ m²/s) is assigned but not used by the transport
+algorithm (exercise 3 asks to add diffusion). The quadrilateral FE mesh (10 m × 10 m) is read from the
+CSMP native model 'tutorial2_input' (default; the Quadrilaterator-based mesh generation is kept commented out).
+Boundary conditions: p = 3·10⁷ Pa and c = 10 kg/m³ on LEFT, p = 10⁷ Pa and c = 1 kg/m³ on RIGHT; initial c = 1 kg/m³.
+Δt = 2 h for 240 h. Output is written to VTK and Matlab files (concentration<h>, every 12 h, <h> = time in hours;
+fluid_pressure0, velocity0, volume_flux0).
 
 Tasks and exercises:
 
@@ -70,7 +81,7 @@ Tasks and exercises:
    
 4. Generate a simple mesh that is only 1 FE high, use a uniform permeability and apply
    boundary conditions such that you can compare numerical results for advection and diffusion
-   with an analytical solution. Vary the different Peclet number (ratio of advection over
+   with an analytical solution. Vary the Péclet number (ratio of advection over
    diffusion) and investigate different time-stepping and spatial approximation schemes.
 
 TODO: SKM implicit version produces artifacts at edges; fix needed
@@ -158,16 +169,16 @@ void Tutorial2_Example::Run()
     string region_name("CENTRAL_REGION");
     cout << "\nmain: Forming the Region '" << region_name << "': " << endl;
 
-    // all elements in permeability range 1.0e-21 to 1.0e-19 (Color value 0 and 236 to 255) are collected in the Region CENTRAL REGION
-    // NB: Other color values of 128 corresponds to permeability of 1.0e-15
+    // all elements in permeability range 10⁻²¹ to 10⁻¹⁹ m² (Color value 0 and 236 to 255) are collected in the Region CENTRAL_REGION
+    // NB: Other color values of 128 correspond to a permeability of 10⁻¹⁵ m²
     model.FormRegionFrom( region_name.c_str(), "permeability", 1.0e-21, 1.0e-19 );
 
-    // Change the porosity to 0.3 and permeability 1.0e-13 to everywhere in the Region
+    // Change the porosity to 0.3 and the permeability to 10⁻¹³ m² everywhere in the Region
     model.Region(region_name.c_str()).InputPropertyValue( "porosity", makeScalar(PLAIN,0.3) );
     model.Region(region_name.c_str()).InputPropertyValue( "permeability", makeScalar(PLAIN,1.0e-13) );
 
     // -----------------------------------------------------------------------------------------
-    // 5.0 Interrelation to compute hydraulic conductivity from permeability and fixed viscosity
+    // 5.0 Interrelation to compute hydraulic conductivity K = k/μ from permeability and fixed viscosity
     // -----------------------------------------------------------------------------------------
     ConstantFactor<2U,divides>  conductivity( model.Database(), "conductivity", "permeability", 0.001 ); // viscosity 1 cp = 0.001 Pa s
 
@@ -178,12 +189,12 @@ void Tutorial2_Example::Run()
     printRangeOfVariable( model, "conductivity" );
 
     // ------------------------------------------------------------------------------------------
-    // 6.0 Setting up an FE algorithm to solve the diffusion equation 0 = div(K grad p) + S
+    // 6.0 Setting up an FE algorithm to solve the steady-state equation 0 = ∇·(K ∇p) + S
     //     p = fluid pressure
-    //     K = k/mu = hydraulic conductivity (from above)
+    //     K = k/μ = hydraulic conductivity (from above)
     //     S = volumetric source term
     //
-    //     We solve the discretised equation full implict as
+    //     We solve the discretised (steady-state) equation as
     //
     //     [K]{p} = {S}
     //
@@ -266,7 +277,7 @@ void Tutorial2_Example::Run()
                                                                "concentration",                 // advected variable
                                                                "velocity",                      // advecting variable
                                                                "concentration source",          // source terms
-                                                               false,                           // second-order accuracy
+                                                               false,                           // second-order accuracy (false: first order)
                                                                false );                         // higher-order temporal approximation should not be used
 
         cfl_multiplier = 10000.0; // overstep the CFL critertion by a factor 10000 in implict method
@@ -314,7 +325,7 @@ void Tutorial2_Example::Run()
          // increment time
          model_time += time_increment;
 
-         // output variables
+         // output variables (file index = time in hours)
          if ( save_counter == save_frequency ) {
               auto time = static_cast<unsigned long>(model_time/hour);
               // to VTK files

@@ -9,7 +9,7 @@
 
 namespace csmp {
 
-/// Stokes - Darcy flow through fracture network in a porous rock
+/// Darcy flow through a fracture network in a porous rock, fracture permeability from the parallel-plate law k = a²/12
 class  ParallelPlateFracture_Example : public Example {
 public:
   virtual void Run();

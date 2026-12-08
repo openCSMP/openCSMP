@@ -53,11 +53,18 @@ class NumIntegral_NT_lhsop_N_dV_Test : public Test {
     void lumpedTest();
     void rowSumTest();
     void symmetryTest();
+    void nodeOperandConsistentTest();
+    void nodeOperandLumpedTest();
+    void nodeOperandQuadraticTest();
 
   private:
     void setNodeVariable(    const std::vector<double>& var, const char* var_name );
     void setElementVariable( const std::vector<double>& var, const char* var_name );
     void calculateGlobalMatrix( SparseMatrix& sm, MathOperatorLHS<2U>& oper );
+    void calculateGlobalMatrix( SparseMatrix& sm, MathOperatorLHS<2U>& oper, Model<2U>& model );
+    static void setLinearNodeVariable( Model<2U>& model, const char* var_name );
+    static double exactIntegralOfLinearField();
+    static std::vector<double> rowSums( const SparseMatrix& sm );
 
     static constexpr double tol_ = 1.0e-4;
     Model<2U>* sg_{ nullptr };

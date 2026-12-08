@@ -8,11 +8,13 @@ using namespace std;
 
 namespace csmp {
 
-/// base class
+/// CRTP base class: Base<T> knows its derived type T at compile time and dispatches to
+/// T::ThisIsTheCatch() via static_cast (no virtual function, no run-time cost).
+/// Note: CallChildClass() is not called in Run(), so this template member is never instantiated.
 template<typename T>
 class Base {
   public:
-    void CallChildClass() { static_cast<T>(*this).ThisIsTheCatch(); }
+    void CallChildClass() { static_cast<T&>(*this).ThisIsTheCatch(); }
 };
 
 
@@ -35,7 +37,9 @@ void CuriouslyRecurringTemplate_Example::Specifications()
 
 
 /**
-     Step through this example with the debugger.
+     Creates a Sub object (Sub derives from Base<Sub>) and prints its mangled run-time type name,
+     followed by "CODE EXAMPLE". The CRTP dispatch Base<Sub>::CallChildClass() is not invoked;
+     read the source of Base/Sub above for the pattern itself.
 */
 void CuriouslyRecurringTemplate_Example::Run()
  {

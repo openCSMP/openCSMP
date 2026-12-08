@@ -24,9 +24,11 @@ BO_LookupVisitor<dim>::BO_LookupVisitor( const Model<dim>& model,
     
     viscosityOilKey_ =  model.Database().StorageKey( "viscosity oil" );
     densityOilKey_ = model.Database().StorageKey( "density oil" );
+    compressibilityOilKey_ = model.Database().StorageKey( "compressibility oil" );       // stored in Visit(Node*)
     
     viscosityWaterKey_ = model.Database().StorageKey( "viscosity water" );
     densityWaterKey_ = model.Database().StorageKey( "density water" );
+    compressibilityWaterKey_ = model.Database().StorageKey( "compressibility water" );   // stored in Visit(Node*)
  }
  
  

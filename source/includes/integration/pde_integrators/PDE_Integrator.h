@@ -294,7 +294,10 @@ class PDE_Integrator {
     void          AddBoundaryIntegral( MathOperatorRHS<dim,Face>* );
     
     /// to perform checks during the application of the PDE_Integrator
-    bool          HasBoundaryIntegrals() const { return rhs_boundary_operators_.empty(); }
+    bool          HasBoundaryIntegrals() const { return !rhs_boundary_operators_.empty(); }
+
+    /// to perform checks during the application of the PDE_Integrator
+    bool          HasSplitBoundaryIntegrals() const { return !lhs_split_boundary_operators_.empty() || !rhs_split_boundary_operators_.empty(); }
 
     /// for the computation of fluxes across internal split boundaries
     void          AddSplitBoundaryIntegral( MathOperatorRHS<dim,InterFace>* );

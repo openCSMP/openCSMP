@@ -30,7 +30,6 @@
 #include "DES2PhaseSlightlyCompressibleFlow_Example.h"          ///< two-phase slightly compressible flow
 #include "DenseMatrix_Example.h"                                ///< illustration of dense matrix features
 #include "EclipseMeshInterface_Example.h"                       ///< Eclipse mesh import and export
-#include "EffectiveStressDilatation2D_Example.h"                ///< effective stress and dilatation in 2D
 #include "ErrorMetric_Example.h"                                ///< 3D fluid pressure error metric
 #include "Experimental_Example.h"                               ///< experimental / work-in-progress features
 #include "Geothermal_Example.h"                                 ///< geothermal flow simulation
@@ -80,6 +79,6 @@
 #include "VariablesBasic_Example.h"                             ///< basic variable operations
 #include "Visitor_Example.h"                                    ///< use and implementation of the visitor pattern
 #include "CVFEM_FaultWellLithium_Example.h"
-#include "CVFEM_TopographyMagmaAir_Example.h"
+#include "CVFEM_TopographyAir_Example.h"
 #include "CVFEM_GeothermalCoolingMagmaChamber_Example.h"
 #endif

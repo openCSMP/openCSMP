@@ -385,8 +385,9 @@ The method acts on the input character string.
 bool isBlankLine( const char* str )
 {
    const size_t strlength = strlen( str );
+   // isspace() rather than isblank(): a line from a file with Windows line ends (CRLF) still contains '\r'
    for ( auto i{0U}; i<strlength; ++i )
-     if ( !isblank( str[i] ) ) return false;
+     if ( !isspace( static_cast<unsigned char>(str[i]) ) ) return false;
 
    return true;
 }

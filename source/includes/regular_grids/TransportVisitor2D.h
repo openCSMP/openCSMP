@@ -70,7 +70,6 @@ class TransportVisitor2D : public Visitor<2U> {
 
 } // csmp
 
-/* copyright (c) 2002 by S. K. Matthaei & S. G. Roberts & S. Geiger */
 
 #endif
 

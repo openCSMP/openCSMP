@@ -7,6 +7,9 @@
 
 #include "CSMP_definitions.h"
 #include "MathOperatorLHS.h"
+#include "ScalarVariable.h"
+
+#include <vector>
 
 namespace csmp {
 
@@ -39,13 +42,14 @@ class NumIntegral_NT_lhsop_N_dV final : public MathOperatorLHS<dim,CELL> {
   private:
     std::vector<double> op_;    ///< scalar material operand values —
                                 ///< size 1 for element/face/region placement,
-                                ///< size n_integration_points otherwise
+                                ///< size n_integration_points otherwise (node placement:
+                                ///< the nodal values interpolated to the integration points)
+    std::vector<ScalarVariable> nodal_op_; ///< nodal operand values (node placement only, lumped formulation)
     DenseMatrix<DM_MIN> NT_;    ///< interpolation function column vector (nodes x 1)
     DenseMatrix<DM_MIN> N_;     ///< interpolation function row vector    (1 x nodes)
     DenseMatrix<DM_MIN> TEMP_;  ///< accumulated mass matrix              (nodes x nodes)
 };
 
-/* copyright (c) 1997 by Dr. Stephan K. Matthaei & Stephen G. Roberts */
 
 } // csmp
 

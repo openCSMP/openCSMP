@@ -58,9 +58,13 @@ void NumIntegral_NT_rhsop_N_dV<dim,CELL>::GetOperands( const CELL<dim>& e )
             const uint32_t n_ip{ e.IntegrationPoints() };
             if ( op_.size() != n_ip ) op_.resize( n_ip );
 
-            if ( MathOperatorRHS<dim,CELL>::MaterialOperandPlacement() == NODE )
+            if ( MathOperatorRHS<dim,CELL>::MaterialOperandPlacement() == NODE ) {
+                // values interpolated to the integration points (consistent formulation) ...
                 for ( uint32_t i{0U}; i < n_ip; ++i )
                     op_[i] = e.PropertyValueAtIntegrationPoint( key, i );
+                // ... and the nodal values themselves (lumped formulation)
+                e.NodePropertyVector( key, nodal_op_ );
+              }
             else
                 for ( uint32_t i{0U}; i < n_ip; ++i )
                     op_[i] = e.Read( i, key );
@@ -117,8 +121,10 @@ void NumIntegral_NT_rhsop_N_dV<dim,CELL>::ComputeContribution( const CELL<dim>& 
         }
         else if ( node_placed )
         {
+            // nodal operand: each node receives its own value times its share of the volume
+            assert( nodal_op_.size() == n_nodes );
             for ( uint32_t j{0U}; j < n_nodes; ++j )
-                MathOperatorRHS<dim,CELL>::RHS[j] = op_[j] * share;
+                MathOperatorRHS<dim,CELL>::RHS[j] = nodal_op_[j]() * share;
         }
         else
         {
@@ -150,14 +156,11 @@ void NumIntegral_NT_rhsop_N_dV<dim,CELL>::ComputeContribution( const CELL<dim>& 
         {
             op_val = op_[0U];
         }
-        else if ( node_placed )
-        {
-            for ( uint32_t j{0U}; j < n_nodes; ++j )
-                op_val += e.FE()->NRST[j] * op_[j];
-        }
         else
         {
-            op_val = op_[i]; 
+            // integration point values; for a node-placed operand GetOperands() has
+            // already interpolated the nodal values to the integration points
+            op_val = op_[i];
         }
 
         // The combined differential volume scalar for this Gauss point

@@ -204,7 +204,13 @@ void RhinoSurfaceReader::CreateNeighborPData( const map<size_t,vector<size_t> >&
      
      // just in case
      if ( !pfverts.empty() ) pfverts.erase( pfverts.begin(), pfverts.end() );
-     if ( !pbflags.empty() ) pbflags.erase( pbflags.begin(), pbflags.end() );
+
+     // one boundary flag per node (pbflags is a vector indexed by node id, no longer a map):
+     // all nodes start as NOT (not on a boundary), boundary edges are flagged below
+     size_t n_nodes{ 0U };
+     for ( const auto& [elmt, nodes] : plist )
+       for ( size_t node : nodes ) n_nodes = std::max( n_nodes, node + 1U );
+     pbflags.assign( n_nodes, static_cast<std::int8_t>( NOT ) );
      
      // making duplicate edge list from plist where edges of opposite elements
      // have opposite node id numbers

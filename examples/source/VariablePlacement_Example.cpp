@@ -60,7 +60,7 @@ void VariablePlacement_Example::Specifications()
   AddDescription( "CSMP: properties on the fly, property access " );
   AddDescription( "C++: Template template parameters, Policy Based Classes" );
   AddDescription( "C++: Templatized Function Objects" );
-  AddRequirement( "'fracs4' .dat, .asc, -regions & -configuration .txt" );
+  AddRequirement( "ANSYS model 'fracs4' (.dat, .asc in input_meshes/), fracs4-regions.txt & fracs4-configuration.txt" );
   AddRequirement( "CSMP-1phase-variables.txt" );
 } 
 
@@ -84,7 +84,7 @@ void VariablePlacement_Example::Run()
     PropertyHandle<DIM>* nodalProperty = new PropertyHandle<DIM>( model, "property node", SCALAR, NODE );
     //                   ^^^^^^^^^^^^^^^^^^^^^ handles live on the heap. Why? Read on...
 
-    // we instantiate indizes that later on allow for access to the given properties
+    // we instantiate indices that later on allow for access to the given properties
     Index elementKey( model.Database().StorageKey( "property element") );
     Index nodeKey( model.Database().StorageKey( "property node") );
 
@@ -98,6 +98,7 @@ void VariablePlacement_Example::Run()
     for( vector<Element<DIM>*>::const_iterator it = rref.CellsBegin(); it != elementsEnd; ++ it)
     {
       // now we may use the function object like an ordinary function
+      // ('property element' = 5 in each element, 'property node' = 10 at each node of the element)
       storeToElement( *it, elementKey, 5. );
       storeToNode( *it, nodeKey, 10. );
       // which does the same as accessing the inherited interface
@@ -106,8 +107,8 @@ void VariablePlacement_Example::Run()
     }
 
     // since calling the destructor of a property handle causes the removal
-    // of the created property from the database, we are able(within the same
-    // scope, to remove the two properties and free some space during runtime
+    // of the created property from the database, we are able (within the same
+    // scope) to remove the two properties and free some space during runtime
     delete elementProperty;
     delete nodalProperty;
 

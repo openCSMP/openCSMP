@@ -18,8 +18,8 @@ public:
 private:
   void assignLargestEigenValueOfTo( Model<3U>&, const char* of_var, const char* to_var );
 
-  void discretizationError3D( Model<3U>&, const char* hessian_var,
-                              const char* error_var, const char* sc_err_var );
+  void discretizationError3D( Model<3U>&, const char* hessian_var, const char* error_var,
+                              const char* sc_err_var, const char* rel_err_var );
 
 };
 

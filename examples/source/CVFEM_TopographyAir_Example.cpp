@@ -5,16 +5,26 @@
 // =====================================================================
 //  Required input files (in the examples workspace):
 //    example_inputs/input_meshes/
-//      - CVFEM_topo_magma_air_example_mesh.asc / .dat    (ANSYS-ICEM mesh)
-//      - CVFEM_topo_magma_air_example-regions.txt        (list of regions in mesh)
+//      - CVFEM_topo_air_example_mesh.asc / .dat    (ANSYS-ICEM mesh)
+//      - CVFEM_topo_air_example-regions.txt        (list of regions in mesh)
 //    example_inputs/H2O_NaCl_LookUpTables/               (optional; computed and stored there if missing)
 //
 //  CopyInputFiles() copies the mesh files into example_outputs/<example name>/
 //  and links the lookup tables there. PhysicalVariables.txt is generated
-//  in that folder by the ModelBuilder.
+//  in that folder by the ModelBuilder. No configuration file is used: all
+//  parameters are hard-coded in Run() (sections 1–8).
+//
+//  Physics (CVFEM_PHX_Scheme, pressure–enthalpy–salinity formulation with an air phase):
+//    - initial conductive geotherm: ∇·(λ∇T) + q_b = 0, T = 15 °C at TOP, q_b = 100 mW/m² at BOTTOM
+//    - lithostatic pressure ∇·(k(∇p_l − ρ_r g)) = 0 and hydrostatic pressure ∇·(k(∇p − ρ_f g)) = 0,
+//      iterated with ρ_f(p,T,X) until max|Δp| < 1000 Pa; p = p_l where T ≥ BDT end temperature
+//    - transient coupled flow/heat/salt transport for 5000 years, Δt ≤ 0.1 year, VTU every 100 years
+//  NOTE: the intrusion is only placed if the mesh has a region "CHAMBER" or "CHAMBER2";
+//  the supplied mesh (regions HOST, LEFT, RIGHT, BOTTOM, TOP) has neither, so the run has no
+//  magma chamber even though with_magma_chamber = true.
 // =====================================================================
 
-#include "CVFEM_TopographyMagmaAir_Example.h"
+#include "CVFEM_TopographyAir_Example.h"
 
 // VTU output
 #include "VTU_Interface.h"
@@ -76,19 +86,22 @@ private:
 } // anonymous namespace
 
 
-void CVFEM_TopographyMagmaAir_Example::Specifications()
+void CVFEM_TopographyAir_Example::Specifications()
 {
     SetTitle("CVFEM 2D with topography, optionally with magma chamber and air phase");
     SetDifficulty(0);
     SetCategory("Hydrothermal Systems (CVFEM)");
     AddAuthor("BLC");
-    AddDescription("source in: CVFEM_TopographyMagmaAir_Example.cpp");
-    AddRequirement("ANSYS mesh 'CVFEM_topo_magma_air_example_mesh' (.asc, .dat) and "
-                   "'CVFEM_topo_magma_air_example-regions.txt' in input_meshes/");
+    AddDescription("source in: CVFEM_TopographyAir_Example.cpp");
+    AddDescription("2D H₂O–NaCl–air hydrothermal flow below topography with CVFEM (pressure–enthalpy–salinity scheme);");
+    AddDescription("all parameters are hard-coded in Run(); 5000 years, Δt ≤ 0.1 year, VTU output every 100 years (long run)");
+    AddDescription("the magma chamber is only placed if the mesh contains a region CHAMBER/CHAMBER2 (the supplied mesh does not)");
+    AddRequirement("ANSYS mesh 'CVFEM_topo_air_example_mesh' (.asc, .dat) and "
+                   "'CVFEM_topo_air_example-regions.txt' in input_meshes/");
     AddRequirement("optional: H2O-NaCl lookup tables in H2O_NaCl_LookUpTables/ (computed if missing)");
 }
 
-void CVFEM_TopographyMagmaAir_Example::Run()
+void CVFEM_TopographyAir_Example::Run()
 {
 
     const std::filesystem::path inputs_directory = std::filesystem::current_path();   // example_inputs/
@@ -109,15 +122,16 @@ void CVFEM_TopographyMagmaAir_Example::Run()
     bool        treat_air_and_vapor_as_mixture(false);            // keep false: does not work yet
     bool        treat_air_and_vapor_as_hydraulic_mixture(true);
 
-    // Magma chamber. with_magma_chamber places the intrusion; with_magma_model
-    // additionally solves fluid production and crystallisation within it.
+    // Magma chamber. with_magma_chamber places the intrusion (regions "pluton"/"cst_pluton" are
+    // formed from mesh regions "CHAMBER"/"CHAMBER2", if present). A magma model (fluid production
+    // and crystallisation within the chamber, MagmaModel) is not used in this example.
     bool        with_magma_chamber(true);
 
     bool        with_lithostatic_ductile(true);    // fluid pressure = lithostatic in ductile regions
 
     // Pre-step temperature diffusion, to mimic an intrusion not placed instantaneously.
     bool        with_temperature_halo(true);
-    double      initial_T_diffusion_time(3.14e7 * 5000);    // [s]
+    double      initial_T_diffusion_time(3.14e7 * 5000);    // [s] (≈ 5000 years)
 
     // ════════════════════════════════════════════════════════════════════════
     // 2. INPUT AND OUTPUT FILES
@@ -125,14 +139,14 @@ void CVFEM_TopographyMagmaAir_Example::Run()
     // Mesh and regions file are read from example_inputs/input_meshes/ and copied
     // into example_outputs/<example name>/, where all output is written.
     // ════════════════════════════════════════════════════════════════════════
-    string      icem_mesh_file("CVFEM_topo_magma_air_example_mesh");    // ANSYS-ICEM mesh, without .asc/.dat
-    string      region_file("CVFEM_topo_magma_air_example");            // region list
+    string      icem_mesh_file("CVFEM_topo_air_example_mesh");    // ANSYS-ICEM mesh, without .asc/.dat
+    string      region_file("CVFEM_topo_air_example");            // region list
 
     string      phys_var_file("PhysicalVariables.txt");                 // generated by the ModelBuilder below
 
-    string      output_name("CVFEM_topo_magma_air_example_output");     // prefix for every output file
-    string      restart_file("saved-CVFEM_topo_magma_air_example");     // read when restarting
-    string      save_file("saved-CVFEM_topo_magma_air_example");        // written for a later restart
+    string      output_name("CVFEM_topo_air_example_output");     // prefix for every output file
+    string      restart_file("saved-CVFEM_topo_air_example");     // CSMP native binaries written from the ANSYS mesh and read back below
+    string      save_file("saved-CVFEM_topo_air_example");        // currently unused (no model saving during the run)
 
 
     //! Create example_outputs/<example name>/, change into it, copy mesh and regions file,
@@ -214,14 +228,14 @@ void CVFEM_TopographyMagmaAir_Example::Run()
     // ════════════════════════════════════════════════════════════════════════
     // 5. BOUNDARY CONDITIONS
     // ════════════════════════════════════════════════════════════════════════
-    double      temperature_top(15.);       // oC, TOP boundary
+    double      temperature_top(15.);       // °C, TOP boundary
     double      pressure_top(1.01325e5);    // Pa, TOP boundary (1 atm)
 
-    int         heat_flux_bottom_(100);                             // mW/m2, as quoted
-    double      heat_flux_bottom(heat_flux_bottom_ / 1000.);        // W/m2, as used
+    int         heat_flux_bottom_(100);                             // mW/m², as quoted
+    double      heat_flux_bottom(heat_flux_bottom_ / 1000.);        // W/m², as used
 
     double      humidity_air = 0.;          // [-], constant relative humidity at TOP
-    double      rain_mm_per_year = 100.;    // rain infiltration at TOP
+    double      rain_mm_per_year = 100.;    // rain infiltration at TOP [mm/year]
 
     // Salinity top and model initial
     double      salinity_top(0.);
@@ -231,40 +245,39 @@ void CVFEM_TopographyMagmaAir_Example::Run()
     // ════════════════════════════════════════════════════════════════════════
     // 6. ROCK PROPERTIES
     // ════════════════════════════════════════════════════════════════════════
-    double      perm(pow(10., -15));        // m2, baseline permeability
-    double      max_perm(1.e-14);           // m2, upper bound enforced by the visitor
-    double      min_perm(1.e-22);           // m2, lower bound
+    double      perm(pow(10., -15));        // m², baseline permeability 10⁻¹⁵
+    double      max_perm(1.e-14);           // m², upper bound enforced by the visitor (hydrofracturing only)
+    double      min_perm(1.e-22);           // m², lower bound (hydrofracturing only)
     double      log_perm(log10(perm));
     double      log_max_perm(log10(max_perm));
     double      log_min_perm(log10(min_perm));
 
     double      porosity(0.05);             // [-], element property
-    double      thermal_conductivity(2.);   // W/m/K
-    double      heat_capacity_rock(830.);   // J/kg/K
-    double      density_rock(2650.);        // kg/m3 — CHECK CONSISTENCY IN THE MAGMA REGION
-    double      compressibility_rock(1.0e-10);   // 1/Pa
+    double      thermal_conductivity(2.);   // W m⁻¹ K⁻¹
+    double      heat_capacity_rock(830.);   // J kg⁻¹ K⁻¹
+    double      density_rock(2650.);        // kg/m³ — CHECK CONSISTENCY IN THE MAGMA REGION
+    double      compressibility_rock(1.0e-10);   // Pa⁻¹
 
-    // Bulk heat capacity of the rock skeleton [J/m3/K].
+    // Bulk heat capacity of the rock skeleton, c_r ρ_r (1 − φ) [J m⁻³ K⁻¹].
     double      total_heat_capacity(heat_capacity_rock * density_rock * (1. - porosity));
 
     // ════════════════════════════════════════════════════════════════════════
     // 7. MAGMA PROPERTIES
     //
-    // Used when with_magma_chamber is on; the crystallisation parameters matter
-    // only when with_magma_model is also on.
+    // Used when with_magma_chamber is on. The crystallisation-curve parameters are passed to
+    // CVFEM_PHX->SetRockCrystallizationCurve(); crystal_density, compressibility_magma,
+    // salinity_magmatic_fluids and with_Cl_partitioning are currently unused (no MagmaModel).
     // ════════════════════════════════════════════════════════════════════════
-    double      starting_temperature(950.);      // oC — must be >= the liquidus
-    double      solidus_temperature(700.);       // oC
-    double      liquidus_temperature(900.);      // oC
-    double      crystal_density(2700.);          // kg/m3
-    double      compressibility_magma(1.0e-8);   // 1/Pa
+    double      starting_temperature(950.);      // °C — must be ≥ the liquidus
+    double      solidus_temperature(700.);       // °C
+    double      liquidus_temperature(900.);      // °C
+    double      crystal_density(2700.);          // kg/m³
+    double      compressibility_magma(1.0e-8);   // Pa⁻¹
 
     double      initial_wtpercent_volatile_in_magma(0.);          // wt%, capped at saturation
     double      initial_volatile_vol_frac_chamber(porosity);      // [-], exsolved volatiles
 
-    // Crystallisation curve. One id drives both the rock/melt latent-heat curve
-    // used by the CVFEM scheme and the curve used inside MagmaModel, so the two
-    // cannot drift apart.
+    // Crystallisation curve id, used for the rock/melt latent-heat curve of the CVFEM scheme.
     //   0 = power law         (uses crystallization_curve_exponent below)
     //   1 = error function    (uses sigma1_ below)
     //   2 = marxer ulmer
@@ -276,7 +289,7 @@ void CVFEM_TopographyMagmaAir_Example::Run()
     if      (crystallization_curve_id == 0) crystallization_curve = "power law";
     else if (crystallization_curve_id == 1) crystallization_curve = "error function";
     else if (crystallization_curve_id == 2) crystallization_curve = "marxer ulmer";
-    else throw Exception(FATAL_ERROR, "CVFEM_TopographyMagmaAir_Example",
+    else throw Exception(FATAL_ERROR, "CVFEM_TopographyAir_Example",
                         "Invalid crystallization curve: " + std::to_string(crystallization_curve_id) +
                             "\nAvailable options: 0 = power law; 1 = error function; 2 = marxer ulmer");
 
@@ -288,20 +301,20 @@ void CVFEM_TopographyMagmaAir_Example::Run()
     // 8. PERMEABILITY AND FAILURE VISITORS
     // ════════════════════════════════════════════════════════════════════════
     bool        depth_dependent(true);          // depth-dependent permeability
-    double      depth_dependence_factor(1.);
+    double      depth_dependence_factor(1.);  // currently unused
     bool        temperature_dependent(true);     // temperature-dependent permeability
     bool        immediate_closure(true);         // close cracks as soon as fluid pressure drops
     bool        hydrofracturing(false);          // SET TO TRUE FOR FRACTURING
     bool        change_brittle_ductile_transtion_T(true);
 
-    int         bdt_s(400);                      // oC, brittle-ductile transition start
-    int         bdt_e(540);                      // oC, brittle-ductile transition end
+    int         bdt_s(400);                      // °C, brittle-ductile transition start
+    int         bdt_e(540);                      // °C, brittle-ductile transition end
     double      brittle_ductile_transition_start(1. * bdt_s);
     double      brittle_ductile_transition_end(1. * bdt_e);
     double      brittle_ductile_transition_ductile(0.5 * (bdt_s + bdt_e)); // midpoint
-    double      log_k_start(-14.);      // background log10(k)
-    double      log_k_duct(-17.);       // ductile-regime log10(k)
-    double      log_k_end(-22.);        // minimum log10(k)
+    double      log_k_start(-14.);      // log₁₀k at BDT start temperature
+    double      log_k_duct(-17.);       // ductile-regime log₁₀k
+    double      log_k_end(-22.);        // minimum log₁₀k
 
     double      C(10.e6);                        // Pa, rock cohesive strength
     double      diff_stress(0.);                 // Pa, set by the failure visitor
@@ -389,12 +402,13 @@ void CVFEM_TopographyMagmaAir_Example::Run()
     CVFEM_NumIntegral_dNT_op_dN_dV<MODEL_DIM>    conductance(p_ref, "thermal conductivity", "temperature", "temperature","thickness");//Benoit add thickness
     CVFEM_PointSource_rhsop<MODEL_DIM>           heat_bottom(p_ref, "nodal heat flux bottom", "temperature");
 
-    // Calculate the initial geothermal gradient
+    // Calculate the initial geothermal gradient: ∇·(λ∇T) + q_b = 0
     initial_temperature.Add(&conductance);
     initial_temperature.Add(&heat_bottom);
     model.Apply(initial_temperature);
 
-    // setup to compute a temperature halo arounf magma chamber if with_temperature_halo=true
+    // setup to compute a temperature halo around the magma chamber if with_temperature_halo=true:
+    // one implicit step (C/Δt)(T − Tⁿ) = ∇·(λ∇T) + q_b with Δt = initial_T_diffusion_time, pluton held fixed
     PDE_Integrator<MODEL_DIM>              initial_temperature_halo(T_bundle.Get());
     NumIntegral_dNT_op_dN_dV<MODEL_DIM>    t_conductance( p_ref,"thermal conductivity","temperature","temperature" );
     NumIntegral_NT_lhsop_N_dV<MODEL_DIM>   t_capacitance_lhs( p_ref,"nodal heat capacity","temperature","temperature" );
@@ -421,7 +435,8 @@ void CVFEM_TopographyMagmaAir_Example::Run()
 
     if (with_magma_chamber)
     {
-        // Magma chamber based on coordinates, quick test
+        // Optional magma chamber: none in the supplied mesh. To add one, uncomment
+        // FormRectangularRegion below (rectangle p1–p2), or use a mesh with a CHAMBER region.
         Point<2U> p1( 3000., 1000. );
         Point<2U> p2( 5000., 2000. );
 
@@ -485,7 +500,7 @@ void CVFEM_TopographyMagmaAir_Example::Run()
 
 
     // fracturing reference: 0 or 1 per element, gating whether PermeabilityVisitor
-    // applies the normal laws (>= 1) or forces log_k_min (< 1). 1 globally here,
+    // applies the normal laws (≥ 1) or forces log_k_min (< 1). 1 globally here,
     // overridden to 0 in the pluton below. The old ComputeSimpleFracturableFlag
     // wrote 0/1 per element based on solidus temperature, but it hard-codes
     // model.Region("CHAMBER"), which does not exist here (this example uses
@@ -631,7 +646,7 @@ void CVFEM_TopographyMagmaAir_Example::Run()
     model.InterpolateNodeToCellProperty("nodal depth", "barycenter depth");
 
 
-    // Calculate liquidus and solidus temperatures (depth-dependent)
+    // Assign liquidus and solidus temperatures (currently constant; the depth argument is not used)
     cerr << endl << "ComputeLiquidusSolidus";
     ComputeLiquidusSolidus(model, "liquidus temperature", "solidus temperature", "nodal depth", liquidus_temperature, solidus_temperature);
     cerr << endl << "HeatFluxBottom";
@@ -648,7 +663,7 @@ void CVFEM_TopographyMagmaAir_Example::Run()
     list<string> output_variables;
 
     // VTU field list. See DefineOutputVariables() below.
-    DefineOutputVariables({ with_air, with_magma_chamber,
+    DefineOutputVariables({ with_air, with_magma_chamber, false,   // false: with_magma_model (no MagmaModel here)
                            treat_air_and_vapor_as_mixture,
                            treat_air_and_vapor_as_hydraulic_mixture },
                           output_variables);
@@ -735,12 +750,13 @@ void CVFEM_TopographyMagmaAir_Example::Run()
 
 
     cerr << endl << "INIT PRESSURE";
-    // Calculate the initial lithostatic gradient assuming homogeneous rock density (carefull, it doesn't consider the "bulk" density)
+    // Calculate the initial lithostatic pressure ∇·(k(∇p_l − ρ_r g)) = 0 assuming homogeneous rock density ρ_r
+    // (careful, it doesn't consider the "bulk" density)
     lithos_pressure.Add(&conductance_p);
     lithos_pressure.Add(&density_p);
     model.Apply(lithos_pressure);
 
-    // Hydrostatic pressure initialization is done further (in equilibration loop)
+    // Hydrostatic pressure ∇·(k(∇p − ρ_f g)) = 0; initialization is done further (in equilibration loop)
     initial_pressure_.Add(&conductance_hp);
     initial_pressure_.Add(&density_hp);
     model.Apply(initial_pressure_);
@@ -918,7 +934,7 @@ void CVFEM_TopographyMagmaAir_Example::Run()
         model.InputPropertyValue("dt", ScalarVariable(ANY, dt));
 
         // ---------------------------------------------------
-        // output and model saving. WriteTimestepOutput advances model_output.
+        // VTU output (no model saving). WriteTimestepOutput advances model_output.
         WriteTimestepOutput(model, output_name, time_unit, time_conversion, model_time,
                             output_variables, model_output, vtk_increment);
 
@@ -972,7 +988,7 @@ void CVFEM_TopographyMagmaAir_Example::Run()
 
 
 /// Copy all needed input files into the working directory
-void CVFEM_TopographyMagmaAir_Example::CopyInputFiles(const std::string& mesh_name,
+void CVFEM_TopographyAir_Example::CopyInputFiles(const std::string& mesh_name,
                                                   const std::string& region_name)
 {
     namespace fs = std::filesystem;
@@ -1013,7 +1029,7 @@ void CVFEM_TopographyMagmaAir_Example::CopyInputFiles(const std::string& mesh_na
 
 
 /// Makes sure example_inputs/H2O_NaCl_LookUpTables/ exists; creates it if missing.
-void CVFEM_TopographyMagmaAir_Example::EnsureLookUpTableDirectory()
+void CVFEM_TopographyAir_Example::EnsureLookUpTableDirectory()
 {
     namespace fs = std::filesystem;
 
@@ -1030,7 +1046,7 @@ void CVFEM_TopographyMagmaAir_Example::EnsureLookUpTableDirectory()
 
 
 /// Links the stored H2O-NaCl lookup tables (*.bin) into the working directory.
-void CVFEM_TopographyMagmaAir_Example::LinkLookUpTables()
+void CVFEM_TopographyAir_Example::LinkLookUpTables()
 {
     namespace fs = std::filesystem;
 
@@ -1054,7 +1070,7 @@ void CVFEM_TopographyMagmaAir_Example::LinkLookUpTables()
 
 /// Moves freshly computed lookup tables (*.bin, not yet symlinks) from the working directory
 /// to example_inputs/H2O_NaCl_LookUpTables/ and replaces them with symlinks.
-void CVFEM_TopographyMagmaAir_Example::StoreLookUpTables()
+void CVFEM_TopographyAir_Example::StoreLookUpTables()
 {
     namespace fs = std::filesystem;
 
@@ -1085,7 +1101,7 @@ void CVFEM_TopographyMagmaAir_Example::StoreLookUpTables()
 // Build the VTU field list. Which fields appear depends on the features in play,
 // so the flags come in as a small struct rather than three separate arguments.
 
-void CVFEM_TopographyMagmaAir_Example::DefineOutputVariables(const OutputFlags &p,
+void CVFEM_TopographyAir_Example::DefineOutputVariables(const OutputFlags &p,
                                                          std::list<std::string> &output_variables) const {
 
     if (p.with_air)
@@ -1191,7 +1207,7 @@ void CVFEM_TopographyMagmaAir_Example::DefineOutputVariables(const OutputFlags &
 
 }
 
-long CVFEM_TopographyMagmaAir_Example::TimeLabel(TimeUnit time_unit, ModelTimeToInteger<double> &time_conversion,
+long CVFEM_TopographyAir_Example::TimeLabel(TimeUnit time_unit, ModelTimeToInteger<double> &time_conversion,
                                              double model_time) const
 {
     switch (time_unit)
@@ -1205,7 +1221,7 @@ long CVFEM_TopographyMagmaAir_Example::TimeLabel(TimeUnit time_unit, ModelTimeTo
     return 0L;
 }
 
-void CVFEM_TopographyMagmaAir_Example::WriteTimestepOutput(Model<MODEL_DIM> &model, const string &output_name,
+void CVFEM_TopographyAir_Example::WriteTimestepOutput(Model<MODEL_DIM> &model, const string &output_name,
                                                        TimeUnit time_unit, ModelTimeToInteger<double> &time_conversion,
                                                        double model_time,
                                                        const list<string> &output_variables,
@@ -1224,7 +1240,7 @@ void CVFEM_TopographyMagmaAir_Example::WriteTimestepOutput(Model<MODEL_DIM> &mod
 // Dump min/max of every property in the database. Two of these files diffed
 // against each other show exactly which fields two runs disagree on — far faster
 // than opening VTUs.
-void CVFEM_TopographyMagmaAir_Example::OutputAllVariableRanges(Model<MODEL_DIM> &model,
+void CVFEM_TopographyAir_Example::OutputAllVariableRanges(Model<MODEL_DIM> &model,
                                                            const string &output_name,
                                                            const string &tag) const
 {
@@ -1251,7 +1267,7 @@ void CVFEM_TopographyMagmaAir_Example::OutputAllVariableRanges(Model<MODEL_DIM> 
     cerr << endl << "  wrote ranges of " << n << " variables to " << filename;
 }
 
-void CVFEM_TopographyMagmaAir_Example::OutputToVTU(Model<MODEL_DIM> &model, const string &model_name, const list<string> &props, size_t timestep) const
+void CVFEM_TopographyAir_Example::OutputToVTU(Model<MODEL_DIM> &model, const string &model_name, const list<string> &props, size_t timestep) const
 {
     VTU_Interface<MODEL_DIM> vtu(model);
     vtu.OmitZeroInFileName(false);
@@ -1260,7 +1276,7 @@ void CVFEM_TopographyMagmaAir_Example::OutputToVTU(Model<MODEL_DIM> &model, cons
 
 
 
-double CVFEM_TopographyMagmaAir_Example::maxDifferenceScalarNodeProperty(Model<MODEL_DIM> &mdl, const char *snp1, const char *snp2)
+double CVFEM_TopographyAir_Example::maxDifferenceScalarNodeProperty(Model<MODEL_DIM> &mdl, const char *snp1, const char *snp2)
 {
     csmp::Index snp1Key(mdl.Database().StorageKey(snp1));
     csmp::Index snp2Key(mdl.Database().StorageKey(snp2));
@@ -1279,7 +1295,7 @@ double CVFEM_TopographyMagmaAir_Example::maxDifferenceScalarNodeProperty(Model<M
     return max;
 }
 
-void CVFEM_TopographyMagmaAir_Example::ComputeLiquidusSolidus(Model<MODEL_DIM> &model, const char *liquidus, const char *solidus, const char *depth, double TL, double TS)
+void CVFEM_TopographyAir_Example::ComputeLiquidusSolidus(Model<MODEL_DIM> &model, const char *liquidus, const char *solidus, const char *depth, double TL, double TS)
 {
     const Region<MODEL_DIM>   &mref = model.Region("Model");
     csmp::Index liquidusKey(model.Database().StorageKey(liquidus));
@@ -1305,7 +1321,7 @@ void CVFEM_TopographyMagmaAir_Example::ComputeLiquidusSolidus(Model<MODEL_DIM> &
 // now use permeability_visitor.AssignPermeabilityTensor(model), which is the canonical
 // implementation (identical logic) and avoids duplicating it here.
 
-void CVFEM_TopographyMagmaAir_Example::HeatFluxBottom(Model<MODEL_DIM> &model, double heat_flux_bottom)
+void CVFEM_TopographyAir_Example::HeatFluxBottom(Model<MODEL_DIM> &model, double heat_flux_bottom)
 {
 
     csmp::Index         hfb_key(model.Database().StorageKey("nodal heat flux bottom"));
@@ -1313,6 +1329,12 @@ void CVFEM_TopographyMagmaAir_Example::HeatFluxBottom(Model<MODEL_DIM> &model, d
     ScalarVariable      area, thickness, hfb;
 
     Boundary<MODEL_DIM>&   mref = model.Boundary("BOTTOM");
+
+    // the nodal values are accumulated over the faces below: reset them first, so that repeated calls
+    // (initial steady state and transient run) do not add the heat flux again
+    for ( auto nit = mref.NodesBegin(); nit != mref.NodesEnd(); ++nit )
+        (*nit)->Store( hfb_key, makeScalar( (*nit)->Status( hfb_key ), 0. ) );
+
     for ( auto eit = mref.CellsBegin(); eit != mref.CellsEnd(); eit++ )
     {
 

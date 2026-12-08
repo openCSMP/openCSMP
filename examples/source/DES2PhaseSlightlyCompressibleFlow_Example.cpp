@@ -45,18 +45,21 @@ void DES2PhaseSlightlyCompressibleFlow_Example::Specifications()
   SetCategory( "Simulation of Physical Processes" );
   AddAuthor( "Qi Shao" );
   AddDescription( "Two phase slightly compressible flow simulation with discrete event simulation (DES) or time-driven simulation (TDS).");
-  AddDescription( "Output is written to to VTK files");
+  AddDescription( "Pressure (FE, re-solved each time step): 0 = ∇·(λ_t k ∇p) + S [+ gravity term], λ_t = k_rw/μ_w + k_rn/μ_n;");
+  AddDescription( "saturation transport (FV) with DES or TDS. 60 days, Δt = 0.5 day; output every 3 days.");
+  AddDescription( "Output is written to VTU files");
   AddRequirement( "source files: 'DES2PhaseSlightlyCompressibleFlow_Example.cpp' and '*.h'" );
-  AddRequirement( "2D: box2d_fault (CSMP native binary files), box2d_fault-configuration.txt, DES_2phase_variables.txt");
-  AddRequirement( "3D: fracs4 (CSMP native binary files), frac4-configuration.txt, DES_2phase_variables.txt");
+  AddRequirement( "2D: box2d_fault (CSMP native binary files), box2d_fault(DES_2phase)-configuration.txt, DES_2phase_variables.txt");
+  AddRequirement( "3D: fracs4 (CSMP native binary files), fracs4(DES_2phase)-configuration.txt, DES_2phase_variables.txt");
 } 
 
 /** 
     Two phase slightly compressible flow simulation via CSMP's DES transport method
     combining finite elements (for pressure) with finite volumes (for advection of non-wetting phase)
 
-    2D case: use models 'box2d_fault' (CSMP native binary files, -configuration.txt) as input file suites.
-    3D case: use models 'fracs4' (CSMP native binary files, -configuration.txt) as input file suites.
+    2D case: default model 'box2d_fault' (CSMP native binary files, box2d_fault(DES_2phase)-configuration.txt).
+    3D case: default model 'fracs4' (CSMP native binary files, fracs4(DES_2phase)-configuration.txt).
+    The configuration file name is always <model name>(DES_2phase)-configuration.txt; variables: DES_2phase_variables.txt.
 */
 
 void DES2PhaseSlightlyCompressibleFlow_Example::Run() {
@@ -114,7 +117,7 @@ void DES2PhaseSlightlyCompressibleFlow_Example::RunSimulation( Model<dim>& model
     double model_time =  0.0; // time
 
     // -------------------------------------
-    // 1.0 ive the model dimensions
+    // 1.0 Give the model dimensions
     // -------------------------------------
     printModelDimensions( model, true );
 
@@ -139,7 +142,7 @@ void DES2PhaseSlightlyCompressibleFlow_Example::RunSimulation( Model<dim>& model
     config_file += "(DES_2phase)";
     model_configuration.ConfigureFromFile( model,
                                            config_file.c_str(),
-                                           false,
+                                           false,  // 1) region specifications
                                            true,   // 2) default prop.values
                                            true,   // 3) regional prop.values
                                            true,   // 4) essential box-boundary conditions
@@ -158,13 +161,14 @@ void DES2PhaseSlightlyCompressibleFlow_Example::RunSimulation( Model<dim>& model
     else  cout<<"\nscalar permeability is in use"<<endl;
 
     // ---------------------------------------------------------------------
-    // 4.0 Use the flow functions to compute the relative permeabilities
+    // 4.0 Use the flow functions to compute the relative permeabilities k_rw, k_rn and the total mobility λ_t·k
     // ---------------------------------------------------------------------
     FlowFunctionsModule1<dim> flowfunctions(model.Database(), model.Read( model.Database().StorageKey("acceleration gravity") ));
     Compute2PhaseFlowProperties(model, flowfunctions, with_gravity_forces, with_tensor_permeability);
 
     // ------------------------------------------------------------------------------------------
     // 5.0 Setting up an FE algorithm to solve the steady state pressure
+    //     0 = ∇·(λ_t k ∇p) + ∇·(g-term) + S
     // ------------------------------------------------------------------------------------------
     ComputeSteadyStatePressure(model, with_gravity_forces, with_tensor_permeability);
     printRangeOfVariable( model, stdio, "fluid pressure" );
@@ -177,7 +181,7 @@ void DES2PhaseSlightlyCompressibleFlow_Example::RunSimulation( Model<dim>& model
     vtu.OutputDataToVTU( "saturation carbonic phase", "saturation carbonic phase",    "Model", 0 );
 
     // -------------------------------------------------------------
-    // 7.0 Construct the finite volume grid and DES transport algorithms
+    // 7.0 Construct the finite volume grid and DES/TDS transport algorithm
     // -------------------------------------------------------------
     DES2PhaseTransport<dim,FlowFunctionsModule1>* DEStransport{nullptr};
     DEStransport = new DES2PhaseSlightlyCompressibleTransport<dim,FlowFunctionsModule1> (model, "Model",
@@ -186,7 +190,7 @@ void DES2PhaseSlightlyCompressibleFlow_Example::RunSimulation( Model<dim>& model
                                                                                          Courant_multiplier,
                                                                                          PEP_parameter,
                                                                                          1., //relaxing factor
-                                                                                         false, //tensor k
+                                                                                         with_tensor_permeability, //tensor k
                                                                                          false, //2nd order in space
                                                                                          flowfunctions);
 
@@ -203,7 +207,7 @@ void DES2PhaseSlightlyCompressibleFlow_Example::RunSimulation( Model<dim>& model
 
 
     // -----------------------
-    // 9.0 Transient loop
+    // 9.0 Transient loop (pressure is re-solved at each step, then saturations are advected)
     // -----------------------
     double solving_time = 0.;
     clock_t  T_begin;    
@@ -272,7 +276,7 @@ void DES2PhaseSlightlyCompressibleFlow_Example::Compute2PhaseFlowProperties( Mod
     const size_t v( (dim==1u) ? 0u : 1u );
 
     //static const Region<dim>& mref = mdl.Region("Model");
-    auto mref = mdl.Region("Model");
+    auto& mref = mdl.Region("Model");
     // keys to properties
     static Index  sw_key(mdl.Database().StorageKey("saturation aqueous phase"));
     static Index  snw_key(mdl.Database().StorageKey("saturation carbonic phase"));
@@ -293,7 +297,7 @@ void DES2PhaseSlightlyCompressibleFlow_Example::Compute2PhaseFlowProperties( Mod
 
     const double gravity_acceleration = mdl.Read( mdl.Database().StorageKey("acceleration gravity") );
 
-    // 1. Computing the saturation of water = 1 - So
+    // 1. Computing the saturation of water S_w = 1 − S_n (S_n = saturation carbonic phase)
     for ( auto nit = mref.NodesBegin(); nit != mref.NodesEnd(); nit++ )
     {
       if( (*nit)->Status(sw_key) != DIRICH ) {
@@ -302,7 +306,9 @@ void DES2PhaseSlightlyCompressibleFlow_Example::Compute2PhaseFlowProperties( Mod
       }
     }
 
-    // 2. Computing the multiphase flow properties
+    // 2. Computing the multiphase flow properties (element averages at the barycentre)
+    //    λ_t k = k·t·(k_rw/μ_w + k_rn/μ_n)   (t = thickness, 1 if undefined)
+    //    gravity term = g·k·t·(k_rw ρ_w/μ_w + k_rn ρ_n/μ_n)·|d_y|·d   (d = dip vector)
     if(!with_tensor_k) { //scalar k
       static Index  k_key(mdl.Database().StorageKey("permeability"));
       static Index  mobt_key(mdl.Database().StorageKey("total mobility permeability product"));
@@ -340,10 +346,10 @@ void DES2PhaseSlightlyCompressibleFlow_Example::Compute2PhaseFlowProperties( Mod
         if(isnan(thickness)) thickness = 1.;
         double e_k = eptr->Read(k_key);
 
-        //compute element mobilities
+        //compute element mobilities λ = k·t·k_r/μ
         double e_lw(0.), e_ln(0.), e_lt(0.);
-        if(e_sw > e_swr) e_lw = e_k * thickness * flowfunctions.krw_at(eptr, e_sw) / e_muw; //krw/muw
-        if(e_sn > e_snr) e_ln = e_k * thickness * flowfunctions.krn_at(eptr, e_sw) / e_mun; //krn/mun
+        if(e_sw > e_swr) e_lw = e_k * thickness * flowfunctions.krw_at(eptr, e_sw) / e_muw; // k_rw/μ_w
+        if(e_sn > e_snr) e_ln = e_k * thickness * flowfunctions.krn_at(eptr, e_sw) / e_mun; // k_rn/μ_n
         e_lt = e_lw + e_ln;
         eptr->Store( mobt_key, makeScalar(PLAIN, e_lt) );
 
@@ -366,7 +372,7 @@ void DES2PhaseSlightlyCompressibleFlow_Example::Compute2PhaseFlowProperties( Mod
         }
 
         /*
-        // total system compressibility (weighted average approach)
+        // total system compressibility (weighted average approach): c_t = (1 − φ) c_R + φ (S_w c_w + S_n c_n)
         const double e_cR = eptr->Read( cR_key );
         double e_phi = eptr->Read(phi_key); //porosity
         double e_ct = (1. - e_phi) * e_cR + e_phi * (e_sw * e_cw + (1.-e_sw) * e_cn);
@@ -415,8 +421,8 @@ void DES2PhaseSlightlyCompressibleFlow_Example::Compute2PhaseFlowProperties( Mod
 
         //compute element mobilities
         double e_lw(0.), e_ln(0.), e_lt(0.);
-        if(e_sw > e_swr) e_lw = thickness * flowfunctions.krw_at(eptr, e_sw) / e_muw; //krw/muw
-        if(e_sn > e_snr) e_ln = thickness * flowfunctions.krn_at(eptr, e_sw) / e_mun; //krn/mun
+        if(e_sw > e_swr) e_lw = thickness * flowfunctions.krw_at(eptr, e_sw) / e_muw; // k_rw/μ_w
+        if(e_sn > e_snr) e_ln = thickness * flowfunctions.krn_at(eptr, e_sw) / e_mun; // k_rn/μ_n
         e_lt = e_lw + e_ln;
         eptr->Read( kk_key, kk );
         kk *= e_lt;
@@ -446,7 +452,7 @@ void DES2PhaseSlightlyCompressibleFlow_Example::Compute2PhaseFlowProperties( Mod
         }
 
         /*
-        // total system compressibility (weighted average approach)
+        // total system compressibility (weighted average approach): c_t = (1 − φ) c_R + φ (S_w c_w + S_n c_n)
         const double e_cR = eptr->Read( cR_key );
         double e_phi = eptr->Read(phi_key); //porosity
         double e_ct = (1. - e_phi) * e_cR + e_phi * (e_sw * e_cw + (1.-e_sw) * e_cn);

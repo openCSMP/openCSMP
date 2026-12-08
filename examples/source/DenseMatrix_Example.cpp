@@ -16,23 +16,24 @@ void DenseMatrix_Example::Specifications()
   SetDifficulty( 1 );
   SetCategory( "Numerical Methods" );
   AddAuthor( "SKM" );
-  AddDescription( "basic operations with csmp::DenseMatrix" );
+  AddDescription( "basic operations with csmp::DenseMatrix: computes and prints c = A·x + b for a 3 × 3 matrix A" );
   AddDescription( "source in: DenseMatrix_Example.cpp" );
 }
 
 
 /** *****************************************************************************************
     This program shows how to do simple matrix computations using the
-    DenseMatrix class. The Following calculation is done:
+    DenseMatrix class. The following calculation is done:
 
- 				Ax + b = c
- 
+ 				A·x + b = c
+
     Where:
-        A = [N x N] matrix
-        x,b & c	= [N x 1] vectors
+        A = [N × N] matrix
+        x, b & c = [N × 1] vectors
 
         N is dimension = 3
- 
+
+    With the values set below, c = (17, 14, 16)ᵀ is printed.
    **************************************************************************************** */
 void DenseMatrix_Example::Run()
 {
@@ -46,9 +47,10 @@ void DenseMatrix_Example::Run()
                     c(N,1,0);
 
     // Fill the matrix A and vectors x and b with (arbitrary) values
-    A.FillCol( 0, 2. );	//		2.	0.	3.
-    A.FillCol( 1, 3. );	//	A = 2.	0.	3.
-    A.ZeroCol( 2 );		//		2.	0.	3.
+    A.FillCol( 0, 2. );	//		2.	3.	0.
+    A.FillCol( 1, 3. );	//	A = 2.	3.	0.
+    A.ZeroCol( 2 );		//		2.	3.	0.
+    // x = (1, 3, 2)ᵀ,  b = (6, 3, 5)ᵀ
     x.FillRow( 0, 1.);
     x.FillRow( 1, 3.);
     x.FillRow( 2, 2.);

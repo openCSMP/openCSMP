@@ -48,42 +48,52 @@ namespace csmp {
     |----------|-------|---------|
     | `NumIntegral_BT_D_B_dV` | K | ∫ Bᵀ D(E,ν) B dV |
     | `NumIntegral_NT_lhsop_N_dV` | S | ∫ Nᵀ (1/M) N dV |
-    | `NumJacobianIntegral_BT_m_N_dV` | Q | -α ∫ Bᵀ m N dV |
-    | `NumJacobianIntegral_N_mT_B_dV` | Qᵀ | -α ∫ Nᵀ mᵀ B dV |
+    | `NumJacobianIntegral_BT_m_N_dV` | Q | −α ∫ Bᵀ m N dV |
+    | `NumJacobianIntegral_N_mT_B_dV` | Qᵀ | −α ∫ Nᵀ mᵀ B dV |
     | `NumIntegral_PT_op_dV` | f_u | ∫ Pᵀ f dV |
+    | `NumIntegral_PT_op_dS` | f_u | ∫ Pᵀ t dS (boundary traction) |
     | `NumIntegral_NT_rhsop_N_dV` | f_p | ∫ Nᵀ q N dV |
 
     @par Model setup
 
-    The example uses a small 2D mesh (TINY) with 6 nodes, 2 triangles,
-    1 quadrilateral and 1 line element. Material properties:
+    The example loads the CSMP native model 'Jura-slope1' (2D plane-strain cross
+    section of a slope, y = elevation) with the variables file
+    'CSMP_field_scale_mechanics_variables.txt' and configures it from
+    'Jura-slope1-configuration.txt' (shared with SlopeMechanics_Example). Global
+    material properties (overridden for the main geological units):
 
-    - Young's modulus E = 10000 Pa
-    - Poisson's ratio ν = 0.25 (plane strain)
-    - Biot coefficient α = 1.0
-    - Biot modulus 1/M = 1.0e-5 Pa⁻¹
+    - Young's modulus E = 2.5·10¹⁰ Pa (unit values 1.0·10¹⁰ … 2.5·10¹⁰ Pa)
+    - Poisson's ratio ν = 0.23 (unit values 0.23 … 0.35)
+    - Biot coefficient α = 0.05
+    - inverse Biot modulus 1/M approximated by the storativity, 10⁻⁹ Pa⁻¹
+      (unit values 3.65·10⁻¹¹ … 10⁻⁸ Pa⁻¹)
 
-    Boundary conditions:
-    - Left boundary:   u = 0 (fixed), p = 0 (drained)
-    - Right boundary:  u_x = 0.01 m (prescribed), p = 500 Pa
-    - Bottom boundary: u_y = 0 (roller)
+    Load and boundary conditions:
+    - sudden snowfall of 150 cm fresh snow (100 kg/m³): w = ρ g h ≈ 1471 Pa per
+      horizontal area, applied as traction t = (0, −w n_y) on the faces of the
+      surface boundary IRREGULAR with n_y > 0 (NumIntegral_PT_op_dS)
+    - fluid pressure prescribed (atmospheric, i.e. no pressure change) at IRREGULAR and LEFT
+    - displacement: BOTTOM fixed vertically, RIGHT fixed horizontally
+    - no body force and no fluid source; no flow term, so the computed pressure is
+      the instantaneous (undrained) pore-pressure change, which is then added to
+      the initial (atmospheric) pressure
 
     @par Dirichlet elimination
 
-    Essential boundary conditions are applied by full elimination of
-    constrained DOFs from the global system. The reduced system has
-    5 free DOFs:
-
-        [0] u_x(1)   [1] u_y(1)   [2] u_y(2)   [3] u_x(4)   [4] p(4)
+    Essential boundary conditions are applied by elimination of the constrained
+    DOFs from the global system assembled by PDE_Integrator.
 
     @par Output
 
-    Results are written to VTU format via VTU_Interface. Output variables:
+    Results are written to VTU format via VTU_Interface
+    ('PoroElasticity_snow_load_Model_(REGION).vtu/.vtm' and '..._feips.vtu').
+    Output variables:
     - displacement vector [m]
     - fluid pressure [Pa]
     - stress tensor [Pa]
     - strain tensor [-]
     - mean stress [Pa]
+    - principal stresses σ₁, σ₂ [Pa] and principal strains ε₁, ε₂ [-]
 
     @par References
 

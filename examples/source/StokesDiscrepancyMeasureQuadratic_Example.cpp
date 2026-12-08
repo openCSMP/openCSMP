@@ -32,11 +32,13 @@ void StokesDiscrepancyMeasureQuadratic_Example::Specifications()
     AddAuthor( "SKM" );
     AddDescription( "source in: StokesDiscrepancyMeasureQuadratic_Example.cpp" );
     AddDescription( "Estimates the Taylor-series truncation error of the Darcy "
-                    "approximation relative to Stokes flow using quadratic (QFEM) "
-                    "elements.  Computes a synthetic second-derivative (Hessian) "
-                    "term from the parabolic scalar field and the FEM pressure "
-                    "solution on 10-node isoparametric tetrahedra." );
-    AddRequirement( "one_sphere_0.45_tetra (CSMP binary files, -configuration.txt), "
+                    "approximation relative to Stokes flow. Variant of 'Stokes discrepancy measure' "
+                    "that stores the parabolic function ψ at the element integration points "
+                    "(intended for quadratic, 10-node tetrahedra). Note: the default model "
+                    "one_sphere_0.45_tetra consists of linear tetrahedra; the element order "
+                    "is that of the input model." );
+    AddRequirement( "one_sphere_0.45_tetra (CSMP native format files), "
+                    "one_sphere_0.45_tetra-configuration.txt (p = 5·10⁶ Pa at BACK, 10⁵ Pa at FRONT), "
                     "pore_flow_quadratic-variables.txt (variable file)" );
 }
 
@@ -53,26 +55,29 @@ void StokesDiscrepancyMeasureQuadratic_Example::Specifications()
     @section background Background
 
     This example is the quadratic-element counterpart of
-    StokesDiscrepancyMeasure_Example.  It uses isoparametric quadratic
-    tetrahedra (10-node TETRA_10) instead of linear tetrahedra, which
-    provides a higher-order approximation of both the parabolic function
-    psi and the fluid pressure p.
+    StokesDiscrepancyMeasure_Example.  It is intended for isoparametric quadratic
+    tetrahedra (10-node), which provide a higher-order approximation of both
+    the parabolic function ψ and the fluid pressure p. The element order is
+    taken from the input model: the default model 'one_sphere_0.45_tetra'
+    consists of linear tetrahedra (no conversion to quadratic elements is done),
+    so with it the results are essentially those of StokesDiscrepancyMeasure_Example.
 
     The Taylor-series truncation error measure E quantifies the discrepancy
-    between the Darcy approximation (div(psi grad p) = 0) and the full
+    between the Darcy approximation (∇·(ψ∇p) = 0) and the full
     Stokes solution:
 
     @code
-        E = || 2 (grad psi . nabla) grad p  +  psi grad(Laplacian p) ||
-            -------------------------------------------------------
-                            || grad p ||
+        E = ‖ 2 (∇ψ·∇)∇p  +  ψ ∇(∇²p) ‖
+            ─────────────────────────────
+                       ‖ ∇p ‖
     @endcode
 
     where:
-      - psi   is the parabolic function (solution of Laplacian psi = -1
-              with psi = 0 on pore walls), whose maximum value equals the
-              local pore radius squared / 8.
-      - p     is the fluid pressure (solution of div(psi grad p) = 0).
+      - ψ     is the parabolic function (solution of ∇²ψ = −1
+              with ψ = 0 on pore walls); its local maximum scales with the
+              square of the local pore size (e.g. h²/8 for a slot of aperture h,
+              R²/4 for a circular tube of radius R).
+      - p     is the fluid pressure (solution of ∇·(ψ∇p) = 0).
       - The numerator is the synthetic second-derivative (Hessian) term
               that represents the Taylor-series truncation error of the
               Darcy approximation relative to the full Stokes operator.
@@ -80,29 +85,35 @@ void StokesDiscrepancyMeasureQuadratic_Example::Specifications()
 
     @section qfem Quadratic FEM Specifics
 
-    The parabolic function psi is stored at element integration points
-    (`ELEMENT_INTEGRATION_POINT`) rather than at element barycentres,
-    exploiting the higher-order quadrature available with QFEM.
-    The pressure solve uses `NumIntegral_dNT_lhsop_dN_dV` with the
-    integration-point parabolic function as the permeability operator.
+    The parabolic function ψ is interpolated to and stored at every element
+    integration point ("cpoint parabolic function", `ELEMENT_INTEGRATION_POINT`)
+    rather than at element barycentres, exploiting the higher-order quadrature
+    available with QFEM. The pressure solve uses `NumIntegral_dNT_lhsop_dN_dV`
+    with the integration-point parabolic function as the permeability operator.
+    In term2, ψ is evaluated at the element barycentre (where ∇(∇²p) lives).
 
     @section algorithm Algorithm
 
-    1. Solve Laplacian(psi) = -1 with psi = 0 on pore walls to obtain
-       the parabolic function on quadratic nodes.
-    2. Map psi to element integration points; compute grad(psi).
-    3. Solve div(psi grad p) = 0 with pressure boundary conditions.
-    4. Compute the Hessian of p as grad(grad p) via two successive
+    1. Solve ∇²ψ = −1 with ψ = 0 on pore walls (all perimeter nodes except the
+       interior nodes of FRONT and BACK) to obtain the nodal parabolic function.
+    2. Interpolate ψ to every element integration point; compute ∇ψ and |∇ψ|.
+    3. Solve ∇·(ψ∇p) = 0 with the Dirichlet pressures of the configuration file
+       (5·10⁶ Pa at BACK, 10⁵ Pa at FRONT).
+    4. Compute the Hessian of p as ∇(∇p) via two successive
        gradient operations with cell-to-node extrapolation.
     5. Assemble the truncation error vector:
-           term1 = 2 * Hessian(p) * grad(psi)
-           term2 = psi * grad(Laplacian(p))
+           term1 = 2 H(p)·∇ψ
+           term2 = ψ ∇(∇²p)      with ∇²p = trace H(p), ψ at the barycentre
            E_vec = term1 + term2
-    6. Normalise by || grad p || to obtain the scalar measure E.
+    6. Normalise by ‖∇p‖ to obtain the scalar measure E.
+
+    Output (VTK): parabolic-function1.vtk, fluid-pressure1.vtk, fluid-pressure-gradient1.vtk,
+    hessian1.vtk, laplacian-pressure1.vtk, grad-laplacian-pressure1.vtk,
+    Stokes-discrepancy-vector1.vtk, Stokes-discrepancy-measure1.vtk.
 
     @section requirements Requirements
 
-    - one_sphere_0.45_tetra  (CSMP binary mesh files + -configuration.txt)
+    - one_sphere_0.45_tetra  (CSMP native format files + one_sphere_0.45_tetra-configuration.txt)
     - pore_flow_quadratic-variables.txt  (variable definition file)
 
     @author S.K. Matthai
@@ -143,11 +154,12 @@ void StokesDiscrepancyMeasureQuadratic_Example::Run()
 
 
     // -----------------------------------------------------------------------
-    // 1. Parabolic function psi: solve Laplacian(psi) = -1, psi = 0 on walls
+    // 1. Parabolic function ψ: solve ∇²ψ = −1, ψ = 0 on walls
     //
-    //    The maximum value of psi equals the local pore radius squared / 8.
-    //    With QFEM, the quadratic basis functions resolve the parabolic
-    //    profile exactly on straight-sided elements.
+    //    The local maximum of ψ scales with the square of the local pore size
+    //    (h²/8 for a slot of aperture h). With QFEM (10-node tetrahedra), the
+    //    quadratic basis functions resolve a parabolic profile exactly on
+    //    straight-sided elements; linear elements only approximate it.
     // -----------------------------------------------------------------------
     PropertyHandle<dim>  src( model, "source term",        SCALAR, ELEMENT ); src = 1.;
     PropertyHandle<dim>  pbf( model, "parabolic function", SCALAR, NODE    );
@@ -174,10 +186,10 @@ void StokesDiscrepancyMeasureQuadratic_Example::Run()
     parabolic_profile.Add( &laplacian );
     parabolic_profile.Add( &rhs );
 
-    // Dirichlet: psi = 0 on pore walls (all perimeter nodes)
+    // Dirichlet: ψ = 0 on pore walls (all perimeter nodes)
     gref.InputPropertyValue( "parabolic function", makeScalar(DIRICH, 0.), PERIMETER );
 
-    // Release Dirichlet at inlet (FRONT) and outlet (BACK) so that psi
+    // Release Dirichlet at inlet (BACK) and outlet (FRONT) so that ψ
     // is free to take non-zero values there — we cannot use the standard
     // boundary functions here because we must not release the condition
     // at the edges of those faces, only at the interior face nodes.
@@ -193,18 +205,20 @@ void StokesDiscrepancyMeasureQuadratic_Example::Run()
     // -----------------------------------------------------------------------
     // 2. Gradient of the parabolic function
     //
-    //    QFEM difference: psi is stored at element integration points
+    //    QFEM difference: ψ is stored at element integration points
     //    (ELEMENT_INTEGRATION_POINT) rather than at barycentres, exploiting
     //    the higher-order quadrature available with quadratic elements.
     // -----------------------------------------------------------------------
     PropertyHandle<dim>  lapbc( model, "cpoint parabolic function",
                                 SCALAR, ELEMENT_INTEGRATION_POINT );
     {
+        // ψ interpolated from the nodes to each integration point of the element
         ScalarVariable sc;
-        for ( auto& eit : gref.CellVector() ) {
-            eit->PropertyValueAtBaryCenter( pbf.Key(), sc );
-            eit->Store( lapbc.Key(), sc );
-        }
+        for ( auto& eit : gref.CellVector() )
+            for ( uint32_t ip{0U}; ip < eit->IntegrationPoints(); ++ip ) {
+                eit->PropertyValueAtIntegrationPoint( pbf.Key(), ip, sc );
+                eit->Store( ip, lapbc.Key(), sc );
+            }
     }
     printRangeOfVariable( model, channel_region.c_str(), "cpoint parabolic function" );
 
@@ -224,9 +238,9 @@ void StokesDiscrepancyMeasureQuadratic_Example::Run()
 
 
     // -----------------------------------------------------------------------
-    // 3. Fluid pressure: solve div(psi grad p) = 0
+    // 3. Fluid pressure: solve ∇·(ψ∇p) = 0
     //
-    //    psi at integration points acts as the spatially varying permeability
+    //    ψ at integration points acts as the spatially varying permeability
     //    (Poiseuille weight) for the QFEM pressure solve.
     // -----------------------------------------------------------------------
 #ifdef CSMP_WITH_SAMG_SOLVER
@@ -253,7 +267,7 @@ void StokesDiscrepancyMeasureQuadratic_Example::Run()
 
 
     // -----------------------------------------------------------------------
-    // 4. Hessian of fluid pressure: H(p) = grad(grad p)
+    // 4. Hessian of fluid pressure: H(p) = ∇(∇p)
     //
     //    Two successive gradient operations with cell-to-node extrapolation
     //    yield the second-derivative (Hessian) tensor at element centres.
@@ -280,11 +294,11 @@ void StokesDiscrepancyMeasureQuadratic_Example::Run()
     //    Following Lateef's thesis, the discrepancy between the Darcy
     //    approximation and the full Stokes solution is:
     //
-    //        E = || term1 + term2 || / || grad p ||
+    //        E = ‖term1 + term2‖ / ‖∇p‖
     //
     //    where:
-    //        term1 = 2 * H(p) * grad(psi)          [Hessian contracted with grad psi]
-    //        term2 = psi * grad(Laplacian(p))       [psi times gradient of pressure Laplacian]
+    //        term1 = 2 H(p)·∇ψ          [Hessian contracted with ∇ψ]
+    //        term2 = ψ ∇(∇²p)           [ψ times gradient of pressure Laplacian]
     //
     //    E = 0 everywhere would indicate that the Darcy approximation is exact.
     //    Large values of E identify regions where higher-order Stokes terms
@@ -294,7 +308,7 @@ void StokesDiscrepancyMeasureQuadratic_Example::Run()
     PropertyHandle<dim>  hessian( model, "fluid pressure gradient2", TENSOR, ELEMENT );
     PropertyHandle<dim>  term1(   model, "term1",                    VECTOR, ELEMENT );
 
-    // --- term1 = 2 * H(p) * grad(psi) ---
+    // --- term1 = 2 H(p)·∇ψ ---
     {
         TensorVariable<dim>  ts;
         VectorVariable<dim>  vc;
@@ -305,7 +319,7 @@ void StokesDiscrepancyMeasureQuadratic_Example::Run()
         }
     }
 
-    // --- Laplacian(p) = trace of H(p) ---
+    // --- ∇²p = trace of H(p) ---
     PropertyHandle<dim>  lap_p( model, "laplacian of pressure", SCALAR, ELEMENT );
     {
         TensorVariable<dim>  ts;
@@ -323,7 +337,7 @@ void StokesDiscrepancyMeasureQuadratic_Example::Run()
     vtk_output.OutputDataToVTK( model, "laplacian-pressure",
                                 "laplacian of pressure", 1 );
 
-    // --- term2 = psi * grad(Laplacian(p)) ---
+    // --- term2 = ψ ∇(∇²p) ---
     PropertyHandle<dim>  nlap_pf( model, "nodal laplacian of pressure", SCALAR, NODE );
     model.ExtrapolateCellToNodeProperty( "laplacian of pressure",
                                          "nodal laplacian of pressure" );
@@ -341,10 +355,10 @@ void StokesDiscrepancyMeasureQuadratic_Example::Run()
         ScalarVariable       sc;
         VectorVariable<dim>  vc;
         for ( auto& eit : gref.CellVector() ) {
-            eit->Read( lapbc.Key(), sc );   // psi at integration point
-            eit->Read( term2.Key(), vc );   // grad(Laplacian(p))
+            eit->PropertyValueAtBaryCenter( pbf.Key(), sc );   // ψ at the barycentre, like ∇(∇²p)
+            eit->Read( term2.Key(), vc );   // ∇(∇²p)
             vc *= sc;
-            // term2 now holds psi * grad(Laplacian(p)) — overwrites intermediate gradient
+            // term2 now holds ψ ∇(∇²p) — overwrites intermediate gradient
             eit->Store( term2.Key(), vc );
         }
     }
@@ -352,7 +366,7 @@ void StokesDiscrepancyMeasureQuadratic_Example::Run()
     // --- Numerator: term1 + term2 ---
     term1 += term2;
 
-    // --- Normalise by || grad p || to obtain scalar measure E ---
+    // --- Normalise by ‖∇p‖ to obtain scalar measure E ---
     PropertyHandle<dim>  gradp(  model, "fluid pressure gradient",    VECTOR, ELEMENT );
     PropertyHandle<dim>  E_vec(  model, "Stokes Discrepancy vector",  VECTOR, ELEMENT );
     PropertyHandle<dim>  E_mag(  model, "Stokes Discrepancy Measure", SCALAR, ELEMENT );

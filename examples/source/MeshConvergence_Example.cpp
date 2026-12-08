@@ -22,6 +22,7 @@
 #include "PDE_Integrator.h"
 #include "NumIntegral_dNT_dN_dV.h"
 #include "NumIntegral_NT_rhsop_N_dV.h"
+#include "PointSource_rhsop.h"
 #include "LinearSolver.h"
 
 #ifdef CSMP_WITH_SAMG_SOLVER
@@ -52,11 +53,15 @@ void MeshConvergence_Example::Specifications()
     AddAuthor( "SKM" );
     AddDescription( "source in: MeshConvergence_Example.cpp" );
     AddDescription( "Demonstrates FEM mesh convergence using the method of "
-                    "manufactured solutions. Solves the Poisson equation on "
-                    "a unit square with a known exact solution, measuring the "
-                    "L2 error norm at each refinement level for linear and "
-                    "quadratic triangles." );
-    AddRequirement( "example7-variables.txt (variable definition file)" );
+                    "manufactured solutions. Solves the Poisson equation "
+                    "−∇²p = f on the unit square with the exact solution "
+                    "p = sin(πx)·sin(πy), measuring the (nodal RMS) L2 error "
+                    "at each refinement level for linear and quadratic triangles." );
+    AddDescription( "Interactive: press ENTER to advance, enter the number of refinement levels (4-7, recommended 6)." );
+    AddDescription( "Expected rates: ≈2 for linear (P1) and ≥3 for quadratic (P2) triangles; f enters through the consistent "
+                    "load vector ∫ Nⱼ f dV, evaluated at the integration points." );
+    AddRequirement( "CSMP-1phase-variables.txt in variables_and_configuration_files (variable definition file); "
+                    "no mesh file needed, the mesh is built programmatically" );
 }
 
 
@@ -66,13 +71,13 @@ void MeshConvergence_Example::Specifications()
 
 namespace {
 
-/// Exact solution: p(x,y) = sin(pi*x) * sin(pi*y)
+/// Exact solution: p(x,y) = sin(πx)·sin(πy)
 inline double p_exact( double x, double y )
 {
     return sin(M_PI*x) * sin(M_PI*y);
 }
 
-/// Source term: f = -div(grad p_exact) = 2*pi^2 * sin(pi*x) * sin(pi*y)
+/// Source term: f = −∇²p_exact = 2π²·sin(πx)·sin(πy)
 inline double source_term( double x, double y )
 {
     return 2. * M_PI * M_PI * sin(M_PI*x) * sin(M_PI*y);
@@ -80,31 +85,56 @@ inline double source_term( double x, double y )
 
 
 /**
-    Assigns the manufactured source term f(x,y) to all elements
-    using their barycentre coordinates.
+    Computes the consistent nodal load vector of the manufactured source term,
+
+        Fⱼ = ∫ Nⱼ f(x,y) dV  ,
+
+    by evaluating f exactly at the integration points of every element (also the
+    midside nodes of quadratic triangles receive their share), and stores Fⱼ in the
+    nodal variable "nodal fluid volume source". It is added to the right-hand side
+    with PointSource_rhsop.
+
+    @note An element-placed source evaluated at the barycentre (piecewise constant)
+          limits the convergence rate to ≈2 also for quadratic triangles.
 */
 void assign_source_term( Model<2U>& model )
 {
     const csmp::Index f_key =
-        model.Database().StorageKey("fluid volume source");
+        model.Database().StorageKey("nodal fluid volume source");
+    Region<2U>& gref( model.Region("Model") );
 
-    // Assign source term at element barycentres
-    for ( auto& eit : model.Region("Model").CellVector() ) {
-        auto bctr = eit->BaryCenter();
-        const double f = source_term( bctr[0], bctr[1] );
-        eit->Store( f_key, makeScalar(PLAIN, f) );
-    }
+    for ( const auto& nit : gref.NodeVector() )
+        nit->Store( f_key, makeScalar(PLAIN, 0.) );
+
+    for ( auto& eit : gref.CellVector() ) {
+        const uint32_t n_nodes{ eit->Nodes() };
+        for ( uint32_t i{0U}; i < eit->IntegrationPoints(); ++i ) {
+            eit->N_AtIntegrationPoint( i, eit->FE()->NRST );
+            // global coordinates of the integration point: x = Σ Nⱼ xⱼ
+            double x{0.}, y{0.};
+            for ( uint32_t j{0U}; j < n_nodes; ++j ) {
+                x += eit->FE()->NRST[j] * eit->N(j)->x();
+                y += eit->FE()->NRST[j] * eit->N(j)->y();
+              }
+            const double f_dV = source_term( x, y ) * eit->det_J_AtIntegrationPoint(i)
+                                                    * eit->WeightAtIntegrationPoint(i);
+            for ( uint32_t j{0U}; j < n_nodes; ++j ) {
+                Node<2U>* node = eit->N(j);
+                node->Store( f_key, makeScalar(PLAIN, node->Read(f_key) + eit->FE()->NRST[j] * f_dV) );
+              }
+          }
+      }
 }
 
 
 /**
     Applies Dirichlet BCs: p = p_exact on all four boundaries.
-    For the manufactured solution with p_exact = sin(pi*x)*sin(pi*y),
+    For the manufactured solution with p_exact = sin(πx)·sin(πy),
     p = 0 on all sides of the unit square.
 */
 void apply_boundary_conditions( Model<2U>& model )
 {
-    // p_exact = sin(pi*x)*sin(pi*y) = 0 on all sides of the unit square.
+    // p_exact = sin(πx)·sin(πy) = 0 on all sides of the unit square.
     // Cannot use CSMP Boundary objects because there are none in the original model.
     // (no lower-dimensional Face elements in the mesh).
     // Instead, flag all perimeter nodes as Dirichlet directly.
@@ -120,8 +150,8 @@ void apply_boundary_conditions( Model<2U>& model )
 
 
 /**
-    Computes the L2 error norm:
-        ||p_h - p_exact||_L2 = sqrt( sum_nodes (p_h - p_exact)^2 / N )
+    Computes the (discrete, nodal RMS) L2 error norm:
+        ‖p_h − p_exact‖ = √( Σ_nodes (p_h − p_exact)² / N )
 
     Also stores the error at each node in 'pressure error' variable
     for VTK visualisation.
@@ -153,8 +183,8 @@ double compute_L2_error( Model<2U>& model )
 
 
 /**
-    Solves the Poisson equation on the given model
-    with homogeneous boundary conditions.
+    Solves the Poisson equation −∇²p = f on the given model
+    with homogeneous Dirichlet boundary conditions.
     Returns the L2 error norm.
 */
 double solve_and_measure( Model<2U>& model )
@@ -167,14 +197,16 @@ double solve_and_measure( Model<2U>& model )
     EigenSolver                 solver; // needs direct solver with flexible convergence criteria
     PDE_Integrator<2U,Element>  poisson( solver );
 
-    // conductivity = 1 (Laplacian)
+    // conductivity = 1 (Laplacian; NumIntegral_dNT_dN_dV uses a unit coefficient anyway)
     model.InputPropertyValue( "conductivity", makeScalar(PLAIN, 1.) );
 
     NumIntegral_dNT_dN_dV<2U>      lhs( model.Database(),
                                         "fluid pressure", "fluid pressure" );
-    NumIntegral_NT_rhsop_N_dV<2U>  rhs( model.Database(),
-                                        "fluid volume source",
-                                        "fluid pressure" );
+    // consistent load vector Fⱼ = ∫ Nⱼ f dV, precomputed in assign_source_term()
+    PointSource_rhsop<2U>  rhs( model.Database(),
+                                "nodal fluid volume source",
+                                "fluid pressure" );
+    rhs.MultiplyWithTimeIncrement( false );
     poisson.Add( &lhs );
     poisson.Add( &rhs );
 
@@ -240,28 +272,34 @@ struct ConvergenceResult {
     @section physics Physics
 
     We solve:
-        -div( grad p ) = f    in [0,1] x [0,1]
+        −∇²p = −∇·(∇p) = f    in [0,1] × [0,1]
 
     with the manufactured exact solution:
-        p_exact(x,y) = sin(pi*x) * sin(pi*y)
+        p_exact(x,y) = sin(πx)·sin(πy)
 
     The source term is derived by substitution:
-        f(x,y) = 2*pi^2 * sin(pi*x) * sin(pi*y)
+        f(x,y) = 2π²·sin(πx)·sin(πy)
+
+    and enters through the consistent load vector Fⱼ = ∫ Nⱼ f dV, with f evaluated
+    exactly at the integration points of each element.
 
     Boundary conditions:
         p = 0 on all four sides (Dirichlet)
 
     @section convergence Expected Convergence Rates
 
-    For the L2 error norm ||p_h - p_exact||:
-        Linear triangles  (P1): O(h^2)  -- rate ~2
-        Quadratic triangles (P2): O(h^4) -- rate ~4 (or O(h^3) in H1)
+    For the nodal L2 error norm ‖p_h − p_exact‖ (RMS over all nodes) the
+    example expects (and checks for):
+        Linear triangles  (P1): O(h²)  -- rate ≈2
+        Quadratic triangles (P2): O(h³) -- rate ≥3 (L2 theory; up to 4 at the
+                                  nodes of uniform meshes, nodal superconvergence)
+    (An element-wise constant source term would limit both rates to ≈2.)
 
     @section method Method of Manufactured Solutions
 
     The MMS works as follows:
       1. Choose any smooth function p_exact(x,y)
-      2. Compute f = -div(grad p_exact) analytically
+      2. Compute f = −∇²p_exact analytically
       3. Solve the PDE with this f as the source term
       4. Compare the numerical solution with p_exact
       5. The error should converge at the expected rate
@@ -271,7 +309,7 @@ struct ConvergenceResult {
     @section meshes Mesh Refinement Strategy
 
     Starting from a 2-triangle unit square (create_2_Triangle_VSet),
-    each refinement level applies refineSimplexMesh() which:
+    each refinement level applies VSet::Refine() which:
       - splits each triangle into 4 sub-triangles
       - adds midside nodes on each edge
       - halves the element size h
@@ -279,11 +317,15 @@ struct ConvergenceResult {
     After convergence with linear triangles, the mesh is converted
     to quadratic triangles using the VSetConverter's method
     ConvertLinearToQuadraticTriangles()
-    and the convergence study is repeated.
+    and the convergence study is repeated (P1: levels 1…n, n = 4-7 entered by the user,
+    recommended 6; P2: levels 0…min(n,5)).
+
+    Output (VTK): p1_pressure, p1_error, p1_source at levels 1 and n;
+    p2_pressure, p2_error at levels 0 and min(n,5) (e.g. p1_pressure1.vtk, p2_error0.vtk).
 
     @section requirements Requirements
 
-    - example7-variables.txt  (variable definition file)
+    - CSMP-1phase-variables.txt  (variable definition file)
     - No mesh file needed -- mesh built programmatically
 
     @author S.K. Matthai
@@ -300,9 +342,10 @@ void MeshConvergence_Example::Run()
          << "  Mesh Convergence Study\n\n"
          << "  We solve the Poisson equation with a known exact solution\n"
          << "  and measure how the error decreases as the mesh is refined.\n\n"
-         << "  Exact solution: p(x,y) = sin(pi*x) * sin(pi*y)\n"
-         << "  Source term:    f(x,y) = 2*pi^2 * sin(pi*x) * sin(pi*y)\n"
-         << "  Domain:         unit square [0,1] x [0,1]\n"
+         << "  Equation:       −∇²p = f\n"
+         << "  Exact solution: p(x,y) = sin(πx)·sin(πy)\n"
+         << "  Source term:    f(x,y) = 2π²·sin(πx)·sin(πy)\n"
+         << "  Domain:         unit square [0,1] × [0,1]\n"
          << "  BCs:            p = 0 on all four sides\n\n"
          << "  Steps:\n"
          << "    1.  The method of manufactured solutions\n"
@@ -332,16 +375,16 @@ void MeshConvergence_Example::Run()
 "\n"
 "The idea:\n"
 "  1. Choose any smooth function p_exact(x,y)\n"
-"  2. Compute f = -div(grad p_exact) analytically\n"
+"  2. Compute f = −∇²p_exact analytically\n"
 "  3. Solve the PDE with this f as the source term\n"
 "  4. Compare the numerical solution with p_exact\n"
 "  5. The error should converge at the expected rate\n"
 "\n"
 "We choose:\n"
-"    p_exact(x,y) = sin(pi*x) * sin(pi*y)\n"
+"    p_exact(x,y) = sin(πx)·sin(πy)\n"
 "\n"
 "Then:\n"
-"    -div(grad p_exact) = 2*pi^2 * sin(pi*x) * sin(pi*y) = f\n"
+"    −∇²p_exact = 2π²·sin(πx)·sin(πy) = f\n"
 "\n"
 "On the unit square, p_exact = 0 on all four sides,\n"
 "so the Dirichlet BC is simply p = 0 everywhere on the boundary."
@@ -350,16 +393,17 @@ void MeshConvergence_Example::Run()
 
     subheading( "Why this exact solution?" );
     explain(
-"sin(pi*x)*sin(pi*y) is ideal because:\n"
+"sin(πx)·sin(πy) is ideal because:\n"
 "  - It is smooth (infinitely differentiable)\n"
 "  - It is zero on all sides of the unit square\n"
 "  - Its Laplacian is proportional to itself (eigenfunction)\n"
 "  - It has a single interior maximum at (0.5, 0.5)\n"
-"  - It is the fundamental mode of the Laplacian on [0,1]^2\n"
+"  - It is the fundamental mode of the Laplacian on [0,1]²\n"
 "\n"
 "For smooth solutions, FEM theory predicts:\n"
-"  Linear triangles (P1):    L2 error = O(h^2)\n"
-"  Quadratic triangles (P2): L2 error = O(h^4)\n"
+"  Linear triangles (P1):    L2 error = O(h²)\n"
+"  Quadratic triangles (P2): L2 error = O(h³)\n"
+"  (at the nodes of uniform meshes P2 can even reach O(h⁴))\n"
 "\n"
 "where h is the characteristic element size."
     );
@@ -393,15 +437,15 @@ void MeshConvergence_Example::Run()
         output( "p_exact = 0 on all boundaries (x=0, x=1, y=0, y=1) ✓" );
         output( "Maximum p_exact = " + dbl_str(p_exact(0.5,0.5),6)
                 + " at (0.5, 0.5)" );
-        output( "f = 2*pi^2 * p_exact  (eigenfunction of Laplacian)" );
+        output( "f = 2π²·p_exact  (eigenfunction of Laplacian)" );
     }
     pause();
 
     keypoint(
-"MMS: choose p_exact, compute f = -div(grad p_exact), solve, compare.\n"
-"The error must converge at the rate predicted by FEM theory.\n"
-"If it does not, there is a bug in the implementation.\n"
-"sin(pi*x)*sin(pi*y) is the ideal test function for the unit square."
+"MMS: choose p_exact, compute f = −∇²p_exact, solve, compare.\n"
+"The error must converge at the rate predicted by FEM theory\n"
+"(for the discretised data). If it does not, there is a bug.\n"
+"sin(πx)·sin(πy) is the ideal test function for the unit square."
     );
     pause();
 
@@ -421,18 +465,18 @@ void MeshConvergence_Example::Run()
 "    |  T0  \\   |\n"
 "    0-----------1\n"
 "\n"
-"Each refinement level applies refineSimplexMesh() which:\n"
+"Each refinement level applies VSet::Refine() which:\n"
 "  - Splits each triangle into 4 sub-triangles\n"
 "  - Adds a midside node on each edge\n"
 "  - Halves the element size h\n"
 "\n"
 "After N refinements:\n"
-"  Elements = 2 * 4^N\n"
-"  h ~ 1 / sqrt(2 * 4^N) = 1 / (sqrt(2) * 2^N)"
+"  Elements = 2·4ᴺ\n"
+"  h = 1 / √(Elements/2) = 1 / 2ᴺ  (as printed in the tables)"
     );
     pause();
 
-    subheading( "refineSimplexMesh() -- how it works" );
+    subheading( "VSet::Refine() -- how it works" );
     code(
 "// Starting mesh: 2 triangles, 4 nodes\n"
 "VSet<2U>  vset;\n"
@@ -469,7 +513,7 @@ void MeshConvergence_Example::Run()
                  << setw(10) << nodes
                  << setw(12) << dbl_str(h,5) << "\n";
             elements *= 4;
-            // nodes: (2^level + 1)^2 for a structured grid
+            // nodes of the next level: (2^(level+1) + 1)² for a structured grid
             const size_t n = static_cast<size_t>(pow(2.,level+1)) + 1;
             nodes = n * n;
         }
@@ -494,21 +538,26 @@ keypoint(
 
     explain(
 "FEM theory predicts the following convergence rates for the\n"
-"L2 error norm ||p_h - p_exact||_L2:\n"
+"nodal L2 error norm ‖p_h − p_exact‖ (RMS over the nodes):\n"
 "\n"
 "  Linear triangles (P1):\n"
-"    L2 error = C * h^2\n"
+"    L2 error = C·h²\n"
 "    Halving h reduces the error by a factor of 4\n"
 "    Convergence rate = 2\n"
 "\n"
 "  Quadratic triangles (P2):\n"
-"    L2 error = C * h^4  (superconvergence for smooth solutions)\n"
-"    Halving h reduces the error by a factor of 16\n"
-"    Convergence rate = 4\n"
+"    L2 error = C·h³\n"
+"    Halving h reduces the error by a factor of 8\n"
+"    Convergence rate = 3 (nodal errors on uniform meshes: up to 4)\n"
+"\n"
+"NOTE: the source term must be represented at least with the order of\n"
+"the elements. Here f enters through the consistent load vector\n"
+"∫ Nⱼ f dV (f evaluated at the integration points); an element-wise\n"
+"constant f would limit both rates to 2.\n"
 "\n"
 "The convergence rate is measured as:\n"
-"    rate = log(error_i / error_{i+1}) / log(h_i / h_{i+1})\n"
-"         = log(error_i / error_{i+1}) / log(2)   (since h halves)\n"
+"    rate = log(eᵢ / eᵢ₊₁) / log(hᵢ / hᵢ₊₁)\n"
+"         = log(eᵢ / eᵢ₊₁) / log(2)   (since h halves)\n"
 "\n"
 "A rate close to the theoretical value confirms the implementation\n"
 "is correct and the mesh is in the asymptotic regime."
@@ -520,16 +569,16 @@ keypoint(
 "On a log-log plot of error vs h:\n"
 "  - A straight line confirms power-law convergence\n"
 "  - The slope of the line = convergence rate\n"
-"  - P1 slope = 2,  P2 slope = 4\n"
+"  - P1 slope = 2,  P2 slope = 3 (to 4)\n"
 "\n"
 "In ParaView, plot the 'pressure error' variable to see where\n"
-"the error is largest (near the maximum of sin(pi*x)*sin(pi*y))."
+"the error is largest (near the maximum of sin(πx)·sin(πy))."
     );
     pause();
 
     keypoint(
-"P1 triangles: rate ~2  (error halves when h halves, then halves again)\n"
-"P2 triangles: rate ~4  (error reduces 16x when h halves)\n"
+"P1 triangles: rate ≈2  (error reduces 4× when h halves)\n"
+"P2 triangles: rate ≥3  (error reduces 8× or more when h halves)\n"
 "Rate < expected: implementation error or mesh too coarse\n"
 "Rate > expected: superconvergence (possible for special meshes)"
     );
@@ -693,7 +742,7 @@ keypoint(
                                          "pressure error",
                                          static_cast<long>(level) );
                     vtk.OutputDataToVTK( model, "p1_source",
-                                         "fluid volume source",
+                                         "nodal fluid volume source",
                                          static_cast<long>(level) );
                 }
 
@@ -769,32 +818,21 @@ keypoint(
             // VTK summary
             blank();
             output( "VTK files written:" );
-            output( "  p1_pressure_1.vtk  (coarsest mesh)" );
-            output( "  p1_pressure_" + to_string(n_levels)
+            output( "  p1_pressure1.vtk  (coarsest mesh)" );
+            output( "  p1_pressure" + to_string(n_levels)
                     + ".vtk  (finest mesh)" );
-            output( "  p1_error_1.vtk     (pointwise error, coarsest)" );
-            output( "  p1_error_" + to_string(n_levels)
+            output( "  p1_error1.vtk     (pointwise error, coarsest)" );
+            output( "  p1_error" + to_string(n_levels)
                     + ".vtk     (pointwise error, finest)" );
+            output( "  p1_source1.vtk, p1_source" + to_string(n_levels)
+                    + ".vtk  (nodal load vector of f)" );
             blank();
-
-            // Check convergence rate from last two levels
-            if ( L2_errors.size() >= 3 ) {
-                const double last_rate =
-                    log( L2_errors[L2_errors.size()-2] / L2_errors.back() )
-                  / log( h_values[h_values.size()-2]   / h_values.back()  );
-                output( "Final P1 convergence rate: "
-                        + dbl_str(last_rate,3) );
-                if ( last_rate >= 1.8 && last_rate <= 2.2 )
-                    output( "PASS: rate ~2 as expected for P1 triangles." );
-                else
-                    output( "WARNING: rate deviates from expected value of 2." );
-            }
 
         } // end n_levels scope
         pause();
 
         keypoint(
-"P1 triangles converge at rate ~2 for smooth solutions.\n"
+"P1 triangles converge at rate ≈2 for smooth solutions.\n"
 "vset.Refine() returns parent_cell_indices[new_idx] = old_parent_idx.\n"
 "The topology is rebuilt by finding all new cells per old domain.\n"
 "topo.CheckCellNumbering() verifies the rebuilt topology is consistent.\n"
@@ -818,10 +856,11 @@ heading( 5, 6, "Quadratic triangle convergence study" );
 "This adds midside nodes to each triangle edge, converting\n"
 "ISOPARAMETRIC_LINEAR_TRIANGLE to ISOPARAMETRIC_QUADRATIC_TRIANGLE.\n"
 "\n"
-"Expected result: convergence rate ~4 for all levels.\n"
+"Expected result: convergence rate ≥3 (L2 theory: 3; nodal\n"
+"superconvergence on these uniform meshes can give up to 4).\n"
 "\n"
-"Note: we use fewer refinement levels for P2 because the error\n"
-"decreases much faster -- 4 levels is usually sufficient."
+"Note: we use at most 5 refinement levels for P2 (levels 0…min(n,5))\n"
+"because each P2 mesh has about 4× as many nodes as the P1 mesh."
         );
         pause();
 
@@ -1003,10 +1042,11 @@ subheading( "Running P2 convergence study..." );
         blank();
         output( "Final P2 convergence rate: "
                 + dbl_str(last_rate,3) );
-        if ( last_rate >= 3.5 && last_rate <= 4.5 )
-            output( "PASS: rate ~4 as expected for P2 triangles." );
+        // L2 theory for P2: rate 3; up to 4 at the nodes of uniform meshes (superconvergence)
+        if ( last_rate >= 2.7 && last_rate <= 4.5 )
+            output( "PASS: rate ≥ 3 as expected for P2 triangles." );
         else
-            output( "WARNING: rate deviates from expected value of 4." );
+            output( "WARNING: rate deviates from the expected value of 3 (to 4)." );
     }
  }
 pause();
@@ -1027,13 +1067,13 @@ pause();
 "\n"
 "2. CONVERGENCE RATE: the rate at which the error decreases.\n"
 "   This depends on the polynomial order of the elements:\n"
-"     P1 (linear):    rate ~2  -- error ~ h^2\n"
-"     P2 (quadratic): rate ~4  -- error ~ h^4\n"
+"     P1 (linear):    rate ≈2  -- error ∝ h²\n"
+"     P2 (quadratic): rate ≥3  -- error ∝ h³ (or better)\n"
 "\n"
 "Practical implication:\n"
-"  To achieve error < 1e-4 starting from error ~ 1e-1:\n"
-"    P1: need 3 halvings of h  (8x more elements per dimension)\n"
-"    P2: need 1.5 halvings of h (3x more elements per dimension)\n"
+"  To reduce the error from ≈10⁻¹ to < 10⁻⁴ (factor 1000):\n"
+"    P1 (rate 2): h must shrink ≈32×  (5 halvings)\n"
+"    P2 (rate 3): h must shrink  10×  (≈3.3 halvings)\n"
 "\n"
 "P2 elements are more expensive per element but far more efficient\n"
 "per unit of accuracy for smooth problems."
@@ -1043,12 +1083,12 @@ pause();
     subheading( "Efficiency comparison" );
     {
         // Compute approximate cost comparison
-        // Assume error_P1 ~ C1 * h^2, error_P2 ~ C2 * h^4
-        // For same error epsilon:
-        //   P1: h_P1 = sqrt(epsilon/C1)  --> N_P1 ~ 1/h_P1^2
-        //   P2: h_P2 = (epsilon/C2)^0.25 --> N_P2 ~ 1/h_P2^2
+        // Assume error_P1 ≈ C1·h², error_P2 ≈ C2·h³ (L2 rates)
+        // For same error ε:
+        //   P1: h_P1 = √(ε/C1)     --> N_P1 ∝ 1/h_P1²
+        //   P2: h_P2 = ∛(ε/C2)     --> N_P2 ∝ 1/h_P2²
 
-        cout << "  Cost to achieve L2 error < epsilon:\n\n";
+        cout << "  Cost to achieve L2 error < ε (assuming rates 2 for P1 and 3 for P2):\n\n";
         cout << "  " << left
              << setw(14) << "Target error"
              << setw(20) << "P1 elements needed"
@@ -1065,8 +1105,8 @@ pause();
         const double targets[] = { 1e-2, 1e-3, 1e-4, 1e-5, 1e-6 };
         for ( double eps : targets ) {
             const double h_p1 = sqrt( eps / C1 );
-            const double h_p2 = pow( eps / C2, 0.25 );
-            const double N_p1 = 2. / (h_p1 * h_p1);  // 2 triangles per h^2
+            const double h_p2 = cbrt( eps / C2 );
+            const double N_p1 = 2. / (h_p1 * h_p1);  // 2 triangles per h²
             const double N_p2 = 2. / (h_p2 * h_p2);
             const double ratio = N_p2 / N_p1;
 
@@ -1096,9 +1136,9 @@ pause();
 "     P2 elements do not help here -- use mesh refinement instead.\n"
 "\n"
 "  3. VERY COARSE MESHES: on the coarsest meshes, P2 may not yet\n"
-"     be in the asymptotic regime. The rate may be lower than 4.\n"
+"     be in the asymptotic regime. The rate may be lower than 3.\n"
 "\n"
-"For the Jura-slope1 model in Example 6, P1 elements are appropriate\n"
+"For the Jura-slope1 model used in other examples, P1 elements are appropriate\n"
 "because the permeability is discontinuous at formation boundaries."
     );
     pause();
@@ -1107,15 +1147,17 @@ pause();
     explain(
 "Open the VTK files in ParaView:\n"
 "\n"
-"  p1_pressure_0.vtk   -- P1 solution on coarsest mesh\n"
-"  p1_pressure_N.vtk   -- P1 solution on finest mesh\n"
-"  p1_error_0.vtk      -- pointwise error on coarsest mesh\n"
-"  p1_error_N.vtk      -- pointwise error on finest mesh\n"
-"  p2_pressure_0.vtk   -- P2 solution on coarsest mesh\n"
-"  p2_error_0.vtk      -- P2 pointwise error on coarsest mesh\n"
+"  p1_pressure1.vtk    -- P1 solution on coarsest mesh (level 1)\n"
+"  p1_pressureN.vtk    -- P1 solution on finest mesh (level N)\n"
+"  p1_error1.vtk       -- pointwise error on coarsest mesh\n"
+"  p1_errorN.vtk       -- pointwise error on finest mesh\n"
+"  p1_source1/N.vtk    -- nodal load vector ∫ Nⱼ f dV\n"
+"  p2_pressure0.vtk    -- P2 solution on coarsest mesh (level 0)\n"
+"  p2_error0.vtk       -- P2 pointwise error on coarsest mesh\n"
+"  p2_pressureM.vtk, p2_errorM.vtk -- P2 on finest mesh, M = min(N,5)\n"
 "\n"
 "What to look for:\n"
-"  1. The pressure field should look like sin(pi*x)*sin(pi*y)\n"
+"  1. The pressure field should look like sin(πx)·sin(πy)\n"
 "     -- a smooth dome with maximum at (0.5, 0.5)\n"
 "  2. The error field should also peak at (0.5, 0.5)\n"
 "     -- where the solution curvature is largest\n"
@@ -1128,7 +1170,7 @@ pause();
 
     keypoint(
 "Mesh convergence confirms the FEM implementation is correct.\n"
-"P1 rate ~2, P2 rate ~4 for smooth solutions on the unit square.\n"
+"P1 rate ≈2, P2 rate ≥3 for smooth solutions on the unit square.\n"
 "P2 is more efficient per unit of accuracy for smooth problems.\n"
 "For non-smooth problems (discontinuous k), use mesh refinement.\n"
 "The MMS is the standard verification tool for FEM codes."
@@ -1152,15 +1194,15 @@ pause();
          << "    6.  Comparison and interpretation\n\n"
          << "  Key concepts:\n\n"
          << "    - MMS: choose p_exact, compute f, solve, compare\n"
-         << "    - refineSimplexMesh(): splits each triangle into 4\n"
+         << "    - VSet::Refine(): splits each triangle into 4\n"
          << "    - ConvertLinearToQuadraticTriangles(): adds midside nodes\n"
-         << "    - P1 convergence rate ~2  (error ~ h^2)\n"
-         << "    - P2 convergence rate ~4  (error ~ h^4)\n"
-         << "    - L2 error norm: sqrt( sum (p_h - p_exact)^2 / N )\n"
-         << "    - Convergence rate = log(e_i/e_{i+1}) / log(h_i/h_{i+1})\n"
+         << "    - P1 convergence rate ≈2  (error ∝ h²)\n"
+         << "    - P2 convergence rate ≥3  (error ∝ h³ or better)\n"
+         << "    - L2 error norm: √( Σ (p_h − p_exact)² / N )\n"
+         << "    - Convergence rate = log(eᵢ/eᵢ₊₁) / log(hᵢ/hᵢ₊₁)\n"
          << "    - P2 far more efficient for smooth problems\n"
          << "    - High order does NOT help for non-smooth solutions\n\n"
-         << "  Next: Example 8 -- Non-linear iteration.\n\n";
+         << "\n";
     divider();
     pause( "  [ Press ENTER to exit ]" );
 

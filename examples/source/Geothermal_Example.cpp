@@ -3,6 +3,7 @@
 // SPDX-License-Identifier: LGPL-3.0-only
 
 #include "Geothermal_Example.h"
+#include "Geothermal_Example_TOUGH_data.h"   // embedded TOUGH reference temperatures
 
 #include "ModelTime.h"
 #include "GlobalVerbose.h"
@@ -57,15 +58,36 @@ void Geothermal_Example::Specifications()
   AddDescription( "Heat transport with pressure-enthalpy-temperature scheme, see Yapparova et al. (2014). Realistic simulation of an aquifer thermal \
 energy storage: Effects of injection temperature, well placement and groundwater flow. \
 Energy, 76, 1011-1018." );
-  AddDescription( "Comparison with TOUGH" );
+  AddDescription( "2D single-phase flow driven by Δp between LEFT (2.0265×10⁵ Pa, 80 °C) and RIGHT (1.01325×10⁵ Pa, 50 °C):" );
+  AddDescription( "operator splitting per Δt = 1 year over 3000 years: implicit FEM heat conduction, explicit FV mass/enthalpy advection," );
+  AddDescription( "H2O EOS update, implicit FEM pressure c_t ∂p/∂t − ∇·(ρk/μ ∇p) = Q; VTU output every 100 steps" );
+  AddDescription( "Comparison with TOUGH temperatures at 1600, 1900 and 3000 years (verification case Geothermal_pseudo1D_VVCase;" );
+  AddDescription( "the TOUGH reference data are embedded in Geothermal_Example_TOUGH_data.h)" );
   AddDescription( "source in: Geothermal_Example.cpp" );
-  AddRequirement( "input file set: 2000x1000_mesh(csmp binary files)" );
-  AddRequirement( "variable file (Geothermal_pseudo1D_VVCase.txt), Geothermal_Example-configuration.txt" );
-  AddRequirement( "H2OPropertiesLookupTableSinglePhase.bin");
+  AddRequirement( "CSMP native format model '2000x1000_mesh' (prompted, default) in csmp_native_format_models" );
+  AddRequirement( "  (generated from input_meshes/2000x1000_mesh.asc/.dat by 'Build CSMP native format models using various interfaces')" );
+  AddRequirement( "variable file Geothermal_pseudo1D_VVCase.txt and Geothermal_pseudo1D_VVCase-configuration.txt" );
+  AddRequirement( "  in variables_and_configuration_files" );
+  AddRequirement( "H2OPropertiesLookupTableSinglePhase.bin in variables_and_configuration_files");
 }
 
 
 /**
+Single-phase geothermal circulation in a box-shaped 2D model with a pressure-enthalpy-temperature scheme.
+Per time step Δt (1 year, 3000 years in total; the run duration in the configuration file is not used):
+  1. heat conduction (implicit FEM, lumped capacity):   (ρc)_t ∂T/∂t − ∇·(λ ∇T) = 0
+  2. explicit finite-volume advection (Courant-limited sub-steps) of fluid mass and enthalpy,
+     ∂(φρ)/∂t + ∇·(ρ v) = 0 ,   ∂(φρh)/∂t + ∇·(ρh v) = 0
+  3. update of the p,T-dependent H2O properties (ThermalVisitor, SourceVisitor) and of the
+     mass conductivity ρk/μ
+  4. transient pressure (implicit FEM, lumped):         c_t ∂p/∂t − ∇·( (ρk/μ) ∇p ) = Q
+     (Q = "nodal fluid volume source", mass correction term)
+The initial pressure is the steady state −∇·((ρk/μ)∇p) = 0. Results are written to
+Geothermal_pseudo1D_VVCase_Properties*.vtu at step 0 and every 100 steps.
+At steps 1600, 1900 and 3000 the temperature is compared with TOUGH results (mean |ΔT| < 1 °C);
+the TOUGH reference data of the verification case Geothermal_pseudo1D_VVCase are embedded in
+Geothermal_Example_TOUGH_data.h (copies of examples/data/fixtures/Geothermal_pseudo1D_VVCase_Comparison_TOUGH_data_<n>yr.txt).
+
 @todo: SKM: fix configuration file, it requests face properties that are not present in variables file
 @todo: SKM: add gravity to the calculations
 
@@ -160,7 +182,7 @@ void Geothermal_Example::Run()
   //! element visitor to calculate thermal contraction or expansion related source/sink terms
   SourceVisitor<DIM>    source_calculator( model );
 
-  //! transform rock properties from the nodes to the elements (why is this needed?)
+  //! transform rock properties from the elements to the nodes (why is this needed?)
   model.ExtrapolateCellToNodeProperty( "porosity", "nodal porosity" );
   model.ExtrapolateCellToNodeProperty( "density rock", "nodal density rock" );
   model.ExtrapolateCellToNodeProperty( "heat capacity rock", "nodal heat capacity rock" );
@@ -190,7 +212,8 @@ void Geothermal_Example::Run()
   steady_state_pressure.AddPostProcess( &velocity );
 
 
-  //! finite element computation of transient pressure
+  //! finite element computation of transient pressure (implicit Euler, conductance multiplied by Δt):
+  //! c_t pⁿ⁺¹ − Δt ∇·((ρk/μ)∇pⁿ⁺¹) = c_t pⁿ + Q
   PDE_Integrator<DIM,Element>  transient_pressure( solver );
 
   NumIntegral_dNT_lhsop_dN_dV<DIM>  pt_conductance( pd_ref, "mass conductivity", "fluid pressure", "fluid pressure" );
@@ -216,7 +239,7 @@ void Geothermal_Example::Run()
   transient_pressure.Add( &fluid_src );
   transient_pressure.AddPostProcess( &t_velocity );
 
-  //! transient thermal diffusion
+  //! transient thermal diffusion: ((ρc)_t/Δt) Tⁿ⁺¹ − ∇·(λ∇Tⁿ⁺¹) = ((ρc)_t/Δt) Tⁿ
   PDE_Integrator<DIM,Element>  temperature_diffusion( solver );
 
   NumIntegral_dNT_lhsop_dN_dV<DIM>   t_conductance( pd_ref, "thermal conductivity", "temperature", "temperature" );
@@ -258,7 +281,7 @@ void Geothermal_Example::Run()
   //! 4. Pressure, temperature, mass and enthalpy transfer computation
   //! ------------------------------------------------------------------
   //! time
-  double max_time = 3.15e9 * 30; //3000 years
+  double max_time = 3.15e9 * 30; //3000 years (9.45×10¹⁰ s)
   double time_increment = 3.15e7; //1 year
   size_t time_step = 0;
 
@@ -287,7 +310,7 @@ void Geothermal_Example::Run()
   model.InterpolateNodeToCellProperty( "nodal total compressibility", "total compressibility" );
   model.InterpolateNodeToCellProperty( "density liquid", "density liquid element" );
 
-  //! computation of the hydraulic conductivity K=rho k / mu
+  //! computation of the mass conductivity λ_m = ρ k / μ (and "conductivity" = k/μ)
   ComputeMassConductivity( model );
 
   printRangeOfVariable( model, "conductivity" );
@@ -314,7 +337,7 @@ void Geothermal_Example::Run()
   time_step++;
 
   //! ------------------------------------------------------------------
-  //! 5. PT-equlibration loop
+  //! 5. PT-equilibration loop
   //! ------------------------------------------------------------------
   double& global_time( ModelTime::Instance().modelTime );
   global_time = 0.;
@@ -355,18 +378,13 @@ void Geothermal_Example::Run()
     if ( time_step % 100 == 0 )
       OutputToVTU( model, config_name, output_props, time_step );
 
-    if ( time_step == 1600 ) {
-      if ( Compare( model, "Geothermal_Example_Comparison_TOUGH_data_1600yr.txt" ) )
-        cout << "\n Comparison OK, timestep =  " << time_step;
-    }
-    else if ( time_step == 1900 ) {
-      if ( Compare( model, "Geothermal_Example_Comparison_TOUGH_data_1900yr.txt" ) )
-        cout << "\n Comparison OK, timestep =  " << time_step;
-    }
-    else if ( time_step == 3000 ) {
-      if ( Compare( model, "Geothermal_Example_Comparison_TOUGH_data_3000yr.txt" ) )
-        cout << "\n Comparison OK, timestep =  " << time_step;
-    }
+    //! comparison with the embedded TOUGH reference temperatures
+    if ( time_step == 1600 )
+      Compare( model, geothermal_tough_data::tough_1600yr, "1600 years" );
+    else if ( time_step == 1900 )
+      Compare( model, geothermal_tough_data::tough_1900yr, "1900 years" );
+    else if ( time_step == 3000 )
+      Compare( model, geothermal_tough_data::tough_3000yr, "3000 years" );
 
     global_time += time_increment;
     time_step++;
@@ -379,9 +397,9 @@ void Geothermal_Example::Run()
 
 
 /**
-computes hydraulic conductivity - density product, K = rho A k / mu  (kg s-1),
-where mu is the dynamic viscosity of water and, A and k and the flow-cross-sectional area and the
-intrinsic permeability, respectively.
+computes "conductivity" = k/μ (ConductivityVisitor) and the
+mass conductivity = ρ k / μ, where ρ is the (nodal) liquid density, μ the dynamic
+viscosity of water and k the intrinsic permeability.
 */
 void Geothermal_Example::ComputeMassConductivity( Model<DIM>& model )
 {
@@ -413,63 +431,39 @@ void Geothermal_Example::OutputToVTU( Model<DIM>& model, string model_name, cons
 /**
 Comparison between CSMP and TOUGH results.
 
-@todo replace dark ages C code and add a bit more flexibility
+@param reference  TOUGH results as (x, y, temperature) samples (see Geothermal_Example_TOUGH_data.h)
+@param label      simulated time of the reference data, used in the printed message
+@return true if the mean absolute temperature difference is below 1 °C
 */
-bool Geothermal_Example::Compare( Model<DIM>& model, const string& file ) const
+bool Geothermal_Example::Compare( Model<DIM>& model, std::span<const std::array<double,3>> reference,
+                                  const string& label ) const
 {
-  FILE*  fin{nullptr};
-  double x, y, val, res, tol;
-  size_t ind{0};
-  
-  size_t nPoints;
-  ScalarVariable result( PLAIN, 0.0 );
+  if ( reference.empty() ) return false;
+
+  // TOUGH sample locations (x, y)
   map<size_t, std::vector<double> > points;
-  vector<double>  values;
-
-  fin = fopen( file.c_str(), "r" );
-  if ( fin == NULL ) {
-    printf( "\n File could not be opened" );
-    return false;
-  }
-
-  // TOUGH simulation results
-  int flag{0};
-  // reads (x_coord, y_coord, temperature) data from a text file
-  while ( flag != EOF ) {
-    flag = fscanf( fin, "%lf\t%lf\t%lf\n", &x, &y, &val );
-    points[ind].push_back( x );
-    points[ind].push_back( y );
-    values.push_back( val );
-    ind++;
-  }
-
-  fclose( fin );
-
-  nPoints = points.size();
+  for ( size_t i = 0; i < reference.size(); ++i )
+    points[i] = { reference[i][0], reference[i][1] };
 
   // finds CSMP computed temperature values at given points
   PropertyAtPointVisitor<DIM> pAt( model, points, "temperature" );
   model.Accept( pAt );
 
-  res = 0.;
-  tol = 1.;
-
-  // computes C-norm of the difference (sum of the absolute values)
-  for ( size_t ind2 = 0; ind2<nPoints; ind2++ ) {
-    pAt.PropertyValueAt( ind2, result );
-    res += fabs( result() - values[ind2] );
+  // mean absolute difference, Σ |T_CSMP − T_TOUGH| / n
+  ScalarVariable result( PLAIN, 0.0 );
+  double res{ 0. };
+  for ( size_t i = 0; i < reference.size(); ++i ) {
+    pAt.PropertyValueAt( i, result );
+    res += fabs( result() - reference[i][2] );
   }
+  res /= static_cast<double>( reference.size() );
 
-  // divided by the number of points
-  res /= nPoints;
-
-  //printf("\n res = %f", res);
-
-  // if residual is smaller than tolerance, test passed
-  if ( res < tol )
-    return true;
-  else
-    return false;
+  constexpr double tol{ 1. }; // °C
+  const bool passed = res < tol;
+  cout << "\nGeothermal_Example::Compare: TOUGH comparison at " << label
+       << ": mean |T_CSMP - T_TOUGH| = " << res << " oC (tolerance " << tol << " oC) -> "
+       << ( passed ? "OK" : "FAILED" ) << endl;
+  return passed;
 }
 
 

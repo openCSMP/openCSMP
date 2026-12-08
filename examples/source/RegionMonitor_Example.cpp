@@ -53,25 +53,33 @@ void RegionMonitor_Example::Specifications()
      SetDifficulty( 1 );
      SetCategory( "Software Functionality" );
      AddAuthor( "SKM" );
-     AddDescription( "transient pressure diffusion around a well at a rate that depends of heterogeneous structure");
+     AddDescription( "transient single-phase pressure diffusion S ∂p/∂t = ∇·((k/μ) ∇p) + Q through a heterogeneous gravel deposit");
+     AddDescription( "(facies BM, M, OW, P_T_H, S); initial p = 15 MPa, Dirichlet p = 15.0001 MPa on LEFT and 15 MPa on RIGHT");
+     AddDescription( "backward-Euler FEM, Δt starts at 5 s and grows by ×1.2 per step until 20 days (≈ 62 steps)");
+     AddDescription( "a RegionMonitor records the integral of 'volume flux' and the range of 'fluid pressure' in every region");
+     AddDescription( "output: gravels_klingbeil99_<region>_(REGION).vtu, ..._mtrl_properties_..., ..._simu_output_... (every 5 steps)");
+     AddDescription( "and the monitor file gravels_klingbeil99-monitoring.txt");
      AddDescription( "source in: RegionMonitor_Example.cpp" );
-     AddRequirement( "any ANSYS model with multiple unique Region objects" );
+     AddRequirement( "ANSYS model 'gravels_klingbeil99' (any ANSYS model with multiple unique Region objects), its configuration file and 'RegionMonitor_Example-variables.txt'" );
   }
 
 
 void RegionMonitor_Example::Run()
  {
   constexpr uint32_t dim{2};
-  const string       model_name("Frewens3"); // TODO: choose an ANSYS model available to you!
-  // output directory example_outputs/RegionMonitor_Example/ with copies of the ANSYS mesh and variables files
+  const string       model_name("gravels_klingbeil99"); // heterogeneous gravel deposit (R. Klingbeil, Teutsch group Tuebingen)
+  const string       variables_file("RegionMonitor_Example-variables.txt");
+  // output directory example_outputs/RegionMonitor_Example/ with copies of the ANSYS mesh, regions, configuration and variables files
   CreateWorkingDirectoryAndCopyInputFiles( GetExampleFileName(__FILE__),
                                            { "input_meshes/" + model_name + ".asc",
                                              "input_meshes/" + model_name + ".dat",
-                                             "variables_and_configuration_files/TransientPressure_Example-variables.txt" } );
-  ANSYS_Model2D      model( model_name.c_str(), "TransientPressure_Example-variables.txt");
+                                             "input_meshes/" + model_name + "-regions.txt",
+                                             "variables_and_configuration_files/" + model_name + "-configuration.txt",
+                                             "variables_and_configuration_files/" + variables_file } );
+  ANSYS_Model2D      model( model_name.c_str(), variables_file.c_str() );
 
 
-  // 1. Properties from file and hydraulic conductivity from permeability via Interrelation
+  // 1. Properties from file and 'conductivity' K = k/μ (μ = 10⁻³ Pa·s) from permeability via Interrelation
   // --------------------------------------------------------------------------------------
   const bool region_specifications{false},      // regionname from parameter range
              default_property_values{true},     // default property values
@@ -103,7 +111,7 @@ void RegionMonitor_Example::Run()
 
   // 2. Build a transient fluid pressure algorithm using Backward-Euler time-stepping
   // ------------------------------------------------------------------------------------
-  // ([C] + dt[K]){p}t+dt = [C]{p}t + dt {Q}t+dt
+  // ([C] + Δt[K]){p}ⁿ⁺¹ = [C]{p}ⁿ + Δt{Q}ⁿ⁺¹   with C = ∫ Nᵀ S N dV (lumped), K = ∫ ∇Nᵀ (k/μ) ∇N dV
   PDE_Integrator<2,Element>  transient_pressure;
 #ifdef CSMP_WITH_SAMG_SOLVER
   SAMG_Solver  samg_solver;
@@ -166,7 +174,7 @@ void RegionMonitor_Example::Run()
   size_t       timestep{1}, save_counter{0}, save_frequency{5};
   
 
-  // 4. SETTING UP THE REGION MONITOR to record the integral popery 'volume flux' and range property 'pf'
+  // 4. SETTING UP THE REGION MONITOR to record the integral property 'volume flux' and range property 'fluid pressure'
   // ----------------------------------------------------------------------------------------------------
   string first_integral_property{"volume flux"};
   string first_range_property{"fluid pressure"};
@@ -195,18 +203,19 @@ void RegionMonitor_Example::Run()
       monitor.ScalarPropertyIntegrals( model, model_time );
       monitor.ScalarPropertyRanges( model, model_time );
 
-      // pressure in the well
-      well_pressure = model.Region("WELL").Average( "fluid pressure" );
-      cout << "\nWell pressure: " << well_pressure << " Pa " << endl;
-      // if well pressure is negative, prompt user to continue the simulation
+      // average pressure of the highly permeable open-work gravel facies (OW); (there is no well in this
+      // model, the variable name well_pressure is historical)
+      well_pressure = model.Region("OW").Average( "fluid pressure" );
+      cout << "\nAverage pressure in region OW: " << well_pressure << " Pa " << endl;
+      // if the OW average pressure is ≤ 0, prompt user whether to continue the simulation
       if ( well_pressure <= 0. )
         if ( (stdio.YesNo("Do you want to continue")) == false ) terminate();
 
 
-      // output variables file every x steps (defined by user)
+      // output monitor file and VTU file every save_frequency = 5 steps (the file time stamp is model time in days)
       if ( save_counter == save_frequency ) {
-           // appending '-monitoring.txt' to model name for the monitoring output file
-           monitor.Out( (string(model.Name())+"monitoring.txt").c_str() );
+           // monitoring output file <model>-monitoring.txt (Out() appends the '.txt')
+           monitor.Out( (string(model.Name())+"-monitoring").c_str() );
            vtu_output.OutputDataToVTU( (string(model.Name()) + "_simu_output").c_str(),
                                         runtime_variables, model.Region( "Model" ), model_time/day );
            // resetting save counter
@@ -225,7 +234,7 @@ void RegionMonitor_Example::Run()
       cout << "\nmain: ELAPSED TIME " << model_time / day << " days " << endl;
     }
 
-    // 6.  Output the initial range of the variables
+    // 6.  Output the final range of the variables
     // ---------------------------------------------
     printRangeOfVariable( model, "fluid pressure" );
     printRangeOfVariable( model, "velocity" );

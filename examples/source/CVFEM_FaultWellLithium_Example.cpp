@@ -15,9 +15,25 @@
 //          the H2O-NaCl equation of state for brine properties.
 //
 //  This minimal driver runs a single calibrated case (a geothermal
-//  doublet at Rittershoffen) for a 50-year forecast. Case-defining
-//  permeabilities and porosities are set per region in SetPermeability()
-//  and SetPorosity(); see Table 2 of the paper for the case values.
+//  doublet at Rittershoffen) for 50 DAYS of model time (time_unit = DAYS,
+//  max_time = 50; switch time_unit to YEARS for a multi-year forecast),
+//  with the producer and the injector rate-controlled at ±50 kg/s.
+//  Case-defining permeabilities and porosities are set per region in
+//  SetPermeability() and SetPorosity(); see Table 2 of the paper for the
+//  case values.
+//
+//  Sequence: conductive geotherm (steady, ∇·(λ∇T) + basal heat flux = 0,
+//  solved on the unsplit mesh) → fault split boundary → property set-up →
+//  lithostatic and hydrostatic pressure (steady, ∇·(k∇p) = ∇·(kρg), with ρ the
+//  rock density resp. the fluid density) iterated
+//  with the H2O-NaCl EOS until max|Δp| < 1000 Pa → transient CVFEM time loop
+//  with wells, lithium and a passive tracer.
+//
+//  Output (in example_outputs/<example name>/):
+//    CVFEM_fault_well_lithium_example_output_Model_(REGION)_<day>.vtu   reservoir
+//    CVFEM_fault_well_lithium_example_output_INJECTOR_(REGION)_<day>.vtu and
+//    CVFEM_fault_well_lithium_example_output_PRODUCER_(REGION)_<day>.vtu       wells
+//    CVFEM_fault_well_lithium_example_output_VariableRanges_after_initialisation.txt
 //
 //  Required input files (in the examples workspace):
 //    example_inputs/input_meshes/
@@ -87,11 +103,14 @@ private:
 
 
 void CVFEM_FaultWellLithium_Example::Specifications() {
-    SetTitle("CVFEM Rittershofen-like with fault, wells and lithium");
+    SetTitle("CVFEM Rittershoffen-like with fault, wells and lithium");
     SetDifficulty(0);
     SetCategory("Hydrothermal Systems (CVFEM)");
     AddAuthor("BLC");
     AddDescription("source in: CVFEM_FaultWellLithium_Example.cpp");
+    AddDescription("3D CVFEM model of a geothermal doublet (Rittershoffen-like) with a split-boundary fault, "
+                   "INJECTOR/PRODUCER wellbore models (±50 kg/s), H2O-NaCl brine, lithium and tracer transport; "
+                   "50 days of model time");
     AddRequirement("ANSYS mesh 'CVFEM_fault_well_lithium_example_mesh' (.asc, .dat) and "
                    "'CVFEM_fault_well_lithium_example-regions.txt' in input_meshes/");
     AddRequirement("'CVFEM_fault_well_lithium_example-wells.txt' in variables_and_configuration_files/");
@@ -117,8 +136,8 @@ void CVFEM_FaultWellLithium_Example::Run() {
 
     bool with_lithium(true);        // solve lithium transport and partitioning
     bool with_well(true);           // couple the INJECTOR/PRODUCER wellbore models
-    double heat_flux_bottom(0.11);  // basal heat flux [W/m2], applied at BOTTOM
-    double salinity(0.);            // background salt mass fraction [-]; the
+    double heat_flux_bottom(0.11);  // basal heat flux [W/m²], applied at BOTTOM
+    double salinity(0.);            // background salinity [wt% NaCl]; the
     // depth profile is applied later by
     // SpecialSalinity()
 
@@ -151,7 +170,7 @@ void CVFEM_FaultWellLithium_Example::Run() {
                                 with_lithium,   // with_lithium
                                 false,          // with_flux_visitor
                                 true,           // with_tracer (the tracer runs together with lithium)
-                                true,           // with_degassing: no magma chamber
+                                true,           // with_degassing: declares the magmatic variables (zeroed in InitialiseProperties; no magma chamber here)
                                 true,           // with_split_boundary: the fault
                                 with_well);     // with_well
     builder.CreateLimiterLogFile();
@@ -174,9 +193,9 @@ void CVFEM_FaultWellLithium_Example::Run() {
     double max_time(50);              // total simulated time
     long vtk_increment(1);            // reservoir VTU written every ...
     long well_vtk_increment(1);   // well VTU written every ...
-    double largest_time_step(0.1);    // upper bound on dt; the scheme cuts below
+    double largest_time_step(0.1);    // upper bound on Δt; the scheme cuts below
     // it as CFL and the leakage limiter require
-    double initial_time_step(0.01);   // dt for the first step
+    double initial_time_step(0.01);   // Δt for the first step
 
     // Safety factor on the CFL-limited timestep: 1 takes the full CFL step, less
     // is more conservative.
@@ -185,22 +204,22 @@ void CVFEM_FaultWellLithium_Example::Run() {
     bool with_gravity(true);        // gravity in the flow and transport terms
 
     // TOP boundary conditions, also the starting values for the whole model.
-    double temperature_top(15.);    // oC
+    double temperature_top(15.);    // °C
     double pressure_top(1.01325e5); // Pa (1 atm)
 
     // Background rock properties. Per-region values are applied afterwards by
     // SetPermeability() and SetPorosity(); these are what any region they do not
     // name will keep.
-    double thermal_conductivity(2.);       // W/m/K — the UNIFORM value used by the
+    double thermal_conductivity(2.);       // W/(m·K) — the UNIFORM value used by the
     // transient run. The initial geotherm
     // is built on layered values instead;
     // see "INIT TEMPERATURE" below.
-    double heat_capacity_rock(830.);       // J/kg/K
-    double density_rock(2650.);            // kg/m3
-    double compressibility_rock(1.0e-10);  // 1/Pa
+    double heat_capacity_rock(830.);       // J/(kg·K)
+    double density_rock(2650.);            // kg/m³
+    double compressibility_rock(1.0e-10);  // Pa⁻¹
     double porosity(0.05);                 // [-], background value
 
-    // Bulk heat capacity of the rock skeleton [J/m3/K].
+    // Bulk heat capacity of the rock skeleton c_p·ρ·(1 − φ) [J/(m³·K)].
     double total_heat_capacity(heat_capacity_rock * density_rock * (1. - porosity));
 
     // ---------------------------------------------------
@@ -229,7 +248,7 @@ void CVFEM_FaultWellLithium_Example::Run() {
                                compressibility_rock, porosity, total_heat_capacity,
                                salinity, largest_time_step, with_well, with_lithium };
 
-    double dt(1.);  // Initial time increment
+    double dt(1.);  // placeholder; the first step uses initial_time_step, later steps the Δt returned by Apply()
     long model_output(vtk_increment);
     long detailed_output(well_vtk_increment);
 
@@ -334,9 +353,9 @@ void CVFEM_FaultWellLithium_Example::Run() {
         // a conditioning problem, not a matrix-format one: the same failure occurs
         // with SparseMatrix and with CompressedRowMatrix.
         //
-        // A direct factorisation is affordable at this size and exact. If it turns
-        // out too slow, "gmres" + "gamg" is the iterative alternative and a far
-        // stronger preconditioner than ILU for this system.
+        // A direct factorisation would be affordable at this size and exact; the
+        // setting below uses the iterative "gmres" + "gamg" (algebraic multigrid),
+        // a far stronger preconditioner than ILU for this system.
         //
         // The transient systems are unaffected: their capacitance term makes the
         // matrix diagonally dominant, so ILU works there (see the PETSc block in
@@ -388,8 +407,8 @@ void CVFEM_FaultWellLithium_Example::Run() {
     // ---------------------------------------------------
     // Create extra properties and input initial values
     PoreVolumeVisitor<MODEL_DIM> Pore_Volume_Visitor(model, "nodal porosity", "bulk volume", "pore volume", "thickness");
-    // Properties not declared in PhysicalVariables.txt, plus the
-    // starting value of every field. See InitialiseProperties() below.
+    // Starting value of every field (all properties are declared in the
+    // generated PhysicalVariables.txt). See InitialiseProperties() below.
     InitialiseProperties(model, params);
 
     // Per-region values and the geometry-derived fields. See
@@ -433,8 +452,9 @@ void CVFEM_FaultWellLithium_Example::Run() {
     // CVFEM PHX Scheme
     cerr << endl << "SETTING CVFEM OPTIONS";
     CVFEM_PHX_Scheme<MODEL_DIM> *CVFEM_PHX = nullptr;
-    // Last argument selects the linear solver for the transient scheme; the same
-    // value is used above for the initialisation solves.
+    // solver_kind selects the linear solver for the transient reservoir scheme (the
+    // same value is used above for the initialisation solves); well_solver_kind
+    // that of the well Newton Jacobian; well_configs is the well description.
     CVFEM_PHX = new CVFEM_PHX_Scheme<MODEL_DIM>(model, with_gravity, true, wells_list, false, with_lithium,
                                                                        solver_kind, well_solver_kind,
                                                                        well_configs);
@@ -551,7 +571,7 @@ void CVFEM_FaultWellLithium_Example::Run() {
     bool flag(false);
     // eps is the convergence criterion: the loop stops once the largest nodal
     // pressure change between two passes falls below it. 1000 Pa is ~0.1 m of
-    // water column — small against a 23 MPa hydrostatic column, and loose enough
+    // water column — small against the ≈39 MPa reached at the model base, and loose enough
     // that the EOS round-trip noise does not prevent convergence.
     double diff(0.), eps(1000.0);
     while (!flag) {
@@ -618,12 +638,12 @@ void CVFEM_FaultWellLithium_Example::Run() {
     // step, since it sets the enthalpy entering the reservoir.
 
     // Injector: re-injection temperature, and the wellhead pressure it starts at.
-    double current_injector_WHT = 80.;    // oC
+    double current_injector_WHT = 80.;    // °C
     double current_injector_WHP = 80.e5;  // Pa (80 bar)
 
     // Producer: starting wellhead conditions. Both are superseded once the time
     // loop switches this well to target-rate control.
-    double current_producer_WHT = 80.;    // oC
+    double current_producer_WHT = 80.;    // °C
     double current_producer_WHP = 80.e5;  // Pa (80 bar)
 
     // Build each well and put it in its starting operating state. The well
@@ -679,9 +699,10 @@ void CVFEM_FaultWellLithium_Example::Run() {
 
     // ---------------------------------------------------
     // Time loop: each step applies the coupled CVFEM scheme (returning
-    // an adaptive dt), advects lithium, refreshes the permeability field,
+    // an adaptive Δt), advects lithium, refreshes the permeability field,
     // advances model time, and writes output. Wells are rate-controlled
-    // to a 70 kg/s target on the producer (and matching reinjection).
+    // to a 50 kg/s target on the producer (and matching −50 kg/s reinjection).
+    // The loop stops at max_time or when Δt drops below 1 s.
     cerr << "\n\n---- TIME LOOP ----";
     bool stop_sim(false);
 
@@ -795,9 +816,9 @@ void CVFEM_FaultWellLithium_Example::Run() {
              << "   (includes output writing)";
     }
 
-    delete tracer_visitor;                                // new: created with new (line 360)
-    delete lithium_visitor;                               // new: created with new (line 357)
-    delete CVFEM_PHX;                                     // new: created with new (line 384)
+    delete tracer_visitor;                                // created with new above
+    delete lithium_visitor;                               // created with new above
+    delete CVFEM_PHX;                                     // created with new above
 
     std::filesystem::current_path(inputs_directory);      // new: back to example_inputs/ for the next example
 
@@ -932,7 +953,9 @@ void CVFEM_FaultWellLithium_Example::StoreLookUpTables()
 void CVFEM_FaultWellLithium_Example::SetPermeability(Model<MODEL_DIM> &model) const {
     // Case-defining values; see Table 2 of the paper. Region names come from the
     // ICEM mesh: the geological units (SED, KEUP, BUNT, HOST, BASE) and, for each
-    // of the three faults, the damage zone within each unit (FAULT*_SED etc.).
+    // of the three faults, the damage zone within each unit (FAULT*_SED etc.;
+    // the current mesh has no FAULT_BUNT, FAULT_BASE regions — those lines are skipped).
+    // The wells are afterwards overridden with 10⁻¹⁷ m² (RebuildPermeabilityFields).
     //
     // The thin fault conduit itself is FRACTURES MID REGIONS — the lower-
     // dimensional region the split boundary creates — and carries fault2d_perm.
@@ -940,9 +963,9 @@ void CVFEM_FaultWellLithium_Example::SetPermeability(Model<MODEL_DIM> &model) co
     // Any region NOT named here keeps the background value assigned before this
     // is called. That matters: a region left at zero makes the steady pressure
     // matrix singular.
-    double damage_perm(2.45e-14);      // m2, fault damage zones
-    double fault2d_perm(1.e-12);       // m2, the fault conduit itself
-    double overburden_perm(1.e-17);    // m2, low-permeability cover
+    double damage_perm(2.45e-14);      // m², fault damage zones
+    double fault2d_perm(1.e-12);       // m², the fault conduit itself
+    double overburden_perm(1.e-17);    // m², low-permeability cover
 
     if (model.ContainsRegion("FAULT_SED")) model.Region("FAULT_SED").InputPropertyValue("permeability", ScalarVariable(ANY, overburden_perm));
     if (model.ContainsRegion("FAULT_KEUP")) model.Region("FAULT_KEUP").InputPropertyValue("permeability", ScalarVariable(ANY, overburden_perm));
@@ -1069,9 +1092,6 @@ void CVFEM_FaultWellLithium_Example::assignKtensor(Model<MODEL_DIM> &model) {
         (*eit)->Store(perm_tensor_key, perm_tensor);
     }
 }
-
-// Assign each node the maximum permeability of its parent (non-line)
-// elements, giving a nodal permeability field for the wellbore coupling.
 
 // Give every field its starting value. All properties are declared in the
 // PhysicalVariables.txt generated by the ModelBuilder. Runs once, after the split
@@ -1532,7 +1552,7 @@ void CVFEM_FaultWellLithium_Example::StartWell(CVFEM_PHX_Scheme<MODEL_DIM> &sche
     scheme.Initialize_well(well_name);
 
     cerr << endl << "Well " << well_name << " started under wellhead-pressure control: "
-         << wellhead_pressure << " Pa, " << wellhead_temperature << " oC"
+         << wellhead_pressure << " Pa, " << wellhead_temperature << " °C"
                                                                     " (geometry and completions from the configuration file)";
 }
 
@@ -1622,6 +1642,8 @@ void CVFEM_FaultWellLithium_Example::OutputAllVariableRanges(Model<MODEL_DIM> &m
     cerr << endl << "  wrote ranges of " << n << " variables to " << filename;
 }
 
+// Assign each node the maximum permeability of its parent (non-line)
+// elements, giving a nodal permeability field for the wellbore coupling.
 void CVFEM_FaultWellLithium_Example::CalculateNodalPermeability(Model<MODEL_DIM> &model) {
     const Region<MODEL_DIM> &mref = model.Region("Model");
     csmp::Index nK_key(model.Database().StorageKey("nodal permeability"));
@@ -1636,7 +1658,7 @@ void CVFEM_FaultWellLithium_Example::CalculateNodalPermeability(Model<MODEL_DIM>
     for (nit = mref.NodesBegin(); nit != mref.NodesEnd(); ++nit) {
         double mini_eleK(1000.);
         double max_eleK(0.);
-        // number of parent elements of the current well node
+        // number of parent elements of the current node
         nParents = (*nit)->Parents();
 
         // for all parent elements
@@ -1655,14 +1677,11 @@ void CVFEM_FaultWellLithium_Example::CalculateNodalPermeability(Model<MODEL_DIM>
     }
 }
 
-// Prescribe the initial salinity profile: linear from 0 at the surface
-// to the deep value below 1700 m, then constant with depth.
-// Depth-dependent initial salinity: linear from 0 wt% at the surface to 10 wt%
-// at 1700 m depth, constant at 10 wt% below that. This stands in for the
-// observed brine stratification of the Upper Rhine Graben; it is applied ONCE at
-// setup and is then transported like any other solute, so it is an initial
-// condition rather than a constraint. The 1700 m break and the 10 wt% plateau are
-// case-defining values.
+// Depth-dependent initial salinity, in wt% NaCl. "nodal depth" is the y coordinate
+// (negative downwards): S = −(10/1700)·y above −1700 m, S = 10 wt% below.
+// Stands in for the observed brine stratification of the Upper Rhine Graben. Applied
+// once at setup and then transported like any other solute, so it is an initial
+// condition, not a constraint. The 1700 m break and 10 wt% plateau are case-defining.
 void CVFEM_FaultWellLithium_Example::SpecialSalinity(Model<MODEL_DIM> &model) const {
     const Region<MODEL_DIM> &mref = model.Region("Model");
 
@@ -1784,8 +1803,8 @@ void CVFEM_FaultWellLithium_Example::CopyInsideSplitBtoMiddle(Model<MODEL_DIM> &
     }
 }
 
-// Convert the basal heat-flux boundary condition (W/m^2) into nodal
-// point sources on the BOTTOM boundary, weighted by element area.
+// Convert the basal heat-flux boundary condition (W/m²) into nodal
+// point sources on the BOTTOM boundary: each face adds q·A/n_nodes [W] to its nodes.
 void CVFEM_FaultWellLithium_Example::HeatFluxBottom(Model<MODEL_DIM> &model, double heat_flux_bottom) {
     csmp::Index hfb_key(model.Database().StorageKey("nodal heat flux bottom"));
     csmp::Index thickness_key(model.Database().StorageKey("thickness"));

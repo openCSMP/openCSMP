@@ -171,7 +171,6 @@ Of course, the described syntax can also be used to define arbitrary ODE
 systems other than sets of reaction equations.
  
  
-copyright (c) 1999 by Dr. Stephan K. Matthaei & Stephen G. Roberts
 
 */
 class  ODE_StiffSolver {

@@ -17,7 +17,7 @@
       1.  Why variables have flags
       2.  ScalarVariable -- value + flag
       3.  VectorVariable -- dim components, each with a flag
-      4.  TensorVariable -- dim x dim matrix, diagonal flags
+      4.  TensorVariable -- dim × dim matrix, diagonal flags
       5.  ArrayVariable  -- runtime-sized array, single flag
       6.  FlaggedArrayVariable -- runtime-sized array, per-element flags
       7.  Variable placements -- NODE, ELEMENT, ELEMENT_INTEGRATION_POINT
@@ -27,8 +27,15 @@
 
     @section requirements Requirements
 
-    - one_sphere_0.45_tetra  (CSMP binary files + -configuration.txt)
+    - one_sphere_0.45_tetra  (CSMP binary files + -configuration.txt;
+                              the configuration file is only copied,
+                              not read, by this example)
     - example25.txt          (variable definition file)
+
+    Steps 1–6 work on stand-alone variables; the model (default
+    'one_sphere_0.45_tetra', 3D, 14863 nodes, 77011 tetrahedra) is used in
+    steps 7–9. Step 10 again uses stand-alone variables. No output files
+    are written.
 
     @author S.K. Matthai
 */
@@ -154,17 +161,17 @@ void CSMP_PhysicalVariables_Example::Run()
 
     subheading( "The VARIABLE_FLAG enumeration" );
     code(
-"enum VARIABLE_FLAG {\n"
-"    ANY,          // no special treatment (default after construction)\n"
+"enum VARIABLE_FLAG : std::int8_t {\n"
 "    PLAIN,        // free variable -- solver will compute its value\n"
-"    DIRICH,       // Dirichlet: value is fixed, DOF is eliminated\n"
-"    NEUMANN,      // Neumann: flux is specified on boundary\n"
-"    ROBIN,        // Robin: mixed condition\n"
-"    INIT_COND,    // initial condition (transient problems)\n"
+"    ANY,          // unspecified (default after construction; marks 'no value assigned')\n"
 "    INIT_GUESS,   // initial guess for iterative solver\n"
-"    PERIODIC,     // periodic boundary condition\n"
+"    INIT_COND,    // initial condition (transient problems)\n"
 "    FIELD_DATA,   // measured/imported data -- do not overwrite\n"
-"    CONSTANT_FLUX // constant flux condition\n"
+"    PERIODIC,     // periodic boundary condition\n"
+"    DIRICH,       // Dirichlet: value is fixed, DOF is eliminated\n"
+"    NEUMANN,      // Neumann: gradient is specified on boundary\n"
+"    ROBIN,        // Robin: mixed condition\n"
+"    CONSTANT_FLUX // constant (prescribed) flux condition\n"
 "};"
     );
     pause();
@@ -204,7 +211,8 @@ void CSMP_PhysicalVariables_Example::Run()
 "It behaves like a double for arithmetic but carries the flag\n"
 "for finite-element treatment.\n"
 "\n"
-"Storage: 8 bytes (double) + 1 byte (flag) = 9 bytes per variable."
+"Data: 8 bytes (double) + 1 byte (flag); because of alignment padding\n"
+"sizeof(ScalarVariable) is 16 bytes."
     );
     pause();
 
@@ -369,7 +377,7 @@ void CSMP_PhysicalVariables_Example::Run()
     heading( 4, 10, "TensorVariable<dim>" );
 
     explain(
-"TensorVariable<dim> stores a dim x dim matrix.\n"
+"TensorVariable<dim> stores a dim × dim matrix.\n"
 "Only the diagonal elements carry flags -- the off-diagonal elements\n"
 "are always treated as free.\n"
 "\n"
@@ -401,13 +409,13 @@ void CSMP_PhysicalVariables_Example::Run()
 
     subheading( "Three distinct squaring operations" );
     code(
-"// 1. Hadamard (element-wise): T_ij = T_ij^2\n"
+"// 1. Hadamard (element-wise): Tᵢⱼ → Tᵢⱼ²\n"
 "ts.HadamardSquared();\n"
 "\n"
-"// 2. Matrix product: result_ij = sum_k T_ik * T_kj\n"
+"// 2. Matrix product: (T·T)ᵢⱼ = Σₖ Tᵢₖ Tₖⱼ\n"
 "ts.MatrixSquared();\n"
 "\n"
-"// 3. Double contraction (Frobenius norm squared): T:T = sum_ij T_ij^2\n"
+"// 3. Double contraction (Frobenius norm squared): T:T = Σᵢⱼ Tᵢⱼ²\n"
 "double frob = ts.DoubleContraction();\n"
 "\n"
 "// Matrix-vector multiplication:\n"
@@ -432,14 +440,14 @@ void CSMP_PhysicalVariables_Example::Run()
             output( row.str() );
         }
 
-        // Trace: sum of diagonal = 1e-12 + 1e-13 + 1e-14 = 1.11e-12
+        // Trace: sum of diagonal = 10⁻¹² + 10⁻¹³ + 10⁻¹⁴ = 1.11·10⁻¹²
         output( "Trace(K)       = " + sci_str(K.Trace(), 4) );
 
-        // Determinant: product of diagonal = 1e-12 * 1e-13 * 1e-14 = 1e-39
+        // Determinant: product of diagonal = 10⁻¹² · 10⁻¹³ · 10⁻¹⁴ = 10⁻³⁹
         output( "Determinant(K) = " + sci_str(K.Determinant(), 4) );
 
-        // Matrix-vector product: K * grad_p
-        // grad_p = (1,0,0) so result = (K_00*1, K_11*0, K_22*0) = (1e-12, 0, 0)
+        // Matrix-vector product: K·∇p
+        // ∇p = (1,0,0) so result = (K₀₀·1, K₁₁·0, K₂₂·0) = (10⁻¹², 0, 0)
         VectorVariable<dim>  grad_p( PLAIN, PLAIN, PLAIN, 1., 0., 0. );
         auto velocity = K * grad_p;
         output( "K * (1,0,0) = ("
@@ -493,7 +501,7 @@ void CSMP_PhysicalVariables_Example::Run()
 
     keypoint(
 "TensorVariable flags are on the DIAGONAL only.\n"
-"Use Trace() for the Laplacian (sum of diagonal = div(grad)).\n"
+"Use Trace() for the Laplacian (trace of the Hessian: ∇²ψ = ∇·∇ψ).\n"
 "Use operator* for matrix-vector multiplication.\n"
 "Three squaring operations exist -- choose the right one:\n"
 "  HadamardSquared = element-wise,  MatrixSquared = matrix product,\n"
@@ -832,8 +840,9 @@ void CSMP_PhysicalVariables_Example::Run()
         output( "Interpolated to elements:" );
         printRangeOfVariable( model, "Model", "element pressure" );
 
-        // The ranges should be similar (linear field interpolates exactly)
-        output( "For a linear field, node and element ranges should match." );
+        // The element (barycentre) values of a linear field are exact, but lie inside the nodal range
+        output( "For a linear field the element values are exact barycentre values,\n"
+                "  >>  so the element range is slightly narrower than the node range." );
     }
     pause();
 
@@ -934,7 +943,7 @@ void CSMP_PhysicalVariables_Example::Run()
 "Extrapolation introduces smoothing -- element discontinuities\n"
 "are averaged at shared nodes. This can be intentional for visualisation\n"
 "but may hide physical discontinuities at material interfaces.\n"
-"For accurate flux computation, keep variables at their natural placement."
+"For accurate flux computation, keep variables at their natural placement.\n"
 "Note: in CSMP, C++ class member function names start with capitals, and "
 "global functions with small letters."
     );
@@ -964,7 +973,7 @@ void CSMP_PhysicalVariables_Example::Run()
 
     subheading( "DenseMatrix interface" );
     code(
-"// Construction:\n"
+"// Construction (the template argument is the spatial dimension):\n"
 "DenseMatrix  LHS( n_rows, n_cols );   // n x m matrix, initialised to 0\n"
 "DenseMatrix  RHS( n_rows, 1 );        // column vector\n"
 "\n"
@@ -999,7 +1008,7 @@ void CSMP_PhysicalVariables_Example::Run()
 "TensorVariable<3U>  ts( PLAIN, 1.0 ); // identity\n"
 "for ( uint32_t i{0U}; i < dim; ++i )\n"
 "    for ( uint32_t j{0U}; j < dim; ++j )\n"
-"        LHS(i,j) = ts(i,j);           // fill 3x3 block\n"
+"        LHS(i,j) = ts(i,j);           // fill 3×3 block\n"
 "\n"
 "// Array --> column vector:\n"
 "ArrayVariable  av( dim, 0., PLAIN );\n"
@@ -1010,8 +1019,8 @@ void CSMP_PhysicalVariables_Example::Run()
 
     subheading( "Live demonstration -- build a local stiffness matrix" );
     {
-        // Build a simple 3x3 local stiffness matrix from a tensor
-        // (this is what NumIntegral_dNT_dN_dV does internally)
+        // Build a simple 3×3 "local stiffness matrix" by copying a tensor
+        // (a real element stiffness matrix is Kᵢⱼ = ∫ ∇Nᵢ·K·∇Nⱼ dV, as computed e.g. by NumIntegral_dNT_dN_dV)
         DenseMatrix<dim>  K_local( dim, dim );
         K_local.Zero();
 
@@ -1046,9 +1055,10 @@ void CSMP_PhysicalVariables_Example::Run()
             output( "  f[" + to_string(i) + "] = "
                     + dbl_str(f_local(i,0), 2) );
 
-        // Matrix-vector product: velocity = K * grad_p
+        // Matrix-vector product K·∇p; the Darcy velocity is q = −(K/μ)∇p, i.e. this product up to the factor −1/μ
+        // (the values ~10⁻⁸ are printed with 6 decimals and therefore appear as 0.000000)
         DenseMatrix  velocity_dm = K_local * f_local;
-        output( "K_local * f_local (Darcy velocity):" );
+        output( "K_local * f_local (= K·∇p; Darcy velocity q = −(K/μ)∇p):" );
         for ( uint32_t i{0U}; i < dim; ++i )
             output( "  v[" + to_string(i) + "] = "
                     + dbl_str(velocity_dm(i,0), 6) );
@@ -1106,7 +1116,7 @@ void CSMP_PhysicalVariables_Example::Run()
          << "    1.  Why variables have flags\n"
          << "    2.  ScalarVariable -- value + flag\n"
          << "    3.  VectorVariable -- dim components, each with a flag\n"
-         << "    4.  TensorVariable -- dim x dim matrix, diagonal flags\n"
+         << "    4.  TensorVariable -- dim × dim matrix, diagonal flags\n"
          << "    5.  ArrayVariable  -- runtime-sized, single flag\n"
          << "    6.  FlaggedArrayVariable -- runtime-sized, per-element flags\n"
          << "    7.  Variable placements -- NODE, ELEMENT, IP\n"

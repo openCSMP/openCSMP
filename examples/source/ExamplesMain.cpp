@@ -184,7 +184,6 @@ int main( int argc, char* argv[] )
             examplesSuite.RegisterExample( new PressureDiffusion_Example() );
             examplesSuite.RegisterExample( new TransientPressure_Example() );
             examplesSuite.RegisterExample( new ParallelPlateFracture_Example() );
-            examplesSuite.RegisterExample( new EffectiveStressDilatation2D_Example() ); // TODO: incomplete! - refactor
             examplesSuite.RegisterExample( new StreamFunction_Example() );
             examplesSuite.RegisterExample( new TopographyDrivenFlow_Example() );
             examplesSuite.RegisterExample( new QuadraticPressure_parallelPlatePermeability_Example() );
@@ -206,7 +205,7 @@ int main( int argc, char* argv[] )
 
       // CVFEM
             examplesSuite.RegisterExample( new CVFEM_FaultWellLithium_Example() );
-            examplesSuite.RegisterExample( new CVFEM_TopographyMagmaAir_Example() );
+            examplesSuite.RegisterExample( new CVFEM_TopographyAir_Example() );
             examplesSuite.RegisterExample( new CVFEM_GeothermalCoolingMagmaChamber_Example<2U>() );
 
       // TUTORIALS

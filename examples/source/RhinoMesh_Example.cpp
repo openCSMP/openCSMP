@@ -42,9 +42,13 @@ void RhinoMesh_Example::Specifications()
   SetCategory( "Meshing Interfaces" );
   AddAuthor( "SKM" );
   AddDescription( "source in: RhinoMesh_Example.cpp" );
-  AddDescription( "3D fracture-only flow & transport simulation using Rhino meshes as input" );
-  AddDescription( "transport is computed with the higher-order theta-limited implicit scheme" );
-  AddRequirement( "file set: Rhino output '.raw' file called 'example20.raw'; variables file: 'example20.txt'");
+  AddDescription( "3D fracture-only flow & transport simulation using Rhino meshes as input (object 'fault1')" );
+  AddDescription( "fracture k = a²/12 for aperture a = 1 mm, φ = 1, K = k/μ with μ = 1.6·10⁻³ Pa·s" );
+  AddDescription( "steady-state pressure ∇·(K ∇p) + Q = 0 with p = 0 near (x,y) = (0,0) and p = 141.42136 Pa, c = 1 near (100.25,100.25)" );
+  AddDescription( "initial concentration c = 3 in the box 20 ≤ x,y ≤ 80 m, 10 ≤ z ≤ 40 m" );
+  AddDescription( "transport ∂(φc)/∂t + ∇·(vc) = 0 with the node-centred finite-volume scheme (second order in space and time)" );
+  AddDescription( "prompts: model name (ENTER = 'example20'), then advection time and CFL multiplier" );
+  AddRequirement( "file set: Rhino output files 'example20.raw' and 'example20.3dm' (input_meshes); variables file: 'example20.txt'");
 } 
 
 
@@ -93,7 +97,7 @@ void RhinoMesh_Example::Run()
       model3D.InputPropertyValue( "fluid volume source", makeScalar(PLAIN,0.) );
       model3D.InputPropertyValue( "nodal fluid volume source", makeScalar(PLAIN,0.) );
       model3D.InputPropertyValue( "fluid pressure",      makeScalar(PLAIN,0.) );
-      // parallel plate permeability of a 1-mm fracture
+      // parallel plate permeability of a 1-mm fracture, k = a²/12
       const double frac_perm(std::pow(0.001,2.)/12.);
       model3D.InputPropertyValue( "permeability",        makeScalar(PLAIN,frac_perm) );
       model3D.InputPropertyValue( "porosity",            makeScalar(PLAIN,1.) );
@@ -116,7 +120,7 @@ void RhinoMesh_Example::Run()
 
 
      // -----------------------------------------------------------------------
-     // 0. hydraulic conductivity and other interrelations
+     // 0. 'conductivity' K = k/μ and other interrelations
      // -----------------------------------------------------------------------
       const double fluid_viscosity(1.6e-3);
       ConstantFactor<3U,divides>  conductivity( model3D.Database(),
@@ -127,7 +131,7 @@ void RhinoMesh_Example::Run()
 
 
      // -----------------------------------------------------------------------
-     // 1. steady-state fluid pressure
+     // 1. steady-state fluid pressure, ∇·(K ∇p) + Q = 0, Darcy velocity v = −K ∇p
      // -----------------------------------------------------------------------
       #ifdef CSMP_WITH_SAMG_SOLVER
       SAMG_Solver solver;
@@ -158,9 +162,11 @@ void RhinoMesh_Example::Run()
 
 
      // -----------------------------------------------------------------------
-     // 2. advection of concentration field on fracture surfaces
+     // 2. advection of concentration field on fracture surfaces, ∂(φc)/∂t + ∇·(vc) = 0
      // -----------------------------------------------------------------------
      // TODO: include construction enabling simultaneous solution of diffusion problem
+      // the node-centred finite volumes must exist before the transport scheme is constructed
+      model3D.InstantiateFiniteVolumes();
       NodeCenteredFiniteVolumeTransport<3U>  advector( "Model", model3D, "porosity", "concentration",
                                                        "velocity", "nodal fluid volume source", true, true );
 
@@ -168,7 +174,8 @@ void RhinoMesh_Example::Run()
       cout <<"\nmain: Enter advection time and CFL overstepping multiplier (CFL="<< time_increment <<" s): ";
       cin >> duration >> cfl_mult;
 
-      advector.AdvectVariable( cfl_mult, 3, true, false );
+      // advection over the entered duration, with time steps of cfl_mult times the Courant increment
+      advector.AdvectVariable( duration, cfl_mult, true, false );
 
       // testing the validity of the FV cells
       printRangeOfVariable( model3D, stdio, "nodal flux mismatch" );
@@ -202,13 +209,13 @@ void RhinoMesh_Example::SideBoundaryConditions( Model<3U>& sg )
    for ( auto nit=gref.NodesBegin(); nit!=gref.NodesEnd(); nit++ )
     {
       // for all boundary nodes
-      // if x,y=0 a boundary value of 0. is assigned to the fluid pressure
+      // if x,y ≈ 0 (± tol) a boundary value of 0 Pa is assigned to the fluid pressure
       if ( fabs((*nit)->x() - 0.) <= tol and
            fabs((*nit)->y() - 0.) <= tol ) {
            (*nit)->Store( pkey, makeScalar(DIRICH,0.) );
            cout <<".";
         }
-      // if x,y=50 a boundary value of 100 is assigned to the fluid pressure,
+      // if x,y ≈ 100.25 (± tol) a boundary value of 141.42136 Pa (= 100·√2) is assigned to the fluid pressure,
       // and the concentration is set to 1.
       if ( fabs((*nit)->x() - 100.25) <= tol and
            fabs((*nit)->y() - 100.25) <= tol ) {
@@ -224,8 +231,8 @@ void RhinoMesh_Example::SideBoundaryConditions( Model<3U>& sg )
 
 
 /**
-     Creates a rectangular high concentration region for later
-     advection on the Rhino surface object.
+     Creates a rectangular high concentration region (nodes with 20 ≤ x ≤ 80, 20 ≤ y ≤ 80,
+     10 ≤ z ≤ 40 m) for later advection on the Rhino surface object.
 */
 void  RhinoMesh_Example::ConcentrationRectangle( Model<3U>& sg, double concentration )
  {

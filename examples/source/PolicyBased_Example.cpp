@@ -43,7 +43,9 @@ void PolicyBased_Example::Specifications()
     SetCategory( "Programming in C++" );
     AddAuthor( "P. Lang" );
     AddDescription( "source in: PolicyBased_Example.cpp" );
-    AddDescription( "brief overview of the concept" );
+    AddDescription( "brief overview of the concept: Base<Policy> inherits its interface from the policy class" );
+    AddDescription( "(PolicyOne: doSomething1; PolicyTwo: doSomething1 and doSomething2)" );
+    AddDescription( "meant to be read in the source; at run time it only prints 'CODE EXAMPLE'" );
   }
 
 

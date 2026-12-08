@@ -23,7 +23,6 @@ template<uint32_t dim,template<uint32_t> class CELL> class ModelSubDomain;
 \version   1a
 \date      21/2/2013
 \pre       high-level class depending on CSMP++ API
-\copyright Stephan K. Matthai
 
 The transported variable on current and future time level is denoted as C0 and C1, respectively.
 

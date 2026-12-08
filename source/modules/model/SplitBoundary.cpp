@@ -195,7 +195,9 @@ template<uint32_t dim>
 bool SplitBoundary<dim>::ValidVariable( const char* variableName ) const noexcept
 {
   const PLACEMENT p( this->pref_.Placement( variableName ) );
-  if ( p == NODE || p == INTER_FACE || p == SPLIT_BOUNDARY )
+  // variables of the split boundary's nodes and interfaces, including those at the integration points of the interfaces
+  if ( p == NODE || p == INTER_FACE || p == SPLIT_BOUNDARY ||
+       p == INTER_FACE_INTEGRATION_POINT || p == INTER_FACE_SECTOR_INTEGRATION_POINT || p == INTER_FACE_FACET_INTEGRATION_POINT )
     return true;
   return false;
 }

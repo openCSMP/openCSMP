@@ -9,7 +9,7 @@
 
 namespace csmp {
 
-/// illustration of the 'Visitor' object-oriented design pattern that is used in CSMP
+/// illustration of the 'Visitor' object-oriented design pattern that is used in CSMP (PressureSaturationInitializer on the native model 'LeftRight')
 class  Visitor_Example : public Example {
   public:
     virtual void Run();

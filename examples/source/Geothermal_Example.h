@@ -9,6 +9,9 @@
 
 #include "CSMP_definitions.h"
 
+#include <array>
+#include <span>
+
 namespace csmp {
 
 const size_t DIM(2U);
@@ -22,7 +25,7 @@ class Geothermal_Example : public Example {
   private:
       void ComputeMassConductivity ( Model<DIM>& );
       void OutputToVTU( Model<DIM>&, std::string model_name, const std::list<std::string>& props, size_t timestep ) const;
-      bool Compare( Model<DIM>&, const std::string& file ) const;
+      bool Compare( Model<DIM>&, std::span<const std::array<double,3>> reference, const std::string& label ) const;
       void ComputeMassGravityTerm (Model<DIM>&);
 };
 

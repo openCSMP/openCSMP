@@ -76,9 +76,11 @@ void FluxMismatch_Test::run()
                 _test( fabs( result.model_outflow - expected_flow ) <= 1.0e-9 * expected_flow );
              }
            else {
-                // Measured (Linux, gcc): largest relative mismatch 3.3e-2 for the hexahedra, which are displaced by up
-                // to 20% of their size, and of the order of 1.0e-5 for the other meshes, which are displaced by 1.0e-4;
-                // outflow - inflow 0.18% for the hexahedra. The displacements are random and may differ between platforms.
+                // Measured (Linux, gcc/libstdc++, fixed-seed displacements from vsetMakers.cpp): largest relative
+                // mismatch 3.6e-2 for the hexahedra, which are displaced by up to 20% of their size, outflow - inflow
+                // 0.50% and inflow 1.5% above the value for the undistorted block; for the other meshes, which are
+                // displaced by up to 1.0e-4, mismatch 1.2e-5 to 2.2e-5 and outflow - inflow about 2e-6.
+                // Other standard libraries may give other displacements. FluxMismatch_Test.h explains the mismatch.
                 _test( result.largest_relative_mismatch < 0.1 );
                 _test( fabs( result.model_outflow - result.model_inflow ) <= 0.01 * result.model_inflow );
                 _test( fabs( result.model_inflow - expected_flow ) <= 0.05 * expected_flow );

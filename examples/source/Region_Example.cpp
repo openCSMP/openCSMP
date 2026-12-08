@@ -38,6 +38,10 @@ void Region_Example::Specifications()
   AddDescription( "exercise: step through this example using the debugger to see what is happening" );
   AddDescription( "source in: Region_Example.cpp" );
   AddDescription( "application and features of csmp::Regions" );
+  AddDescription( "steps: configure model, K = k/μ (μ = 10⁻³ Pa·s), steady-state pressure ∇·(K∇p) + Q = 0 with velocity post-processing," );
+  AddDescription( "then region creation (property values, ranges, boxes, element lists), boolean region operations," );
+  AddDescription( "region queries and data transfer between nodes, elements and integration points" );
+  AddDescription( "prompt: model name (ENTER = 'fracs4'); output: VTK files of pressure, velocity and regions" );
   AddRequirement( "'fracs4' (csmp binary input files) & -configuration.txt" );
   AddRequirement( "CSMP-1phase-variables.txt" );
 }
@@ -70,7 +74,7 @@ void Region_Example::Run()
    cout <<"\nmain: Are they unique (have no overlap)? ";
    cout << model.IsUnique("FRACS") <<" "<< model.IsUnique("MATRIX") << endl;
 
-   // configure model / regions from file 'fracs4-configuration.txt'
+   // configure model / regions from file '<model name>-configuration.txt' (default 'fracs4-configuration.txt')
    InputDataManager<DIM>().ConfigureFromFile( model, config_file.c_str(),
                                               false, true, true, true, false );
 
@@ -86,7 +90,7 @@ void Region_Example::Run()
    vtk_output.OutputDataToVTK( model, "log10-permeability", "log10 permeability", 0 );
    delete log_k;
 
-   // calculate hydraulic conductivity, K = k / mu
+   // calculate 'conductivity' K = k/μ (μ = 10⁻³ Pa·s)
    const double fluid_viscosity(1.0e-03);
    ConstantFactor<DIM,divides>  conductivity( model.Database(),
                                              "conductivity", "permeability",
@@ -96,7 +100,7 @@ void Region_Example::Run()
 
    vtk_output.OutputDataToVTK( model, "fluid-pressure", "fluid pressure", 0 );
 
-   // compute steady-state fluid pressure and Darcy velocity
+   // compute steady-state fluid pressure, ∇·(K ∇p) + Q = 0, and the Darcy velocity v = −K ∇p
    SteadyStateDiffusor<DIM,Element>  steady_state_pressure( model, "conductivity", "fluid pressure", "fluid volume source" );
    VelocityAndVolumeFlux<DIM>  postpro( model, "conductivity", "porosity", "fluid pressure" );
    steady_state_pressure.AddPostProcess( &postpro );
@@ -162,7 +166,7 @@ void Region_Example::Run()
    //    ^^^^^^^^^^
    // visualisation
    vtk_output.OutputDataToVTK( model, "pressure_permeability_overlap1", "region_kpf1", "fluid pressure", 1, true );
-   vtk_output.OutputDataToVTK( model, "pressure_permeability_overlap1", "region_kpf1", "fluid pressure", 1, true );
+   vtk_output.OutputDataToVTK( model, "pressure_permeability_overlap2", "region_kpf2", "fluid pressure", 1, true );
    // removal
    model.RemoveRegion( "pressure_permeability_overlap1", false );
    model.RemoveRegion( "pressure_permeability_overlap2", false );
@@ -185,12 +189,12 @@ void Region_Example::Run()
    //            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
   
    // test 8:
-   // merging 2 of the new regions into the region FRACS that was removed by the previous operation
+   // merging the 3 new subregions FRACS1, FRACS2, FRACS3 into the region FRACS that was removed by the previous operation
    set<string>  merged_regions;
    merged_regions.insert("FRACS1");
    merged_regions.insert("FRACS2");
    merged_regions.insert("FRACS3");
-   // now the 3 created subregions are removed
+   // (the 3 subregions themselves are kept here and removed below by RemoveRegionPartitionsFor)
    model.MergeRegions( merged_regions, "FRACS" );
   
    // removal of new partitions
@@ -213,8 +217,8 @@ void Region_Example::Run()
 
 
    // building a region from a subset of element numbers
-   // first, a range of element numbers 10 to 100 has to be generated
-   cout <<"\n\n\nmain: FormRegionFrom()  forming a new region that contains the elements 10 to 100."<< endl;
+   // first, a range of 100 element numbers 10 … 109 is generated (region name 'elements10to100')
+   cout <<"\n\n\nmain: FormRegionFrom()  forming a new region 'elements10to100' that contains the elements 10 to 109."<< endl;
    vector<size_t>  element_ids( 100U );
    size_t          ecount(10U);
    for ( auto i{0}; i<element_ids.size(); i++ ) element_ids[i] = ecount++;
@@ -224,11 +228,12 @@ void Region_Example::Run()
    vtk_output.OutputDataToVTK( model, "elements10to100", "conductivity", "conductivity", 1, true );
 
 
-   // assimilating this regions into a new region of elements 110 to 200, using a C++ lambda function
+   // forming a second region 'elements110to200' of elements 111 … 210 (ids shifted by 101 using a C++ lambda function)
+   // and assimilating it into region 'elements10to100'
    transform( element_ids.begin(), element_ids.end(), element_ids.begin(), [&]( auto elmt ){ return elmt + 101U; } );
    model.FormRegionFrom( "elements110to200", element_ids );
    // test 11: O.K.
-   cout <<"\n\n\nmain: AssimilateRegion()  assimilating this regions into FRACS region."<< endl;
+   cout <<"\n\n\nmain: AssimilateRegion()  assimilating region 'elements110to200' into region 'elements10to100'."<< endl;
    model.AssimilateRegion( "elements110to200", "elements10to100" );
    //    ^^^^^^^^^^^^^^^^
    cout <<"\nmain: number of elements before and after assimilation: "<< element_ids.size() <<" vs. ";
@@ -247,7 +252,7 @@ void Region_Example::Run()
   */
   // -----------------------------------------------------------------------
    // test: fails?
-   cout <<"\nmain: Is FRACS a part of Model(yes):          "<<  model.RegionIncludes( "Model", "elements10to100" );
+   cout <<"\nmain: Is elements10to100 a part of Model(yes): "<<  model.RegionIncludes( "Model", "elements10to100" );
    cout <<"\nmain: How about the opposite? (should be no): "<<  model.RegionIncludes( "elements10to100", "Model" );
    //                                                                 ^^^^^^^^^^^^^^
    // here the union should be identical with "Model"

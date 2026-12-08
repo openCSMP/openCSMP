@@ -14,6 +14,8 @@
 #include "ErrorHandler.h"
 #include "Exception.h"
 
+#include <unordered_set>
+
 #ifdef CSMP_WITH_SAMG_SOLVER
 #include "SAMG_Solver.h"
 #include "SAMG_Settings.h"
@@ -2105,17 +2107,12 @@ void PDE_Integrator<dim,CELLTYPE,MATRIXTYPE>::IntegrateOver( ModelSubDomain<dim,
     // 1. configure algorithm
     EstablishMatrixSetup( domain );
     
-    if ( domain.Name() != "Model" ) {
-         if ( !rhs_boundary_operators_.empty() ||
-              !rhs_split_boundary_operators_.empty() ||
-              !lhs_split_boundary_operators_.empty() )
-            throw csmp::Exception( ERROR, "PDE_Integrator<dim,CELLTYPE,MATRIXTYPE>::IntegrateOver( ModelSubDomain)",
-                                  "this method only works if there are no split boundary or boundary integrals");
- 
-         if ( !rhs_boundary_operators_.empty() )
-           throw csmp::Exception( ERROR, "PDE_Integrator<>::IntegrateOver(domain):",
-                                 "integrator contains Boundary object integrals; call IntegrateOver(model,domain), to assure that these get considered." );
-      }
+    // without the Model, Boundary and SplitBoundary objects cannot be reached, also not for the domain "Model":
+    // their integrals would be dropped silently
+    if ( HasBoundaryIntegrals() || HasSplitBoundaryIntegrals() )
+       throw csmp::Exception( ERROR, "PDE_Integrator<>::IntegrateOver(domain):",
+                              "integrator contains boundary or split-boundary integrals, which this method cannot accumulate; "
+                              "call IntegrateOver(model,domain) or Model::Apply() so that they are considered." );
     // 2. Accumulation of finite element integrals
     domain.RenumberNodes();
     Accumulate( domain );
@@ -2751,23 +2748,32 @@ bool collectBorderFacesOfComputationRegion( const Model<dim>& model,
      // forgetting older settings
      boundary_faces.clear();
      
+     // boundary integrals are evaluated on the Faces of Boundary objects: without these there is nothing to search for
+     if ( model.Boundaries() == 0 ) {
+          ErrorHandler::Instance().Note( WARNING, "collectBorderFacesOfComputationRegion:",
+                                         "the integrator contains boundary integrals, but the model has no Boundary objects; "
+                                         "the boundary integrals are not evaluated." );
+          return false;
+       }
+
      // in computations on the "Model" all boundaries are considered automatically
      if ( comp_domain.Name() == "Model" ) return false;
      
-     // searching existing faces to see whether their parents are situated on the boundary of
-     // the computational domain
-     for ( auto ft=model.Mesh().FacesBegin(); ft!=model.Mesh().FacesEnd(); ++ft ) {
-          // all Faces have higher-dim element parents on the inside
-          if ( comp_domain.IsPerimeterCell( (*ft).InnerParent() ) ) {
-               // cast needed because of issue with constness in plf::colony
-               boundary_faces.push_back( &(*ft) );
-            }
-          // the outside is considered, but only if there are elements there
-          else if ( (*ft).OuterParent() && comp_domain.IsPerimeterCell( (*ft).OuterParent() ) ) {
-                boundary_faces.push_back( &(*ft) );
-            }
-        }
-     // vector will be unique already, but may be too big
+     // searching the Faces of the Boundary objects (the only ones on which boundary integrals are evaluated, see
+     // AccumulateBoundaryIntegrals( domain, boundary )) for those whose parents are situated on the perimeter of the
+     // computational domain; a Face may belong to several Boundary objects but is recorded only once
+     unordered_set<const Face<dim>*> recorded;
+     for ( auto bit=model.BoundariesBegin(); bit!=model.BoundariesEnd(); ++bit )
+       for ( const Face<dim>* f : (*bit).second.CellVector() ) {
+            if ( recorded.count( f ) ) continue;
+            // all Faces have higher-dim element parents on the inside;
+            // the outside is considered, but only if there are elements there
+            if ( comp_domain.IsPerimeterCell( f->InnerParent() )
+                 || ( f->OuterParent() && comp_domain.IsPerimeterCell( f->OuterParent() ) ) ) {
+                 boundary_faces.push_back( f );
+                 recorded.insert( f );
+              }
+         }
      boundary_faces.shrink_to_fit();
        
      // reporting results

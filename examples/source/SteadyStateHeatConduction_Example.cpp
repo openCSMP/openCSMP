@@ -42,12 +42,13 @@ void SteadyStateHeatConduction_Example::Specifications()
     SetCategory( "CSMP for Beginners" );
     AddAuthor( "SKM" );
     AddDescription( "source in: SteadyStateHeatConduction_Example.cpp" );
-    AddDescription( "Solves div(lambda grad T) = 0 in a layered geological "
+    AddDescription( "Solves ∇·(λ∇T) = 0 in a layered geological "
                     "model with Dirichlet surface temperature and Neumann "
                     "basal heat flow. Introduces PDE_Integrator, LHS/RHS "
                     "operators, and boundary flux integrals." );
-    AddRequirement( "fault_boundary_test (CSMP binary files, "
-                    "-configuration.txt), heat_conduction-variables.txt" );
+    AddRequirement( "fault_boundary_test (CSMP native format files; "
+                    "fault_boundary_test-configuration.txt is copied but not read), "
+                    "SteadyStateHeatConduction_Example-variables.txt" );
 }
 
 
@@ -72,40 +73,42 @@ void SteadyStateHeatConduction_Example::Specifications()
 
     We solve the steady-state heat equation:
 
-        div( lambda * grad T ) = 0
+        ∇·(λ∇T) = 0
 
-    where lambda is the thermal conductivity [W/(m K)] and T is
-    temperature [K or degC].
+    where λ is the thermal conductivity [W/(m·K)] and T is
+    temperature [°C].
 
-    The model is a 3D layered geological cross-section (km scale):
+    The model is a 3D layered geological block (1 km deep, y vertical):
 
-        LAYER_TOP       -- porous shale,       lambda = 1.5 W/(m K)
-        LAYER_RESERVOIR -- quartz sandstone,   lambda = 4.0 W/(m K)
-        LAYER_BOTTOM    -- tight shale,        lambda = 2.0 W/(m K)
-        NORMAL_FAULT    -- fault zone,         lambda = 1.0 W/(m K)
+        LAYER_TOP       -- porous shale,       λ = 1.5 W/(m·K)
+        LAYER_RESERVOIR -- quartz sandstone,   λ = 4.0 W/(m·K)
+        LAYER_BOTTOM    -- tight shale,        λ = 2.0 W/(m·K)
+        NORMAL_FAULT    -- fault zone,         λ = 1.0 W/(m·K)
 
     Boundary conditions:
 
-        TOP    -- Dirichlet: T = 15 degC  (mean surface temperature)
-        BOTTOM -- Neumann:   q = 30 mW/m2 (basal heat flow)
+        TOP    -- Dirichlet: T = 15 °C  (mean surface temperature)
+        BOTTOM -- Neumann:   q = 30 mW/m² (basal heat flow)
         LEFT, RIGHT, FRONT, BACK -- no-flux (natural Neumann = 0)
 
-    A local heat sink (cold fluid injection) is optionally added
-    to demonstrate source terms.
+    In step 9 a heat sink of −10⁻⁴ W/m³ (cold fluid injection) is added to
+    LAYER_RESERVOIR to demonstrate source terms; the final solve (step 10)
+    is done without it. Output: temperature1.vtk, thermal-conductivity1.vtk,
+    temperature-gradient1.vtk, heat-flux-magnitude1.vtk.
 
     @section operators PDE Operators Used
 
         NumIntegral_dNT_lhsop_dN_dV -- conductance matrix [L] (LHS)
-                                       integral of (grad N)^T * lambda * grad N dV
+                                       ∫ (∇N)ᵀ λ ∇N dV
         NumIntegral_NT_rhsop_N_dV -- source term (RHS)
-                                     integral of N^T * q * N dV
+                                     ∫ Nᵀ H N dV
         NumIntegral_NT_op_N_dS    -- boundary flux (RHS, on Boundary faces)
-                                     integral of N^T * q_n dS
+                                     ∫ Nᵀ q_n dS
 
     @section requirements Requirements
 
-    - fault_boundary_test  (CSMP binary files + -configuration.txt)
-    - heat_conduction-variables.txt  (variable definition file)
+    - fault_boundary_test  (CSMP native format files; the copied -configuration.txt is not read)
+    - SteadyStateHeatConduction_Example-variables.txt  (variable definition file)
 
     @author S.K. Matthai
 */
@@ -119,15 +122,15 @@ void SteadyStateHeatConduction_Example::Run()
     cout << "\n"
          << "  CSMP for Beginners -- Example 4\n"
          << "  Your First PDE Solve: Steady-State Heat Conduction\n\n"
-         << "  We will solve:  div( lambda * grad T ) = 0\n\n"
-         << "  Model: layered geological cross-section (km scale)\n"
+         << "  We will solve:  ∇·(λ∇T) = 0\n\n"
+         << "  Model: 3D layered geological block (1 km deep)\n"
          << "    LAYER_TOP       -- porous shale\n"
          << "    LAYER_RESERVOIR -- quartz sandstone (most conductive)\n"
          << "    LAYER_BOTTOM    -- tight shale\n"
          << "    NORMAL_FAULT    -- fault zone\n\n"
          << "  Boundary conditions:\n"
-         << "    TOP    -- Dirichlet: T = 15 degC\n"
-         << "    BOTTOM -- Neumann:   q = 30 mW/m2 (basal heat flow)\n"
+         << "    TOP    -- Dirichlet: T = 15 °C\n"
+         << "    BOTTOM -- Neumann:   q = 30 mW/m² (basal heat flow)\n"
          << "    Sides  -- no-flux (natural Neumann = 0)\n\n"
          << "  Steps:\n"
          << "    1.  The heat equation and its FEM discretisation\n"
@@ -171,16 +174,16 @@ void SteadyStateHeatConduction_Example::Run()
     explain(
 "We want to find the temperature field T(x,y,z) that satisfies:\n"
 "\n"
-"    div( lambda * grad T ) = 0    in the domain\n"
+"    ∇·(λ∇T) = 0    in the domain\n"
 "\n"
-"where lambda [W/(m K)] is the thermal conductivity.\n"
+"where λ [W/(m·K)] is the thermal conductivity.\n"
 "\n"
 "This is the steady-state heat equation -- no time derivative,\n"
 "no fluid flow, no phase changes. Just conduction.\n"
 "\n"
 "The FEM weak form multiplies by a test function N and integrates:\n"
 "\n"
-"    integral( (grad N)^T * lambda * grad T dV ) = integral( N * q_n dS )\n"
+"    ∫ (∇N)ᵀ λ ∇T dV = ∫ N q_n dS\n"
 "    \\___________________________________/         \\___________________/\n"
 "              LHS (conductance matrix)                RHS (boundary flux)"
     );
@@ -190,16 +193,16 @@ void SteadyStateHeatConduction_Example::Run()
     explain(
 "LHS -- conductance matrix [L]:\n"
 "  Assembled by NumIntegral_dNT_lhsop_dN_dV.\n"
-"  For each element: L_ij = integral( (grad N_i)^T * lambda * grad N_j dV )\n"
+"  For each element: L_ij = ∫ (∇N_i)ᵀ λ ∇N_j dV\n"
 "  This is the FEM equivalent of the Laplacian operator.\n"
 "\n"
 "RHS -- basal heat flow (Neumann condition):\n"
-"  Assembled by NumIntegral_NT_op_dS on the BOTTOM boundary faces.\n"
-"  For each face: f_i = integral( N_i * q_n dS )\n"
-"  where q_n = 30 mW/m2 is the prescribed heat flux.\n"
+"  Assembled by NumIntegral_NT_op_N_dS on the BOTTOM boundary faces.\n"
+"  For each face: f_i = ∫ N_i q_n dS\n"
+"  where q_n = 30 mW/m² is the prescribed heat flux.\n"
 "\n"
 "Dirichlet condition (TOP boundary):\n"
-"  T = 15 degC is enforced by flagging TOP nodes as DIRICH.\n"
+"  T = 15 °C is enforced by flagging TOP nodes as DIRICH.\n"
 "  The assembler eliminates these DOFs from the system."
     );
     pause();
@@ -209,7 +212,7 @@ void SteadyStateHeatConduction_Example::Run()
 "// LHS: conductance matrix\n"
 "NumIntegral_dNT_lhsop_dN_dV<dim>  conductance(\n"
 "    model.Database(),\n"
-"    \"thermal conductivity\",  // material property (lambda)\n"
+"    \"thermal conductivity\",  // material property (λ)\n"
 "    \"temperature\",           // basic operand (row)\n"
 "    \"temperature\" );         // test operand (column)\n"
 "\n"
@@ -220,7 +223,7 @@ void SteadyStateHeatConduction_Example::Run()
 "    \"temperature\" );         // test operand\n"
 "\n"
 "// RHS: boundary heat flux (Neumann)\n"
-"NumIntegral_NT_op_dS<dim,Face>  basal_flux(\n"
+"NumIntegral_NT_op_N_dS<dim>  basal_flux(\n"
 "    model.Database(),\n"
 "    \"basal heat flow\",       // flux variable on boundary faces\n"
 "    \"temperature\" );         // test operand"
@@ -242,7 +245,7 @@ void SteadyStateHeatConduction_Example::Run()
     heading( 2, 10, "Loading the model" );
 
     explain(
-"The model 'fault_boundary_test' is a 3D layered geological cross-section.\n"
+"The model 'fault_boundary_test' is a 3D layered geological block (1 km deep).\n"
 "It contains four volumetric regions and six box boundaries.\n"
 "\n"
 "We load it from CSMP binary files and a variable definition file\n"
@@ -299,7 +302,7 @@ void SteadyStateHeatConduction_Example::Run()
     Region<dim>&  gref( model.Region("Model") );
 
     keypoint(
-"Verify with CountainsRegion(const char*) that the expected regions and boundaries exist\n"
+"Verify with ContainsRegion(const char*) / ContainsBoundary(const char*) that the expected regions and boundaries exist\n"
 "after loading. A missing region means the mesh file does not\n"
 "match the variable file or the regions file."
     );
@@ -312,13 +315,13 @@ void SteadyStateHeatConduction_Example::Run()
     heading( 3, 10, "Assigning thermal conductivities" );
 
     explain(
-"Thermal conductivity lambda [W/(m K)] is an ELEMENT variable.\n"
+"Thermal conductivity λ [W/(m·K)] is an ELEMENT variable.\n"
 "Different geological layers have different conductivities:\n"
 "\n"
-"  LAYER_TOP       -- porous shale:       1.5 W/(m K)\n"
-"  LAYER_RESERVOIR -- quartz sandstone:   4.0 W/(m K)  (most conductive)\n"
-"  LAYER_BOTTOM    -- tight shale:        2.0 W/(m K)\n"
-"  NORMAL_FAULT    -- fault zone:         1.0 W/(m K)  (least conductive)\n"
+"  LAYER_TOP       -- porous shale:       1.5 W/(m·K)\n"
+"  LAYER_RESERVOIR -- quartz sandstone:   4.0 W/(m·K)  (most conductive)\n"
+"  LAYER_BOTTOM    -- tight shale:        2.0 W/(m·K)\n"
+"  NORMAL_FAULT    -- fault zone:         1.0 W/(m·K)  (least conductive)\n"
 "\n"
 "We assign these using InputPropertyValue() on each region separately."
     );
@@ -346,7 +349,7 @@ void SteadyStateHeatConduction_Example::Run()
         // NOTE: handle must be static, else variable will be deleted when it goes out of the subheading scope
         static PropertyHandle<dim>  lambda( model, "thermal conductivity", SCALAR, ELEMENT );
 
-        // Physical thermal conductivities [W/(m K)]
+        // Physical thermal conductivities [W/(m·K)]
         constexpr double lambda_top        = 1.5;  // porous shale
         constexpr double lambda_reservoir  = 4.0;  // quartz sandstone
         constexpr double lambda_bottom     = 2.0;  // tight shale
@@ -362,10 +365,10 @@ void SteadyStateHeatConduction_Example::Run()
             "thermal conductivity", makeScalar(PLAIN, lambda_fault) );
 
         output( "Assigned thermal conductivities:" );
-        output( "  LAYER_TOP       = " + dbl_str(lambda_top,1)       + " W/(m K)" );
-        output( "  LAYER_RESERVOIR = " + dbl_str(lambda_reservoir,1) + " W/(m K)" );
-        output( "  LAYER_BOTTOM    = " + dbl_str(lambda_bottom,1)    + " W/(m K)" );
-        output( "  NORMAL_FAULT    = " + dbl_str(lambda_fault,1)     + " W/(m K)" );
+        output( "  LAYER_TOP       = " + dbl_str(lambda_top,1)       + " W/(m·K)" );
+        output( "  LAYER_RESERVOIR = " + dbl_str(lambda_reservoir,1) + " W/(m·K)" );
+        output( "  LAYER_BOTTOM    = " + dbl_str(lambda_bottom,1)    + " W/(m·K)" );
+        output( "  NORMAL_FAULT    = " + dbl_str(lambda_fault,1)     + " W/(m·K)" );
 
         printRangeOfVariable( model, "Model", "thermal conductivity" );
     }
@@ -396,11 +399,11 @@ void SteadyStateHeatConduction_Example::Run()
     explain(
 "Two types of boundary conditions are used:\n"
 "\n"
-"  Dirichlet (TOP):  T = 15 degC -- fixed surface temperature\n"
+"  Dirichlet (TOP):  T = 15 °C -- fixed surface temperature\n"
 "    --> flag the TOP boundary nodes as DIRICH\n"
 "    --> the assembler eliminates these DOFs from the system\n"
 "\n"
-"  Neumann (BOTTOM): q_n = 30 mW/m2 -- prescribed basal heat flow\n"
+"  Neumann (BOTTOM): q_n = 30 mW/m² -- prescribed basal heat flow\n"
 "    --> store the flux value on BOTTOM boundary faces\n"
 "    --> flag the faces as NEUMANN\n"
 "    --> the boundary integral operator adds this to the RHS\n"
@@ -413,8 +416,8 @@ void SteadyStateHeatConduction_Example::Run()
 
     subheading( "Dirichlet condition: fixed surface temperature" );
     code(
-"// Set T = 15 degC on all TOP boundary nodes:\n"
-"model.Boundary(\"TOP\").InputPropertyValue( TOP, \"temperature\",\n"
+"// Set T = 15 °C on all TOP boundary nodes:\n"
+"model.InputBoundaryValue( TOP, \"temperature\",\n"
 "                          makeScalar(DIRICH, 15.) );\n"
 "\n"
 "// Verify:\n"
@@ -425,11 +428,11 @@ void SteadyStateHeatConduction_Example::Run()
     subheading( "Neumann condition: basal heat flow" );
     code(
 "// The basal heat flow is stored on BOTTOM boundary FACES.\n"
-"// The NumIntegral_NT_op_dS operator reads this value and\n"
+"// The NumIntegral_NT_op_N_dS operator reads this value and\n"
 "// integrates it over each face to get the nodal heat flux.\n"
 "\n"
-"// 30 mW/m2 = 0.030 W/m2\n"
-"constexpr double basal_heat_flow = 0.030;  // W/m2\n"
+"// 30 mW/m² = 0.030 W/m²\n"
+"constexpr double basal_heat_flow = 0.030;  // W/m²\n"
 "\n"
 "// Create the variable on FACE placement:\n"
 "PropertyHandle<dim>  bhf( model, \"basal heat flow\",\n"
@@ -450,9 +453,9 @@ void SteadyStateHeatConduction_Example::Run()
         output( "Initialised temperature = 0 everywhere." );
 
         // Dirichlet: fixed surface temperature (assignment for BOX_BOUNDARY models)
-        constexpr double T_surface = 15.0;  // degC
+        constexpr double T_surface = 15.0;  // °C
         model.InputBoundaryValue( TOP, "temperature", makeScalar(DIRICH, T_surface) );
-        output( "Set DIRICH T = " + dbl_str(T_surface,1) + " degC on TOP boundary." );
+        output( "Set DIRICH T = " + dbl_str(T_surface,1) + " °C on TOP boundary." );
 
         // Count Dirichlet nodes
         const csmp::Index T_key = model.Database().StorageKey("temperature");
@@ -465,10 +468,10 @@ void SteadyStateHeatConduction_Example::Run()
         output( "Dirichlet nodes (TOP): " + to_string(n_dirich) );
 
         // Neumann: basal heat flow on BOTTOM faces
-        constexpr double basal_heat_flow = 0.030;  // W/m2 = 30 mW/m2
+        constexpr double basal_heat_flow = 0.030;  // W/m² = 30 mW/m²
         static PropertyHandle<dim>  bhf( model, "basal heat flow", SCALAR, FACE );
         model.Boundary("BOTTOM").InputPropertyValue( "basal heat flow", makeScalar(NEUMANN, basal_heat_flow) );
-        output( "Set NEUMANN q = " + dbl_str(basal_heat_flow*1000.,1) + " mW/m2 on BOTTOM boundary." );
+        output( "Set NEUMANN q = " + dbl_str(basal_heat_flow*1000.,1) + " mW/m² on BOTTOM boundary." );
 
         // Verify
         printRangeOfVariable( model, "TOP",    "temperature" );
@@ -514,7 +517,7 @@ void SteadyStateHeatConduction_Example::Run()
 "// (b) Create LHS operator (conductance matrix):\n"
 "NumIntegral_dNT_lhsop_dN_dV<dim>  conductance(\n"
 "    model.Database(),\n"
-"    \"thermal conductivity\",  // lambda\n"
+"    \"thermal conductivity\",  // λ\n"
 "    \"temperature\",           // basic operand\n"
 "    \"temperature\" );         // test operand\n"
 "\n"
@@ -525,7 +528,7 @@ void SteadyStateHeatConduction_Example::Run()
 "    \"temperature\" );\n"
 "\n"
 "// (c) Create boundary flux operator (Neumann):\n"
-"NumIntegral_NT_op_N_dS<dim,Face>  basal_flux(\n"
+"NumIntegral_NT_op_N_dS<dim>  basal_flux(\n"
 "    model.Database(),\n"
 "    \"basal heat flow\",\n"
 "    \"temperature\" );\n"
@@ -573,12 +576,12 @@ void SteadyStateHeatConduction_Example::Run()
     explain(
 "NumIntegral_dNT_lhsop_dN_dV assembles the conductance matrix:\n"
 "\n"
-"    L_ij = integral( (grad N_i)^T * lambda * grad N_j dV )\n"
+"    L_ij = ∫ (∇N_i)ᵀ λ ∇N_j dV\n"
 "\n"
 "This is the FEM discretisation of the Laplacian operator.\n"
-"For heat conduction, lambda is the thermal conductivity.\n"
-"For pressure diffusion, lambda would be the permeability / viscosity.\n"
-"For elasticity, lambda would be the stiffness tensor.\n"
+"For heat conduction, λ is the thermal conductivity.\n"
+"For pressure diffusion, λ would be the permeability / viscosity (k/μ).\n"
+"For elasticity, λ would be the stiffness tensor.\n"
 "\n"
 "The same operator works for any scalar diffusion problem."
     );
@@ -586,9 +589,9 @@ void SteadyStateHeatConduction_Example::Run()
 
     subheading( "Operator arguments" );
     code(
-"NumIntegral_dNT_lhs_dN_dV<dim>  conductance(\n"
+"NumIntegral_dNT_lhsop_dN_dV<dim>  conductance(\n"
 "    model.Database(),\n"
-"    \"thermal conductivity\",  // material property (lambda)\n"
+"    \"thermal conductivity\",  // material property (λ)\n"
 "    \"temperature\",           // basic operand: the unknown\n"
 "    \"temperature\" );         // test operand: the test function\n"
 "\n"
@@ -602,9 +605,9 @@ void SteadyStateHeatConduction_Example::Run()
     subheading( "What happens inside the operator" );
     explain(
 "For each element, the operator:\n"
-"  1. Reads lambda from the element (ELEMENT variable)\n"
-"  2. Evaluates grad N at each Gauss integration point\n"
-"  3. Computes L_ij = sum_gp w_gp * (grad N_i)^T * lambda * grad N_j * detJ\n"
+"  1. Reads λ from the element (ELEMENT variable)\n"
+"  2. Evaluates ∇N at each Gauss integration point\n"
+"  3. Computes L_ij = Σ_gp w_gp (∇N_i)ᵀ λ ∇N_j det J\n"
 "  4. Stores the result in the local DenseMatrix LHS\n"
 "\n"
 "AssignToGlobal() then scatters LHS into the global CompressedRowMatrix\n"
@@ -629,9 +632,9 @@ void SteadyStateHeatConduction_Example::Run()
     explain(
 "NumIntegral_NT_op_N_dS assembles the boundary flux vector:\n"
 "\n"
-"    f_i = integral( N_i * q_n dS )\n"
+"    f_i = ∫ N_i q_n dS\n"
 "\n"
-"where q_n is the prescribed normal heat flux [W/m2].\n"
+"where q_n is the prescribed normal heat flux [W/m²].\n"
 "\n"
 "This operator integrates over FACE elements, not volume elements.\n"
 "It is added with AddBoundaryIntegral(), not Add().\n"
@@ -644,7 +647,7 @@ void SteadyStateHeatConduction_Example::Run()
 
     subheading( "Operator arguments" );
     code(
-"NumIntegral_NT_op_N_dS<dim,Face>  basal_flux(\n"
+"NumIntegral_NT_op_N_dS<dim>  basal_flux(\n"
 "    model.Database(),\n"
 "    \"basal heat flow\",  // material operand: the flux value\n"
 "    \"temperature\" );   // test operand: the test function\n"
@@ -658,19 +661,19 @@ void SteadyStateHeatConduction_Example::Run()
     );
     pause();
 
-    subheading( "Physical meaning of 30 mW/m2" );
+    subheading( "Physical meaning of 30 mW/m²" );
     explain(
-"The basal heat flow of 30 mW/m2 is a typical value for stable\n"
+"The basal heat flow of 30 mW/m² is a typical value for stable\n"
 "continental crust. It represents the heat conducted upward from\n"
 "the mantle through the lithosphere.\n"
 "\n"
-"In a 1D model with uniform conductivity lambda = 2 W/(m K) and\n"
-"basal heat flow q = 30 mW/m2, the temperature gradient is:\n"
+"In a 1D model with uniform conductivity λ = 2 W/(m·K) and\n"
+"basal heat flow q = 30 mW/m², the temperature gradient is:\n"
 "\n"
-"    dT/dz = q / lambda = 0.030 / 2.0 = 0.015 K/m = 15 K/km\n"
+"    dT/dz = q/λ = 0.030/2.0 = 0.015 K/m = 15 K/km\n"
 "\n"
-"So a 3 km deep model would have a temperature difference of ~45 K\n"
-"between top and bottom (plus the 15 degC surface temperature)."
+"So a 3 km deep model would have a temperature difference of ≈ 45 K\n"
+"between top and bottom (plus the 15 °C surface temperature)."
     );
     pause();
 
@@ -678,7 +681,7 @@ void SteadyStateHeatConduction_Example::Run()
 "NumIntegral_NT_op_N_dS integrates over FACE elements.\n"
 "It only accumulates where the material operand flag == NEUMANN.\n"
 "The no-flux condition on the sides is automatic -- no operator needed.\n"
-"Physical insight: 30 mW/m2 gives ~15 K/km geothermal gradient."
+"Physical insight: 30 mW/m² gives ≈ 15 K/km geothermal gradient."
     );
     pause();
 
@@ -754,7 +757,7 @@ void SteadyStateHeatConduction_Example::Run()
         output( "Temperature range in the model:" );
         printRangeOfVariable( model, "Model", "temperature" );
 
-        output( "Temperature at TOP boundary (should be ~15 degC):" );
+        output( "Temperature at TOP boundary (should be ≈ 15 °C):" );
         printRangeOfVariable( model, "TOP", "temperature" );
 
         output( "Temperature at BOTTOM boundary:" );
@@ -765,14 +768,14 @@ void SteadyStateHeatConduction_Example::Run()
         Point<dim> xyz_min, xyz_max;
         model.MinMaxCoordinates( xyz_min, xyz_max );
         const double depth_m = xyz_max[1] - xyz_min[1];  // y = vertical
-        const double lambda_avg = 2.0;  // approximate average [W/(m K)]
-        const double q_basal    = 0.030; // [W/m2]
+        const double lambda_avg = 2.0;  // approximate average [W/(m·K)]
+        const double q_basal    = 0.030; // [W/m²]
         const double dT_expected = q_basal * depth_m / lambda_avg;
         const double T_bottom_expected = 15.0 + dT_expected;
 
         output( "Model depth: " + dbl_str(depth_m/1000.,2) + " km" );
         output( "Expected bottom temperature (1D estimate): "
-                + dbl_str(T_bottom_expected,1) + " degC" );
+                + dbl_str(T_bottom_expected,1) + " °C" );
         output( "  (actual will differ due to layering and fault)" );
     }
     pause();
@@ -780,7 +783,7 @@ void SteadyStateHeatConduction_Example::Run()
     keypoint(
 "IntegrateOver() does everything: assemble, apply BCs, solve, output.\n"
 "Always check the result with printRangeOfVariable().\n"
-"The TOP boundary should show T = 15 degC (Dirichlet enforced).\n"
+"The TOP boundary should show T = 15 °C (Dirichlet enforced).\n"
 "The BOTTOM temperature depends on the conductivity structure."
     );
     pause();
@@ -795,9 +798,9 @@ void SteadyStateHeatConduction_Example::Run()
 "A volumetric heat source or sink is added via NumIntegral_NT_rhsop_N_dV.\n"
 "This operator assembles:\n"
 "\n"
-"    f_i = integral( N_i * q_vol * N_j dV )\n"
+"    f_i = ∫ N_i q_vol N_j dV\n"
 "\n"
-"where q_vol [W/m3] is the volumetric heat generation rate.\n"
+"where q_vol [W/m³] is the volumetric heat generation rate.\n"
 "\n"
 "A negative value represents a heat sink (cooling).\n"
 "This could model cold fluid injection into the reservoir,\n"
@@ -810,24 +813,24 @@ void SteadyStateHeatConduction_Example::Run()
     subheading( "Adding a heat sink in the reservoir" );
     code(
 "// Set a heat sink in the reservoir layer:\n"
-"// -1e-4 W/m3 = -0.1 mW/m3 (modest cooling)\n"
+"// -1e-4 W/m³ = -0.1 mW/m³ (modest cooling)\n"
 "model.Region(\"LAYER_RESERVOIR\").InputPropertyValue(\n"
 "    \"heat source\", makeScalar(PLAIN, -1e-4) );\n"
 "\n"
-"// Re-solve with the source term active:\n"
-"heat_conductor.Reset( false );  // false = keep operators\n"
-"heat_conductor.IntegrateOver( model, gref );"
+"// Re-solve with the source term active\n"
+"// (here a fresh solver/PDE_Integrator with the same operators is built):\n"
+"heat_conductor2.IntegrateOver( model, gref );"
     );
     pause();
 
     subheading( "Live demonstration -- heat sink in reservoir" );
     {
         // Add heat sink in reservoir
-        constexpr double heat_sink = -1e-4;  // W/m3 (cooling)
+        constexpr double heat_sink = -1e-4;  // W/m³ (cooling)
         model.Region("LAYER_RESERVOIR").InputPropertyValue(
             "heat source", makeScalar(PLAIN, heat_sink) );
         output( "Set heat sink = " + sci_str(heat_sink,1)
-                + " W/m3 in LAYER_RESERVOIR." );
+                + " W/m³ in LAYER_RESERVOIR." );
 
         // Re-apply boundary conditions (Reset clears them)
         constexpr double T_surface      = 15.0;
@@ -879,8 +882,8 @@ void SteadyStateHeatConduction_Example::Run()
     keypoint(
 "NumIntegral_NT_rhsop_N_dV adds a volumetric source/sink term.\n"
 "Negative values = heat sink (cooling), positive = heat source (warming).\n"
-"The operator is already registered -- just change the variable value\n"
-"and re-solve. No need to rebuild the integrator."
+"Changing the variable value is all that the physics needs; this example\n"
+"re-applies the boundary conditions and builds a fresh PDE_Integrator for the re-solve."
     );
     pause();
 
@@ -913,7 +916,7 @@ void SteadyStateHeatConduction_Example::Run()
 "    \"temperature gradient\",\n"
 "    \"nodal temperature gradient\" );\n"
 "\n"
-"// Heat flux = -lambda * grad T:\n"
+"// Heat flux magnitude |q| = λ|∇T|:\n"
 "// (computed in a post-processing loop)"
     );
     pause();
@@ -988,7 +991,7 @@ void SteadyStateHeatConduction_Example::Run()
             "temperature gradient", "nodal temperature gradient" );
         output( "Computed temperature gradient." );
 
-        // Compute heat flux magnitude: q = lambda * |grad T|
+        // Compute heat flux magnitude: |q| = λ|∇T|
         // and store as element scalar for visualisation
         PropertyHandle<dim>  heat_flux_mag( model, "heat flux magnitude",
                                             SCALAR, ELEMENT );
@@ -1023,10 +1026,10 @@ void SteadyStateHeatConduction_Example::Run()
                              "heat flux magnitude", 1 );
 
         output( "Written VTK files:" );
-        output( "  temperature_1.vtu" );
-        output( "  thermal-conductivity_1.vtu" );
-        output( "  temperature-gradient_1.vtu" );
-        output( "  heat-flux-magnitude_1.vtu" );
+        output( "  temperature1.vtk" );
+        output( "  thermal-conductivity1.vtk" );
+        output( "  temperature-gradient1.vtk" );
+        output( "  heat-flux-magnitude1.vtk" );
         output( "Open these in ParaView to visualise the results." );
     }
     pause();
@@ -1038,15 +1041,15 @@ void SteadyStateHeatConduction_Example::Run()
         cout << "  SIMULATION SUMMARY\n";
         divider('-');
         cout << "  Problem:    Steady-state heat conduction\n"
-             << "  Equation:   div( lambda * grad T ) = 0\n"
+             << "  Equation:   ∇·(λ∇T) = 0\n"
              << "  Model:      " << model_name << "\n"
              << "  Nodes:      " << model.Mesh().Nodes()    << "\n"
              << "  Elements:   " << model.Mesh().Elements() << "\n\n"
              << "  Boundary conditions:\n"
-             << "    TOP    -- Dirichlet: T = 15 degC\n"
-             << "    BOTTOM -- Neumann:   q = 30 mW/m2\n"
+             << "    TOP    -- Dirichlet: T = 15 °C\n"
+             << "    BOTTOM -- Neumann:   q = 30 mW/m²\n"
              << "    Sides  -- No-flux (natural Neumann = 0)\n\n"
-             << "  Thermal conductivities [W/(m K)]:\n"
+             << "  Thermal conductivities [W/(m·K)]:\n"
              << "    LAYER_TOP       = 1.5\n"
              << "    LAYER_RESERVOIR = 4.0\n"
              << "    LAYER_BOTTOM    = 2.0\n"

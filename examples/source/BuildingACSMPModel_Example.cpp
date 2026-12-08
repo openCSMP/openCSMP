@@ -24,16 +24,28 @@
 
     @section model The Example Model
 
-    The example uses 'one_sphere_0.45_tetra' -- a 3D pore-space mesh
-    consisting of tetrahedral elements surrounding a sphere.
-    It has:
-      - a volumetric region  "Model"
+    The example uses 'one_sphere_0.45_tetra' (default; another model name
+    can be entered) -- a 3D pore-space mesh of 77011 tetrahedral elements
+    and 14863 nodes in the ≈1 m³ box around a sphere. It has:
+      - a unique volumetric region "PORES" and the non-unique region "Model"
+        (both containing all elements)
       - box boundaries       LEFT, RIGHT, BOTTOM, TOP, FRONT, BACK
       - no split boundaries
 
+    The one_sphere_0.45_tetra-configuration.txt file is copied into the
+    working directory but is not read by this example; the boundary
+    conditions shown in Step 7 are set directly in the code
+    (p = 1 DIRICH on FRONT, p = 0 DIRICH on BACK).
+
+    @section output Output
+
+    - x-coordinate1.vtk  (legacy VTK file with the nodal x coordinate,
+                          written in Step 9)
+
     @section requirements Requirements
 
-    - one_sphere_0.45_tetra  (CSMP binary files + -configuration.txt)
+    - one_sphere_0.45_tetra  (CSMP binary files + -configuration.txt,
+                              the latter only copied, not used)
     - example25.txt          (variable definition file)
 
     @author S.K. Matthai
@@ -691,7 +703,8 @@ void BuildingACSMPModel_Example::Run()
 "CSMP can write results to VTK/VTU(XML) files for visualisation in ParaView\n"
 "or VisIt. The VTK_Interface and VTU_Interface classes handle this.\n"
 "\n"
-"Each call writes one variable to one .vtu file.\n"
+"Each call writes one variable to one file (.vtk for VTK_Interface,\n"
+".vtu for VTU_Interface).\n"
 "The file name is constructed from the label you supply."
     );
     pause();
@@ -707,7 +720,7 @@ void BuildingACSMPModel_Example::Run()
 "// Write a vector variable:\n"
 "vtk.OutputDataToVTK( model, \"velocity\", \"fluid velocity\", 1 );\n"
 "\n"
-"// The output file will be named: pressure_1.vtk"
+"// The output file will be named: pressure1.vtk"
     );
     pause();
 
@@ -719,7 +732,7 @@ void BuildingACSMPModel_Example::Run()
 
         VTK_Interface<dim>  vtk;
         vtk.OutputDataToVTK( model, "x-coordinate", "x coordinate", 1 );
-        output( "Written: x-coordinate_1.vtu" );
+        output( "Written: x-coordinate1.vtk" );
         output( "Open this file in ParaView to see the x-coordinate field." );
     }
     pause();
@@ -750,7 +763,7 @@ void BuildingACSMPModel_Example::Run()
          << "    7.  Setting boundary conditions\n"
          << "    8.  Iterating over nodes and elements\n"
          << "    9.  Output to VTK\n\n"
-         << "  Next: Example 3 -- Your First PDE Solve\n\n";
+         << "  Next: Example 3 -- Physical Variables in CSMP\n\n";
     divider();
     pause( "  [ Press ENTER to exit ]" );
 

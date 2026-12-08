@@ -56,7 +56,6 @@ class NumIntegral_PT_op_P_dV : public MathOperatorRHS<dim,CELL> {
     uint32_t  nodal_degrees_of_freedom;
 };
 
-// copyright (c) 2000 by Stephan K. Matthai & Sebastian Geiger
 
 } // csmp
 

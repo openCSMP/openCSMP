@@ -19,7 +19,6 @@ template<uint32_t>  class Model;
      
      @author S. K. Matthai
      @date 14/5/1999
-     @copyright SKM
 */
 class TextInterface {
   public:

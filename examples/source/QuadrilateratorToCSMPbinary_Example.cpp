@@ -31,8 +31,13 @@ void QuadrilateratorToCSMPbinary_Example::Specifications()
   SetDifficulty( 1 );
   SetCategory( "Meshing Interfaces" );
   AddAuthor( "SKM" );
-  AddDescription( "Quadrilaterator class is used to construct the grid" );
-  AddDescription( "Some grid-smoothing is illustrated" );
+  AddDescription( "Quadrilaterator class is used to construct the grid from a text file of integer (256-colour) pixel values" );
+  AddDescription( "that are converted to permeability; nodes are placed at pixel centres (50×25 pixels → 49×24 elements)" );
+  AddDescription( "prompts: file name (ENTER = 'permMatrix50x25') and x, y extent of the model in m (e.g. 50 25)" );
+  AddDescription( "porosity φ, entry pressure p_d and Brooks–Corey parameter are derived from k; a 1-element wide" );
+  AddDescription( "high-permeability 'inflow' region is created on the LEFT boundary" );
+  AddDescription( "output (in the example output directory, <name> = the entered file name): <name>-static_model_Model_(REGION).vtu" );
+  AddDescription( "and the CSMP native binary model <name>(.vset, _variables.dat, _regions.dat, _boundaries.dat)" );
   AddDescription( "source in: QuadrilateratorToCSMPbinary_Example.cpp" );
   AddRequirement( "input file set: permMatrix50x25(.txt)" );
   AddRequirement( "IMPES-variables.txt" );
@@ -44,12 +49,14 @@ void QuadrilateratorToCSMPbinary_Example::Specifications()
 
 /**
     Builds a quadrilateral model from cross-section data and saves it as a CSMP binary file for simulation
-    with the FECFVM simulator, using the variables defined in the text file "IMPES-variables.txt"
+    with the FECFVM simulator, using the variables defined in the text file "IMPES-variables.txt".
+    The model is named after the entered pixel file: it needs <name>-configuration.txt, and the output
+    files carry the same name.
 */
 void QuadrilateratorToCSMPbinary_Example::Run()
  {
     // --------------------------------------------
-    // 1. Read color-coded pixel image
+    // 1. Read color-coded pixel image (text file of integer pixel values)
     // --------------------------------------------
     // permMatrix50x25
     string file_name;
@@ -85,7 +92,7 @@ void QuadrilateratorToCSMPbinary_Example::Run()
     Quadrilaterator    quadrilaterator; // simple FE mesher
     VSet<2U>           mesh_container;  // container to store the input mesh
 
-    // 50 x 20 m
+    // e.g. 50 x 25 m (the initial values 10 x 5 m are overwritten by the user input)
     cout <<"\nmain: Enter x(horizontal) and y(vertical) extent of the model: "; 
     double x_extend(10.), y_extend(5.);
     cin >> x_extend >> y_extend;
@@ -107,7 +114,7 @@ void QuadrilateratorToCSMPbinary_Example::Run()
     const bool box_shaped(true);
     Model<2U>  model( topology, mesh_container, "IMPES-variables.txt", box_shaped );
     recreateBoxBoundaryFlags( model );
-    model.Name( "permMatrix50x25" ); 
+    model.Name( config_name.c_str() );  // the entered name: configuration file <name>-configuration.txt and output files
     // give the model dimensions
     printModelDimensions( model, true );
 
@@ -124,14 +131,14 @@ void QuadrilateratorToCSMPbinary_Example::Run()
     
     for ( auto it=model_domain.CellsBegin(); it!=model_domain.CellsEnd(); ++it ) {
           const double permeability = (*it)->Read( k_key );
-          // porosity: phi = cubic root of permeability times constant factor + offset
+          // porosity: φ = 2.5·10³ · ∛k  (e.g. φ = 0.25 for k = 10⁻¹² m²)
           const double scale_factor(2.5e3);
           double       porosity = scale_factor * cbrt( permeability );
           (*it)->Store( phi_key, makeScalar(PLAIN,porosity) );
-          // entry pressure: (decreases with permeability from 10 MPa to 1kPa at 1D)
+          // entry pressure: p_d = 10⁻⁹/k  (decreases with permeability from 10 MPa at 10⁻¹⁶ m² to 1 kPa at 1 D ≈ 10⁻¹² m²)
           double       pd = 1.0e-9 * (1/permeability);
           (*it)->Store( pd_key, makeScalar(PLAIN,pd) );
-          // Brooks-Corey parameter: (increases with permeability from 3 to 6)
+          // Brooks–Corey parameter: λ = −ln(k)/5 − 3  (decreases with increasing permeability, ≈ 4.4 at 10⁻¹⁶ m² to ≈ 2.5 at 10⁻¹² m²)
           double       bcp = -log(permeability)/5. - 3.;
           (*it)->Store( bcp_key, makeScalar(PLAIN,bcp) );
       }
@@ -166,7 +173,8 @@ void QuadrilateratorToCSMPbinary_Example::Run()
           well.InputPropertyValue("residual saturation non-wetting phase", makeScalar(ANY,0.) );
           well.InputPropertyValue("brooks corey parameter", makeScalar(ANY,0.) );
       }
-    // NB: boundary conditions were supplied to left boundary via config file
+    // NB: boundary conditions were supplied via the config file: LEFT Neumann 'boundary source' 10⁻⁵ m³ m⁻² s⁻¹
+    //     and saturation 1, RIGHT fluid pressure 15 MPa, TOP/BOTTOM saturation 0
 
     // --------------------------------------------
     // 6. Output to VTU and CSMP binary
@@ -176,7 +184,7 @@ void QuadrilateratorToCSMPbinary_Example::Run()
    
     vtu_output.OutputDataToVTU( string( string( model.Name() ) + "-static_model" ).c_str(), output_vars, "Model", 0 );
 
-    // writing the CSMP binary
+    // writing the CSMP binary (into the example output directory)
     model.OutputToBinaryFile( model.Name() );
 
      filesystem::current_path("../../example_inputs/");
@@ -217,7 +225,7 @@ void createInflowRegion( Model<2U>& model )
      domain.UpdateMemberIndexes();
     
      vector<size_t> element_ids;
-     element_ids.reserve(800); // there are 800 elements in the vertical
+     element_ids.reserve(800); // capacity only; the default 50×25 pixel model has 24 elements in the vertical
     
      for ( auto eit=domain.CellsBegin(); eit!=domain.CellsEnd(); ++eit ) {
           // for quadrilateral elements, if any of their nodes are on the left boundary the element is as well

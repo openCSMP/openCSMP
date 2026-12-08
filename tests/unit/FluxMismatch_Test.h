@@ -44,6 +44,32 @@ template<uint32_t> class VSet;
 
     The flow across the model boundary is the sum of the net flows of the finite volumes that are truncated by it;
     on these the mismatch is not evaluated.
+
+    Why there is a mismatch on the distorted meshes in case 2 (it is neither a loss of mass by the finite-element
+    method nor by the finite-volume method):
+    - The Galerkin finite-element solution of the pressure equation is conservative in its own weak form, and the
+      finite-volume method is locally conservative: each facet flow is added to one finite volume and subtracted
+      from its neighbour. Case 1 shows that the barycentric tessellation into finite volumes is accurate on all
+      meshes, including the distorted hexahedra.
+    - The mismatch stems from the velocity field handed to the finite volumes. VelocityAndVolumeFlux stores one
+      velocity per element, computed from the pressure gradient at a single point (for linear elements at the
+      barycentre). The finite-volume scheme integrates this piecewise-constant field over the facets.
+    - On linear simplices (tetrahedra) the pressure gradient is constant per element, so the facet flows of the
+      barycentric finite volumes agree with the finite-element solution and the mismatch vanishes.
+    - On distorted hexahedra the gradient of the trilinear pressure varies within the element; a single sampled value
+      per element is not the flux that the Galerkin solution conserves. The interior finite volumes therefore see a
+      small net divergence of the supplied velocity, a source or sink in that field.
+    - Because the finite-volume scheme is locally conservative, the computed outflow - inflow of the model is exactly
+      the sum of these interior divergences (every interior facet flow enters the sum twice with opposite signs).
+    The mismatch thus measures how far the element-wise velocity is from being discretely divergence free on the dual
+    mesh, and it grows with the distortion: 3.6% of the throughflow for the hexahedra, which are displaced by up
+    to 20% of their size (outflow - inflow 0.5%), 1.2e-5 to 2.2e-5 for the other meshes, which are displaced by up
+    to 1.0e-4 (outflow - inflow about 2e-6).
+
+    The node displacements of the distorted meshes come from random-number generators with a fixed seed in
+    vsetMakers.cpp, so that the meshes, and with them the results of this test, do not depend on which other code ran
+    before it. The values may still differ between standard libraries (std::uniform_int_distribution and
+    std::uniform_real_distribution are not specified bit for bit).
 */
 class FluxMismatch_Test : public Test
 {
