@@ -1,0 +1,235 @@
+// SPDX-FileCopyrightText: © 2026 The openCSMP project
+//
+// SPDX-License-Identifier: LGPL-3.0-only
+
+#include "EclipseImport_Test.h"
+
+#include "EclipseImport.h"
+#include "Region.h"
+#include "Element.h"
+#include "TensorVariable.h"
+
+#include <algorithm>
+#include <cmath>
+#include <iostream>
+#include <set>
+
+using namespace std;
+
+namespace csmp {
+
+namespace {
+
+const char* const grdecl_file   { "EclipseImport_Test.grdecl" };
+const char* const variables_file{ "EclipseImport_Test-variables.txt" };
+
+constexpr double cell_volume{ 100. * 100. * 10. };    // m³
+constexpr double mD{ 9.869233e-16 };                  // m² per millidarcy
+constexpr double tol{ 1.e-10 };
+
+} // anonymous namespace
+
+
+void EclipseImport_Test::run()
+{
+    testParsing();
+    testGeometry();
+    testMesh();
+    testModelAndProperties();
+}
+
+
+// ---------------------------------------------------------------------------------------------------------------------
+// 1. Parsing: the Deck holds exactly what the file says, independently of keyword order and meshing
+// ---------------------------------------------------------------------------------------------------------------------
+void EclipseImport_Test::testParsing()
+{
+    try {
+        const eclipse::Deck deck = eclipse::GrdeclParser().Parse( grdecl_file );
+        const auto& g = deck.grid;
+
+        // SPECGRID
+        _test( g.dims.nx == 3 && g.dims.ny == 2 && g.dims.nz == 2 );
+        _test( g.dims.Cells() == 12 && g.dims.Pillars() == 12 );
+
+        // array lengths: COORD 6 per pillar, ZCORN 8 per cell, ACTNUM 1 per cell
+        _test( g.coord.size()  == 6 * g.dims.Pillars() );
+        _test( g.zcorn.size()  == 8 * g.dims.Cells() );   // the old reader lost ZCORN after COORD
+        _test( g.actnum.size() == g.dims.Cells() );
+
+        // ZCORN starts with the top of cell (1,1,1) and contains the 5 m throw of column I = 3
+        _test( !g.zcorn.empty() && g.zcorn.front() == 1000. );
+        _test( std::count( g.zcorn.begin(), g.zcorn.end(), 1005. ) > 0 );
+
+        // ACTNUM '9*1 0 2*1': exactly cell (I=1,J=2,K=2) = linear index 9 is inactive
+        _test( g.actnum.size() == 12 && g.actnum[9] == 0 );
+        _test( g.ActiveCells() == 11 );
+        _test( !g.mapaxes.has_value() );
+        g.Validate();   // must not throw for this consistent deck
+
+        // repeat counts and INCLUDE: PORO '6*0.20 6*0.25' comes from EclipseImport_Test_PORO.inc
+        _test( deck.cell_properties.count( "PORO" ) == 1 );
+        if ( deck.cell_properties.count( "PORO" ) ) {
+             const auto& poro = deck.cell_properties.at( "PORO" );
+             _test( poro.size() == 12 );
+             _test( poro.size() == 12 && poro[0] == 0.20 && poro[5] == 0.20 && poro[6] == 0.25 && poro[11] == 0.25 );
+          }
+        _test( deck.included_files.size() == 1 );
+        _test( deck.included_files.size() == 1 && deck.included_files.front().filename() == "EclipseImport_Test_PORO.inc" );
+        for ( const char* kw : { "PERMX", "PERMY", "PERMZ" } )
+          _test( deck.cell_properties.count( kw ) == 1 && deck.cell_properties.at( kw ).size() == 12 );
+
+        // unknown keywords are skipped, not misread: NOECHO has neither data nor '/', MAPUNITS has data
+        const set<string> skipped( deck.skipped_keywords.begin(), deck.skipped_keywords.end() );
+        _test( skipped.count( "NOECHO" ) == 1 );
+        _test( skipped.count( "MAPUNITS" ) == 1 );
+        _test( skipped.count( "/" ) == 0 );   // the old reader took a lone '/' for a keyword
+
+        // FAULTS 'F1' 2 2 1 2 1 2 'X+' → 4 faces X+ of the cells I = 2 (0-based 1), J = 1..2, K = 1..2
+        _test( deck.faults.size() == 4 );
+        for ( const auto& f : deck.faults ) {
+             _test( f.name == "F1" && f.face == eclipse::CellFace::Xplus && f.cell.i == 1 );
+             _test( f.cell.j <= 1 && f.cell.k <= 1 );
+          }
+        set<eclipse::CellIndex> fault_cells;
+        for ( const auto& f : deck.faults ) fault_cells.insert( f.cell );
+        _test( fault_cells.size() == 4 );     // distinct cells: CellIndex orders by i, j AND k
+      }
+    catch ( const csmp::Exception& ex ) {
+        cout << "\nEclipseImport_Test::testParsing: " << ex.What() << endl;
+        _fail( "parsing raised an exception" );
+      }
+
+    // an inconsistent deck is rejected with an exception that names the keyword
+    try {
+        const string truncated =
+            "SPECGRID\n 1 1 1 1 F /\n"
+            "COORD\n 0 0 0 0 0 1  1 0 0 1 0 1  0 1 0 0 1 1  1 1 0 1 1 1 /\n"
+            "ZCORN\n 4*0 /\n";                                 // 4 instead of 8 values
+        const eclipse::Deck bad = eclipse::GrdeclParser().ParseString( truncated );
+        bool rejected{ false };
+        try { bad.grid.Validate(); }
+        catch ( const csmp::Exception& ex ) {
+            rejected = string( ex.What() ).find( "ZCORN" ) != string::npos;
+          }
+        _test( rejected );
+      }
+    catch ( const csmp::Exception& ex ) {
+        cout << "\nEclipseImport_Test::testParsing (inconsistent deck): " << ex.What() << endl;
+        _fail( "parsing the inconsistent deck raised an exception before Validate()" );
+      }
+}
+
+
+// ---------------------------------------------------------------------------------------------------------------------
+// 2. Geometry: corner points and volumes from the validated data, in CSMP coordinates (y = −depth)
+// ---------------------------------------------------------------------------------------------------------------------
+void EclipseImport_Test::testGeometry()
+{
+    try {
+        const eclipse::Deck deck = eclipse::GrdeclParser().Parse( grdecl_file );
+        const eclipse::CornerPointGeometry geometry( deck.grid );
+
+        _test( geometry.IsActive( {0, 0, 0} ) );
+        _test( !geometry.IsActive( {0, 1, 1} ) );
+
+        _equal( geometry.CellVolume( {0, 0, 0} ), cell_volume, tol );
+        _equal( geometry.CellVolume( {2, 1, 1} ), cell_volume, tol );   // displaced, but still 10 m thick
+
+        // top of cell (1,1,1) at 1000 m depth, top of the displaced cell (3,1,1) at 1005 m: y = −depth
+        const auto c000 = geometry.CellCorners( {0, 0, 0} );
+        const auto c200 = geometry.CellCorners( {2, 0, 0} );
+        _equal( c000[0][1], -1000., tol );
+        _equal( c000[4][1], -1010., tol );
+        _equal( c200[0][1], -1005., tol );
+        _equal( c200[4][1], -1015., tol );
+        // x east: cell (3,1,1) spans 200 m … 300 m
+        _equal( std::min( { c200[0][0], c200[1][0], c200[2][0], c200[3][0] } ), 200., tol );
+        _equal( std::max( { c200[0][0], c200[1][0], c200[2][0], c200[3][0] } ), 300., tol );
+      }
+    catch ( const csmp::Exception& ex ) {
+        cout << "\nEclipseImport_Test::testGeometry: " << ex.What() << endl;
+        _fail( "geometry raised an exception" );
+      }
+}
+
+
+// ---------------------------------------------------------------------------------------------------------------------
+// 3. Mesh: one hexahedron per active cell, a complete element ↔ cell map, and the fault surface
+// ---------------------------------------------------------------------------------------------------------------------
+void EclipseImport_Test::testMesh()
+{
+    try {
+        const eclipse::EclipseImporter importer( eclipse::ImportSettings::Defaults() );
+        const eclipse::Deck       deck = importer.Read( grdecl_file );
+        const eclipse::MeshResult mesh = importer.BuildMesh( deck );
+
+        // every element maps to a cell and back; the inactive cell has no element
+        size_t volume_elements{ 0 };
+        for ( size_t e{ 0 }; e < mesh.cells.Elements(); ++e ) {
+             const auto cell = mesh.cells.CellOf( e );
+             if ( !cell ) continue;                       // fault face elements have no cell of their own
+             ++volume_elements;
+             const auto back = mesh.cells.ElementsOf( *cell );
+             _test( std::find( back.begin(), back.end(), e ) != back.end() );
+          }
+        _test( volume_elements == 11 );                   // regular cells → one hexahedron each
+        _test( mesh.cells.ElementsOf( {0, 1, 1} ).empty() );
+        _test( mesh.cells.ElementsOf( {2, 1, 1} ).size() == 1 );
+      }
+    catch ( const csmp::Exception& ex ) {
+        cout << "\nEclipseImport_Test::testMesh: " << ex.What() << endl;
+        _fail( "meshing raised an exception" );
+      }
+}
+
+
+// ---------------------------------------------------------------------------------------------------------------------
+// 4. Model and properties: complete import into a CSMP Model with SI properties and the fault region
+// ---------------------------------------------------------------------------------------------------------------------
+void EclipseImport_Test::testModelAndProperties()
+{
+    try {
+        const eclipse::EclipseImporter importer( eclipse::ImportSettings::Defaults() );
+        eclipse::CellMap cells;
+        const std::unique_ptr<Model<3U>> model = importer.BuildModel( grdecl_file, variables_file, &cells );
+        _test( model != nullptr );
+        if ( !model ) return;
+
+        // volume of the 11 active cells
+        _equal( model->Region( "Model" ).Volume(), 11. * cell_volume, 1.e-8 );
+
+        // bounding box: y from −1025 m (bottom of the displaced column) to −1000 m
+        Point<3U> lo, hi;
+        model->MinMaxCoordinates( lo, hi );
+        _equal( hi[1], -1000., tol );
+        _equal( lo[1], -1025., tol );
+
+        // fault 'F1' as its own region (or Boundary) with at least the 4 cell faces
+        _test( model->ContainsRegion( "F1" ) || model->ContainsBoundary( "F1" ) );
+        if ( model->ContainsRegion( "F1" ) ) _test( model->Region( "F1" ).Cells() >= 4 );
+
+        // porosity per layer and the permeability tensor in m²
+        const csmp::Index phi_key( model->Database().StorageKey( "porosity" ) );
+        const csmp::Index k_key  ( model->Database().StorageKey( "tensor permeability" ) );
+        Region<3U>& domain( model->Region( "Model" ) );
+        for ( auto it = domain.CellsBegin(); it != domain.CellsEnd(); ++it ) {
+             if ( !(*it)->IsVolume() ) continue;
+             const auto cell = cells.CellOf( (*it)->Idx() );
+             _test( cell.has_value() );
+             if ( !cell ) continue;
+             _equal( (*it)->Read( phi_key ), cell->k == 0 ? 0.20 : 0.25, tol );
+             TensorVariable<3U> k;
+             (*it)->Read( k_key, k );
+             _equal( k( 0, 0 ), 100. * mD, 1.e-6 );
+             _equal( k( 2, 2 ),  10. * mD, 1.e-6 );
+             _equal( k( 0, 1 ),   0.,      tol );
+          }
+      }
+    catch ( const csmp::Exception& ex ) {
+        cout << "\nEclipseImport_Test::testModelAndProperties: " << ex.What() << endl;
+        _fail( "the complete import raised an exception" );
+      }
+}
+
+} // csmp

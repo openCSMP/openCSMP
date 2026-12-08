@@ -1474,6 +1474,30 @@ endif()
 
 
 # ===============================================================================================
+# Documentation:  make doc
+# Runs Doxygen with doc/Doxyfile from the source root; output goes to <source>/doxygen_doc.
+# ===============================================================================================
+find_package(Doxygen QUIET OPTIONAL_COMPONENTS dot)
+if(DOXYGEN_FOUND)
+    add_custom_target(doc
+        COMMAND Doxygen::doxygen ${CMAKE_SOURCE_DIR}/doc/Doxyfile
+        WORKING_DIRECTORY ${CMAKE_SOURCE_DIR}
+        COMMENT "Generating API documentation in ${CMAKE_SOURCE_DIR}/doxygen_doc/html"
+        VERBATIM
+    )
+    if(NOT TARGET Doxygen::dot)
+        message(WARNING "Doxygen found but Graphviz 'dot' is not: 'make doc' will run without class and call graphs")
+    endif()
+else()
+    add_custom_target(doc
+        COMMAND ${CMAKE_COMMAND} -E echo "Doxygen not found: install doxygen and graphviz, then re-run cmake"
+        COMMAND ${CMAKE_COMMAND} -E false
+        VERBATIM
+    )
+endif()
+
+
+# ===============================================================================================
 # Configuration Summary
 # ===============================================================================================
 message(STATUS "------------------------------------------------------------")
@@ -1492,6 +1516,7 @@ message(STATUS "  Build examples:     ${BUILD_EXAMPLES}")
 message(STATUS "  Examples workspace: ${CSMP_EXAMPLES_WORKSPACE}")
 message(STATUS "  Build tests:        ${BUILD_TESTING}")
 message(STATUS "  Build CVFEM tests:  ${BUILD_CVFEM_TESTS}")
+message(STATUS "  Doxygen (make doc): ${DOXYGEN_FOUND}  (dot: ${Doxygen_dot_FOUND})")
 message(STATUS "  LTO/IPO:            ${IPO_SUPPORTED}")
 list(LENGTH LIBRARY_SOURCES _src_count)
 message(STATUS "  Source files:       ${_src_count} files")

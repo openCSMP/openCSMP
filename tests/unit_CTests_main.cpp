@@ -125,6 +125,7 @@
 #include "ModelComparator_Test.h"
 #include "UG4_UGX_FileExport_Test.h"
 #include "VTU_Interface_Test.h"
+#include "EclipseImport_Test.h"
 
 // --- FE/FV integration ---
 #include "MathOperatorLHS_Test.h"
@@ -498,6 +499,7 @@ refactored.addTest( new PDE_Integrator_BoundaryIntegral_Test() );
         interfaces.addTest( new IntrepidInterface_Test() );
 
         interfaces.addTest( new VTU_Interface_Test() );
+        interfaces.addTest( new EclipseImport_Test() );   // specification test of the Eclipse redesign: fails until implemented
         interfaces.addTest( new UG4_UGX_FileExport_Test() );
 
 // TODO: write missing tests for: Gmsh, GeoModeller, Eclipse, Matlab, Maple, JPEG, Rhino, Tecplot etc.

@@ -39,7 +39,6 @@ class Integral_dNT_op_dN_NT_v_dN_dV : public MathOperatorLHS<dim,CELL> {
     VectorVariable<dim>  VXYZ;
 };
 
-/**
 
 } // csmp
 

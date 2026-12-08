@@ -49,7 +49,6 @@ class NumIntegral_NT_mixed_op_dNi_dV : public MathOperatorRHS<dim,CELL> {
 
 
 
-/**
  
 
 }
