@@ -5,6 +5,8 @@
 #ifndef CSMP_DES_2PHASE_TRANSPORT_H
 #define CSMP_DES_2PHASE_TRANSPORT_H
 
+#include <ctime>
+
 #include "Node.h"
 #include "Index.h"
 #include "Event.h"
@@ -38,6 +40,18 @@ class DES2PhaseTransport {
     virtual void AdvectVariable_TDS( double time_interval, size_t num_threads=1 ) = 0;
     
     void SetNoFlowBoundaryCondition(bool no_flow_boundary) {no_flow_boundary_ = no_flow_boundary;}; 
+
+    /// Switches the built-in stage timers on or off (default: off).
+    ///
+    /// When switched on, the CPU time spent in the stages of the transport step (rate of
+    /// change, scheduling, heap insertion and removal, update, synchronisation) is
+    /// accumulated and printed at the end of each call of AdvectVariable_DES() or
+    /// AdvectVariable_TDS(). The clock is then read several times per event, which slows
+    /// the discrete event scheme down noticeably (by about a fifth in a 26,000 node test),
+    /// so the timers are meant for profiling only.
+    void EnableStageTimers( bool on ) noexcept { stage_timers_ = on; }
+    /// @return true if the built-in stage timers are switched on, see EnableStageTimers()
+    bool StageTimersEnabled() const noexcept { return stage_timers_; }
    
     typedef ajb::detail::FibonacciHeap_Node<double,size_t> Heap_Node;
 
@@ -67,6 +81,9 @@ class DES2PhaseTransport {
     size_t	rate_count_;
     size_t	update_count_;
     double T_RateOfChange_, T_Schedule_, T_InsertToHeap_, T_Update_, T_Synchronize_, T_RemoveFromHeap_, T_AdvectVariable_; //time recordings
+    bool stage_timers_ = false; ///< if true the time recordings above are taken, see EnableStageTimers()
+    /// @return the processor time if the stage timers are switched on, otherwise zero (no system call)
+    std::clock_t StageClock() const noexcept { return stage_timers_ ? std::clock() : std::clock_t{0}; }
     
     FLOW_FUNCTIONS<dim>& flowfunctions_;
     bool with_capillary_spreading_, with_gravity_forces_;

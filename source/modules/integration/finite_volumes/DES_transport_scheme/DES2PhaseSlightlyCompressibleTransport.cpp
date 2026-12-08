@@ -481,9 +481,10 @@ void DES2PhaseSlightlyCompressibleTransport<dim,FLOW_FUNCTIONS>::ComputeRateofCh
           //some variables to use
           double flux_balance(0.), outflow(0.), tot_inflow(0.), tot_outflow(0.), carb_accumulation(0.), aq_accumulation(0.);
           const size_t v( (dim==1u) ? 0u : 1u );
-          // TODO: is it efficient to create those dynamic arrays on the fly?
           VectorVariable<dim> facetNrml, gravity, gradP;
-          vector<double> IPOL, NRST;
+          // Work arrays, one set per thread, so that no memory is allocated per event.
+          // NRST: shape functions at the facet integration point; n_*: nodal values of the parent element
+          thread_local vector<double> NRST, n_sw, n_sn, n_muw, n_mun, n_rhow, n_rhon;
 
           const auto node_parent_elements(nd->Parents());
           double cfl_multiplier = this->CFL_multiplier_*this->relaxing_factor_; //default value
@@ -500,24 +501,24 @@ void DES2PhaseSlightlyCompressibleTransport<dim,FLOW_FUNCTIONS>::ComputeRateofCh
         
               //element state and properties
               const auto nodes(eptr->Nodes());
-              eptr->N_AtBaryCenter( IPOL );
-              double ipol_sum(0.), e_sw(0.), e_sn(0.), e_muw (0.), e_mun(0.), e_rhow(0.), e_rhon(0.);
+              // Read the nodal values of this parent element once; they are used for every
+              // facet of the sector (interpolation to the facet integration point, upstream
+              // mobilities, shock test). Densities are only needed for the gravity term.
+              n_sw.resize(nodes); n_sn.resize(nodes); n_muw.resize(nodes); n_mun.resize(nodes);
               for ( auto i{0U}; i<nodes; ++i ) {
-                  e_sw += IPOL[i] * eptr->N(i)->Read( this->key_sH2O );
-		              e_muw += IPOL[i] * eptr->N(i)->Read( this->key_muH2O );
-		              e_mun += IPOL[i] * eptr->N(i)->Read( this->key_muCO2 );
-		              e_rhow += IPOL[i] * eptr->N(i)->Read( this->key_rhoH2O );
-		              e_rhon += IPOL[i] * eptr->N(i)->Read( this->key_rhoCO2 );
-                  ipol_sum += IPOL[i];
+                  const Node<dim>* const en( eptr->N(i) );
+                  n_sw[i]  = en->Read( this->key_sH2O );
+                  n_sn[i]  = en->Read( this->key_sCO2 );
+                  n_muw[i] = en->Read( this->key_muH2O );
+                  n_mun[i] = en->Read( this->key_muCO2 );
               }
-              if(ipol_sum > 0.) {
-		              e_sw *= 1. / ipol_sum;
-		              e_muw *= 1. / ipol_sum;
-		              e_mun *= 1. / ipol_sum;
-		              e_rhow *= 1. / ipol_sum;
-		              e_rhon *= 1. / ipol_sum;
+              if( this->with_gravity_forces_ ) {
+                  n_rhow.resize(nodes); n_rhon.resize(nodes);
+                  for ( auto i{0U}; i<nodes; ++i ) {
+                      n_rhow[i] = eptr->N(i)->Read( this->key_rhoH2O );
+                      n_rhon[i] = eptr->N(i)->Read( this->key_rhoCO2 );
+                  }
               }
-              e_sn = 1.0 - e_sw;
 
               const double e_swr = eptr->Read(key_srH2O);
               const double e_snr = eptr->Read(key_srCO2);
@@ -557,12 +558,16 @@ void DES2PhaseSlightlyCompressibleTransport<dim,FLOW_FUNCTIONS>::ComputeRateofCh
                   //compute facet variables
                   eptr->N_AtFacetIntegrationPoint( iFacet, 0U, NRST );
                   double f_sw(0.), f_muw (0.), f_mun(0.), f_rhow(0.), f_rhon(0.);
-                  for ( auto x{0U}; x<eptr->Nodes(); x++ ) {
-                      f_sw += NRST[x] * eptr->N(x)->Read( this->key_sH2O );
-                      f_muw += NRST[x] * eptr->N(x)->Read( this->key_muH2O );
-                      f_mun += NRST[x] * eptr->N(x)->Read( this->key_muCO2 );
-                      f_rhow += NRST[x] * eptr->N(x)->Read( this->key_rhoH2O );
-                      f_rhon += NRST[x] * eptr->N(x)->Read( this->key_rhoCO2 );
+                  for ( auto x{0U}; x<nodes; x++ ) {
+                      f_sw += NRST[x] * n_sw[x];
+                      f_muw += NRST[x] * n_muw[x];
+                      f_mun += NRST[x] * n_mun[x];
+                  }
+                  if( this->with_gravity_forces_ ) {
+                      for ( auto x{0U}; x<nodes; x++ ) {
+                          f_rhow += NRST[x] * n_rhow[x];
+                          f_rhon += NRST[x] * n_rhon[x];
+                      }
                   }
 
                   //compute upstream directions at facet integration point
@@ -619,14 +624,14 @@ void DES2PhaseSlightlyCompressibleTransport<dim,FLOW_FUNCTIONS>::ComputeRateofCh
                   //aqueous phase determination
                   if(vw_at_facet_int_point != 0.0) {
                       const auto upstream_node = (vw_at_facet_int_point  > 0.) ? inside_node : outside_node;
-                      double sw = eptr->N(upstream_node)->Read(this->key_sH2O);
+                      double sw = n_sw[upstream_node];
                       if(sw > e_swr) lw = this->flowfunctions_.krw_at(eptr, sw) / f_muw;
                   } else { //vw_at_facet_int_point == 0.0
-                      double sw_inside = eptr->N(inside_node)->Read(this->key_sH2O);
+                      double sw_inside = n_sw[inside_node];
                       double lw_inside (0.);
                       if(sw_inside > e_swr) lw_inside = this->flowfunctions_.krw_at(eptr, sw_inside) / f_muw;
 
-                      double sw_outside = eptr->N(outside_node)->Read(this->key_sH2O);
+                      double sw_outside = n_sw[outside_node];
                       double lw_outside (0.);
                       if(sw_outside > e_swr) lw_outside = this->flowfunctions_.krw_at(eptr, sw_outside) / f_muw;
 
@@ -636,17 +641,17 @@ void DES2PhaseSlightlyCompressibleTransport<dim,FLOW_FUNCTIONS>::ComputeRateofCh
                   //carbonic phase determination
                   if(vn_at_facet_int_point != 0.0) {
                       const auto upstream_node = (vn_at_facet_int_point  > 0.) ? inside_node : outside_node;
-                      double sw = eptr->N(upstream_node)->Read(this->key_sH2O);
-                      double sn = eptr->N(upstream_node)->Read(this->key_sCO2);
+                      double sw = n_sw[upstream_node];
+                      double sn = n_sn[upstream_node];
                       if(sn > e_snr) ln = this->flowfunctions_.krn_at(eptr, sw) / f_mun;
                   } else { //vn_at_facet_int_point == 0.0
-                      double sw_inside = eptr->N(inside_node)->Read(this->key_sH2O);
-                      double sn_inside = eptr->N(inside_node)->Read(this->key_sCO2);
+                      double sw_inside = n_sw[inside_node];
+                      double sn_inside = n_sn[inside_node];
                       double ln_inside (0.);
                       if(sn_inside > e_snr) ln_inside = this->flowfunctions_.krn_at(eptr, sw_inside) / f_mun;
 
-                      double sw_outside = eptr->N(outside_node)->Read(this->key_sH2O);
-                      double sn_outside = eptr->N(outside_node)->Read(this->key_sCO2);
+                      double sw_outside = n_sw[outside_node];
+                      double sn_outside = n_sn[outside_node];
                       double ln_outside (0.);
                       if(sn_outside > e_snr) ln_outside = this->flowfunctions_.krn_at(eptr, sw_outside) / f_mun;
 
@@ -704,9 +709,9 @@ void DES2PhaseSlightlyCompressibleTransport<dim,FLOW_FUNCTIONS>::ComputeRateofCh
                   if (cfl_multiplier != this->CFL_multiplier_) {
                       if(vn_at_facet_int_point< 0.0) { //flowing in from outside node (upstream node)
                           double sn_shock = 1.0-eptr->Read(this->key_ssH2O); //sn at shock for outside node
-                          double sn_outside_node = eptr->N(outside_node)->Read( this->key_sCO2 );
+                          double sn_outside_node = n_sn[outside_node];
                           if (sn_outside_node >= sn_shock) { //upstream node passed shock saturation
-                              double sn_inside_node = eptr->N(inside_node)->Read( this->key_sCO2 );
+                              double sn_inside_node = n_sn[inside_node];
                               if (sn_inside_node < sn_shock) {//current node not yet reach shock saturation
                                   cfl_multiplier = this->CFL_multiplier_;
                               }
@@ -718,9 +723,9 @@ void DES2PhaseSlightlyCompressibleTransport<dim,FLOW_FUNCTIONS>::ComputeRateofCh
                   if (cfl_multiplier != this->CFL_multiplier_){
                       if(vw_at_facet_int_point< 0.0) { //flowing from outside node (upstream node)
                           double sw_shock = eptr->Read(this->key_ssH2O); //sw at shock for outside node
-                          double sw_outside_node = eptr->N(outside_node)->Read( this->key_sH2O );
+                          double sw_outside_node = n_sw[outside_node];
                           if (sw_outside_node >= sw_shock) { //upstream node passed shock saturation
-                              double sw_inside_node = eptr->N(inside_node)->Read( this->key_sH2O );
+                              double sw_inside_node = n_sw[inside_node];
                               if (sw_inside_node < sw_shock) {//current node not yet reach shock saturation
                                   cfl_multiplier = this->CFL_multiplier_;
                               }
@@ -1435,9 +1440,9 @@ void DES2PhaseSlightlyCompressibleTransport<dim,FLOW_FUNCTIONS>::Synchronize(Eve
                       double dC_target = neighbor_array[5];//target change of solution
                       if (fabs(dC_cumulative) >= fabs(dC_target)) {
                           #if defined(_OPENMP)
-                          double t_begin = omp_get_wtime();
+                          double t_begin = ( this->stage_timers_ ? omp_get_wtime() : 0. );
                           #else
-                          clock_t t_begin = clock();
+                          clock_t t_begin = this->StageClock();
                           #endif
                           if (neighbor_event->inQueue()){
                               //Heap_Node* neighbor_heap_node = this->HeapNodeFullList[index];
@@ -1445,9 +1450,9 @@ void DES2PhaseSlightlyCompressibleTransport<dim,FLOW_FUNCTIONS>::Synchronize(Eve
                               neighbor_event->inQueue(false);
                           }
                           #if defined(_OPENMP)
-                          t_remove += omp_get_wtime() - t_begin;
+                          t_remove += ( this->stage_timers_ ? omp_get_wtime() : 0. ) - t_begin;
                           #else
-                          t_remove += clock() - t_begin;
+                          t_remove += this->StageClock() - t_begin;
                           #endif
                           Synchronize (neighbor_event, t_clock,t_remove);
                       }
@@ -1570,11 +1575,11 @@ void DES2PhaseSlightlyCompressibleTransport<dim,FLOW_FUNCTIONS>::AdvectVariable_
     bool verbose(false);
     bool update_pressure(false);
 
-    clock_t begin=clock();
+    clock_t begin=this->StageClock();
     double time_increment(time_interval); 
 
     //determine time increment
-    clock_t T_begin= clock();
+    clock_t T_begin= this->StageClock();
     const auto stack_end(this->PEPList.end());
     if(num_threads_ > 1) ComputeRatesOfChangeInParallel();
     for ( auto it=this->PEPList.begin(); it!=stack_end; ++it )
@@ -1592,7 +1597,7 @@ void DES2PhaseSlightlyCompressibleTransport<dim,FLOW_FUNCTIONS>::AdvectVariable_
 
     //if(with_periodic_boundary_) AdjustFlowsAtPeriodicBoundaries(false);
     
-    this->T_RateOfChange_ += clock() - T_begin; 
+    this->T_RateOfChange_ += this->StageClock() - T_begin; 
 
     const double one(1.);
     cout <<"\n\tTime interval         = "<< time_interval;
@@ -1604,7 +1609,7 @@ void DES2PhaseSlightlyCompressibleTransport<dim,FLOW_FUNCTIONS>::AdvectVariable_
     
     while (time < time_interval)
     {
-        T_begin= clock();
+        T_begin= this->StageClock();
         if ( (time_interval - time) < time_increment ) time_increment = time_interval - time;
         cout <<"\n\tadvection (sub)step: "<< substep <<" of total steps "<<max(floor(time_interval/time_increment),one)<< endl;
         time += time_increment;
@@ -1621,7 +1626,7 @@ void DES2PhaseSlightlyCompressibleTransport<dim,FLOW_FUNCTIONS>::AdvectVariable_
             
         };
 
-        this->T_Update_ += clock() - T_begin;
+        this->T_Update_ += this->StageClock() - T_begin;
 
         //update node manifolds
         size_t pressure_changed(0);
@@ -1657,7 +1662,7 @@ void DES2PhaseSlightlyCompressibleTransport<dim,FLOW_FUNCTIONS>::AdvectVariable_
         }
 
         //determine new time increment
-        T_begin= clock();
+        T_begin= this->StageClock();
         if(num_threads_ > 1) ComputeRatesOfChangeInParallel();
         for ( auto it=this->PEPList.begin(); it!=stack_end; ++it )
         {
@@ -1672,15 +1677,15 @@ void DES2PhaseSlightlyCompressibleTransport<dim,FLOW_FUNCTIONS>::AdvectVariable_
             time_increment=min(time_increment, dt_CFL*this->CFL_multiplier_);
         };
 
-        this->T_RateOfChange_ += clock() - T_begin; 
+        this->T_RateOfChange_ += this->StageClock() - T_begin; 
 
         substep++;
     };
     
-    this->T_AdvectVariable_+= clock() - begin;
+    this->T_AdvectVariable_+= this->StageClock() - begin;
 
     cout<<"\nFinish DES2PhaseSlightlyCompressibleTransport<dim,FLOW_FUNCTIONS>::AdvectVariable_TDS_serial "<<endl;
-    if(verbose){
+    if(verbose || this->stage_timers_){
         cout <<"rate_count_ = "<<this->rate_count_<<endl;
         cout <<"update_count_ = "<<this->update_count_<<endl;
         cout <<"T_Schedule_ = "<< this->T_Schedule_ /double(CLOCKS_PER_SEC) << endl;
@@ -1704,7 +1709,7 @@ void DES2PhaseSlightlyCompressibleTransport<dim,FLOW_FUNCTIONS>::AdvectVariable_
 template<uint32_t dim, template<uint32_t> class FLOW_FUNCTIONS>
 void DES2PhaseSlightlyCompressibleTransport<dim,FLOW_FUNCTIONS>::AdvectVariable_DES_serial( double time_increment, double model_time)
 {
-    clock_t begin=clock();
+    clock_t begin=this->StageClock();
     cout<<"Start DES2PhaseSlightlyCompressibleTransport<dim,FLOW_FUNCTIONS>::AdvectVariable_DES_serial "<<endl;
 
     /*
@@ -1761,28 +1766,28 @@ void DES2PhaseSlightlyCompressibleTransport<dim,FLOW_FUNCTIONS>::AdvectVariable_
             cout<<endl<<"  Iterative local transient pressure computations finished in "<<iter<<" steps, time level adjusted from "<<ori_time_level<<" to "<<time_level<<" dt = "<<time_level - time<<endl;
         }
         
-        clock_t T_begin{ clock() };
+        clock_t T_begin{ this->StageClock() };
         if(num_threads_ > 1) {
             ComputeRatesOfChangeInParallel();
-            this->T_RateOfChange_ += clock() - T_begin;
+            this->T_RateOfChange_ += this->StageClock() - T_begin;
         }
         const auto stack_end(this->PEPList.end());
         for ( auto it=this->PEPList.begin(); it!=stack_end; ++it )
         {   
             Event<dim>* event = *it;
             if(num_threads_ <= 1) {
-                T_begin= clock();
+                T_begin= this->StageClock();
                 if(this->with_capillary_spreading_) ComputeSaturationGradient (event);
                 if(second_order_in_space_) ComputeRateofChange_2nd_order((*it));
                 else ComputeRateofChange((*it));
-                this->T_RateOfChange_ += clock() - T_begin;
+                this->T_RateOfChange_ += this->StageClock() - T_begin;
             }
             if ((*it)->valid() == false) {
-                T_begin= clock();
+                T_begin= this->StageClock();
                 bool isactive = Schedule(event, model_time);   
-                this->T_Schedule_ += clock() - T_begin;              
+                this->T_Schedule_ += this->StageClock() - T_begin;              
                 if (isactive) {
-                    T_begin= clock();
+                    T_begin= this->StageClock();
                     double scheduled_time = event->t_schedule();
                     int index = static_cast<int>(event->getNode()->Read(this->key_EventIndex));
                     //auto* heap_node = new Heap_Node(scheduled_time,index);
@@ -1790,12 +1795,12 @@ void DES2PhaseSlightlyCompressibleTransport<dim,FLOW_FUNCTIONS>::AdvectVariable_
                     //this->HeapNodeFullList[index] = heap_node;
                     event->setHeapNode( this->EventHeap.insert(scheduled_time,index) );
                     event->inQueue(true);
-                    this->T_InsertToHeap_ += clock() - T_begin; 
+                    this->T_InsertToHeap_ += this->StageClock() - T_begin; 
                 }  
             } 
             event->inPEPStack(false);         
         };    
-        this->T_RateOfChange_ += clock() - T_begin; 
+        this->T_RateOfChange_ += this->StageClock() - T_begin; 
 
         //if(with_periodic_boundary_) AdjustFlowsAtPeriodicBoundaries(true);
             
@@ -1823,10 +1828,10 @@ void DES2PhaseSlightlyCompressibleTransport<dim,FLOW_FUNCTIONS>::AdvectVariable_
             Event<dim>* top_event = &this->FullList[top_index];
 
             if(top_event->valid() == false) {
-                T_begin= clock();
+                T_begin= this->StageClock();
                 this->EventHeap.remove(root_node);
                 top_event->inQueue(false);
-                this->T_RemoveFromHeap_ += clock() - T_begin;
+                this->T_RemoveFromHeap_ += this->StageClock() - T_begin;
                 continue;
             }
             
@@ -1840,23 +1845,23 @@ void DES2PhaseSlightlyCompressibleTransport<dim,FLOW_FUNCTIONS>::AdvectVariable_
             if (top_event->inPEPStack() == false) {
                 this->PEPList.push_back(top_event);
                 top_event->inPEPStack(true);
-                T_begin= clock();
+                T_begin= this->StageClock();
                 Update_DES(top_event,time);
-                this->T_Update_ += clock() - T_begin;                
+                this->T_Update_ += this->StageClock() - T_begin;                
             };  
             
-            T_begin= clock();
+            T_begin= this->StageClock();
             this->EventHeap.remove(root_node); 
             top_event->inQueue(false);
-            this->T_RemoveFromHeap_ += clock() - T_begin;
+            this->T_RemoveFromHeap_ += this->StageClock() - T_begin;
             
-            T_begin= clock();
+            T_begin= this->StageClock();
             double t_remove(0.);    
             Synchronize(top_event,time,t_remove);
 
             //if(this->with_periodic_boundary_) SynchronizePeriodicNode(top_event, time);
             this->T_RemoveFromHeap_ += t_remove;
-            this->T_Synchronize_ += clock() - T_begin - t_remove;
+            this->T_Synchronize_ += this->StageClock() - T_begin - t_remove;
         };
 
 
@@ -1944,9 +1949,9 @@ void DES2PhaseSlightlyCompressibleTransport<dim,FLOW_FUNCTIONS>::AdvectVariable_
         }
     }
     
-    this->T_AdvectVariable_+= clock() - begin;
+    this->T_AdvectVariable_+= this->StageClock() - begin;
 
-    if(verbose) {
+    if(verbose || this->stage_timers_) {
         cout << "Finish DES2PhaseSlightlyCompressibleTransport<dim,FLOW_FUNCTIONS>::AdvectVariable_DES_serial " << endl;
         cout << "rate_count_ = " << this->rate_count_ << endl;
         cout << "update_count_ = " << this->update_count_ << endl;
@@ -2275,11 +2280,11 @@ void DES2PhaseSlightlyCompressibleTransport<dim,FLOW_FUNCTIONS>::SynchronizeMani
                             this->EventHeap.remove(event->getHeapNode());
                             event->inQueue(false);
                         }                
-                        clock_t T_begin= clock();
+                        clock_t T_begin= this->StageClock();
                         double t_remove(0.);
                         Synchronize(event,t_clock,t_remove);
                         this->T_RemoveFromHeap_ += t_remove;
-                        this->T_Synchronize_ += clock() - T_begin - t_remove;
+                        this->T_Synchronize_ += this->StageClock() - T_begin - t_remove;
                     }
                 }
             }
@@ -3298,7 +3303,7 @@ double DES2PhaseSlightlyCompressibleTransport<dim,FLOW_FUNCTIONS>::TimeLevel()
     }
     
     //compute rate of change (the gradients have been computed above)
-    clock_t T_begin = clock();
+    clock_t T_begin = this->StageClock();
 #if defined(_OPENMP)
     #pragma omp parallel for schedule(dynamic,32) num_threads( static_cast<int>(num_threads_) ) if(num_threads_ > 1)
 #endif
@@ -3308,7 +3313,7 @@ double DES2PhaseSlightlyCompressibleTransport<dim,FLOW_FUNCTIONS>::TimeLevel()
         if(second_order_in_space_) ComputeRateofChange_2nd_order(event);
         else ComputeRateofChange(event);
     }
-    this->T_RateOfChange_ += clock() - T_begin; 
+    this->T_RateOfChange_ += this->StageClock() - T_begin; 
 
     //find smallest time level
     double min_t (numeric_limits<double>::max());
