@@ -61,6 +61,7 @@ void EclipseModel::Initialize()
 		// 0. reads grid from ECLIPSE input files and converts into CSMP mesh
 		// =====================================================================
 		mesh_interface.SetProperties(eclipse_model_settings_.properties_);
+		mesh_interface.SetConversionOptions(eclipse_model_settings_.conversion_);
 
 		// KEY METHOD here
 		mesh_interface.ReadFile( vset, mesh_topology,
@@ -118,52 +119,19 @@ void EclipseModel::Initialize()
 		//    all cells are lumped into the region "Eclipse Model" that is stored in the model topology
 		csmp::Model<3U>::Initialize( mesh_topology, vset );
 
+		// Boundary objects TOP, BOTTOM, LEFT, RIGHT, FRONT, BACK, IRREGULAR from the node flags set by the conversion
+		if ( eclipse_model_settings_.create_boundaries_ )
+			this->EstablishBoxBoundariesFromNodeFlags( false );
+
    }
-	// ---------------------------------------------------
-	// catching all possible standard and csmp::Exceptions
-	// ---------------------------------------------------
-	catch (bad_alloc& ba) {
-		cout << "\nbad_alloc: Memory allocation error caused by: " << ba.what() << endl;
+	// errors reach the caller (they were printed and swallowed before, so that half-built models carried on)
+	catch (csmp::Exception& ex) {
+		cout << "\nEclipseModel::Initialize: " << ex.What() << endl;
+		throw;
 	}
-	catch (bad_cast& ba) {
-		cout << "\nbad_cast: Type casting error caused by: " << ba.what() << endl;
-	}
-	catch (bad_exception& ba) {
-		cout << "\nbad_exception: Exception error caused by: " << ba.what() << endl;
-	}
-	catch (bad_typeid& ba) {
-		cout << "\nbad_typeid: Type ID error caused by: " << ba.what() << endl;
-	}
-	catch (ios_base::failure& ba) {
-		cout << "\nios_base::failure: Probable I/O error caused by: " << ba.what() << endl;
-	}
-	// standard logic errors
-	catch (domain_error& ba) {
-		cout << "\ndomain_error: Logic error caused by: " << ba.what() << endl;
-	}
-	catch (invalid_argument& ba) {
-		cout << "\ninvalid_argument: Logic error caused by: " << ba.what() << endl;
-	}
-	catch (length_error& ba) {
-		cout << "\nlength_error: Logic error caused by: " << ba.what() << endl;
-	}
-	catch (out_of_range& ba) {
-		cout << "\nout_of_range: Logic error caused by: " << ba.what() << endl;
-	}
-	// runtime errors
-	catch (overflow_error& ba) {
-		cout << "\noverflow_error: Runtime error caused by: " << ba.what() << endl;
-	}
-	catch (range_error& ba) {
-		cout << "\nrange_error: Runtime error caused by: " << ba.what() << endl;
-	}
-	catch (underflow_error& ba) {
-		cout << "\nunderflow_error: Runtime error caused by: " << ba.what() << endl;
-	}
-	catch (csmp::Exception& ba) {
-		cout << "\nException: Exception raised by: " << ba.What() << endl;
-		cout << "\nDiagnostics:" << endl;
-		ba.Out();
+	catch (std::exception& ex) {
+		cout << "\nEclipseModel::Initialize: " << ex.what() << endl;
+		throw;
 	}
 } // end
 

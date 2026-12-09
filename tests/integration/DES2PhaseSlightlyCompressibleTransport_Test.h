@@ -36,8 +36,12 @@ namespace csmp {
 
     Multithreading (OpenMP): the result does not depend on the number of threads.
 
-    Second order in space is disabled in the class because it does not converge to the Buckley-Leverett
-    solution; the test asserts that a request for it is refused with a csmp::Exception.
+    The profiles of DES runs are taken at the model time, see
+    DES2PhaseSlightlyCompressibleTransport::SynchronizedSaturation().
+
+    Second order in space, DES and TDS: bounds, monotonicity and balance as for first order; the shock position
+    and the whole profile are closer to the Buckley-Leverett solution than with first order; DES and TDS agree;
+    the 2D model reproduces the 1D result; switching after construction equals the constructor argument.
 */
 class DES2PhaseSlightlyCompressibleTransport_Test : public Test {
   public:

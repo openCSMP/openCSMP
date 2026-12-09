@@ -48,7 +48,6 @@ class Integral_var_NT_lhsop_N_dV : public MathOperatorLHS<dim,CELL> {
 
 
 
-/**
 
 } // csmp
 

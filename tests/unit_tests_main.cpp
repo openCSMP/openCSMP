@@ -98,6 +98,10 @@
 // --- finite volumes ---
 #include "ExplicitTransport_Test.h"
 #include "DES2PhaseSlightlyCompressibleTransport_Test.h"
+#include "DES2PhaseGravityCapillarity_Test.h"
+#include "DESAdvectionDiffusion_Test.h"
+#include "DES2PhaseTensorPermeability_Test.h"
+#include "DES2PhaseTransportPrismModel_Test.h"
 #include "KurganovSinglePhase_Transport_Test.h"
 #include "FiniteVolumePolicy_Test.h"
 #include "FluxMismatch_Test.h"
@@ -126,6 +130,8 @@
 #include "ModelComparator_Test.h"
 #include "UG4_UGX_FileExport_Test.h"
 #include "VTU_Interface_Test.h"
+#include "EclipseInterface_Test.h"
+#include "EclipseImport_Test.h"
 
 // --- FE/FV integration ---
 #include "MathOperatorLHS_Test.h"
@@ -450,6 +456,8 @@ int main()
         interfaces.addTest( new IntrepidInterface_Test() );
 
         interfaces.addTest( new VTU_Interface_Test() );
+        interfaces.addTest( new EclipseInterface_Test() );   // regression test of the existing EclipseModel path
+        interfaces.addTest( new EclipseImport_Test() );   // specification test of the Eclipse redesign (EclipseImporter); compares its mesh with the old path
         interfaces.addTest( new UG4_UGX_FileExport_Test() );
 
 // TODO: write and create tests for interfaces: Gmsh, GeoModeller, Eclipse, Matlab, Maple, JPEG, Rhino, Tecplot etc. here
@@ -490,6 +498,10 @@ int main()
       composite.addTest( new ExplicitTransport_Test("BOX40x3x10m","ExplicitTransport_Test-variables.txt") );
       composite.addTest( new FluxMismatch_Test() );
       composite.addTest( new DES2PhaseSlightlyCompressibleTransport_Test() );
+      composite.addTest( new DES2PhaseGravityCapillarity_Test() );
+      composite.addTest( new DESAdvectionDiffusion_Test() );
+      composite.addTest( new DES2PhaseTensorPermeability_Test() );
+      composite.addTest( new DES2PhaseTransportPrismModel_Test() ); // runs to breakthrough: minutes
       composite.addTest( new BoreHole_stability_VerticalWell3D_VVCase("box_with_hole2") );
 
       // misc

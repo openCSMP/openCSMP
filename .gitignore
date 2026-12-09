@@ -126,3 +126,9 @@ cmake-build-*/_deps/
 #tests/data-tests_CVFEM/**/*.log
 #tests/data-tests_CVFEM/**/PhysicalVariables.txt
 tests/data-tests_CVFEM/*
+
+# output written by the examples program (openCSMP-examples)
+examples/example_outputs/
+examples/example_inputs/csmp_native_format_models/
+examples/example_inputs/Runtime.log
+examples/example_inputs/ExampleSuiteList.txt

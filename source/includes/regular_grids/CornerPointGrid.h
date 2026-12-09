@@ -5,7 +5,6 @@
 #ifndef CORNER_POINT_GRID_UOM_H
 #define CORNER_POINT_GRID_UOM_H
 
-#include "CornerPointCell.h"
 #include "Pillar.h"
 
 /**
@@ -17,7 +16,7 @@ struct ijk {
   bool operator<( const ijk& rhs ) const {
       if ( i != rhs.i ) return i < rhs.i;
       if ( j != rhs.j ) return j < rhs.j;
-      return j < rhs.j;
+      return k < rhs.k;   // compared j twice before, so that all cells of a column were equivalent
     }
 
   bool operator==( const ijk& rhs ) const {
@@ -86,6 +85,20 @@ private:
 };
 
 
+/// options of the conversion of corner-point cells into finite elements
+struct CornerPointConversionOptions {
+  bool reject_fault_throws{ false };   ///< throw if faces of neighbouring active cells do not match (fault throw)
+};
+
+/// what the conversion did; for reports and tests
+struct CornerPointConversionReport {
+  size_t twisted_cells{ 0 };           ///< regular cells whose hexahedron has det J <= 0 (self-intersecting)
+  size_t split_twisted_cells{ 0 };     ///< twisted cells replaced by 2 prisms
+  size_t removed_elements{ 0 };        ///< invalid elements that were left out (holes in the mesh)
+  size_t fault_throw_faces{ 0 };       ///< lateral faces between active cells whose corners do not match
+};
+
+
 /**
 
 @class CornerPointGrid  CornerPointGrid
@@ -136,6 +149,9 @@ public:
   bool ConstructLineElement( csmp::ColumnCell& cell, uint32_t& i, uint32_t& j, uint32_t& k );
   CellGenerator* GetCellGenerator() { return generator_; }
 
+  void SetOptions( const CornerPointConversionOptions& options ) { options_ = options; }
+  const CornerPointConversionReport& Report() const { return report_; }
+
 private:
   size_t NX_; ///< max index of cell in x direction
   size_t NY_; ///< max index of cell in y direction
@@ -156,6 +172,11 @@ private:
   void InitializeGridSpecs();
   void ConstructPillarsAndColumns( const std::vector<double>& zcorn );
   void ConstructFiniteElementsFromColumns( VSet<3U>& vset );
+  size_t CountFaultThrowFaces();
+  void SplitTwistedHexahedra();
+  bool ConstructTwoPrisms( csmp::ColumnCell& cell, uint32_t i, uint32_t j, uint32_t k, bool emit );
+  void AssignBoundaryFlags( VSet<3U>& vset );
+  csmp::ColumnCell* FindCell( uint32_t i, uint32_t j, uint32_t k );
   bool ConstructEclipseCell0000( csmp::ColumnCell&  cell, uint32_t& i, uint32_t& j, uint32_t& k, csmp::ColumnCell* cellAbove, csmp::ColumnCell* cellBeneath ); //Eclipse cell type: ECLIPSE_CELL_HEXAHEDRON
   bool ConstructEclipseCell0001( csmp::ColumnCell&  cell, uint32_t& i, uint32_t& j, uint32_t& k, csmp::ColumnCell* cellAbove, csmp::ColumnCell* cellBeneath ); //Eclipse cell type: ECLIPSE_CELL_PYRAMIDS_310_312
   bool ConstructEclipseCell0010( csmp::ColumnCell&  cell, uint32_t& i, uint32_t& j, uint32_t& k, csmp::ColumnCell* cellAbove, csmp::ColumnCell* cellBeneath ); //Eclipse cell type: ECLIPSE_CELL_PYRAMIDS_201_203
@@ -183,6 +204,9 @@ private:
   size_t NX_x_NY_; ///< specifications of mesh derived from grid
   size_t elements_, ordinaryNodes_;
   std::vector<csmp::Point<3U> >  axes_; ///< reservoir coordinate system
+
+  CornerPointConversionOptions options_;
+  CornerPointConversionReport  report_;
 };
 
 } // end namespace csmp

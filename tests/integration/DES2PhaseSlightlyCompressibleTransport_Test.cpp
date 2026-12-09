@@ -132,7 +132,8 @@ class Displacement {
         Runs the displacement over 'intervals' time intervals of the given length. Each interval starts with an
         update of the mobilities and of the pressure, as in DES2PhaseSlightlyCompressibleFlow_Example.
     */
-    Profile Run( Stepping stepping, bool second_order_in_space, size_t intervals, double interval, size_t threads=1 )
+    Profile Run( Stepping stepping, bool second_order_in_space, size_t intervals, double interval, size_t threads=1,
+                 bool switch_to_second_order=false )
      {
         Region<dim>& domain( model_->Region("Model") );
         UpdateMobilities();
@@ -143,6 +144,8 @@ class Displacement {
                                                                                   courant_multiplier, pep_parameter, 1.,
                                                                                   tensor_permeability, second_order_in_space,
                                                                                   *flow_functions_ ) );
+        if ( switch_to_second_order )
+          static_cast<DES2PhaseSlightlyCompressibleTransport<dim,FlowFunctionsModule1>*>( transport.get() )->SetSecondOrderInSpace( true );
         Profile result;
         double time{0.};
         for ( size_t i{0}; i<intervals; ++i ) {
@@ -154,11 +157,14 @@ class Displacement {
              time += interval;
           }
 
-        // profile along x
+        // profile along x. With DES every finite volume has its own time and the stored saturation is that of
+        // its last update, so the saturations are taken at the model time, see SynchronizedSaturation().
+        const auto* const scheme( static_cast<const DES2PhaseSlightlyCompressibleTransport<dim,FlowFunctionsModule1>*>( transport.get() ) );
         map<long,vector<double> > columns;
         const double spacing{ model_length / static_cast<double>(n_) };
         for ( auto nit=domain.NodesBegin(); nit!=domain.NodesEnd(); ++nit )
-          columns[ lround( (*nit)->Coordinate()[0] / spacing ) ].push_back( (*nit)->Read( sn_key_ ) );
+          columns[ lround( (*nit)->Coordinate()[0] / spacing ) ].push_back(
+              stepping == DES ? scheme->SynchronizedSaturation( *nit, time ) : (*nit)->Read( sn_key_ ) );
         for ( const auto& column : columns ) {
              double sum{0.};
              for ( const double value : column.second ) sum += value;
@@ -387,7 +393,9 @@ void DES2PhaseSlightlyCompressibleTransport_Test::Test_PressureUpdateInterval()
     note( "   injected volume, 160 intervals", b.injected );
     _test( difference( a, b ) < 0.006 );
     _test( fabs( a.injected - b.injected ) < 0.01 * b.injected );
-    _test( reference.Error( b ) < 0.012 );
+    // The time increment follows the speed of the saturation wave, so that the front advances at a Courant number
+    // of courant_multiplier and is smeared a little more than at the higher Courant numbers used before.
+    _test( reference.Error( b ) < 0.015 );
  }
 
 
@@ -432,30 +440,78 @@ void DES2PhaseSlightlyCompressibleTransport_Test::Test_2D()
 
 
 /**
-    Second order in space (constructor argument second_order_in_space, SetSecondOrderInSpace()) is disabled in the
-    class, because it does not converge to the Buckley-Leverett solution: instead of the rarefaction that ends in
-    the shock at S_f = 0.52, the profile has a plateau at a saturation of about 0.66 that extends to the front, it
-    is not monotonic, and the mean deviation from the reference solution is about 20 times that of first order.
+    Second order in space (constructor argument second_order_in_space, SetSecondOrderInSpace()): the saturation at
+    the facets is reconstructed from the nodal values with a limiter.
 
-    Asserted: the request is refused with a csmp::Exception, and first order remains available.
+    Asserted for the Buckley-Leverett problem, with DES and with TDS:
+    - bounds and monotonicity, as for first order;
+    - what is in place has been injected;
+    - the shock is within two node spacings of the reference position, and closer to it than with first order
+      or as close;
+    - the mean deviation from the reference solution is smaller than that of first order;
+    - DES and TDS agree;
+    - 2D (quadrilaterals): the 1D result is reproduced, without variation across the flow;
+    - switching with SetSecondOrderInSpace() after construction gives the same result as the constructor argument.
+
+    @note Second order used to give a plateau at a saturation of about 0.66 instead of the rarefaction that ends
+    in the shock at S_f = 0.52, because the time increment ignored the speed of the saturation wave.
 */
 void DES2PhaseSlightlyCompressibleTransport_Test::Test_SecondOrderInSpace()
  {
+    const size_t cells{ 100 };
     const bool second_order{ true };
+    Profile profiles[2];
     for ( const Stepping stepping : { DES, TDS } )
       {
-         bool refused{ false };
-         try {
-              Displacement<1U> displacement( 20 );
-              displacement.Run( stepping, second_order, 1, standard_interval );
-           }
-         catch ( const csmp::Exception& ) { refused = true; }
-         _test( refused );
+         Displacement<1U> first( cells ), second( cells );
+         const BuckleyLeverett reference( [&first]( double s ) { return first.FractionalFlow(s); } );
+         const Profile low( first.Run( stepping, !second_order, standard_intervals, standard_interval ) );
+         const Profile high( second.Run( stepping, second_order, standard_intervals, standard_interval ) );
+         profiles[stepping] = high;
 
-         Displacement<1U> displacement( 20 );
-         const Profile profile( displacement.Run( stepping, !second_order, 1, standard_interval ) );
-         _test( profile.values.size() == 21 );
+         for ( const auto& value : high.values ) _test( value.second >= -1.0e-12 && value.second <= inlet_saturation + 1.0e-12 );
+         _test( nonMonotonicNodes( high ) == 0 );
+
+         const double injected_carbonic{ high.injected * second.FractionalFlow( inlet_saturation ) };
+         _test( fabs( high.in_place - injected_carbonic ) < 0.02 * injected_carbonic );
+
+         const double front_error_high{ fabs( frontPosition( high, reference.ShockSaturation() ) - reference.ShockPosition( high.injected ) ) };
+         const double front_error_low{ fabs( frontPosition( low, reference.ShockSaturation() ) - reference.ShockPosition( low.injected ) ) };
+         note( stepping == DES ? "second order, DES: shock position error" : "second order, TDS: shock position error", front_error_high );
+         note( "   first order: shock position error", front_error_low );
+         _test( front_error_high <= 2. * high.spacing );
+         _test( front_error_high <= front_error_low + 1.0e-9 );
+
+         note( "   second order: mean deviation from the Buckley-Leverett solution", reference.Error( high ) );
+         note( "   first order: mean deviation from the Buckley-Leverett solution", reference.Error( low ) );
+         _test( reference.Error( high ) < 0.010 );
+         _test( reference.Error( high ) < reference.Error( low ) );
       }
+    note( "second order: mean difference between DES and TDS", difference( profiles[DES], profiles[TDS] ) );
+    _test( difference( profiles[DES], profiles[TDS] ) < 0.002 );
+
+    // 2D: flow along a mesh axis reproduces the line model
+    {
+       const size_t coarse{ 20 };
+       Displacement<1U> line( coarse );
+       Displacement<2U> square( coarse );
+       const Profile a( line.Run( DES, second_order, 10, standard_interval ) );
+       const Profile b( square.Run( DES, second_order, 10, standard_interval ) );
+       note( "second order, 2D: largest variation across the flow", b.spread );
+       note( "   mean difference from the line model", difference( a, b ) );
+       _test( b.spread < 1.0e-9 );
+       _test( difference( a, b ) < 1.0e-9 );
+       for ( const auto& value : b.values ) _test( value.second >= -1.0e-12 && value.second <= inlet_saturation + 1.0e-12 );
+    }
+
+    // switching after construction
+    {
+       Displacement<1U> by_constructor( 50 ), by_switch( 50 );
+       const Profile a( by_constructor.Run( TDS, second_order, 10, standard_interval ) );
+       const Profile b( by_switch.Run( TDS, !second_order, 10, standard_interval, 1, true ) );
+       note( "second order by SetSecondOrderInSpace(): mean difference from the constructor argument", difference( a, b ) );
+       _test( difference( a, b ) < 1.0e-12 );
+    }
  }
 
 

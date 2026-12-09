@@ -45,7 +45,6 @@ class HydroFractureVisitor : public Visitor<dim> {
 
 #endif
 
-/*
 
 
 

@@ -33,10 +33,11 @@ namespace csmp {
     The times are printed as a table. Only the transport columns belong to the scheme; the others are there to
     put them into perspective.
 
-    Assertions (sanity of the runs, not speed): the saturation stays between 0 and 1, the carbonic phase has
-    entered the model, and DES and TDS have the same amount of it in place within 5 %.
-    @note In this heterogeneous model the saturation exceeds the injected value of 0.9 in some finite volumes and
-    is limited to 1 by the scheme, with DES and with TDS; the highest value is printed.
+    Assertions (sanity of the runs, not speed): the saturation stays between 0 and the injected value of 0.9,
+    the carbonic phase has entered the model, and DES and TDS have the same amount of it in place within 5 %.
+    @note The bound of 0.9 holds because the scheme uses facet fluxes that balance over the finite volumes, see
+    DES2PhaseSlightlyCompressibleTransport::SetConservativeFacetFluxes(). With one velocity per quadrilateral
+    the saturation overshoots in this heterogeneous model.
 
     To profile the scheme, build with debug information (and -pg for gprof) and run this test alone, e.g. from
     the suite for new and refactored tests; set full_ to true for the larger meshes.

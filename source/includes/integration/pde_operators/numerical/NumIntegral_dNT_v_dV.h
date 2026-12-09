@@ -41,7 +41,6 @@ class NumIntegral_dNT_v_dV : public MathOperatorRHS<dim,CELL> {
 
 
 
-/**
 
 
 

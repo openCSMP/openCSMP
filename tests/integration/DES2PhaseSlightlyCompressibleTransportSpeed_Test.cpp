@@ -319,7 +319,7 @@ void DES2PhaseSlightlyCompressibleTransportSpeed_Test::run()
          const Result& tds{ rows[i+1].result };
          for ( const Result* result : { &des, &tds } ) {
               _test( result->lowest_saturation  >= -1.0e-9 );
-              _test( result->highest_saturation <= 1. + 1.0e-9 );
+              _test( result->highest_saturation <= inlet_saturation + 1.0e-9 ); // no overshoot
               _test( result->in_place > 0. );
            }
          _test( fabs( des.in_place - tds.in_place ) <= 0.05 * tds.in_place );
