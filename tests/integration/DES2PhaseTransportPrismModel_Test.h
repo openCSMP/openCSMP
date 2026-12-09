@@ -38,17 +38,25 @@ namespace csmp {
     - Test_DisplacementUntilBreakthrough():
       - the saturation stays between 0 and the injected value at all nodes and at all times (no overshoot);
       - volume balance: until the carbonic phase reaches RIGHT, the volume of carbonic phase in the finite volumes
-        of the free nodes equals the volume that entered across LEFT within 2 %. The inflow is computed
+        of the free nodes equals the volume that entered across LEFT within 1 %. The inflow is computed
         independently, from the facet fluxes of the inlet nodes and the fractional flow upstream of each facet.
         The volume in place is taken at the model time, see
         DES2PhaseSlightlyCompressibleTransport::SynchronizedSaturation(): with DES every finite volume has its own
-        time and the stored saturations lag behind (both sums are printed). The remaining difference of just
-        under 1 % belongs to DES, which updates a finite volume with the rate of change it had when it was last
-        synchronised with its neighbours;
+        time and the stored saturations lag behind (both sums are printed). The remaining difference of about
+        0.12 % is the error of the injected volume, not of the scheme: the inflow is evaluated at the end of each
+        interval, and on the facets where fluid flows from a free node towards an inlet node it follows the
+        saturation of the free node, which rises during the interval;
+      - conservation, sharply: at the end of every interval the rate at which the scheme is changing the volume in
+        place (sum of rate of change times pore volume over the free nodes) equals the independently computed
+        inflow of carbonic phase to rounding error. This holds because both finite volumes of a facet use the same
+        flux, see DES2PhaseSlightlyCompressibleTransport::StoreOrRecallCarbonicFlux();
       - breakthrough occurs, at a number of injected pore volumes within a window around the observed 0.45.
     - Test_DESagainstTDS(): over the first tds_comparison_time_ seconds, DES and time-driven stepping (TDS) leave
       the same volume of carbonic phase in place within 2 %, and the volume balance of TDS, which updates all
       finite volumes together, is exact but for rounding.
+
+    - Test_SecondOrderInSpace(): second order in space with DES over the first second_order_intervals_ intervals:
+      saturation bounds and volume balance as above.
 
     <b>Performance</b>
     - Test_DisplacementUntilBreakthrough() prints the wall-clock time of each stage (set-up, construction of the
@@ -70,6 +78,7 @@ class DES2PhaseTransportPrismModel_Test : public Test {
     void Test_FluxBalance();
     void Test_DisplacementUntilBreakthrough();
     void Test_DESagainstTDS();
+    void Test_SecondOrderInSpace();
 
     /// length of a time interval, i.e. the time between pressure updates, in seconds
     constexpr static double       interval_ = 2000.;
@@ -79,6 +88,8 @@ class DES2PhaseTransportPrismModel_Test : public Test {
     constexpr static double       breakthrough_saturation_ = 0.1;
     /// model time over which DES and TDS are compared, in seconds
     constexpr static double       tds_comparison_time_ = 200.;
+    /// number of intervals of the run with second order in space
+    constexpr static std::size_t  second_order_intervals_ = 3;
 };
 
 } // end csmp

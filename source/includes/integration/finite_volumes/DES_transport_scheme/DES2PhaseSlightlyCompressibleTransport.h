@@ -24,8 +24,10 @@ template<uint32_t> class NimbleRegion;
     - One finite volume per node, made of the sectors of the node in its parent elements; the fluxes cross the
       facets between the sectors inside each element (finite-volume stencil of the element).
     - Flux of the carbonic phase across a facet: fractional flow of the node upstream times the total volume flux
-      across the facet, plus gravity and capillary terms if switched on. First order in space; second order is
-      disabled, see RefuseSecondOrderInSpace().
+      across the facet, plus gravity and capillary terms if switched on. First order in space by default.
+    - Second order in space (constructor argument or SetSecondOrderInSpace()): the saturation on both sides of
+      a facet is reconstructed from the nodal values with a limiter, which sharpens fronts and places them more
+      accurately; the time increment is half that of first order.
     - Total volume flux across a facet (FacetFlux()):
       - in lines, triangles and tetrahedra: the velocity at the barycentre of the element, 'total velocity',
         times normal and area of the facet. The pressure gradient is constant there and these fluxes balance over
@@ -46,10 +48,21 @@ template<uint32_t> class NimbleRegion;
       are brought to the same time and, if they have changed enough, synchronised in turn, and the rates of change
       of all updated finite volumes are recomputed. Finite volumes in which nothing happens cost nothing, which
       pays off where pore volumes and velocities differ by orders of magnitude (fractures and matrix).
+    - Stable time increment of a finite volume: its pore volume divided by the larger of its outflow of total
+      volume and the sum, over its facets, of the response of the flux of the carbonic phase to the saturation
+      of the neighbouring node (SaturationWaveRate()) and of the conductance of capillary spreading. The flux
+      comprises pressure-driven flow, buoyancy and the capillary term, so the fastest process limits the step,
+      and where they act in the same direction their speeds add. The CFL multiplier is thus a Courant number
+      of the saturation wave: values up to about 0.8 are stable for first order without gravity, and smaller
+      values smear the front more. An event whose schedule has become later than a recomputed time increment
+      allows is rescheduled.
     - Consequences of DES: (1) the stored saturations belong to different times, those of the last update of
-      each node; SynchronizedSaturation() gives the value at the model time. (2) The volume balance is not exact,
-      because a finite volume is updated with the rate of change of its last synchronisation; in
-      DES2PhaseTransportPrismModel_Test the error is just under 1 %, with TDS it is rounding error.
+      each node; SynchronizedSaturation() gives the value at the model time. (2) The finite volumes next to one
+      that has changed keep exchanging the flux of its earlier saturation with it until it has drifted by a set
+      fraction of its target change, see DES2PhaseTransport::SetSynchronizationFraction(). This costs accuracy,
+      not volume: each facet has one stored flux of the carbonic phase which the finite volumes on both sides
+      use, see StoreOrRecallCarbonicFlux(), so that DES conserves volume to rounding error like TDS
+      (DES2PhaseGravityCapillarity_Test, DES2PhaseTransportPrismModel_Test).
 
     <b>Use</b>
     @code
@@ -100,7 +113,7 @@ class DES2PhaseSlightlyCompressibleTransport : public DES2PhaseTransport<dim,FLO
                event in the queue are processed together with it
         @param relaxing_factor  relaxes the CFL multiplier away from the saturation front
         @param tensor_k  true: 'tensor total mobility permeability product' is used instead of the scalar
-        @param second_order_in_space  must be false, see RefuseSecondOrderInSpace()
+        @param second_order_in_space  true: limited linear reconstruction of the saturation at the facets
         @param flow_functions  relative permeability and capillary pressure functions; must outlive this object
     */
     DES2PhaseSlightlyCompressibleTransport ( Model<dim>&,
@@ -127,8 +140,7 @@ class DES2PhaseSlightlyCompressibleTransport : public DES2PhaseTransport<dim,FLO
     /// @param model_time  time at the end of the interval; pass the time of the previous call plus time_increment
     /// @param num_threads  threads for the rates of change (1 unless compiled with OpenMP)
     virtual void AdvectVariable_DES( double time_increment, double model_time, size_t num_threads);
-    /// @attention second order in space is disabled: 'true' throws a csmp::Exception, as does the constructor;
-    /// see RefuseSecondOrderInSpace()
+    /// switches between first and second order in space and creates the events anew
     void SetSecondOrderInSpace(bool second_order );
     /// discards all events and the event queue and creates them anew from the present state of the model
     void ReinitializeEvents();
@@ -171,6 +183,21 @@ class DES2PhaseSlightlyCompressibleTransport : public DES2PhaseTransport<dim,FLO
     void ComputePressureGradientAndFlowVelocities (Event<dim>* event );
     void ComputeSaturationGradient (Event<dim>* event );
 
+    /// response of the flux of the carbonic phase across a facet to the saturation of the node on its other side;
+    /// the sum over the facets of a finite volume limits its time increment
+    double SaturationWaveRate( Element<dim>* eptr, double flux_n, double sign_area, double vD_n, double counter_current_nrml,
+                               double sw_this, double sw_other, double krw_this, double krn_this,
+                               double& krw_near, double& krn_near, bool aqueous_from_this, bool carbonic_from_this,
+                               double lw_used, double ln_used, double& own_response,
+                               double muw, double mun, double swr, double snr ) const;
+
+    // one flux of the carbonic phase per facet for both finite volumes, see StoreOrRecallCarbonicFlux()
+    void InitializeFluxBookkeeping();
+    void MarkAllNodesAtPresentTime();
+    bool NodeIsAtPresentTime( const Node<dim>* nd ) const;
+    double StoreOrRecallCarbonicFlux( std::vector<double>* fluxes, uint32_t iFacet, double sign, double flux_n,
+                                      const Node<dim>* other_node ) const;
+
     // conservative facet fluxes of non-simplex elements
     bool NeedsFacetFluxes( const Element<dim>* eptr ) const;
     void UpdateFacetFluxes( Element<dim>* eptr );
@@ -179,8 +206,6 @@ class DES2PhaseSlightlyCompressibleTransport : public DES2PhaseTransport<dim,FLO
     void AdvectVariable_TDS_serial( double time_interval );
     void AdvectVariable_DES_serial( double time_increment, double model_time );
     
-    /// throws a csmp::Exception that explains why second order in space is not available
-    [[noreturn]] static void RefuseSecondOrderInSpace();
     /// number of threads that can be used: 1 unless compiled with OpenMP; the request is limited to what is available
     size_t UsableThreads( size_t requested ) const;
     /// saturation gradients (serially) and rates of change (with num_threads_ threads) of all events in the PEPList
@@ -243,6 +268,14 @@ class DES2PhaseSlightlyCompressibleTransport : public DES2PhaseTransport<dim,FLO
     };
     std::unordered_map<const Element<dim>*, FacetFluxRecord> facet_fluxes_;
     bool conservative_facet_fluxes_ = true; ///< see SetConservativeFacetFluxes()
+
+    /// flux of the carbonic phase across each facet of each element (m3/s, positive from the inside node to the
+    /// outside node; NaN: not computed yet), see StoreOrRecallCarbonicFlux(); mutable because the rates of change
+    /// update it
+    mutable std::unordered_map<const Element<dim>*, std::vector<double> > carbonic_facet_flux_;
+    std::vector<uint64_t> event_epoch_;     ///< per event: the batch of events in which its node was last updated
+    uint64_t epoch_ = 0;                    ///< the current batch of events
+    bool all_nodes_at_same_time_ = true;    ///< time-driven stepping, or the events have just been created
 
     //node list that stores active nodes
     std::vector<Node<dim>*> NodeList_;

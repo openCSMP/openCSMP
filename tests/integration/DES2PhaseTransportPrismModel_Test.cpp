@@ -48,7 +48,9 @@ const double pep_parameter{ 0.1 };
 
 // tolerances and reference values of the assertions
 const double flux_balance_tolerance{ 1.0e-6 };       // imbalance / throughflow of a finite volume; rounding error is about 1e-9
-const double des_volume_balance_tolerance{ 0.02 };   // carbonic phase in place against injected; about 0.009 is observed
+const double des_volume_balance_tolerance{ 0.005 };  // carbonic phase in place against injected; about 0.0012 is observed,
+                                                     // which is the error of the injected volume (see the header)
+const double rate_balance_tolerance{ 1.0e-8 };       // rate of change of the volume in place against the inflow; about 1e-12
 const double tds_volume_balance_tolerance{ 1.0e-3 }; // about 3e-5 is observed
 const double des_tds_tolerance{ 0.02 };              // carbonic phase in place, DES against TDS
 const double breakthrough_pore_volumes_low{ 0.35 }, breakthrough_pore_volumes_high{ 0.55 }; // 0.45 is observed
@@ -89,7 +91,7 @@ struct Imbalance {
 */
 class PrismModelDisplacement {
   public:
-    PrismModelDisplacement()
+    explicit PrismModelDisplacement( bool second_order_in_space=false )
      {
         Stopwatch watch;
         model_.reset( new ANSYS_Model3D( model_name, variables_file, true /* binary .dat file */ ) );
@@ -139,11 +141,13 @@ class PrismModelDisplacement {
         UpdateMobilities();
         SolvePressure();
         watch.Lap();
-        const bool with_gravity{ false }, with_capillarity{ false }, tensor_permeability{ false }, second_order_in_space{ false };
+        const bool with_gravity{ false }, with_capillarity{ false }, tensor_permeability{ false };
         transport_.reset( new Transport( *model_, "Model", with_gravity, with_capillarity, courant_multiplier, pep_parameter, 1.,
                                          tensor_permeability, second_order_in_space, *flow_functions_ ) );
         times_.construction += watch.Lap();
         pv_key_ = database.StorageKey("FV pore volume");
+        rate_key_   = database.StorageKey("variation rate nonwetting phase");
+        source_key_ = database.StorageKey("nodal fluid volume source");
         for ( auto nit=domain.NodesBegin(); nit!=domain.NodesEnd(); ++nit ) pore_volume_ += (*nit)->Read( pv_key_ );
      }
 
@@ -168,6 +172,21 @@ class PrismModelDisplacement {
     /// @param carbonic  volume of the carbonic phase, with the fractional flow of the node upstream of each facet,
     ///        as in the transport scheme: that of the inlet where the flow leaves the inlet node, that of the
     ///        other node where it returns
+    /// m3/s: the rate at which the scheme is changing the volume of carbonic phase in the finite volumes of the free
+    /// nodes, i.e. the sum of their rates of change times pore volume. With one flux per facet for both finite
+    /// volumes, everything cancels except the fluxes exchanged with the nodes of fixed saturation.
+    double RateOfChangeInPlace() const
+     {
+        double rate{0.};
+        const Region<3U>& domain( model_->Region("Model") );
+        for ( auto nit=domain.NodesBegin(); nit!=domain.NodesEnd(); ++nit ) {
+             if ( (*nit)->Status( sn_key_ ) == DIRICH ) continue;
+             rate += ( (*nit)->Read( source_key_ ) - (*nit)->Read( rate_key_ ) ) * (*nit)->Read( pv_key_ );
+          }
+        return rate;
+     }
+
+    /// m3/s entering across LEFT, computed independently of the scheme: total volume and carbonic phase
     void Inflow( double& total, double& carbonic ) const
      {
         total = carbonic = 0.;
@@ -290,7 +309,7 @@ class PrismModelDisplacement {
     unique_ptr<FlowFunctionsModule1<3U> >   flow_functions_;
     unique_ptr<Transport>                   transport_;
     vector<Node<3U>*>                       inlet_, outlet_;
-    Index   sn_key_, sw_key_, p_key_, mob_key_, k_key_, pv_key_;
+    Index   sn_key_, sw_key_, p_key_, mob_key_, k_key_, pv_key_, rate_key_, source_key_;
     Times   times_;
     double  pore_volume_ = 0., time_ = 0.;
 };
@@ -305,6 +324,7 @@ void DES2PhaseTransportPrismModel_Test::run()
     Test_FluxBalance();
     Test_DisplacementUntilBreakthrough();
     Test_DESagainstTDS();
+    Test_SecondOrderInSpace();
  }
 
 
@@ -363,6 +383,7 @@ void DES2PhaseTransportPrismModel_Test::Test_DisplacementUntilBreakthrough()
 
     double injected_total{0.}, injected_carbonic{0.};      // m3
     double largest_balance_error{0.};                      // relative, before the carbonic phase reaches RIGHT
+    double largest_rate_error{0.};                         // relative, before the carbonic phase reaches RIGHT
     double lowest_saturation{1.}, highest_saturation{0.};  // over all nodes and intervals
     size_t intervals{0}, balance_checks{0};
     bool   breakthrough{ false };
@@ -388,6 +409,7 @@ void DES2PhaseTransportPrismModel_Test::Test_DisplacementUntilBreakthrough()
          const double at_outlet{ displacement.HighestSaturationAtOutlet() };
          if ( at_outlet < 1.0e-6 ) { // nothing has left the model yet
               largest_balance_error = max( largest_balance_error, fabs( in_place - injected_carbonic ) / injected_carbonic );
+              largest_rate_error    = max( largest_rate_error, fabs( displacement.RateOfChangeInPlace() - inflow_carbonic ) / inflow_carbonic );
               ++balance_checks;
            }
          breakthrough = at_outlet > breakthrough_saturation_;
@@ -407,6 +429,9 @@ void DES2PhaseTransportPrismModel_Test::Test_DisplacementUntilBreakthrough()
     _test( highest_saturation <= inlet_saturation + 1.0e-9 );   // no overshoot
     _test( balance_checks >= 5 );
     _test( largest_balance_error < des_volume_balance_tolerance );
+    // the scheme conserves volume: what the finite volumes gain is what crosses the inlet facets
+    cout <<"   largest relative difference between the rate of change of the volume in place and the inflow: "<< largest_rate_error <<"\n";
+    _test( largest_rate_error < rate_balance_tolerance );
     _test( breakthrough );
     _test( pore_volumes_at_breakthrough > breakthrough_pore_volumes_low && pore_volumes_at_breakthrough < breakthrough_pore_volumes_high );
 
@@ -449,9 +474,9 @@ void DES2PhaseTransportPrismModel_Test::Test_DESagainstTDS()
     cout <<"   "<< tds_comparison_time_ <<" s of model time: carbonic phase injected "<< injected[1] <<" m3; in place, DES "<< in_place[0]
          <<" m3, TDS "<< in_place[1] <<" m3; transport time, DES "<< seconds[0] <<" s, TDS "<< seconds[1] <<" s, ratio "
          << seconds[1] / seconds[0] <<"\n";
-    // With time-driven stepping all finite volumes are updated together with the same flux on both sides of each
-    // facet, so the volume balance is exact. With discrete event stepping it is not: a finite volume is updated
-    // with the rate of change it had when it was last synchronised with its neighbours.
+    // Both ways of stepping use one flux per facet for the finite volumes on either side of it, see
+    // DES2PhaseSlightlyCompressibleTransport::StoreOrRecallCarbonicFlux(), so both conserve volume. The differences
+    // here are those of the injected volume, which is the inflow at the end times the duration.
     const double tds_balance_error{ fabs( in_place[1] - injected[1] ) / injected[1] };
     const double des_balance_error{ fabs( in_place[0] - injected[0] ) / injected[0] };
     cout <<"   relative error of the volume balance: TDS "<< tds_balance_error <<", DES "<< des_balance_error <<"\n";
@@ -459,6 +484,37 @@ void DES2PhaseTransportPrismModel_Test::Test_DESagainstTDS()
     _test( des_balance_error < des_volume_balance_tolerance );
     _test( fabs( in_place[0] - in_place[1] ) <= des_tds_tolerance * in_place[1] );
     _test( seconds[0] < seconds[1] );
+ }
+
+
+
+/**
+    Second order in space in the mixed-element model, over the first second_order_intervals_ intervals: the saturation
+    stays within its bounds, and the volume of carbonic phase in place equals the volume injected.
+*/
+void DES2PhaseTransportPrismModel_Test::Test_SecondOrderInSpace()
+ {
+    cout <<"\n\nDES2PhaseTransportPrismModel_Test::Test_SecondOrderInSpace\n";
+    PrismModelDisplacement displacement( true );
+    double injected_carbonic{0.}, lowest_saturation{1.}, highest_saturation{0.};
+    for ( size_t i{0}; i<second_order_intervals_; ++i ) {
+         displacement.Advance( interval_, true );
+         double inflow, inflow_carbonic;
+         displacement.Inflow( inflow, inflow_carbonic );
+         injected_carbonic += inflow_carbonic * interval_;
+         double lowest, highest;
+         displacement.SaturationRange( lowest, highest );
+         lowest_saturation  = min( lowest_saturation, lowest );
+         highest_saturation = max( highest_saturation, highest );
+      }
+    const double in_place{ displacement.InPlaceAtFreeNodes( true ) };
+    const double balance_error{ fabs( in_place - injected_carbonic ) / injected_carbonic };
+    cout <<"   "<< second_order_intervals_ <<" intervals: saturation between "<< lowest_saturation <<" and "<< highest_saturation
+         <<"; carbonic phase injected "<< injected_carbonic <<" m3, in place "<< in_place <<" m3, relative error "<< balance_error
+         <<"; transport time "<< displacement.StageTimes().transport <<" s\n";
+    _test( lowest_saturation  >= -1.0e-9 );
+    _test( highest_saturation <= inlet_saturation + 1.0e-9 );
+    _test( balance_error < des_volume_balance_tolerance );
  }
 
 } // end csmp

@@ -89,6 +89,33 @@ class DES2PhaseTransport {
     /// @return true if the divergence compensation is switched on, see SetDivergenceCompensation()
     bool DivergenceCompensation() const noexcept { return divergence_compensation_; }
 
+    /// Sets how far a finite volume may drift before its neighbours are told
+    /// (default: 0.3, with gravity forces 0.03).
+    ///
+    /// When an event is processed, its neighbours are brought to the same time and their rates of
+    /// change are recomputed. A neighbour whose saturation has changed, since it was last
+    /// synchronised, by more than this fraction of its target change (CFL multiplier times stable
+    /// time increment times rate of change) is synchronised in turn, i.e. its own neighbours are
+    /// brought to the present time as well, and so on. Until that happens, the finite volumes next
+    /// to it keep exchanging the flux that belongs to its earlier saturation. This is the error of
+    /// discrete event stepping in time; it does not affect the volume balance where the scheme
+    /// keeps one flux per facet (DES2PhaseSlightlyCompressibleTransport::StoreOrRecallCarbonicFlux()).
+    ///
+    /// Smaller fractions are more accurate and cost more updates; zero synchronises everything
+    /// connected to an event.
+    /// - Pressure-driven flow: the flux across a facet depends on the node upstream only. With 0.3
+    ///   the profiles of DES and TDS agree to 0.0002 in the 1D displacement test (with 1, the value
+    ///   used before this parameter existed: 0.006). With 0.03 the 2D benchmark takes 3.4 times longer.
+    /// - Gravity: where the phases flow in opposite directions the flux depends on both nodes of a
+    ///   facet, and the solution is far more sensitive: in the first-order segregation case of
+    ///   DES2PhaseGravityCapillarity_Test the mean deviation from the reference solution is 0.04
+    ///   with a fraction of 0.3 and 0.004 (that of TDS) with 0.03. The default is
+    ///   therefore 0.03 if the scheme is constructed with gravity forces.
+    /// @param fraction  between 0 and 1
+    void SetSynchronizationFraction( double fraction ) noexcept { synchronization_fraction_ = fraction; }
+    /// @return see SetSynchronizationFraction()
+    double SynchronizationFraction() const noexcept { return synchronization_fraction_; }
+
     /// Switches the built-in stage timers on or off (default: off).
     ///
     /// When switched on, the CPU time spent in the stages of the transport step (rate of
@@ -130,6 +157,7 @@ class DES2PhaseTransport {
     size_t	update_count_;
     double T_RateOfChange_, T_Schedule_, T_InsertToHeap_, T_Update_, T_Synchronize_, T_RemoveFromHeap_, T_AdvectVariable_; //time recordings
     bool divergence_compensation_ = true; ///< see SetDivergenceCompensation()
+    double synchronization_fraction_ = 0.3; ///< see SetSynchronizationFraction(); 0.03 with gravity (constructor)
     bool stage_timers_ = false; ///< if true the time recordings above are taken, see EnableStageTimers()
     /// @return the processor time if the stage timers are switched on, otherwise zero (no system call)
     std::clock_t StageClock() const noexcept { return stage_timers_ ? std::clock() : std::clock_t{0}; }
