@@ -64,6 +64,12 @@ template<uint32_t> class NimbleRegion;
       use, see StoreOrRecallCarbonicFlux(), so that DES conserves volume to rounding error like TDS
       (DES2PhaseGravityCapillarity_Test, DES2PhaseTransportPrismModel_Test).
 
+    <b>Tensor permeability</b> (constructor argument tensor_k; 'tensor permeability' and 'tensor total mobility
+    permeability product'): tested for pressure-driven flow and capillary spreading, see
+    DES2PhaseTensorPermeability_Test. Not tested with gravity: the tensor branches take the buoyancy flux to be
+    parallel to gravity, with the magnitude of K g, which is right only if gravity is along a principal axis of the
+    tensor.
+
     <b>Use</b>
     @code
     FlowFunctionsModule1<3U> flow_functions( model.Database(), gravity );
