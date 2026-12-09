@@ -2542,7 +2542,10 @@ void BoundaryInterface<dim,BOUNDARY_COMPLEX>::EstablishBoxBoundariesFromNodeFlag
   set<pair<Element<dim>*,uint32_t> > top_faces, bottom_faces, left_faces, right_faces, front_faces, back_faces, irregular_faces, internal_faces;
 
   // for all element faces on the model boundary
-  for ( size_t eid{model_domain.InteriorCells()}; eid < model_domain.Cells(); ++eid )
+  for ( size_t eid{model_domain.InteriorCells()}; eid < model_domain.Cells(); ++eid ) {
+    // only equidimensional elements bound the model; lower-dimensional ones (wells, fractures) are members of 'Model' too
+    if constexpr ( dim == 3 ) { if ( !model_domain.E(eid)->IsVolume() ) continue; }
+    else if constexpr ( dim == 2 ) { if ( model_domain.E(eid)->IsLine() ) continue; }
     for ( auto j{0U}; j < model_domain.PerimeterFaces(eid); ++j ) {
          const auto face_id{ model_domain.PerimeterFace(eid,j) };
          // checking that we are dealing with a dim-1 element, nothing else
@@ -2593,6 +2596,7 @@ void BoundaryInterface<dim,BOUNDARY_COMPLEX>::EstablishBoxBoundariesFromNodeFlag
                                   "boundary flag not recognised as valid option:", parseBoundary(bflag) );
            }
       }
+    }
  
  
  
@@ -2634,9 +2638,15 @@ void BoundaryInterface<dim,BOUNDARY_COMPLEX>::EstablishBoxBoundariesFromNodeFlag
     }
 
 
-  // 3. Creating lower-dimensional edge faces
+  // 3. Creating lower-dimensional edge faces, which needs all six sides (irregular models, e.g. with stair-stepped
+  //    outlines, may lack some; this used to throw "Boundary does not exist!")
   // -------------------------------------------------------------------------------------------------
-  EstablishEdgeBoundariesOfBoxShapedModel();
+  if ( !bottom_faces.empty() && !top_faces.empty() && !left_faces.empty() && !right_faces.empty()
+       && !front_faces.empty() && !back_faces.empty() )
+    EstablishEdgeBoundariesOfBoxShapedModel();
+  else
+    csmp_error.Note( INFO, "BoundaryInterface::EstablishBoxBoundariesFromNodeFlags:",
+                     "not all six sides of a box were found; no edge boundaries created" );
 
   cout << "\n\nBoundaryInterface::EstablishBoxBoundariesFromFlags: done!\n";
   

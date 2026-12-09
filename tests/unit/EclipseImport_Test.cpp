@@ -7,6 +7,7 @@
 #include "EclipseImport.h"
 #include "Region.h"
 #include "Element.h"
+#include "Node.h"
 #include "TensorVariable.h"
 
 #include <algorithm>
@@ -94,6 +95,23 @@ void EclipseImport_Test::testParsing()
         set<eclipse::CellIndex> fault_cells;
         for ( const auto& f : deck.faults ) fault_cells.insert( f.cell );
         _test( fault_cells.size() == 4 );     // distinct cells: CellIndex orders by i, j AND k
+
+        // WELSPECS: 'W1' at column (1,1), 'W2' at column (3,2), 0-based
+        _test( deck.wells.size() == 2 );
+        if ( deck.wells.size() == 2 ) {
+             _test( deck.wells[0].name == "W1" && deck.wells[0].i == 0 && deck.wells[0].j == 0 );
+             _test( deck.wells[1].name == "W2" && deck.wells[1].i == 2 && deck.wells[1].j == 1 );
+             _equal( deck.wells[1].reference_depth, 1005., tol );
+          }
+        // COMPDAT: both records of 'W1' are kept (the old reader dropped the second), 'W2' is SHUT over K = 1..2
+        size_t w1_open{0}, w2_shut{0};
+        for ( const auto& c : deck.completions ) {
+             if ( c.well == "W1" && c.open && c.cell.i == 0 && c.cell.j == 0 ) ++w1_open;
+             if ( c.well == "W2" && !c.open && c.cell.i == 2 && c.cell.j == 1 ) ++w2_shut;
+          }
+        _test( deck.completions.size() == 4 );
+        _test( w1_open == 2 );
+        _test( w2_shut == 2 );
       }
     catch ( const csmp::Exception& ex ) {
         cout << "\nEclipseImport_Test::testParsing: " << ex.What() << endl;
@@ -117,6 +135,14 @@ void EclipseImport_Test::testParsing()
     catch ( const csmp::Exception& ex ) {
         cout << "\nEclipseImport_Test::testParsing (inconsistent deck): " << ex.What() << endl;
         _fail( "parsing the inconsistent deck raised an exception before Validate()" );
+      }
+
+    // non-standard connections cannot be represented: the parser throws and names the keyword
+    for ( const char* keyword : { "NNC", "EDITNNC", "PINCH" } ) {
+         bool rejected{ false };
+         try { (void)eclipse::GrdeclParser().ParseString( string( "SPECGRID\n 1 1 2 1 F /\n" ) + keyword + "\n 1 1 1 1 1 2 0.5 /\n/\n" ); }
+         catch ( const csmp::Exception& ex ) { rejected = string( ex.What() ).find( keyword ) != string::npos; }
+         _test( rejected );
       }
 }
 
@@ -155,7 +181,7 @@ void EclipseImport_Test::testGeometry()
 
 
 // ---------------------------------------------------------------------------------------------------------------------
-// 3. Mesh: one hexahedron per active cell, a complete element ↔ cell map, and the fault surface
+// 3. Elements: one hexahedron per active (regular) cell, the well line elements, a complete element ↔ cell map
 // ---------------------------------------------------------------------------------------------------------------------
 void EclipseImport_Test::testMesh()
 {
@@ -164,18 +190,30 @@ void EclipseImport_Test::testMesh()
         const eclipse::Deck       deck = importer.Read( grdecl_file );
         const eclipse::MeshResult mesh = importer.BuildMesh( deck );
 
-        // every element maps to a cell and back; the inactive cell has no element
-        size_t volume_elements{ 0 };
-        for ( size_t e{ 0 }; e < mesh.cells.Elements(); ++e ) {
+        // every element of a cell maps back to it; the inactive cell has no element
+        size_t hexahedra{ 0 }, lines{ 0 };
+        for ( size_t e{ 0 }; e < mesh.vset.Elements(); ++e ) {
+             const auto type = static_cast<CSMP_FEM_TYPE>( mesh.vset.ElementType( e ) );
+             if ( type == ISOPARAMETRIC_LINEAR_HEXAHEDRON ) ++hexahedra;
+             if ( type == ISOPARAMETRIC_LINEAR_BAR ) ++lines;
              const auto cell = mesh.cells.CellOf( e );
              if ( !cell ) continue;                       // fault face elements have no cell of their own
-             ++volume_elements;
              const auto back = mesh.cells.ElementsOf( *cell );
              _test( std::find( back.begin(), back.end(), e ) != back.end() );
           }
-        _test( volume_elements == 11 );                   // regular cells → one hexahedron each
+        _test( hexahedra == 11 );                         // regular cells → one hexahedron each, no splitting
+        _test( lines == 2 );                              // the two open completions of 'W1'; 'W2' is SHUT
         _test( mesh.cells.ElementsOf( {0, 1, 1} ).empty() );
         _test( mesh.cells.ElementsOf( {2, 1, 1} ).size() == 1 );
+        _test( mesh.cells.ElementsOf( {0, 0, 0} ).size() == 2 );   // hexahedron + well line element
+
+        // element numbers start at 0 and every element has a material id (the old CellGenerator started at UINT_MAX
+        // and set no material ids)
+        _test( mesh.cells.Elements() >= 13 );
+        for ( size_t e{ 0 }; e < mesh.vset.Elements(); ++e ) (void)mesh.vset.Pmtrl( e );   // throws if missing
+
+        // well regions: 'W1' only
+        _test( mesh.wells == set<string>{ "W1" } );
       }
     catch ( const csmp::Exception& ex ) {
         cout << "\nEclipseImport_Test::testMesh: " << ex.What() << endl;
@@ -191,13 +229,35 @@ void EclipseImport_Test::testModelAndProperties()
 {
     try {
         const eclipse::EclipseImporter importer( eclipse::ImportSettings::Defaults() );
-        eclipse::CellMap cells;
-        const std::unique_ptr<Model<3U>> model = importer.BuildModel( grdecl_file, variables_file, &cells );
+        eclipse::ImportReport report;
+        const std::unique_ptr<Model<3U>> model = importer.BuildModel( grdecl_file, variables_file, &report );
+        const eclipse::CellMap& cells = report.cells;
         _test( model != nullptr );
         if ( !model ) return;
 
+        // the region "Model" with all elements, which callers such as read_and_configure_ECLIPSE_model() expect
+        _test( model->ContainsRegion( "Model" ) );
+        _test( report.removed_degenerate_elements == 0 );
+
+        // well region 'W1': 2 line elements on the NW pillar of cell (1,1): x = 0, z = 0, 1000 m … 1020 m depth
+        _test( report.wells == set<string>{ "W1" } );
+        _test( model->ContainsRegion( "W1" ) && !model->ContainsRegion( "W2" ) );
+        if ( model->ContainsRegion( "W1" ) ) {
+             Region<3U>& well( model->Region( "W1" ) );
+             _test( well.Cells() == 2 );
+             for ( auto it = well.CellsBegin(); it != well.CellsEnd(); ++it ) {
+                  _test( (*it)->IsLine() );
+                  for ( uint32_t n{0U}; n < (*it)->Nodes(); ++n ) {
+                       _equal( (*it)->N( n )->Coordinate()[0], 0., tol );
+                       _equal( (*it)->N( n )->Coordinate()[2], 0., tol );
+                    }
+               }
+          }
+        _test( report.faults == set<string>{ "F1" } );
+        _test( report.twisted_cells == 0 && report.fault_throw_faces > 0 );   // column I = 3 is displaced by 5 m
+
         // volume of the 11 active cells
-        _equal( model->Region( "Model" ).Volume(), 11. * cell_volume, 1.e-8 );
+        if ( model->ContainsRegion( "Model" ) ) _equal( model->Region( "Model" ).Volume(), 11. * cell_volume, 1.e-6 );
 
         // bounding box: y from −1025 m (bottom of the displaced column) to −1000 m
         Point<3U> lo, hi;

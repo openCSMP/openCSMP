@@ -17,6 +17,8 @@
 #include "ModelTopology.h"
 #include "ArrayVariable.h"
 
+#include <bitset>
+
 
 #include "IsoparametricLinearHexahedron.h"
 #include "IsoparametricLinearPyramid.h"
@@ -257,22 +259,12 @@ void CornerPointGrid::ConstructFiniteElementsFromColumns( VSet<3U>& vset )
   generator_ = new CellGenerator( *this );
   generator_->ordinaryNodes.reserve( ordinaryNodes_ );
 
-  vector<Point<3U>> tp_pts;
-  vector<Point<3U>> bt_pts;
   for ( uint32_t i = 0u; i <= NX_; ++i ) {
     for ( uint32_t j = 0u; j <= NY_; ++j ) {
           Pillar& pillar = (*this)(i, j);
           for ( uint32_t k = 0u; k < pillar.GetNumPoints(); ++k ) {
             generator_->ordinaryNodes.push_back( pillar.GetPoint( k ) );
         }
-
-      // keep the top & the bottom points
-      Point<3U> bt = pillar.EndPoint();
-      Point<3U> tp = pillar.StartPoint();
-      ConvertFromReservoirToCSMPcoordinateSystem( bt );
-      ConvertFromReservoirToCSMPcoordinateSystem( tp );
-      bt_pts.push_back( bt );
-      tp_pts.push_back( tp );
     }
   }
     
@@ -281,6 +273,18 @@ void CornerPointGrid::ConstructFiniteElementsFromColumns( VSet<3U>& vset )
   badTetrahedra_ = 0;
   badPrisms_ = 0;
   badLines_ = 0;
+
+  // faces of neighbouring active cells that do not match (fault throw): accepted unless options_.reject_fault_throws
+  report_ = CornerPointConversionReport();
+  report_.fault_throw_faces = CountFaultThrowFaces();
+  cerr << " faces with fault throw between active cells: " << report_.fault_throw_faces << '\n';
+  if ( report_.fault_throw_faces > 0 && options_.reject_fault_throws )
+    throw csmp::Exception( ERROR, "CornerPointGrid::ConstructFiniteElementsFromColumns",
+                           to_string( report_.fault_throw_faces ) + " lateral faces between active cells do not match (fault throw); "
+                           "rejected as requested by the settings" );
+
+  // regular cells whose hexahedron intersects itself (thin, slightly twisted cells) become 2 prisms
+  SplitTwistedHexahedra();
 
   //Degeneration process starts!
   cout << "\nCornerPointGrid::ConstructFiniteElementsFromColumns: creating elements...";  
@@ -293,6 +297,9 @@ void CornerPointGrid::ConstructFiniteElementsFromColumns( VSet<3U>& vset )
       uint32_t j = index.second;
 
       generator_->setIJ( i, j );
+      // layer index of the cell; k is its position among the cells of the column that have elements, which differs
+      // from the layer when inactive or pinched-out cells are above it (k was used before: wrong properties and wells)
+      uint32_t layer = static_cast<uint32_t>( cell.k );
 
       ECLIPSE_CELL_CLASSIFICATION cellType = cell.classification;
       
@@ -314,77 +321,77 @@ void CornerPointGrid::ConstructFiniteElementsFromColumns( VSet<3U>& vset )
 
       switch ( cellType ) {
         case ECLIPSE_CELL_CLASSIFICATION::ECLIPSE_CELL_HEXAHEDRON:				// 0000
-          if ( !ConstructEclipseCell0000( cell, i, j, k, cellAbove, cellBeneath ) )
+          if ( !ConstructEclipseCell0000( cell, i, j, layer, cellAbove, cellBeneath ) )
             cout << "\n detected a broken cell: ECLIPSE_CELL_HEXAHEDRON(" << i << "," << j << "," << k << ")";            
           break;
 
         case ECLIPSE_CELL_CLASSIFICATION::ECLIPSE_CELL_PYRAMIDS_310_312:		// 0001
-          if ( !ConstructEclipseCell0001( cell, i, j, k, cellAbove, cellBeneath ) )
+          if ( !ConstructEclipseCell0001( cell, i, j, layer, cellAbove, cellBeneath ) )
             cout << "\n detected a broken cell: ECLIPSE_CELL_PYRAMIDS_310_312(" << i << "," << j << "," << k << ")";
           break;
 
         case ECLIPSE_CELL_CLASSIFICATION::ECLIPSE_CELL_PYRAMIDS_201_203:		// 0010
-          if ( !ConstructEclipseCell0010( cell, i, j, k, cellAbove, cellBeneath ) )
+          if ( !ConstructEclipseCell0010( cell, i, j, layer, cellAbove, cellBeneath ) )
             cout << "\n detected a broken cell: ECLIPSE_CELL_PYRAMIDS_201_203(" << i << "," << j << "," << k << ")";
           break;
 
         case ECLIPSE_CELL_CLASSIFICATION::ECLIPSE_CELL_PRISM_23:				// 0011
-          if ( !ConstructEclipseCell0011( cell, i, j, k, cellAbove, cellBeneath ) )
+          if ( !ConstructEclipseCell0011( cell, i, j, layer, cellAbove, cellBeneath ) )
             cout << "\n detected a broken cell: ECLIPSE_CELL_PRISM_23(" << i << "," << j << "," << k << ")";
           break;
 
         case ECLIPSE_CELL_CLASSIFICATION::ECLIPSE_CELL_PYRAMIDS_130_132:		// 0100
-          if ( !ConstructEclipseCell0100( cell, i, j, k, cellAbove, cellBeneath ) )
+          if ( !ConstructEclipseCell0100( cell, i, j, layer, cellAbove, cellBeneath ) )
             cout << "\n detected a broken cell: ECLIPSE_CELL_PYRAMIDS_130_132(" << i << "," << j << "," << k << ")";
           break;
 
         case ECLIPSE_CELL_CLASSIFICATION::ECLIPSE_CELL_TETRAHEDRONS_130_132:	// 0101
-          if ( !ConstructEclipseCell0101( cell, i, j, k, cellAbove, cellBeneath ) )
+          if ( !ConstructEclipseCell0101( cell, i, j, layer, cellAbove, cellBeneath ) )
             cout << "\n detected a broken cell: ECLIPSE_CELL_TETRAHEDRONS_130_132(" << i << "," << j << "," << k << ")";
           break;
 
         case ECLIPSE_CELL_CLASSIFICATION::ECLIPSE_CELL_PRISM_12:				// 0110
-          if ( !ConstructEclipseCell0110( cell, i, j, k, cellAbove, cellBeneath ) )
+          if ( !ConstructEclipseCell0110( cell, i, j, layer, cellAbove, cellBeneath ) )
             cout << "\n detected a broken cell: ECLIPSE_CELL_PRISM_12(" << i << "," << j << "," << k << ")";
           break;
 
         case ECLIPSE_CELL_CLASSIFICATION::ECLIPSE_CELL_PYRAMID_0:				// 0111
-          if ( !ConstructEclipseCell0111( cell, i, j, k, cellAbove, cellBeneath ) )
+          if ( !ConstructEclipseCell0111( cell, i, j, layer, cellAbove, cellBeneath ) )
             cout << "\n detected a broken cell: ECLIPSE_CELL_PYRAMID_0(" << i << "," << j << "," << k << ")";
           break;
 
         case ECLIPSE_CELL_CLASSIFICATION::ECLIPSE_CELL_PYRAMIDS_021_023:		// 1000
-          if ( !ConstructEclipseCell1000( cell, i, j, k, cellAbove, cellBeneath ) )
+          if ( !ConstructEclipseCell1000( cell, i, j, layer, cellAbove, cellBeneath ) )
             cout << "\n detected a broken cell: ECLIPSE_CELL_PYRAMIDS_021_023(" << i << "," << j << "," << k << ")";
           break;
 
         case ECLIPSE_CELL_CLASSIFICATION::ECLIPSE_CELL_PRISM_03:				// 1001
-          if ( !ConstructEclipseCell1001( cell, i, j, k, cellAbove, cellBeneath ) )
+          if ( !ConstructEclipseCell1001( cell, i, j, layer, cellAbove, cellBeneath ) )
             cout << "\n detected a broken cell: ECLIPSE_CELL_PRISM_03(" << i << "," << j << "," << k << ")";
           break;
 
         case ECLIPSE_CELL_CLASSIFICATION::ECLIPSE_CELL_TETRAHEDRONS_021_023:	// 1010
-          if ( !ConstructEclipseCell1010( cell, i, j, k, cellAbove, cellBeneath ) )
+          if ( !ConstructEclipseCell1010( cell, i, j, layer, cellAbove, cellBeneath ) )
             cout << "\n detected a broken cell: ECLIPSE_CELL_TETRAHEDRONS_021_023(" << i << "," << j << "," << k << ")";
           break;
 
         case ECLIPSE_CELL_CLASSIFICATION::ECLIPSE_CELL_PYRAMID_1:				// 1011
-          if ( !ConstructEclipseCell1011( cell, i, j, k, cellAbove, cellBeneath ) )
+          if ( !ConstructEclipseCell1011( cell, i, j, layer, cellAbove, cellBeneath ) )
             cout << "\n detected a broken cell: ECLIPSE_CELL_PYRAMID_1(" << i << "," << j << "," << k << ")";
           break;
 
         case ECLIPSE_CELL_CLASSIFICATION::ECLIPSE_CELL_PRISM_01:				// 1100
-          if ( !ConstructEclipseCell1100( cell, i, j, k, cellAbove, cellBeneath ) )
+          if ( !ConstructEclipseCell1100( cell, i, j, layer, cellAbove, cellBeneath ) )
             cout << "\n detected a broken cell: ECLIPSE_CELL_PRISM_01(" << i << "," << j << "," << k << ")";
           break;
 
         case ECLIPSE_CELL_CLASSIFICATION::ECLIPSE_CELL_PYRAMID_2:				// 1101
-          if ( !ConstructEclipseCell1101( cell, i, j, k, cellAbove, cellBeneath ) )
+          if ( !ConstructEclipseCell1101( cell, i, j, layer, cellAbove, cellBeneath ) )
             cout << "\n detected a broken cell: ECLIPSE_CELL_PYRAMID_2(" << i << "," << j << "," << k << ")";
           break;
 
         case ECLIPSE_CELL_CLASSIFICATION::ECLIPSE_CELL_PYRAMID_3:				// 1110
-          if ( !ConstructEclipseCell1110( cell, i, j, k, cellAbove, cellBeneath ) )
+          if ( !ConstructEclipseCell1110( cell, i, j, layer, cellAbove, cellBeneath ) )
             cout << "\n detected a broken cell: ECLIPSE_CELL_PYRAMID_3(" << i << "," << j << "," << k << ")";
           break;
         default:
@@ -399,6 +406,8 @@ void CornerPointGrid::ConstructFiniteElementsFromColumns( VSet<3U>& vset )
   cerr << " removed invalid tetrahedra: " << badTetrahedra_ << '\n';
   cerr << " removed invalid prisms: " << badPrisms_ << '\n';
   cerr << " removed invalid lines: " << badLines_ << '\n';
+  cerr << " twisted cells: " << report_.twisted_cells << ", replaced by 2 prisms: " << report_.split_twisted_cells << '\n';
+  report_.removed_elements = badHexahedra_ + badPyramids_ + badTetrahedra_ + badPrisms_;
 
   // 3. store node coordinates
   deque<double> x, y, z;
@@ -424,46 +433,28 @@ void CornerPointGrid::ConstructFiniteElementsFromColumns( VSet<3U>& vset )
   }
   vset.AddXYZ( x, y, z );
 
-  // 4. assigning top & bottom boundary flags on nodes  
-  cout << "\nCornerPointGrid::ConstructFiniteElementsFromColumns: assigning top & bottom boundary flags on nodes...\n";
-  struct isEqual {
-    isEqual( const Point<3U>& pt ) : m_pt( pt ) {};
-    bool operator()( const Point<3U>& lpt )
-    {
-      if ( Point<3U>( lpt - m_pt ).Length() > 0.02 ) return false; // the threshold 0.02 was optimized for the Otway model since there are broken elements in the top or bottom surfaces
-      else return true;
-    };
-
-    Point<3U> m_pt;
-  };
-  
-  vector<int8_t> pbflags( vset.Vertices(), 0 ); // boundary flags
-  for ( auto i{0U}; i < vset.Vertices(); ++i )
-    {
-      vector<double> coord( 3U );
-      for ( auto j{0U}; j<3U; ++j ) coord[j] = vset.P( j, i );
-      Point<3U> pt( coord );
-      if ( find_if( tp_pts.begin(), tp_pts.end(), isEqual( pt ) ) != tp_pts.end() )
-        pbflags[i] = BOX_BOUNDARY::TOP;
-      else if ( find_if( bt_pts.begin(), bt_pts.end(), isEqual( pt ) ) != bt_pts.end() )
-        pbflags[i] = BOX_BOUNDARY::BOTTOM;
-      else
-        pbflags[i] = BOX_BOUNDARY::IRREGULAR;
-    }
-
   // 5. Set up the rest of the vset
   // There is no neighbor information in the Eclipse data(*.grdecl). The information will be created later.
   vset.RemovePfverts();
   vset.ResizePlist( generator_->plist.size() );
   vset.AddPlist( generator_->plist.begin(), generator_->plist.end() );
   vset.AddElementTypes( generator_->fem_types.begin(), generator_->fem_types.end() );
-  vset.AddBFlags( pbflags.begin(), pbflags.end() );
+  AssignBoundaryFlags( vset );   // 4. box and BREP flags of the nodes
+  { // material ids: MeshManager reads one per element through VSet::Pmtrl()
+    const vector<int32_t> pmtrl( generator_->fem_types.size(), UNSPECIFIED );
+    vset.AddPmtrl( pmtrl.begin(), pmtrl.end() );
+  }
 }
 
 
 
 
 bool CornerPointGrid::ConstructEclipseCell0000( ColumnCell&  cell, uint32_t& i, uint32_t& j, uint32_t& k, ColumnCell* cellAbove, ColumnCell* cellBeneath ) {
+  if ( cell.twist_split ) {   // twisted cell, see SplitTwistedHexahedra()
+    if ( ConstructTwoPrisms( cell, i, j, k, true ) ) return true;
+    badPrisms_ += 2;
+    return false;
+  }
   bool faceAboveIsQuad = !cellAbove || generator_->getShapeOfBottomFace( *cellAbove ) == FACE_TYPE::FULL_QUAD;
   bool faceBeneathIsQuad = !cellBeneath || generator_->getShapeOfTopFace( *cellBeneath ) == FACE_TYPE::FULL_QUAD;
 
@@ -1340,10 +1331,10 @@ bool CornerPointGrid::ConstructLineElement( uint32_t& i, uint32_t& j, uint32_t& 
 
   generator_->setIJ( i, j );
 
-  Column& Col = it->second;
-  if ( k >= Col.cells_.size() ) return false;
-
-  ColumnCell&  cell = Col.cells_[k];
+  // the cell of layer k (indexing the column with k took the wrong cell when inactive cells were above it)
+  ColumnCell* const found = FindCell( i, j, k );
+  if ( !found ) return false;
+  ColumnCell&  cell = *found;
 
   if ( generator_->ConstructLine( cell ) ) {
     size_t eid = generator_->EmitLine( cell );
@@ -1414,6 +1405,226 @@ void CornerPointGrid::CreateModel( const string&     model_name,
 
   // 3. Construct FEs from columns and add to Vset
   ConstructFiniteElementsFromColumns( vset );
+}
+
+
+/// the cell of layer k in column (i,j) if it has elements, otherwise nullptr
+ColumnCell* CornerPointGrid::FindCell( uint32_t i, uint32_t j, uint32_t k )
+{
+  auto it = columns_.find( make_pair( i, j ) );
+  if ( it == columns_.end() ) return nullptr;
+  for ( auto& cell : it->second.cells_ )
+    if ( cell.k == k ) return &cell;
+  return nullptr;
+}
+
+
+/**
+Counts the lateral faces between active cells of the same layer whose corner depths differ (fault throw). Such faces only
+partly touch each other: the elements on either side share no nodes there, so in the CSMP mesh these faults are sealing.
+*/
+size_t CornerPointGrid::CountFaultThrowFaces()
+{
+  size_t count{ 0 };
+  for ( auto& [index, column] : columns_ ) {
+       const uint32_t i{ index.first }, j{ index.second };
+       for ( auto& cell : column.cells_ ) {
+            const uint32_t k{ static_cast<uint32_t>( cell.k ) };
+            if ( ColumnCell* n = i + 1 < NX_ ? FindCell( i + 1, j, k ) : nullptr )   // I+ face: pillars ne, se
+              if ( cell.z[1][0] != n->z[0][0] || cell.z[1][1] != n->z[0][1] || cell.z[2][0] != n->z[3][0] || cell.z[2][1] != n->z[3][1] )
+                ++count;
+            if ( ColumnCell* n = j + 1 < NY_ ? FindCell( i, j + 1, k ) : nullptr )   // J+ face: pillars sw, se
+              if ( cell.z[3][0] != n->z[0][0] || cell.z[3][1] != n->z[0][1] || cell.z[2][0] != n->z[1][0] || cell.z[2][1] != n->z[1][1] )
+                ++count;
+         }
+    }
+  return count;
+}
+
+
+/**
+Regular cells (classification 0000) whose hexahedron has det J <= 0 at an integration point intersect themselves. This
+happens with very wide, extremely thin cells that are a little twisted, so that their plan view is not convex. Such a cell is
+replaced by 2 prisms: top and bottom face are split along the same diagonal, the side faces stay quadrilaterals. The diagonal
+must match the face shared with the cell above (already decided) and with a degenerate cell beneath; a regular cell
+beneath adapts to the split face (CellGenerator::getShapeOfTopFace()). The first diagonal for which both prisms are valid is
+taken; if there is none, the cell is left out as before and reported.
+*/
+void CornerPointGrid::SplitTwistedHexahedra()
+{
+  for ( auto& [index, column] : columns_ ) {
+       const uint32_t i{ index.first }, j{ index.second };
+       generator_->setIJ( i, j );
+       auto& cells = column.cells_;
+       for ( size_t c{ 0 }; c < cells.size(); ++c ) {
+            ColumnCell& cell = cells[c];
+            if ( cell.classification != ECLIPSE_CELL_CLASSIFICATION::ECLIPSE_CELL_HEXAHEDRON ) continue;
+            if ( generator_->ConstructHexahedron( cell ) ) continue;
+            ++report_.twisted_cells;
+
+            std::int8_t required{ 0 };
+            bool conflict{ false };
+            auto require = [&]( FACE_TYPE shape ) {
+                if ( shape == FACE_TYPE::SPLIT_X ) { conflict = true; return; }
+                const std::int8_t d = shape == FACE_TYPE::SPLIT_02_OR_46 ? 1 : shape == FACE_TYPE::SPLIT_13_OR_57 ? 2 : 0;
+                if ( d == 0 ) return;
+                if ( required && required != d ) conflict = true;
+                required = d;
+              };
+            if ( c > 0 ) require( generator_->getShapeOfBottomFace( cells[c - 1] ) );
+            if ( c + 1 < cells.size() && cells[c + 1].classification != ECLIPSE_CELL_CLASSIFICATION::ECLIPSE_CELL_HEXAHEDRON )
+              require( generator_->getShapeOfTopFace( cells[c + 1] ) );
+
+            if ( !conflict )
+              for ( std::int8_t d : { std::int8_t( 1 ), std::int8_t( 2 ) } ) {
+                   if ( required && d != required ) continue;
+                   cell.twist_split = d;
+                   if ( ConstructTwoPrisms( cell, i, j, static_cast<uint32_t>( cell.k ), false ) ) break;
+                   cell.twist_split = 0;
+                }
+            if ( cell.twist_split ) ++report_.split_twisted_cells;
+            else cerr << "\n twisted cell (" << i << ',' << j << ',' << cell.k << ") cannot be split into 2 valid prisms; it is left out";
+         }
+    }
+}
+
+
+/// the 2 prisms of a twisted cell (cell.twist_split); both are checked before either is emitted
+bool CornerPointGrid::ConstructTwoPrisms( ColumnCell& cell, uint32_t i, uint32_t j, uint32_t k, bool emit )
+{
+  // vertex orders as for a hexahedron whose top and bottom neighbours are split along the same diagonal (see ConstructEclipseCell0000)
+  static const size_t prisms[2][2][6] = { { { 6, 5, 4, 2, 1, 0 }, { 0, 2, 3, 4, 6, 7 } },     // diagonals 0-2 and 4-6
+                                          { { 5, 4, 7, 1, 0, 3 }, { 7, 6, 5, 3, 2, 1 } } };   // diagonals 1-3 and 5-7
+  if ( cell.twist_split < 1 || cell.twist_split > 2 ) return false;
+  const auto& p = prisms[cell.twist_split - 1];
+  auto construct = [&]( const size_t* v ) { return generator_->ConstructPrism( cell, v[0], v[1], v[2], v[3], v[4], v[5] ); };
+  if ( !construct( p[0] ) || !construct( p[1] ) ) return false;
+  if ( emit )
+    for ( const auto& v : p ) {
+         construct( v );   // sets the vertex ids of this prism
+         AddElementToMap( i, j, k, generator_->EmitPrism( cell ) );
+      }
+  return true;
+}
+
+
+/**
+Box boundary flags (VSet::BFlag) and BREP flags (VSet::BREP_Flag, TOPOTYPE) of the nodes, derived from the topology of the
+grid instead of coordinates. A face of a cell is on the outside of the model if no cell with elements touches it:
+- top and bottom: the cell above / beneath in the column does not share all four corners;
+- sides: no cell of the neighbouring column overlaps the face on the two shared pillars (so faces across a fault throw count
+  as inside).
+Outside faces on the outer planes of the grid get the box side they face: TOP for the top face of the uppermost cell of a
+column, BOTTOM for the bottom face of the lowest, and LEFT / RIGHT / FRONT / BACK for side faces in the first or last row of
+active columns in I or J (which side is decided from the orientation of the grid). All other outside faces, i.e. stair steps
+of the outline and cavities around inactive cells, get IRREGULAR. A node takes the most specific flag of its faces (edges,
+corners: mostSpecificBoundaryFlag()); nodes on no outside face get NOT.
+TOPOTYPE: EXTERIOR_SURFACE, EXTERIOR_LINE or EXTERIOR_POINT for nodes on outside faces of 1, 2 or more orientations
+(I-, I+, J-, J+, top, bottom), MESH_VERTEX inside. (Before, every node that was not a pillar end point was flagged IRREGULAR,
+including all interior nodes, and no TOPOTYPE was set.)
+*/
+void CornerPointGrid::AssignBoundaryFlags( VSet<3U>& vset )
+{
+  // extent of the active columns in I and J
+  uint32_t imin{ UINT32_MAX }, imax{ 0U }, jmin{ UINT32_MAX }, jmax{ 0U };
+  for ( auto& [index, column] : columns_ )
+    if ( !column.cells_.empty() ) {
+         imin = std::min( imin, index.first );  imax = std::max( imax, index.first );
+         jmin = std::min( jmin, index.second ); jmax = std::max( jmax, index.second );
+      }
+
+  // box side faced by the I-, I+, J-, J+ faces: the lateral side whose outward normal is closest to the grid direction
+  BOX_BOUNDARY side_of[4] = { LEFT, RIGHT, FRONT, BACK };
+  {
+    Point<3U> o( (*this)(0, 0).StartPoint() ), pi( (*this)(NX_, 0).StartPoint() ), pj( (*this)(0, NY_).StartPoint() );
+    ConvertFromReservoirToCSMPcoordinateSystem( o );
+    ConvertFromReservoirToCSMPcoordinateSystem( pi );
+    ConvertFromReservoirToCSMPcoordinateSystem( pj );
+    const double di[2] = { pi[0] - o[0], pi[2] - o[2] }, dj[2] = { pj[0] - o[0], pj[2] - o[2] };   // horizontal: x, z
+    const double outward[4][2] = { { -di[0], -di[1] }, { di[0], di[1] }, { -dj[0], -dj[1] }, { dj[0], dj[1] } };
+    Box box;
+    for ( size_t f{ 0 }; f < 4; ++f ) {
+         double best{ -2. };
+         for ( BOX_BOUNDARY side : { LEFT, RIGHT, FRONT, BACK } ) {
+              vector<double> n;
+              box.UnitNormalTo( side, 3U, n );
+              const double len = std::hypot( outward[f][0], outward[f][1] );
+              const double dot = len > 0. ? ( n[0] * outward[f][0] + n[2] * outward[f][1] ) / len : 0.;
+              if ( dot > best ) { best = dot; side_of[f] = side; }
+           }
+      }
+  }
+
+  // per node: labels (bit per box side or IRREGULAR) and orientations of the outside faces it is on
+  const BOX_BOUNDARY labels[7] = { TOP, BOTTOM, LEFT, RIGHT, FRONT, BACK, IRREGULAR };
+  auto bitOf = [&]( BOX_BOUNDARY b ) { for ( uint8_t n{ 0 }; n < 7; ++n ) if ( labels[n] == b ) return uint8_t( 1U << n ); return uint8_t( 0 ); };
+  vector<uint8_t> node_labels( vset.Vertices(), 0 ), node_orientations( vset.Vertices(), 0 );
+
+  // local vertices of the faces: top, bottom, I-, I+, J-, J+
+  static const size_t face_vertices[6][4] = { { 0, 1, 2, 3 }, { 4, 5, 6, 7 }, { 0, 3, 7, 4 }, { 1, 2, 6, 5 }, { 0, 1, 5, 4 }, { 3, 2, 6, 7 } };
+  // side faces: pillars (cell.z index) of this cell and the matching pillars of the neighbouring cell
+  static const size_t own_pillars[4][2]   = { { 0, 3 }, { 1, 2 }, { 0, 1 }, { 3, 2 } };
+  static const size_t other_pillars[4][2] = { { 1, 2 }, { 0, 3 }, { 3, 2 }, { 0, 1 } };
+  const int di[4] = { -1, 1, 0, 0 }, dj[4] = { 0, 0, -1, 1 };
+
+  auto mark = [&]( ColumnCell& cell, size_t face, BOX_BOUNDARY label ) {
+      for ( size_t v : face_vertices[face] ) {
+           const size_t node = generator_->getNodeID( cell, v );
+           node_labels[node] |= bitOf( label );
+           node_orientations[node] |= uint8_t( 1U << face );
+        }
+    };
+
+  for ( auto& [index, column] : columns_ ) {
+       const uint32_t i{ index.first }, j{ index.second };
+       auto& cells = column.cells_;
+       for ( size_t c{ 0 }; c < cells.size(); ++c ) {
+            ColumnCell& cell = cells[c];
+            generator_->setIJ( i, j );
+            // top and bottom
+            bool top_shared{ c > 0 }, bottom_shared{ c + 1 < cells.size() };
+            for ( size_t v{ 0 }; v < 4; ++v ) {
+                 if ( c > 0 && cells[c - 1].z[v][1] != cell.z[v][0] ) top_shared = false;
+                 if ( c + 1 < cells.size() && cells[c + 1].z[v][0] != cell.z[v][1] ) bottom_shared = false;
+              }
+            if ( !top_shared )    mark( cell, 0, c == 0 ? TOP : IRREGULAR );
+            if ( !bottom_shared ) mark( cell, 1, c + 1 == cells.size() ? BOTTOM : IRREGULAR );
+            // sides
+            for ( size_t f{ 0 }; f < 4; ++f ) {
+                 const size_t a{ own_pillars[f][0] }, b{ own_pillars[f][1] };
+                 if ( cell.z[a][0] == cell.z[a][1] && cell.z[b][0] == cell.z[b][1] ) continue;   // collapsed face
+                 bool touched{ false };
+                 const long ni{ long( i ) + di[f] }, nj{ long( j ) + dj[f] };
+                 if ( ni >= 0 && nj >= 0 && ni < long( NX_ ) && nj < long( NY_ ) ) {
+                      auto it = columns_.find( make_pair( uint32_t( ni ), uint32_t( nj ) ) );
+                      if ( it != columns_.end() )
+                        for ( auto& other : it->second.cells_ ) {
+                             for ( size_t p{ 0 }; p < 2 && !touched; ++p ) {
+                                  const size_t own{ own_pillars[f][p] }, oth{ other_pillars[f][p] };
+                                  touched = std::max( cell.z[own][0], other.z[oth][0] ) < std::min( cell.z[own][1], other.z[oth][1] );
+                               }
+                             if ( touched ) break;
+                          }
+                   }
+                 if ( touched ) continue;
+                 const bool outer_plane = ( f == 0 && i == imin ) || ( f == 1 && i == imax ) || ( f == 2 && j == jmin ) || ( f == 3 && j == jmax );
+                 generator_->setIJ( i, j );
+                 mark( cell, 2 + f, outer_plane ? side_of[f] : IRREGULAR );
+              }
+         }
+    }
+
+  vector<int8_t> bflags( vset.Vertices(), NOT ), brep( vset.Vertices(), MESH_VERTEX );
+  for ( size_t n{ 0 }; n < vset.Vertices(); ++n ) {
+       if ( !node_labels[n] ) continue;
+       set<BOX_BOUNDARY> flags;
+       for ( uint8_t b{ 0 }; b < 7; ++b ) if ( node_labels[n] & ( 1U << b ) ) flags.insert( labels[b] );
+       bflags[n] = mostSpecificBoundaryFlag( flags, 3U );
+       const size_t orientations = std::bitset<8>( node_orientations[n] ).count();
+       brep[n] = orientations == 1 ? EXTERIOR_SURFACE : orientations == 2 ? EXTERIOR_LINE : EXTERIOR_POINT;
+    }
+  vset.AddBFlags( bflags.begin(), bflags.end() );
+  vset.AddBREP_Flags( brep.begin(), brep.end() );
 }
 
 

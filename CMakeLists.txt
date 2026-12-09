@@ -1242,6 +1242,8 @@ target_include_directories(openCSMP-tests PRIVATE
 )
 
 target_link_libraries(openCSMP-tests PRIVATE openCSMP)
+# lets tests find large inputs in the source tree instead of duplicating them in tests/dataset (e.g. NPD5.grdecl)
+target_compile_definitions(openCSMP-tests PRIVATE CSMP_SOURCE_DIR="${CMAKE_SOURCE_DIR}")
 
 # -----------------------------------------------------------------------
 # Test Runtime Data
