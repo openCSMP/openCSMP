@@ -457,7 +457,7 @@ int main()
 
         interfaces.addTest( new VTU_Interface_Test() );
         interfaces.addTest( new EclipseInterface_Test() );   // regression test of the existing EclipseModel path
-        interfaces.addTest( new EclipseImport_Test() );   // specification test of the Eclipse redesign: fails until implemented
+        interfaces.addTest( new EclipseImport_Test() );   // specification test of the Eclipse redesign (EclipseImporter); compares its mesh with the old path
         interfaces.addTest( new UG4_UGX_FileExport_Test() );
 
 // TODO: write and create tests for interfaces: Gmsh, GeoModeller, Eclipse, Matlab, Maple, JPEG, Rhino, Tecplot etc. here

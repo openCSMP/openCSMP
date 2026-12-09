@@ -7,11 +7,13 @@
 
 #include "Test.h"
 
+#include <string>
+
 namespace csmp {
 
 /**
-    Specification test for the redesigned Eclipse import (EclipseImport.h). It is written before the
-    implementation and therefore fails until the classes are implemented; every check names one requirement.
+    Specification test for the redesigned Eclipse import (EclipseImport.h). It was written before the
+    implementation; every check names one requirement, and all of them must pass (a failure is a regression).
 
     Input: tests/dataset/EclipseImport_Test.grdecl (+ EclipseImport_Test_PORO.inc via INCLUDE),
     a 3 x 2 x 2 corner-point grid of 100 m x 100 m x 10 m cells, top at 1000 m depth, whose cells in
@@ -29,8 +31,11 @@ namespace csmp {
                     map both ways, element numbers from 0, material ids
     4. Model      : region "Model", well region 'W1' on the NW pillar edge, fault region 'F1', porosity per layer,
                     permeability tensor converted from mD to m²
+    5. Same mesh  : the old path (EclipseModel) and this import build the same model from EclipseInterface_Test.grdecl
+                    (inactive cells excluded, included and cropped) and from NPD5: nodes, elements, node flags,
+                    regions, boundaries and properties (fault surfaces off, as the old path has none)
 
-    The existing path is tested separately by EclipseInterface_Test, whose results this import has to reproduce.
+    The existing path is tested separately by EclipseInterface_Test.
 */
 class EclipseImport_Test : public Test
 {
@@ -39,10 +44,12 @@ class EclipseImport_Test : public Test
     void run() override;
 
   private:
-    void testParsing();
-    void testGeometry();
-    void testMesh();
-    void testModelAndProperties();
+    void TestParsing();
+    void TestGeometry();
+    void TestMesh();
+    void TestModelAndProperties();
+    void TestSameMeshAsOldPath();
+    void CompareWithOldPath( const std::string& deck, int inactive_mode, bool compare_properties );
 };
 
 } // csmp
