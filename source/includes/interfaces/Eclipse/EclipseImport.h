@@ -9,10 +9,10 @@
     @file EclipseImport.h
 
     Redesigned Eclipse (*.grdecl) import; see README_ECLIPSE_INTERFACE.md in this directory. Implemented in
-    EclipseImport.cpp; EclipseImport_Test states what it delivers. Stage 1 of the redesign: reading, geometry, cell map,
-    properties, regions and fault surfaces are new; the conversion of cells into elements and the well line elements still
-    go through CornerPointGrid / CellGenerator (the code of the old path), so both paths give the same mesh
-    (EclipseImport_Test::testSameMeshAsOldPath; NPD5: 88938 elements, 100498 nodes). The old path (EclipseModel → EclipseInterface)
+    EclipseImport.cpp and EclipseCellConverter.cpp; EclipseImport_Test states what it delivers. Stage 2 of the redesign:
+    the importer no longer uses CornerPointGrid / CellGenerator; the conversion of cells into elements was moved into
+    CornerPointCellConverter (EclipseCellConverter.cpp) and gives the same mesh as the old path, node and element order
+    included (EclipseImport_Test::TestSameMeshAsOldPath; NPD5: 88938 elements, 100498 nodes). The old path (EclipseModel → EclipseInterface)
     stays available until the new one has proven itself.
 
     Pipeline (each stage has one job and hands a value to the next):
@@ -26,8 +26,8 @@
     - The parser knows nothing about meshes; the Deck is plain data that can be validated on its own.
     - Grid dimensions live in one place (Deck::grid.dims); nothing depends on the order of keywords.
     - The corner-point cells become finite elements directly: one hexahedron per regular cell; only degenerate cells
-      (collapsed pillar edges) are split into pyramids, prisms or tetrahedra. This is the existing CornerPointGrid /
-      CellGenerator conversion (stage 1: called, not yet moved).
+      (collapsed pillar edges) are split into pyramids, prisms or tetrahedra. This is the CornerPointGrid /
+      CellGenerator conversion of the old path, moved (stage 2).
     - Wells: the import only creates the well regions (line elements along the cell edges); the well models
       (Well, WellManager) are built on these regions elsewhere.
     - Errors are exceptions that reach the caller (no stage swallows them or returns 'true' regardless). Decks with
@@ -60,12 +60,6 @@
 #include <set>
 #include <string>
 #include <vector>
-
-namespace csmp::eclipse {
-
-} // namespace csmp::eclipse
-
-namespace csmp { class CornerPointGrid; }
 
 namespace csmp::eclipse {
 
@@ -230,8 +224,9 @@ struct MeshResult {
     std::set<std::string> faults;            ///< names of the fault regions created
     std::set<std::string> regions;           ///< INACTIVE_CELLS and <KEYWORD>_<value> regions
     size_t twisted_cells{0}, split_twisted_cells{0}, removed_elements{0}, fault_throw_faces{0};   ///< from the conversion
-    /// stage 1: the converter's state (CornerPointGrid / CellGenerator), which WellCompletionBuilder still needs
-    std::shared_ptr<csmp::CornerPointGrid> grid;
+    /// nodes of the 8 corners (Eclipse order, as CornerPointGeometry::CellCorners) of every cell the converter made
+    /// elements for, or tried to (a cell whose elements all have det J <= 0 is listed too); for wells and fault faces
+    std::map<CellIndex, std::array<size_t,8>> corner_nodes;
 };
 
 /// options of the import; they correspond to EclipseModelSettings::MeshSetup() and its *PropertySetup() functions
@@ -269,8 +264,8 @@ struct ImportSettings {
 
 /// turns the active cells into finite elements: a regular cell becomes one hexahedron; a cell with collapsed pillar
 /// edges (4-bit classification) becomes pyramids, prisms or tetrahedra; a hexahedron whose top or bottom neighbour face
-/// is not a full quadrilateral is split so that the mesh stays conforming. Port of
-/// CornerPointGrid::ConstructFiniteElementsFromColumns() and CellGenerator; element numbers start at 0 and every
+/// is not a full quadrilateral is split so that the mesh stays conforming. Moved from
+/// CornerPointGrid::ConstructFiniteElementsFromColumns() and CellGenerator (EclipseCellConverter.cpp); element numbers start at 0 and every
 /// element gets a material id. Elements are recorded under the cell's layer index (not its position in the column).
 /// A regular cell whose hexahedron has det J <= 0 (twisted) becomes 2 prisms along the diagonal that keeps the faces
 /// above and below conforming and gives two valid prisms; only if there is none is it left out and reported.
@@ -278,7 +273,7 @@ struct ImportSettings {
 /// column, LEFT / RIGHT / FRONT / BACK for side faces in the first or last row of active columns, IRREGULAR for the other
 /// outside faces, most specific flag at edges and corners, NOT inside) and TOPOTYPE (EXTERIOR_SURFACE / _LINE / _POINT by
 /// the number of face orientations at a node, MESH_VERTEX inside).
-/// Fills result.vset, the region of all elements in result.topology, and result.cells.
+/// Fills result.vset, the region of all elements in result.topology, result.cells and result.corner_nodes.
 class CornerPointCellConverter {
   public:
     void Convert( const CornerPointGeometry&, const ImportSettings&, MeshResult& result ) const;

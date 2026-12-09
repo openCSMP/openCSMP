@@ -37,18 +37,18 @@ constexpr double tol{ 1.e-10 };
 
 void EclipseImport_Test::run()
 {
-    testParsing();
-    testGeometry();
-    testMesh();
-    testModelAndProperties();
-    testSameMeshAsOldPath();
+    TestParsing();
+    TestGeometry();
+    TestMesh();
+    TestModelAndProperties();
+    TestSameMeshAsOldPath();
 }
 
 
 // ---------------------------------------------------------------------------------------------------------------------
 // 1. Parsing: the Deck holds exactly what the file says, independently of keyword order and meshing
 // ---------------------------------------------------------------------------------------------------------------------
-void EclipseImport_Test::testParsing()
+void EclipseImport_Test::TestParsing()
 {
     try {
         const eclipse::Deck deck = eclipse::GrdeclParser().Parse( grdecl_file );
@@ -119,7 +119,7 @@ void EclipseImport_Test::testParsing()
         _test( w2_shut == 2 );
       }
     catch ( const csmp::Exception& ex ) {
-        cout << "\nEclipseImport_Test::testParsing: " << ex.What() << endl;
+        cout << "\nEclipseImport_Test::TestParsing: " << ex.What() << endl;
         _fail( "parsing raised an exception" );
       }
 
@@ -138,7 +138,7 @@ void EclipseImport_Test::testParsing()
         _test( rejected );
       }
     catch ( const csmp::Exception& ex ) {
-        cout << "\nEclipseImport_Test::testParsing (inconsistent deck): " << ex.What() << endl;
+        cout << "\nEclipseImport_Test::TestParsing (inconsistent deck): " << ex.What() << endl;
         _fail( "parsing the inconsistent deck raised an exception before Validate()" );
       }
 
@@ -155,7 +155,7 @@ void EclipseImport_Test::testParsing()
 // ---------------------------------------------------------------------------------------------------------------------
 // 2. Geometry: corner points and volumes from the validated data, in CSMP coordinates (y = −depth)
 // ---------------------------------------------------------------------------------------------------------------------
-void EclipseImport_Test::testGeometry()
+void EclipseImport_Test::TestGeometry()
 {
     try {
         const eclipse::Deck deck = eclipse::GrdeclParser().Parse( grdecl_file );
@@ -179,7 +179,7 @@ void EclipseImport_Test::testGeometry()
         _equal( std::max( { c200[0][0], c200[1][0], c200[2][0], c200[3][0] } ), 300., tol );
       }
     catch ( const csmp::Exception& ex ) {
-        cout << "\nEclipseImport_Test::testGeometry: " << ex.What() << endl;
+        cout << "\nEclipseImport_Test::TestGeometry: " << ex.What() << endl;
         _fail( "geometry raised an exception" );
       }
 }
@@ -188,7 +188,7 @@ void EclipseImport_Test::testGeometry()
 // ---------------------------------------------------------------------------------------------------------------------
 // 3. Elements: one hexahedron per active (regular) cell, the well line elements, a complete element ↔ cell map
 // ---------------------------------------------------------------------------------------------------------------------
-void EclipseImport_Test::testMesh()
+void EclipseImport_Test::TestMesh()
 {
     try {
         const eclipse::EclipseImporter importer( eclipse::ImportSettings::Defaults() );
@@ -221,7 +221,7 @@ void EclipseImport_Test::testMesh()
         _test( mesh.wells == set<string>{ "W1" } );
       }
     catch ( const csmp::Exception& ex ) {
-        cout << "\nEclipseImport_Test::testMesh: " << ex.What() << endl;
+        cout << "\nEclipseImport_Test::TestMesh: " << ex.What() << endl;
         _fail( "meshing raised an exception" );
       }
 }
@@ -230,7 +230,7 @@ void EclipseImport_Test::testMesh()
 // ---------------------------------------------------------------------------------------------------------------------
 // 4. Model and properties: complete import into a CSMP Model with SI properties and the fault region
 // ---------------------------------------------------------------------------------------------------------------------
-void EclipseImport_Test::testModelAndProperties()
+void EclipseImport_Test::TestModelAndProperties()
 {
     try {
         const eclipse::EclipseImporter importer( eclipse::ImportSettings::Defaults() );
@@ -292,20 +292,20 @@ void EclipseImport_Test::testModelAndProperties()
           }
       }
     catch ( const csmp::Exception& ex ) {
-        cout << "\nEclipseImport_Test::testModelAndProperties: " << ex.What() << endl;
+        cout << "\nEclipseImport_Test::TestModelAndProperties: " << ex.What() << endl;
         _fail( "the complete import raised an exception" );
       }
 }
 
 
 // ---------------------------------------------------------------------------------------------------------------------
-// 5. Same mesh as the old path (stage 1 of the redesign: the conversion of cells still goes through CornerPointGrid)
+// 5. Same mesh as the old path (stage 2: the cell conversion was moved into CornerPointCellConverter; the old path is the oracle)
 // ---------------------------------------------------------------------------------------------------------------------
-void EclipseImport_Test::testSameMeshAsOldPath()
+void EclipseImport_Test::TestSameMeshAsOldPath()
 {
-    compareWithOldPath( "EclipseInterface_Test", 0, true );   // inactive cells excluded
-    compareWithOldPath( "EclipseInterface_Test", 1, true );   // included
-    compareWithOldPath( "EclipseInterface_Test", 2, true );   // cropped
+    CompareWithOldPath( "EclipseInterface_Test", 0, true );   // inactive cells excluded
+    CompareWithOldPath( "EclipseInterface_Test", 1, true );   // included
+    CompareWithOldPath( "EclipseInterface_Test", 2, true );   // cropped
 
     // NPD5 is 13.7 MB, so it is not duplicated in tests/dataset: copy it from the examples data into the working directory
     namespace fs = std::filesystem;
@@ -316,9 +316,9 @@ void EclipseImport_Test::testSameMeshAsOldPath()
          if ( fs::exists( source ) ) fs::copy_file( source, "NPD5.grdecl", ec );
 #endif
       }
-    if ( !fs::exists( "NPD5.grdecl" ) ) { cout << "\nEclipseImport_Test::testSameMeshAsOldPath: NPD5 skipped (NPD5.grdecl not found)" << endl; return; }
+    if ( !fs::exists( "NPD5.grdecl" ) ) { cout << "\nEclipseImport_Test::TestSameMeshAsOldPath: NPD5 skipped (NPD5.grdecl not found)" << endl; return; }
     // properties are not compared: the old path clamps permeabilities to the range of its property setup
-    compareWithOldPath( "NPD5", 0, false );
+    CompareWithOldPath( "NPD5", 0, false );
 
     // NPD5 with the default settings: fault surfaces from its FAULTS records, on top of the same 88938 cell elements
     try {
@@ -338,22 +338,22 @@ void EclipseImport_Test::testSameMeshAsOldPath()
         _test( surface > 0 );
         _test( invalid == 0 );
         for ( const string& fault : report.faults ) _test( model->ContainsRegion( fault ) && model->Region( fault ).Cells() > 0 );
-        cout << "\nEclipseImport_Test::testSameMeshAsOldPath: NPD5 with defaults: " << volume << " volume elements, " << surface
+        cout << "\nEclipseImport_Test::TestSameMeshAsOldPath: NPD5 with defaults: " << volume << " volume elements, " << surface
              << " fault face elements in " << report.faults.size() << " fault regions, " << report.fault_throw_faces << " fault throw faces" << endl;
       }
     catch ( const csmp::Exception& ex ) {
-        cout << "\nEclipseImport_Test::testSameMeshAsOldPath (NPD5 defaults): " << ex.What() << endl;
+        cout << "\nEclipseImport_Test::TestSameMeshAsOldPath (NPD5 defaults): " << ex.What() << endl;
         _fail( "importing NPD5 with the default settings raised an exception" );
       }
 }
 
 
 /// builds the deck with EclipseModel and with EclipseImporter and compares the models
-void EclipseImport_Test::compareWithOldPath( const std::string& deck, int inactive_mode, bool compare_properties )
+void EclipseImport_Test::CompareWithOldPath( const std::string& deck, int inactive_mode, bool compare_properties )
 {
     const char* const variables{ "EclipseInterface_Test-variables.txt" };
     const vector<string> region_keywords{ "SATNUM", "FACIES" };
-    const string label = "EclipseImport_Test::compareWithOldPath(" + deck + ", " + to_string( inactive_mode ) + "): ";
+    const string label = "EclipseImport_Test::CompareWithOldPath(" + deck + ", " + to_string( inactive_mode ) + "): ";
     try {
         // old path, with the settings of EclipseInterface_Test
         EclipseModelSettings old_settings( deck );

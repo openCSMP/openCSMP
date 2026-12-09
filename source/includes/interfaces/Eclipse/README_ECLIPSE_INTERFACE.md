@@ -9,7 +9,7 @@ There are two parts:
 | Part | Files | Status |
 |---|---|---|
 | **Existing path** | `EclipseModel`, `EclipseInterface`, `EclipseTextFileInterface`, `CellGenerator`, `regular_grids/CornerPointGrid` | **Works** (December 2026, after the fixes listed below), including twisted cells, node flags, Boundary objects, inactive-cell options and regions from keywords. Tested by `EclipseInterface_Test`. |
-| **Redesign** | `EclipseImport.h`, `EclipseImport.cpp` (namespace `csmp::eclipse`) | **Stage 1 implemented** (December 2026): new parser, geometry, cell map, properties, regions and fault surfaces; the cells still become elements through `CornerPointGrid` / `CellGenerator`. Builds the same mesh as the existing path (NPD5 included). Tested by `EclipseImport_Test`. |
+| **Redesign** | `EclipseImport.h`, `EclipseImport.cpp`, `EclipseCellConverter.cpp` (namespace `csmp::eclipse`) | **Stage 2 implemented** (December 2026): new parser, geometry, cell map, wells, properties, regions and fault surfaces; the cell conversion was moved out of `CornerPointGrid` / `CellGenerator` into `CornerPointCellConverter`, so the importer no longer uses the old classes. Builds the same mesh as the existing path, node and element order included (NPD5 too). Tested by `EclipseImport_Test`. |
 
 The redesign replaces the existing path once it has proven itself and the conversion code has moved into it
 (see [Order of work](#order-of-work)).
@@ -310,13 +310,21 @@ Earlier, `doc/Doxyfile` also had machine-specific paths and ten headers had uncl
 
 ## Redesign
 
-Declared in `EclipseImport.h`, implemented in `EclipseImport.cpp`. Each stage has one job and passes plain values on.
+Declared in `EclipseImport.h`, implemented in `EclipseImport.cpp` and `EclipseCellConverter.cpp` (the converter). Each
+stage has one job and passes plain values on.
 Only the facade knows the order of the stages.
 
-**Stage 1 (now):** `CornerPointCellConverter::Convert()` fills a `CornerPointGrid` (pillars from COORD, ZCORN reordered
-into its per-cell layout, the cell activity after Include / Crop) and calls `CreateModel()`; `WellCompletionBuilder`
-calls `CornerPointGrid::ConstructLineElement()`. The grid is kept in `MeshResult::grid` for that. Everything else is
-new code. **Stage 2:** move the conversion code into the converter and remove the old classes.
+**Stage 1 (done):** the converter filled a `CornerPointGrid` and called `CreateModel()`; `WellCompletionBuilder` called
+`CornerPointGrid::ConstructLineElement()`.
+
+**Stage 2 (now):** `CornerPointCellConverter` (`EclipseCellConverter.cpp`) holds the moved code: pillars and columns
+(read straight from COORD and ZCORN in book-page order, no per-cell reordering), the cell classification, the 16 cell
+types, the twisted-cell split, the fault-throw count and the node flags. The 16 `ConstructEclipseCellXXXX()` functions
+became tables of pieces (hexahedron, pyramid, tetrahedron, prism) emitted by one function. The converter also records
+the corner nodes of every cell (`MeshResult::corner_nodes`): `WellCompletionBuilder` takes the line element from them,
+and `FaultSurfaceBuilder` takes the face nodes from them instead of matching coordinates. Elements added after the
+conversion (wells, fault faces) are appended to the `VSet` directly. The old classes stay until step 7, because
+`TestSameMeshAsOldPath` compares with them.
 
 ### Classes
 
@@ -463,9 +471,9 @@ sequenceDiagram
 | 13 property arrays, `multflt_` | `Deck::cell_properties`, `fault_multipliers` | maps keyed by keyword |
 | `EclipseWell`, `EclipseWellCompletion`, `well_face_path_` | `WellHead`, `WellCompletion` | all COMPDAT records, OPEN/SHUT kept |
 | `EclipseFault` | `FaultFace` | FAULTS records expanded to single faces |
-| `CornerPointGrid` pillars and columns | `CornerPointGeometry` | new code for corners and volumes; the converter still fills a `CornerPointGrid` (stage 1) |
-| `CornerPointGrid::ConstructFiniteElementsFromColumns()` + `CellGenerator` | `CornerPointCellConverter` | stage 1 calls them; stage 2 moves them |
-| `EclipseInterface::AddWell()`, `ConstructLineElement()` | `WellCompletionBuilder` | same line elements; regions in WELSPECS order |
+| `CornerPointGrid` pillars and columns | `CornerPointGeometry`, `CornerPointCellConverter` | corners and volumes in the geometry; pillars and columns moved into the converter (stage 2) |
+| `CornerPointGrid::ConstructFiniteElementsFromColumns()` + `CellGenerator` | `CornerPointCellConverter` | moved (stage 2); the 16 cell constructors are piece tables |
+| `EclipseInterface::AddWell()`, `ConstructLineElement()` | `WellCompletionBuilder` | same line elements, from `MeshResult::corner_nodes`; regions in WELSPECS order |
 | — (FAULTS read, never used) | `FaultSurfaceBuilder` | new |
 | `WritePropertiesToVSet()` | `PropertyMapper` | units from `PropertyMapping` |
 | `ijk`, `elementMap`, `elmt_to_ijk_` | `CellIndex`, `CellMap` | three-way comparison over i, j, k |
@@ -502,7 +510,9 @@ the test binary gets `CSMP_SOURCE_DIR` from `CMakeLists.txt`.
 4. ~~`PropertyMapper`, `FaultSurfaceBuilder` and the facade; NPD5 compared with the existing path~~ (stage 1, done)
 5. ~~Port `EclipseMeshInterface_Example` and `Interfaces_Example` to `EclipseImporter`~~ (done); port
    `read_and_configure_ECLIPSE_model()` (application repository).
-6. Stage 2: move `ConstructPillarsAndColumns()`, `ConstructFiniteElementsFromColumns()`, `CellGenerator`, the twisted-cell
-   split and `AssignBoundaryFlags()` into `CornerPointCellConverter`; drop `MeshResult::grid`.
-7. Remove the old classes (`EclipseModel`, `EclipseInterface`, `EclipseTextFileInterface`, `PolygonCell`, `PolygonGrid`,
-   `MeshingTools`, `CornerPointGrid`).
+6. ~~Stage 2: move `ConstructPillarsAndColumns()`, `ConstructFiniteElementsFromColumns()`, `CellGenerator`, the twisted-cell
+   split and `AssignBoundaryFlags()` into `CornerPointCellConverter`; drop `MeshResult::grid`~~ (done; same mesh, same
+   example results)
+7. Remove the old classes (`EclipseModel`, `EclipseInterface`, `EclipseTextFileInterface`, `CellGenerator`, `Pillar`,
+   `PolygonCell`, `PolygonGrid`, `MeshingTools`, `CornerPointGrid`). Then `TestSameMeshAsOldPath` loses its oracle: before
+   removing them, store the NPD5 mesh as a reference (or a checksum of nodes and elements) and compare with that.

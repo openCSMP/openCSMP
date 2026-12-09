@@ -5,15 +5,13 @@
 /**
     @file EclipseImport.cpp
 
-    Implementation of the redesigned Eclipse import (EclipseImport.h), stage 1: reading, geometry, cell map, properties,
-    regions and fault surfaces are new; elements and well line elements are made by CornerPointGrid / CellGenerator, the
-    conversion code of the old path, so that both paths give the same mesh.
+    Implementation of the redesigned Eclipse import (EclipseImport.h): reading, geometry, cell map, wells, fault
+    surfaces, properties and regions. The conversion of cells into elements is in EclipseCellConverter.cpp (stage 2:
+    moved from CornerPointGrid / CellGenerator, same mesh as the old path).
 */
 
 #include "EclipseImport.h"
 
-#include "CornerPointGrid.h"
-#include "CellGenerator.h"
 #include "ErrorHandler.h"
 #include "FiniteElement.h"
 #include "PropertyData.h"
@@ -170,70 +168,32 @@ const std::set<std::string> real_arrays{
 const std::set<std::string> integer_arrays{
     "SATNUM", "PVTNUM", "EQLNUM", "FIPNUM", "ROCKNUM", "FACIES", "ZONES", "MULTNUM", "IMBNUM", "OPERNUM" };
 
-// ---- stage 1: the conversion state of the old path ------------------------------------------------------------------
-
-CornerPointGrid& gridOf( MeshResult& result )
+/// appends elements (nodes, type) to the VSet: element lists, types and material ids are written again as a whole
+std::vector<size_t> appendElements( MeshResult& result, const std::vector<std::pair<std::vector<size_t>, CSMP_FEM_TYPE>>& added )
 {
-    if ( !result.grid )
-      throw csmp::Exception( ERROR, "eclipse::MeshResult", "no elements yet: CornerPointCellConverter::Convert() must run first" );
-    return *result.grid;
-}
-
-/// copies element lists, types and material ids from the CellGenerator into the VSet (after elements were appended)
-void syncElements( MeshResult& result )
-{
-    CellGenerator& generator = *gridOf( result ).GetCellGenerator();
-    result.vset.RemovePfverts();
-    result.vset.ResizePlist( generator.plist.size() );
-    result.vset.AddPlist( generator.plist.begin(), generator.plist.end() );
-    result.vset.AddElementTypes( generator.fem_types.begin(), generator.fem_types.end() );
-    const std::vector<int32_t> pmtrl( generator.fem_types.size(), UNSPECIFIED );
-    result.vset.AddPmtrl( pmtrl.begin(), pmtrl.end() );
-}
-
-size_t appendElement( MeshResult& result, const std::vector<size_t>& nodes, CSMP_FEM_TYPE type )
-{
-    CellGenerator& generator = *gridOf( result ).GetCellGenerator();
-    const size_t id = generator.elementID++;
-    generator.plist[id] = nodes;
-    generator.fem_types.push_back( type );
-    return id;
-}
-
-/// InactiveCells::Include and ::Crop applied to the cell activity (ACTNUM as read); as EclipseInterface::ApplyInactiveCellsOption
-void applyInactiveCells( ImportSettings::InactiveCells mode, const GridDimensions& d, std::vector<uint8_t>& activity )
-{
-    if ( activity.empty() || mode == ImportSettings::InactiveCells::Exclude ) return;
-    if ( mode == ImportSettings::InactiveCells::Include ) { std::fill( activity.begin(), activity.end(), uint8_t( 1 ) ); return; }
-    const size_t nx( d.nx ), ny( d.ny ), nz( d.nz );
-    auto columnActive = [&]( size_t i, size_t j ) {
-        for ( size_t k{ 0 }; k < nz; ++k ) if ( !activity[i + nx * ( j + ny * k )] ) return false;
-        return true;
-      };
-    std::vector<size_t> height( nx, 0 );
-    size_t best{ 0 }, i0{ 0 }, i1{ 0 }, j0{ 0 }, j1{ 0 };
-    for ( size_t j{ 0 }; j < ny; ++j ) {
-         for ( size_t i{ 0 }; i < nx; ++i ) height[i] = columnActive( i, j ) ? height[i] + 1 : 0;
-         std::vector<size_t> stack;   // largest rectangle in the histogram of row j
-         for ( size_t i{ 0 }; i <= nx; ++i ) {
-              const size_t h( i < nx ? height[i] : 0 );
-              while ( !stack.empty() && height[stack.back()] >= h ) {
-                   const size_t top( stack.back() ); stack.pop_back();
-                   const size_t left( stack.empty() ? 0 : stack.back() + 1 );
-                   if ( height[top] * ( i - left ) > best ) {
-                        best = height[top] * ( i - left ); i0 = left; i1 = i - 1; j1 = j; j0 = j + 1 - height[top];
-                     }
-                }
-              stack.push_back( i );
-           }
+    VSet<3U>& vset = result.vset;
+    const size_t old_count = vset.Elements();
+    std::deque<std::vector<size_t>> plist;
+    std::vector<int8_t> types;
+    for ( size_t e{ 0 }; e < old_count; ++e ) {
+         std::vector<size_t> nodes( vset.PlistSize( e ) );
+         for ( uint32_t n{ 0 }; n < nodes.size(); ++n ) nodes[n] = vset.Plist( e, n );
+         plist.push_back( std::move( nodes ) );
+         types.push_back( int8_t( vset.ElementType( e ) ) );
       }
-    if ( best == 0 ) throw csmp::Exception( ERROR, "eclipse::CornerPointCellConverter", "Crop: no column has only active cells" );
-    for ( size_t k{ 0 }; k < nz; ++k )
-      for ( size_t j{ 0 }; j < ny; ++j )
-        for ( size_t i{ 0 }; i < nx; ++i )
-          if ( i < i0 || i > i1 || j < j0 || j > j1 ) activity[i + nx * ( j + ny * k )] = 0;
-    std::cout << "\neclipse::CornerPointCellConverter: cropped to I = " << i0 + 1 << ".." << i1 + 1 << ", J = " << j0 + 1 << ".."
-              << j1 + 1 << " (" << best << " columns)" << std::endl;
+    std::vector<size_t> ids;
+    for ( const auto& [nodes, type] : added ) {
+         ids.push_back( plist.size() );
+         plist.push_back( nodes );
+         types.push_back( int8_t( type ) );
+      }
+    vset.RemovePfverts();
+    vset.ResizePlist( plist.size() );
+    vset.AddPlist( plist.begin(), plist.end() );
+    vset.AddElementTypes( types.begin(), types.end() );
+    const std::vector<int32_t> pmtrl( types.size(), UNSPECIFIED );
+    vset.AddPmtrl( pmtrl.begin(), pmtrl.end() );
+    return ids;
 }
 
 /// a region of the volume and surface elements of the given cells (well line elements are left out)
@@ -606,91 +566,41 @@ ImportSettings ImportSettings::Defaults()
 }
 
 
-void CornerPointCellConverter::Convert( const CornerPointGeometry& geometry, const ImportSettings& settings, MeshResult& result ) const
-{
-    const CornerPointData& data = geometry.Data();
-    data.Validate();
-    const GridDimensions& d = data.dims;
-
-    auto grid = std::make_shared<CornerPointGrid>();
-    grid->AssignDimensions( d.nx, d.ny, d.nz );
-    grid->Resize( d.nx + 1, d.ny + 1 );
-    for ( uint32_t j{ 0 }; j <= d.ny; ++j )
-      for ( uint32_t i{ 0 }; i <= d.nx; ++i ) {
-           const double* p = &data.coord[6 * ( i + size_t( d.nx + 1 ) * j )];
-           ( *grid )( i, j ) = Pillar( Point<3U>( p[0], p[1], p[2] ), Point<3U>( p[3], p[4], p[5] ) );
-        }
-
-    std::vector<uint8_t>& activity = grid->GetCellActivity();
-    activity.assign( d.Cells(), 1 );
-    for ( size_t c{ 0 }; c < data.actnum.size(); ++c ) activity[c] = data.actnum[c] != 0;
-    applyInactiveCells( settings.inactive_cells, d, activity );
-
-    // ZCORN: Eclipse book-page order → 8 values per cell (top NW, NE, SW, SE, bottom NW, NE, SW, SE), as the old reader
-    std::vector<double> zcorn( 8 * d.Cells() );
-    for ( uint32_t k{ 0 }; k < d.nz; ++k )
-      for ( uint32_t j{ 0 }; j < d.ny; ++j )
-        for ( uint32_t i{ 0 }; i < d.nx; ++i )
-          for ( uint32_t n{ 0 }; n < 8; ++n ) {
-               const uint32_t a{ n & 1U }, b{ ( n >> 1 ) & 1U }, z{ ( n >> 2 ) & 1U };
-               zcorn[8 * d.Linear( { i, j, k } ) + n] =
-                   data.zcorn[( 2 * i + a ) + 2 * size_t( d.nx ) * ( ( 2 * j + b ) + 2 * size_t( d.ny ) * ( 2 * k + z ) )];
-            }
-
-    CornerPointConversionOptions options;
-    options.reject_fault_throws = settings.reject_fault_throws;
-    grid->SetOptions( options );
-    std::set<std::string> regions, faults, wells;   // not filled by CreateModel
-    grid->CreateModel( "eclipse", result.vset, result.topology, zcorn, regions, faults, wells, false, true );
-
-    const CornerPointConversionReport& report = grid->Report();
-    result.twisted_cells       = report.twisted_cells;
-    result.split_twisted_cells = report.split_twisted_cells;
-    result.removed_elements    = report.removed_elements;
-    result.fault_throw_faces   = report.fault_throw_faces;
-    if ( report.removed_elements > 0 && !settings.remove_degenerate_elements )
-      throw csmp::Exception( ERROR, "eclipse::CornerPointCellConverter", std::to_string( report.removed_elements )
-                             + " elements with det J <= 0 would have to be left out (ImportSettings::remove_degenerate_elements is false)" );
-
-    for ( const auto& [key, element] : grid->IJKMap() ) result.cells.Add( element, { key.i, key.j, key.k } );
-
-    std::vector<size_t> all( result.vset.Elements() );
-    std::set<std::string> types;
-    for ( size_t e{ 0 }; e < all.size(); ++e ) {
-         all[e] = e;
-         types.insert( parseFiniteElementType( result.vset.ElementType( e ) ) );
-      }
-    result.topology.AddDomain( "ALL_CELLS", types, all );   // as the old path
-    result.grid = std::move( grid );
-}
-
-
 void WellCompletionBuilder::Build( const Deck& deck, const CornerPointGeometry&, MeshResult& result ) const
 {
-    CornerPointGrid& grid = gridOf( result );
-    bool added{ false };
-    for ( const WellHead& head : deck.wells ) {
-         std::vector<size_t> elements;
-         for ( const WellCompletion& c : deck.completions ) {
-              if ( c.well != head.name || !c.open ) continue;
-              uint32_t i{ c.cell.i }, j{ c.cell.j }, k{ c.cell.k };
-              size_t element{ 0 };
-              if ( grid.ConstructLineElement( i, j, k, element ) ) {
-                   result.cells.Add( element, c.cell );
-                   elements.push_back( element );
-                }
-              else ErrorHandler::Instance().Note( WARNING, "eclipse::WellCompletionBuilder", head.name,
-                                                   "completion in cell " + cellName( c.cell ) + ", which has no elements, is ignored" );
-           }
-         if ( elements.empty() ) continue;
-         result.topology.AddDomain( head.name.c_str(), { parseFiniteElementType( ISOPARAMETRIC_LINEAR_BAR ) }, elements );
-         result.wells.insert( head.name );
-         added = true;
-      }
     for ( const WellCompletion& c : deck.completions )
       if ( std::none_of( deck.wells.begin(), deck.wells.end(), [&]( const WellHead& h ) { return h.name == c.well; } ) )
         throw csmp::Exception( ERROR, "eclipse::WellCompletionBuilder", c.well, "has COMPDAT but no WELSPECS" );
-    if ( added ) syncElements( result );
+    // line elements in WELSPECS order, then COMPDAT order: element numbers as in the old path
+    std::vector<std::pair<std::vector<size_t>, CSMP_FEM_TYPE>> lines;
+    std::vector<std::pair<std::string, std::vector<CellIndex>>> cells_of_well;
+    for ( const WellHead& head : deck.wells ) {
+         std::vector<CellIndex> cells;
+         for ( const WellCompletion& c : deck.completions ) {
+              if ( c.well != head.name || !c.open ) continue;
+              const auto it = result.corner_nodes.find( c.cell );
+              if ( it == result.corner_nodes.end() ) {
+                   ErrorHandler::Instance().Note( WARNING, "eclipse::WellCompletionBuilder", head.name,
+                                                  "completion in cell " + cellName( c.cell ) + ", which has no elements, is ignored" );
+                   continue;
+                }
+              lines.push_back( { { it->second[0], it->second[4] }, ISOPARAMETRIC_LINEAR_BAR } );   // NW pillar edge
+              cells.push_back( c.cell );
+           }
+         if ( !cells.empty() ) cells_of_well.emplace_back( head.name, std::move( cells ) );
+      }
+    if ( lines.empty() ) return;
+    const std::vector<size_t> ids = appendElements( result, lines );
+    size_t n{ 0 };
+    for ( const auto& [name, cells] : cells_of_well ) {
+         std::vector<size_t> elements;
+         for ( const CellIndex& c : cells ) {
+              result.cells.Add( ids[n], c );
+              elements.push_back( ids[n++] );
+           }
+         result.topology.AddDomain( name.c_str(), { parseFiniteElementType( ISOPARAMETRIC_LINEAR_BAR ) }, elements );
+         result.wells.insert( name );
+      }
 }
 
 
@@ -703,34 +613,24 @@ void FaultSurfaceBuilder::Build( const Deck& deck, const CornerPointGeometry& ge
     static const CellFace opposite[6] = { CellFace::Xplus, CellFace::Xminus, CellFace::Yplus, CellFace::Yminus, CellFace::Zplus, CellFace::Zminus };
     static const int step[6][3] = { { -1, 0, 0 }, { 1, 0, 0 }, { 0, -1, 0 }, { 0, 1, 0 }, { 0, 0, -1 }, { 0, 0, 1 } };
 
-    // node of a corner of a cell: the node of the cell's elements at the corner's position
+    // nodes of the face corners of a cell that has volume elements (corner_nodes), each once; a face needs 3
     auto cornerNodes = [&]( const CellIndex& c, CellFace face, std::vector<size_t>& nodes ) {
-        std::vector<size_t> candidates;
-        for ( size_t e : result.cells.ElementsOf( c ) ) {
-             if ( result.vset.ElementType( e ) == ISOPARAMETRIC_LINEAR_BAR ) continue;
-             for ( uint32_t n{ 0 }; n < result.vset.PlistSize( e ); ++n ) candidates.push_back( result.vset.Plist( e, n ) );
-          }
-        if ( candidates.empty() ) return false;
-        const auto corners = geometry.CellCorners( c );
-        double scale{ 1. };
-        for ( const auto& p : corners ) for ( uint32_t s{ 0 }; s < 3; ++s ) scale = std::max( scale, std::abs( p[s] ) );
+        const auto it = result.corner_nodes.find( c );
+        if ( it == result.corner_nodes.end() ) return false;
+        const std::vector<size_t> elements = result.cells.ElementsOf( c );
+        if ( std::none_of( elements.begin(), elements.end(),
+                           [&]( size_t e ) { return result.vset.ElementType( e ) != ISOPARAMETRIC_LINEAR_BAR; } ) ) return false;
         nodes.clear();
         for ( uint32_t corner : face_corners[static_cast<int>( face )] ) {
-             const Point<3U>& p = corners[corner];
-             size_t best{ SIZE_MAX };
-             for ( size_t node : candidates )
-               if ( std::abs( result.vset.Px( node ) - p[0] ) + std::abs( result.vset.Py( node ) - p[1] ) + std::abs( result.vset.Pz( node ) - p[2] ) < 1.e-9 * scale ) {
-                    best = node;
-                    break;
-                 }
-             if ( best == SIZE_MAX ) return false;
-             if ( std::find( nodes.begin(), nodes.end(), best ) == nodes.end() ) nodes.push_back( best );
+             const size_t node = it->second[corner];
+             if ( std::find( nodes.begin(), nodes.end(), node ) == nodes.end() ) nodes.push_back( node );
           }
         return nodes.size() >= 3;
       };
 
-    std::map<std::vector<size_t>, size_t> made;              // sorted nodes → element
-    std::map<std::string, std::vector<size_t>> by_fault;
+    std::map<std::vector<size_t>, size_t> made;              // sorted nodes → index in faces
+    std::vector<std::pair<std::vector<size_t>, CSMP_FEM_TYPE>> faces;
+    std::map<std::string, std::vector<size_t>> by_fault;     // indices in faces
     size_t missing{ 0 };
     for ( const FaultFace& f : deck.faults ) {
          std::vector<size_t> nodes;
@@ -746,17 +646,20 @@ void FaultSurfaceBuilder::Build( const Deck& deck, const CornerPointGeometry& ge
          std::sort( key.begin(), key.end() );
          auto it = made.find( key );
          if ( it == made.end() )
-           it = made.emplace( key, appendElement( result, nodes, nodes.size() == 4 ? ISOPARAMETRIC_LINEAR_QUADRILATERAL
-                                                                                    : ISOPARAMETRIC_LINEAR_TRIANGLE ) ).first;
+         {
+              it = made.emplace( key, faces.size() ).first;
+              faces.push_back( { nodes, nodes.size() == 4 ? ISOPARAMETRIC_LINEAR_QUADRILATERAL : ISOPARAMETRIC_LINEAR_TRIANGLE } );
+           }
          auto& elements = by_fault[f.name];
          if ( std::find( elements.begin(), elements.end(), it->second ) == elements.end() ) elements.push_back( it->second );
       }
     if ( missing > 0 )
       ErrorHandler::Instance().Note( INFO, "eclipse::FaultSurfaceBuilder", std::to_string( missing ) + " fault faces between cells "
                                      "without elements (or collapsed) have no face element" );
-    if ( made.empty() ) return;
-    syncElements( result );
-    for ( const auto& [name, elements] : by_fault ) {
+    if ( faces.empty() ) return;
+    const std::vector<size_t> ids = appendElements( result, faces );
+    for ( auto& [name, elements] : by_fault ) {
+         for ( size_t& e : elements ) e = ids[e];
          std::set<std::string> types;
          for ( size_t e : elements ) types.insert( parseFiniteElementType( result.vset.ElementType( e ) ) );
          result.topology.AddDomain( name.c_str(), types, elements );

@@ -12,8 +12,8 @@
 namespace csmp {
 
 /**
-    Specification test for the redesigned Eclipse import (EclipseImport.h). It is written before the
-    implementation and therefore fails until the classes are implemented; every check names one requirement.
+    Specification test for the redesigned Eclipse import (EclipseImport.h). It was written before the
+    implementation; every check names one requirement, and all of them must pass (a failure is a regression).
 
     Input: tests/dataset/EclipseImport_Test.grdecl (+ EclipseImport_Test_PORO.inc via INCLUDE),
     a 3 x 2 x 2 corner-point grid of 100 m x 100 m x 10 m cells, top at 1000 m depth, whose cells in
@@ -44,12 +44,12 @@ class EclipseImport_Test : public Test
     void run() override;
 
   private:
-    void testParsing();
-    void testGeometry();
-    void testMesh();
-    void testModelAndProperties();
-    void testSameMeshAsOldPath();
-    void compareWithOldPath( const std::string& deck, int inactive_mode, bool compare_properties );
+    void TestParsing();
+    void TestGeometry();
+    void TestMesh();
+    void TestModelAndProperties();
+    void TestSameMeshAsOldPath();
+    void CompareWithOldPath( const std::string& deck, int inactive_mode, bool compare_properties );
 };
 
 } // csmp
