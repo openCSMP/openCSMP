@@ -37,7 +37,7 @@ class CellGenerator {
 public:
 	CornerPointGrid& grid;
 
-	size_t elementID = UINT_MAX;
+	size_t elementID = 0;   ///< id of the next element; equals plist.size() (was UINT_MAX, which shifted every id by 2^32-1)
 	std::vector<Point<3u>> ordinaryNodes;
 	std::deque<Point<3u>> extraNodes;
 
@@ -514,8 +514,15 @@ public:
 
 
 
+	/// face shape of a twisted hexahedron that is replaced by 2 prisms (top and bottom are split along the same diagonal)
+	static FACE_TYPE shapeOfTwistSplit(const ColumnCell& cell) {
+		return cell.twist_split == 1 ? FACE_TYPE::SPLIT_02_OR_46 : FACE_TYPE::SPLIT_13_OR_57;
+	}
+
 	FACE_TYPE getShapeOfTopFace(ColumnCell& cell) {
 		// using reservor coord, smaller z -> higher
+		if (cell.classification == ECLIPSE_CELL_CLASSIFICATION::ECLIPSE_CELL_HEXAHEDRON && cell.twist_split)
+			return shapeOfTwistSplit(cell);
 
 		switch (cell.classification) {
 		case ECLIPSE_CELL_CLASSIFICATION::ECLIPSE_CELL_PYRAMIDS_021_023: {
@@ -570,6 +577,8 @@ public:
 	}
 
 	FACE_TYPE getShapeOfBottomFace(ColumnCell& cell) {
+		if (cell.classification == ECLIPSE_CELL_CLASSIFICATION::ECLIPSE_CELL_HEXAHEDRON && cell.twist_split)
+			return shapeOfTwistSplit(cell);
 		switch (cell.classification) {
 		case ECLIPSE_CELL_CLASSIFICATION::ECLIPSE_CELL_PYRAMIDS_021_023: {
 			return FACE_TYPE::SPLIT_02_OR_46;

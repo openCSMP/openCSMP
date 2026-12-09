@@ -130,6 +130,8 @@
 #include "ModelComparator_Test.h"
 #include "UG4_UGX_FileExport_Test.h"
 #include "VTU_Interface_Test.h"
+#include "EclipseInterface_Test.h"
+#include "EclipseImport_Test.h"
 
 // --- FE/FV integration ---
 #include "MathOperatorLHS_Test.h"
@@ -454,6 +456,8 @@ int main()
         interfaces.addTest( new IntrepidInterface_Test() );
 
         interfaces.addTest( new VTU_Interface_Test() );
+        interfaces.addTest( new EclipseInterface_Test() );   // regression test of the existing EclipseModel path
+        interfaces.addTest( new EclipseImport_Test() );   // specification test of the Eclipse redesign: fails until implemented
         interfaces.addTest( new UG4_UGX_FileExport_Test() );
 
 // TODO: write and create tests for interfaces: Gmsh, GeoModeller, Eclipse, Matlab, Maple, JPEG, Rhino, Tecplot etc. here

@@ -61,6 +61,9 @@ class EclipseModel : public csmp::Model<3U> {
 	  /// inserts a well path that penetrates the centers of the faces of the supplied cells
 	  void AddWell(const std::string& well_name, const Point<3U>& well_start_point, const Point<3U>& well_end_point);
 
+      /// what the conversion of the cells did (twisted cells split into prisms, removed elements, fault throw faces)
+      const CornerPointConversionReport& ConversionReport() const { return mesh_interface.ConversionReport(); }
+
   public: // SKM accessors
       /// the dimensions of the original corner-point grid
       void GridDimensions( size_t& max_I, size_t& max_J, size_t& max_K ) const

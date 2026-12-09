@@ -36,7 +36,6 @@ class Integral_NT_M_dV_Triangle : public MathOperatorRHS<dim,CELL> {
 
 
 
-/**
 
 
 } // csmp

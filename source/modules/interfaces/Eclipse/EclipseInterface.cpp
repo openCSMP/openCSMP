@@ -22,6 +22,10 @@
 #include "vectorOperations.h"
 #include "CellGenerator.h"
 
+#include <algorithm>
+#include <cmath>
+#include <cstdint>
+
 namespace csmp {
 
 EclipseInterface::EclipseInterface()
@@ -63,6 +67,7 @@ void EclipseInterface::ClearAfter()
   rocknum_.clear();
   eqlnum_.clear();
   fipnum_.clear();
+  region_arrays_.clear();
 
   /// cell properties
   ntg_.clear();
@@ -118,6 +123,13 @@ bool EclipseInterface::ReadFile( csmp::VSet<3U>& vset,
   if ( csmp_error.Verbose() )
     std::cout << "\nEclipseInterface::ReadFile: file '" << fname << "' read successfully!" << std::endl;
 
+  // inactive cells: excluded, included, or cropped to the largest box of active columns
+  actnum_ = grid_.GetCellActivity();
+  ApplyInactiveCellsOption();
+  CornerPointConversionOptions grid_options;
+  grid_options.reject_fault_throws = options_.reject_fault_throws;
+  grid_.SetOptions( grid_options );
+
   // 3. convert grid from cell-centered to corner point format
   //    by creating new pillars in the center of the cells
   // KEY METHOD
@@ -136,6 +148,17 @@ bool EclipseInterface::ReadFile( csmp::VSet<3U>& vset,
   //5. create descreate line elements for wells which are defined in Eclipse
   AddWell();
 
+  // 6. regions: the inactive cells if they have elements, and one region per value of the requested integer keywords
+  if ( options_.inactive_cells == ECLIPSE_INACTIVE_CELLS::INCLUDE && !actnum_.empty() ) {
+    std::vector<size_t> cells_by_element( vset_->Elements(), SIZE_MAX );
+    for ( const auto& [key, element] : grid_.IJKMap() ) {
+      const size_t cell( key.i + size_t( NX_ ) * ( key.j + size_t( NY_ ) * key.k ) );
+      if ( !actnum_[cell] ) cells_by_element[element] = 0;
+    }
+    AddCellRegion( "INACTIVE_CELLS", cells_by_element );
+  }
+  CreateRegionsFromKeywords();
+
   /// 4. Write properties to VSet
   WritePropertiesToVSet();
 
@@ -149,39 +172,69 @@ ECLIPSE_ROCKNUM is not recognised?
 
 void EclipseInterface::WritePropertiesToVSet()
 {
+  const std::vector<uint8_t>& activity( grid_.GetCellActivity() );   // cells that have elements
+  auto hasElements = [&]( size_t cell ) { return activity.empty() || activity[cell] != 0; };
+  // only the properties that were set up (EclipseModelSettings::*PropertySetup()) are written: other keywords in the deck
+  // used to be written under the default name 'unspecified', which made Model::Initialize() ask on the console
+  auto isRequested = [&]( int key ) { return properties_.count( key ) > 0; };
+
+  /// 0. inactive cells that have elements get the fill values
+  if ( options_.inactive_cells == ECLIPSE_INACTIVE_CELLS::INCLUDE ) {
+    for ( size_t c{ 0 }; c < actnum_.size(); ++c ) {
+      if ( actnum_[c] ) continue;
+      if ( c < poro_.size() ) poro_[c] = options_.inactive_porosity;
+      if ( c < perm_.size() ) perm_[c] = options_.inactive_permeability_mD;
+      if ( c < permxyz_.size() ) {
+        permxyz_[c] = 0.;
+        for ( uint32_t d{ 0U }; d < 3U; ++d ) permxyz_[c]( d, d ) = options_.inactive_permeability_mD;
+      }
+    }
+  }
+
+  /// negative permeability in a cell that has elements is an error (it used to be made positive silently)
+  for ( size_t c{ 0 }; c < perm_.size(); ++c )
+    if ( hasElements( c ) && perm_[c]() < 0. )
+      throw csmp::Exception( csmp::ERROR, "EclipseInterface::WritePropertiesToVSet",
+                             "negative permeability " + std::to_string( perm_[c]() ) + " in cell " + CellName( c ) );
+  for ( size_t c{ 0 }; c < permxyz_.size(); ++c )
+    for ( uint32_t d{ 0U }; d < 3U; ++d )
+      if ( hasElements( c ) && permxyz_[c]( d, d ) < 0. )
+        throw csmp::Exception( csmp::ERROR, "EclipseInterface::WritePropertiesToVSet",
+                               std::string( "negative permeability " ) + "XYZ"[d] + " " + std::to_string( permxyz_[c]( d, d ) ) + " in cell " + CellName( c ) );
+
   /// 1. write rock types
-  if ( !satnum_.empty() )
+  if ( !satnum_.empty() && isRequested( ECLIPSE_SATNUM ) )
     WriteScalarPropertyToVSet( *vset_, grid_,
                                satnum_, properties_[ECLIPSE_SATNUM].name, properties_[ECLIPSE_SATNUM].key.place );
 
-  if ( !pvtnum_.empty() )
+  if ( !pvtnum_.empty() && isRequested( ECLIPSE_PVTNUM ) )
     WriteScalarPropertyToVSet( *vset_, grid_,
                                pvtnum_, properties_[ECLIPSE_PVTNUM].name, properties_[ECLIPSE_PVTNUM].key.place );
 
-  if ( !rocknum_.empty() )
+  if ( !rocknum_.empty() && isRequested( ECLIPSE_ROCKNUM ) )
     WriteScalarPropertyToVSet( *vset_, grid_,
                                rocknum_, properties_[ECLIPSE_ROCKNUM].name, properties_[ECLIPSE_ROCKNUM].key.place );
 
-  if ( !eqlnum_.empty() )
+  if ( !eqlnum_.empty() && isRequested( ECLIPSE_EQLNUM ) )
     WriteScalarPropertyToVSet( *vset_, grid_,
                                eqlnum_, properties_[ECLIPSE_EQLNUM].name, properties_[ECLIPSE_EQLNUM].key.place );
 
-  if ( !fipnum_.empty() )
+  if ( !fipnum_.empty() && isRequested( ECLIPSE_FIPNUM ) )
     WriteScalarPropertyToVSet( *vset_, grid_,
                                fipnum_, properties_[ECLIPSE_FIPNUM].name, properties_[ECLIPSE_FIPNUM].key.place );
 
   /// 2. write ntg
-  if ( !ntg_.empty() )
+  if ( !ntg_.empty() && isRequested( ECLIPSE_NTG ) )
     WriteScalarPropertyToVSet( *vset_, grid_,
                                ntg_, properties_[ECLIPSE_NTG].name, properties_[ECLIPSE_NTG].key.place );
 
   /// 3. write porosity
-  if ( !poro_.empty() )
+  if ( !poro_.empty() && isRequested( ECLIPSE_PORO ) )
     WriteScalarPropertyToVSet( *vset_, grid_,
                                poro_, properties_[ECLIPSE_PORO].name, properties_[ECLIPSE_PORO].key.place );
 
   /// 4. write permeability
-  if ( !perm_.empty() )
+  if ( !perm_.empty() && isRequested( ECLIPSE_PERM ) )
   {
     // The ‘Eclipse model’ is exported from Petrel which works only in miliDarcy. 
     // The unit is converted to m2 according to the equation: Perm_M2 = ( Perm_mD1  / 1000.00) * (9.869233 * pow(10, -13.0))    
@@ -194,9 +247,6 @@ void EclipseInterface::WritePropertiesToVSet()
 
     /// check value whether it is in the valid		
     for ( auto i = 0; i < num_cells; ++i ){
-      if ( perm_[i].IsWithinRange( -99999.0, min ) )
-        perm_[i] *= -1.0f;
-      
       perm_[i] *= conversion_factor;
       if ( !perm_[i].IsWithinRange( min, max ) ){
         invalid_value_count++;
@@ -212,7 +262,7 @@ void EclipseInterface::WritePropertiesToVSet()
                                perm_, properties_[ECLIPSE_PERM].name, properties_[ECLIPSE_PERM].key.place );
   }
 
-  if ( !permxyz_.empty() )
+  if ( !permxyz_.empty() && isRequested( ECLIPSE_PERM ) )
   {
     // The ‘Eclipse model’ is exported from Petrel which works only in miliDarcy. 
     // The unit is mD (milliDarcy = 0.001 Darcy),  1D = 10^-12 m2
@@ -255,7 +305,7 @@ void EclipseInterface::WritePropertiesToVSet()
   }
 
   /// 5. write pressure
-  if ( !pressure_.empty() )
+  if ( !pressure_.empty() && isRequested( ECLIPSE_PRESSURE ) )
   {
     /// converting to SI system
     double conversion_factor( 1.0 );
@@ -280,17 +330,17 @@ void EclipseInterface::WritePropertiesToVSet()
   }
 
   /// 6. write water saturation
-  if ( !swat_.empty() )
+  if ( !swat_.empty() && isRequested( ECLIPSE_SWAT ) )
     WriteScalarPropertyToVSet( *vset_, grid_,
                                swat_, properties_[ECLIPSE_SWAT].name, properties_[ECLIPSE_SWAT].key.place );
 
   /// 7. write oil saturation
-  if ( !soil_.empty() )
+  if ( !soil_.empty() && isRequested( ECLIPSE_SOIL ) )
     WriteScalarPropertyToVSet( *vset_, grid_,
                                soil_, properties_[ECLIPSE_SOIL].name, properties_[ECLIPSE_SOIL].key.place );
 
   /// 8. write gas saturation
-  if ( !sgas_.empty() )
+  if ( !sgas_.empty() && isRequested( ECLIPSE_SGAS ) )
     WriteScalarPropertyToVSet( *vset_, grid_,
                                sgas_, properties_[ECLIPSE_SGAS].name, properties_[ECLIPSE_SGAS].key.place );
 
@@ -409,6 +459,8 @@ bool EclipseInterface::ReadFile( std::ifstream&  ifs, size_t line_length )
   reader.AddKeyword( "ROCKNUM" );
   reader.AddKeyword( "EQLNUM" );
   reader.AddKeyword( "FIPNUM" );
+  reader.AddKeyword( "FACIES" );
+  reader.AddKeyword( "ZONES" );
 
   /// cell properties
   reader.AddKeyword( "NTG" );
@@ -503,6 +555,13 @@ bool EclipseInterface::ReadBlock( std::ifstream& ifs, char* text_line, size_t li
 
   // PROCESSING KEYWORDS
 
+  /// non-standard connections cannot be represented: elements connect only through shared nodes
+  if ( keyword_ == "NNC" || keyword_ == "EDITNNC" || keyword_ == "EDITNNCR" || keyword_ == "NNCGEN" || keyword_ == "PINCH" ) {
+    throw csmp::Exception( csmp::ERROR, "EclipseInterface::ReadBlock",
+                           "keyword " + keyword_ + " in '" + model_name_ + "': the deck defines non-standard connections (NNC), "
+                           "which this interface cannot represent; CSMP elements connect only through shared nodes" );
+  }
+
   /// GRID SECTION
   if ( keyword_ == "DIMENS" )
   {
@@ -557,6 +616,10 @@ bool EclipseInterface::ReadBlock( std::ifstream& ifs, char* text_line, size_t li
   else if ( keyword_ == "FIPNUM" )
   {
     return ReadScalarProperty( ifs, text_line, line_length, fipnum_ );
+  }
+  else if ( keyword_ == "FACIES" || keyword_ == "ZONES" )
+  {
+    return ReadScalarProperty( ifs, text_line, line_length, region_arrays_[keyword_] );
   }
 
   /// CELL PROPERTIES
@@ -2466,7 +2529,8 @@ EclipseModelSettings::EclipseModelSettings( const std::string& mesh_file_prefix 
   : mesh_file_prefix_( mesh_file_prefix ),
   regions_file_prefix_( mesh_file_prefix ),
   create_boundaries_( false ),
-  tetra_mesh_( false )
+  tetra_mesh_( false ),
+  exclude_inactive_cells_( true )
 {
   if ( csmp::doesDomainsFileExist( mesh_file_prefix.c_str() ) ) {
     regions_.clear();
@@ -2487,6 +2551,7 @@ void EclipseModelSettings
   exclude_inactive_cells_ = exclude_inactive_cells;
   tetra_mesh_ = tetra_mesh;
   create_boundaries_ = create_boundaries;
+  conversion_.inactive_cells = exclude_inactive_cells ? ECLIPSE_INACTIVE_CELLS::EXCLUDE : ECLIPSE_INACTIVE_CELLS::INCLUDE;
 }
 
 void EclipseModelSettings
@@ -2498,6 +2563,7 @@ void EclipseModelSettings
   exclude_inactive_cells_ = exclude_inactive_cells;
   tetra_mesh_ = tetra_mesh;
   create_boundaries_ = create_boundaries;
+  conversion_.inactive_cells = exclude_inactive_cells ? ECLIPSE_INACTIVE_CELLS::EXCLUDE : ECLIPSE_INACTIVE_CELLS::INCLUDE;
   if ( csmp::doesDomainsFileExist( regions_file_prefix.c_str() ) )
   {
     regions_.clear();
@@ -2514,7 +2580,29 @@ void EclipseModelSettings
   exclude_inactive_cells_ = exclude_inactive_cells;
   tetra_mesh_ = tetra_mesh;
   create_boundaries_ = create_boundaries;
+  conversion_.inactive_cells = exclude_inactive_cells ? ECLIPSE_INACTIVE_CELLS::EXCLUDE : ECLIPSE_INACTIVE_CELLS::INCLUDE;
   regions_ = regions;
+}
+
+
+void EclipseModelSettings::InactiveCellsSetup( ECLIPSE_INACTIVE_CELLS mode, double porosity, double permeability_mD )
+{
+  conversion_.inactive_cells = mode;
+  conversion_.inactive_porosity = porosity;
+  conversion_.inactive_permeability_mD = permeability_mD;
+  exclude_inactive_cells_ = mode != ECLIPSE_INACTIVE_CELLS::INCLUDE;
+}
+
+
+void EclipseModelSettings::RegionKeywordsSetup( const std::vector<std::string>& keywords )
+{
+  conversion_.region_keywords = keywords;
+}
+
+
+void EclipseModelSettings::FaultThrowSetup( bool reject )
+{
+  conversion_.reject_fault_throws = reject;
 }
 
 
@@ -2722,12 +2810,13 @@ void EclipseModelSettings
 
 
 /// provide continous stream of number tokens
-static char* const popToken( std::ifstream& ifs, char* text_line, size_t line_length )
+/// first_call: true for the first token of a block; it starts strtok on text_line. It was a static variable before,
+/// which made every later file in the same program continue with a stale strtok position (wrong pillar coordinates).
+static char* const popToken( std::ifstream& ifs, char* text_line, size_t line_length, bool& first_call )
 {
   csmp::ErrorHandler& csmp_error( csmp::ErrorHandler::Instance() );
 
   const char*  delims = " ,:,\t,\n,\r";
-  static bool first_call( true );
   char*  token = (first_call == true) ? strtok( text_line, delims ) : strtok( NULL, delims );
 
   while ( token == NULL and !ifs.eof() ) {
@@ -2796,6 +2885,7 @@ bool EclipseInterface::Read_COORD( std::ifstream& ifs, char* text_line, size_t l
   const uint32_t j_stride( NY_ + 1 );
 
   grid_.Resize( i_stride, j_stride );
+  bool first_token( true );   // see popToken()
 
   // keeping j constant i go over the i's
   for ( uint32_t j{0U}; j<j_stride; j++ )
@@ -2804,12 +2894,12 @@ bool EclipseInterface::Read_COORD( std::ifstream& ifs, char* text_line, size_t l
     for ( uint32_t i{0U}; i<i_stride; i++ )
     {
       // read pillar top
-      double pillar_top_x = atof( popToken( ifs, text_line, line_length ) );
-      double pillar_top_y = atof( popToken( ifs, text_line, line_length ) );
-      double pillar_top_z = atof( popToken( ifs, text_line, line_length ) );
-      double pillar_bot_x = atof( popToken( ifs, text_line, line_length ) );
-      double pillar_bot_y = atof( popToken( ifs, text_line, line_length ) );
-      double pillar_bot_z = atof( popToken( ifs, text_line, line_length ) );
+      double pillar_top_x = atof( popToken( ifs, text_line, line_length, first_token ) );
+      double pillar_top_y = atof( popToken( ifs, text_line, line_length, first_token ) );
+      double pillar_top_z = atof( popToken( ifs, text_line, line_length, first_token ) );
+      double pillar_bot_x = atof( popToken( ifs, text_line, line_length, first_token ) );
+      double pillar_bot_y = atof( popToken( ifs, text_line, line_length, first_token ) );
+      double pillar_bot_z = atof( popToken( ifs, text_line, line_length, first_token ) );
 
       // creating pillar
       Pillar pillar( Point<3u>( pillar_top_x, pillar_top_y, pillar_top_z ),
@@ -2818,6 +2908,19 @@ bool EclipseInterface::Read_COORD( std::ifstream& ifs, char* text_line, size_t l
     }
   }
 
+  // consume the rest of the block up to and including its terminating '/'; otherwise ReadBlock() takes the '/'
+  // for an unknown keyword and skips everything up to the next '/', i.e. the whole ZCORN block
+  {
+    const char* delims = " ,:,\t,\n,\r";
+    char* t = strtok( NULL, delims );
+    while ( !( t != NULL && isEclipseEndOfBlock( t ) ) ) {
+      if ( t == NULL || ( t[0] == '-' && t[1] == '-' ) ) {
+        if ( !ifs.getline( text_line, line_length ) ) break;
+        t = strtok( text_line, delims );
+      }
+      else t = strtok( NULL, delims );
+    }
+  }
   // TODO: grid_.Out();
 
   if ( csmp_error.Verbose() ) std::cout << "\nreadEclipsePillarCoordinates: COORD block has been read successfully.\n";
@@ -2995,6 +3098,111 @@ bool EclipseInterface::Read_ZCORN( std::ifstream& ifs, char* text_line, size_t l
 } // Read_ZCORN
 
 
+/// "(I,J,K)" with 1-based Eclipse indices of a linear cell number
+std::string EclipseInterface::CellName( size_t cell ) const
+{
+  const size_t nx( NX_ ), ny( NY_ );
+  return "(" + std::to_string( cell % nx + 1 ) + "," + std::to_string( ( cell / nx ) % ny + 1 ) + "," + std::to_string( cell / ( nx * ny ) + 1 ) + ")";
+}
+
+
+/**
+Changes the activity of the grid cells according to options_.inactive_cells (actnum_ keeps ACTNUM as read):
+INCLUDE makes all cells active; CROP keeps only the largest rectangle (in I and J) of columns whose cells are all active,
+found row by row with the largest rectangle in a histogram.
+*/
+void EclipseInterface::ApplyInactiveCellsOption()
+{
+  std::vector<uint8_t>& activity( grid_.GetCellActivity() );
+  if ( activity.empty() || options_.inactive_cells == ECLIPSE_INACTIVE_CELLS::EXCLUDE ) return;
+  const size_t nx( NX_ ), ny( NY_ ), nz( NZ_ );
+  if ( activity.size() != nx * ny * nz )
+    throw csmp::Exception( csmp::ERROR, "EclipseInterface::ApplyInactiveCellsOption", "ACTNUM has " + std::to_string( activity.size() )
+                           + " values instead of " + std::to_string( nx * ny * nz ) );
+
+  if ( options_.inactive_cells == ECLIPSE_INACTIVE_CELLS::INCLUDE ) {
+    std::fill( activity.begin(), activity.end(), uint8_t( 1 ) );
+    return;
+  }
+
+  // CROP
+  auto columnActive = [&]( size_t i, size_t j ) {
+    for ( size_t k{ 0 }; k < nz; ++k ) if ( !activity[i + nx * ( j + ny * k )] ) return false;
+    return true;
+  };
+  std::vector<size_t> height( nx, 0 );
+  size_t best_area{ 0 }, bi0{ 0 }, bi1{ 0 }, bj0{ 0 }, bj1{ 0 };
+  for ( size_t j{ 0 }; j < ny; ++j ) {
+    for ( size_t i{ 0 }; i < nx; ++i ) height[i] = columnActive( i, j ) ? height[i] + 1 : 0;
+    std::vector<size_t> stack;   // indices with increasing heights
+    for ( size_t i{ 0 }; i <= nx; ++i ) {
+      const size_t h( i < nx ? height[i] : 0 );
+      while ( !stack.empty() && height[stack.back()] >= h ) {
+        const size_t top( stack.back() ); stack.pop_back();
+        const size_t left( stack.empty() ? 0 : stack.back() + 1 );
+        const size_t area( height[top] * ( i - left ) );
+        if ( area > best_area ) { best_area = area; bi0 = left; bi1 = i - 1; bj1 = j; bj0 = j + 1 - height[top]; }
+      }
+      stack.push_back( i );
+    }
+  }
+  if ( best_area == 0 )
+    throw csmp::Exception( csmp::ERROR, "EclipseInterface::ApplyInactiveCellsOption", "CROP: the grid has no column whose cells are all active" );
+  for ( size_t k{ 0 }; k < nz; ++k )
+    for ( size_t j{ 0 }; j < ny; ++j )
+      for ( size_t i{ 0 }; i < nx; ++i )
+        if ( i < bi0 || i > bi1 || j < bj0 || j > bj1 ) activity[i + nx * ( j + ny * k )] = 0;
+  std::cout << "\nEclipseInterface::ApplyInactiveCellsOption: cropped to I = " << bi0 + 1 << ".." << bi1 + 1
+            << ", J = " << bj0 + 1 << ".." << bj1 + 1 << " (" << best_area << " columns)" << std::endl;
+}
+
+
+/// adds a region with the volume elements whose entry in cells_by_element is not SIZE_MAX
+void EclipseInterface::AddCellRegion( const std::string& name, const std::vector<size_t>& cells_by_element )
+{
+  std::vector<size_t> elements;
+  std::set<std::string> fem_types;
+  for ( size_t e{ 0 }; e < cells_by_element.size(); ++e ) {
+    if ( cells_by_element[e] == SIZE_MAX ) continue;
+    if ( vset_->ElementType( e ) == csmp::ISOPARAMETRIC_LINEAR_BAR ) continue;   // well line elements
+    elements.push_back( e );
+    fem_types.insert( csmp::parseFiniteElementType( vset_->ElementType( e ) ) );
+  }
+  if ( elements.empty() ) return;
+  model_topology_->AddDomain( name.c_str(), fem_types, elements );
+  regions_.insert( name );
+}
+
+
+/// one region per value of each integer keyword in options_.region_keywords, named <KEYWORD>_<value>
+void EclipseInterface::CreateRegionsFromKeywords()
+{
+  csmp::ErrorHandler& csmp_error( csmp::ErrorHandler::Instance() );
+  const std::map<std::string, const std::vector<csmp::ScalarVariable>*> known{
+    { "SATNUM", &satnum_ }, { "PVTNUM", &pvtnum_ }, { "ROCKNUM", &rocknum_ }, { "EQLNUM", &eqlnum_ }, { "FIPNUM", &fipnum_ } };
+  for ( const std::string& keyword : options_.region_keywords ) {
+    const std::vector<csmp::ScalarVariable>* values( nullptr );
+    if ( known.count( keyword ) ) values = known.at( keyword );
+    else if ( region_arrays_.count( keyword ) ) values = &region_arrays_.at( keyword );
+    if ( !values || values->empty() ) {
+      csmp_error.Note( csmp::WARNING, "EclipseInterface::CreateRegionsFromKeywords", keyword, "not in the deck; no regions created" );
+      continue;
+    }
+    if ( values->size() != size_t( NX_ ) * NY_ * NZ_ )
+      throw csmp::Exception( csmp::ERROR, "EclipseInterface::CreateRegionsFromKeywords", keyword, "has " + std::to_string( values->size() )
+                             + " values instead of " + std::to_string( size_t( NX_ ) * NY_ * NZ_ ) );
+    std::map<long, std::vector<size_t>> by_value;   // value → cells_by_element
+    for ( const auto& [key, element] : grid_.IJKMap() ) {
+      const size_t cell( key.i + size_t( NX_ ) * ( key.j + size_t( NY_ ) * key.k ) );
+      auto& marks = by_value[std::lround( (*values)[cell]() )];
+      if ( marks.empty() ) marks.assign( vset_->Elements(), SIZE_MAX );
+      marks[element] = cell;
+    }
+    for ( const auto& [value, marks] : by_value ) AddCellRegion( keyword + "_" + std::to_string( value ), marks );
+  }
+}
+
+
 void EclipseInterface::SetProperties( const std::map<int, csmp::Parameter>& p )
 {
   properties_ = p;
@@ -3081,6 +3289,9 @@ void EclipseInterface::AddWell()
     vset_->ResizePlist( generator->plist.size() );
     vset_->AddPlist( generator->plist.begin(), generator->plist.end() );
     vset_->AddElementTypes( generator->fem_types.begin(), generator->fem_types.end() );
+    // material ids for all elements including the new well line elements (read by MeshManager via VSet::Pmtrl())
+    const std::vector<int32_t> pmtrl( generator->fem_types.size(), csmp::UNSPECIFIED );
+    vset_->AddPmtrl( pmtrl.begin(), pmtrl.end() );
   }
 }
 
@@ -3119,6 +3330,9 @@ void EclipseInterface::AddWell( const std::string& well_name, const Point<3U>& w
   vset_->ResizePlist( generator->plist.size() );
   vset_->AddPlist( generator->plist.begin(), generator->plist.end() );
   vset_->AddElementTypes( generator->fem_types.begin(), generator->fem_types.end() );
+  // material ids for all elements including the new well line elements (read by MeshManager via VSet::Pmtrl())
+  const std::vector<int32_t> pmtrl( generator->fem_types.size(), csmp::UNSPECIFIED );
+  vset_->AddPmtrl( pmtrl.begin(), pmtrl.end() );
 }
 
 std::multimap<ijk, size_t>&

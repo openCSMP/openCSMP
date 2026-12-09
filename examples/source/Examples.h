@@ -79,6 +79,6 @@
 #include "VariablesBasic_Example.h"                             ///< basic variable operations
 #include "Visitor_Example.h"                                    ///< use and implementation of the visitor pattern
 #include "CVFEM_FaultWellLithium_Example.h"
-#include "CVFEM_TopographyMagmaAir_Example.h"
+#include "CVFEM_TopographyAir_Example.h"
 #include "CVFEM_GeothermalCoolingMagmaChamber_Example.h"
 #endif

@@ -40,8 +40,8 @@ void Interfaces_Example::Specifications()
   AddAuthor( "Qi Shao" );
   AddDescription( "Build CSMP native format models (binary files) using various interfaces, including ANSYS, SKUA, ECLIPSE, RHINO, TRIANGLE, etc.");
   AddDescription( "These CSMP native format models are to be used in other examples");
-  AddDescription( "Interactive menu: choose an interface and model, or 10 = build all models (Eclipse and GeoModeller" );
-  AddDescription( "models are excluded as they currently fail; Rhino only via option 9); optional region-id VTU output." );
+  AddDescription( "Interactive menu: choose an interface and model, or 10 = build all models (GeoModeller models are" );
+  AddDescription( "excluded as they currently fail; Rhino only via option 9); optional region-id VTU output." );
   AddDescription( "Native models (*.vset, *_boundaries.dat, *_regions.dat, *_variables.dat) are written to example_inputs/csmp_native_format_models/" );
   AddRequirement( "input mesh files in example_inputs/input_meshes/ (ANSYS .asc/.dat, Triangle .node/.ele/..., SKUA, .grdecl, .mesh, .raw, pixel images)" );
   AddRequirement( "initial-variables.txt and SKUA_model-variables.txt in example_inputs/input_meshes/" );
@@ -461,7 +461,7 @@ void Interfaces_Example::Run()
       BuildFromSKUAModel<3U>("SKUA_split_boundary_surface");
       BuildFromSKUAModel<3U>("SKUA_box_snowflake_split_boundaries");
 
-// TODO:      BuildFromEclipseModel("NPD5"); // fails to build NPD5 in ConstructPillarsAndColumns()
+      BuildFromEclipseModel("NPD5");
 
 // TODO:      BuildFromGeoModellerModel("Mansfield_H8_NoOrphans.mesh"); // fails in MeshManager::Initialise()
 
@@ -751,16 +751,8 @@ void Interfaces_Example::BuildFromEclipseModel(const string& model_name) {
       else if ((*it)->IsSurface()) surface_e_removed++;
       else if ((*it)->IsLine()) line_e_removed++;
       degenerate_elements.push_back((*it)->Idx());
-      auto eclipseCoord = modelOut.EclipseCoordinates(*it);
-      std::cerr << "Broken element at " << eclipseCoord.i << ' ' << eclipseCoord.j << ' ' << eclipseCoord.k << ' '
-                << parseFiniteElementType((*it)->FE()->ElementType())
-                << '\n';
-#if 0
-      for (auto nit = (*it)->NodesBegin(); nit != (*it)->NodesEnd(); ++nit) {
-					std::cerr << (*nit)->Coordinate() << '\n';
-				}
-				std::cerr << "Done\n";
-#endif
+      // (EclipseCoordinates() was called here; its element → cell map is never filled, so it crashed)
+      std::cerr << "Broken element " << (*it)->Idx() << ' ' << parseFiniteElementType((*it)->FE()->ElementType()) << '\n';
     }
   }
   if (volume_e_removed > 0 || surface_e_removed > 0 || line_e_removed > 0) {

@@ -35,7 +35,6 @@ class Integral_NT_lhsop_N_dV : public MathOperatorLHS<dim,CELL> {
 
 
 
-/**
 
 
 

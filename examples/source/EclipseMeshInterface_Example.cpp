@@ -25,9 +25,14 @@ namespace csmp {
 		AddAuthor("Roman Manasipov");
 		AddDescription("source in: EclipseMeshInterface_Example.cpp");
 		AddDescription("Example shows how to use the EclipseModel constructor: reads an ECLIPSE corner-point grid");
-		AddDescription("(porosity, permeability in mD, rock type, faults, wells), counts degenerate cells (det J ≤ 0)");
-		AddDescription("and writes the nodal data to VTK (EclipseInterfaceExample*).");
-		AddDescription("NOTE: the Eclipse interface is being rewritten; this example is not fully ported and may not run to completion.");
+		AddDescription("(porosity, permeability in mD, rock type, wells) and converts it into a complete CSMP model:");
+		AddDescription("- inactive cells excluded, included (region INACTIVE_CELLS, fill properties) or cropped to the largest");
+		AddDescription("  box of fully active columns (prompted);");
+		AddDescription("- twisted cells replaced by 2 prisms, node box and TOPOTYPE flags, Boundary objects TOP, BOTTOM, ...;");
+		AddDescription("- regions per value of SATNUM, ZONES and FACIES if the deck has them (NPD5 has none);");
+		AddDescription("- conversion report (twisted cells, removed elements, fault throw faces), check of det J > 0;");
+		AddDescription("- output: CSMP binary file set <model>* and VTK (EclipseInterfaceExample*).");
+		AddDescription("See source/includes/interfaces/Eclipse/README_ECLIPSE_INTERFACE.md.");
 		AddRequirement("ECLIPSE model file <model>.grdecl in input_meshes (prompted, default: NPD5.grdecl,");
 		AddRequirement("  Johansen Data Set, http://www.sintef.no/projectweb/matmora/downloads/johansen/ )");
 		AddRequirement("variables file CSMP_Eclipse_example-variables.txt in variables_and_configuration_files");
@@ -42,6 +47,15 @@ namespace csmp {
     getline(cin, model_name);
     if (model_name.length() == 0) model_name = "NPD5";
 
+    // what happens to inactive cells (ACTNUM = 0)
+    string mode;
+    cout << "\nInactive cells: [E]xclude (default, the outline may be stair-stepped), [I]nclude with fill properties,"
+         << "\nor [C]rop to the largest box of fully active columns?" << endl;
+    getline(cin, mode);
+    ECLIPSE_INACTIVE_CELLS inactive_cells(ECLIPSE_INACTIVE_CELLS::EXCLUDE);
+    if (!mode.empty() && (mode[0] == 'I' || mode[0] == 'i')) inactive_cells = ECLIPSE_INACTIVE_CELLS::INCLUDE;
+    if (!mode.empty() && (mode[0] == 'C' || mode[0] == 'c')) inactive_cells = ECLIPSE_INACTIVE_CELLS::CROP;
+
 		// Load Model
 		std::string variables_file("CSMP_Eclipse_example-variables.txt");
 
@@ -52,7 +66,7 @@ namespace csmp {
 		std::string regions_file(model_name);
 		bool exclude_inactive_cells(true);
 		bool tetra_mesh(false);
-		const bool create_boundaries(false);
+		const bool create_boundaries(true);   // Boundary objects TOP, BOTTOM, LEFT, RIGHT, FRONT, BACK, IRREGULAR
 		EclipseModelSettings settings(model_name);
 		settings.MeshSetup(regions_file,
 			exclude_inactive_cells,
@@ -83,25 +97,46 @@ namespace csmp {
 			rocktype_type,
 			rocktype_place);
 
+		// inactive cells: fill porosity 0.01 and permeability 1e-6 mD if they are included
+		settings.InactiveCellsSetup(inactive_cells, 0.01, 1.e-6);
+		// one region per value of these integer keywords (SATNUM_1, ...); keywords missing in the deck are reported
+		settings.RegionKeywordsSetup({ "SATNUM", "ZONES", "FACIES" });
+		// faces of neighbouring active cells that do not match (fault throw) are accepted; the faults are sealing
+		settings.FaultThrowSetup(false);
+
+		// errors (e.g. NNC or PINCH in the deck, negative permeability) are thrown as csmp::Exception
 		EclipseModel modelOut(settings, model_name, variables_file);
 
-		// Get Fault Regions
-		std::vector<std::string> faults;
-		modelOut.GetFaults(faults);
+		// what the conversion did
+		const CornerPointConversionReport& report(modelOut.ConversionReport());
+		cout << "\nEclipseMeshInterface_Example: conversion report"
+		     << "\n\ttwisted cells:                 " << report.twisted_cells
+		     << "\n\t  replaced by 2 prisms:        " << report.split_twisted_cells
+		     << "\n\tinvalid elements left out:     " << report.removed_elements
+		     << "\n\tfaces with fault throw:        " << report.fault_throw_faces << " (sealing in the CSMP mesh)" << endl;
 
-		// Get Well Regions
-		std::vector<std::string> wells;
+		// regions and wells
+		std::vector<std::string> regions, wells;
+		modelOut.GetRegions(regions);
 		modelOut.GetWells(wells);
+		cout << "\nEclipseMeshInterface_Example: regions:";
+		for (const auto& r : regions) cout << ' ' << r << " (" << modelOut.Region(r.c_str()).Cells() << " elements)";
+		if (regions.empty()) cout << " none besides 'Model'";
+		cout << "\nEclipseMeshInterface_Example: wells:";
+		for (const auto& w : wells) cout << ' ' << w;
+		if (wells.empty()) cout << " none";
+		cout << endl;
 
-		// We are in the process of rewriting the Eclipse interface, and the
-		// following part is not yet fully ported.  - AJB
+		// Boundary objects created from the node flags
+		modelOut.BoundariesOut();
 
 		Region<3U>&  model_domain(modelOut.Region("Model"));
 		model_domain.UpdateMemberIndexes();
 
-		// eliminating any potentially dysfunctional elements / cells from the model
+		// checking that all elements are valid: det J > 0 at every integration point
 		// ----------------------------------------------------------------------------
-		// elements that have a negative Jacobian determinant are assumed to be degenerate and flagged for deletion
+		// the conversion already replaces twisted cells by prisms and leaves out invalid elements (report above), so
+		// none should be found here; read_and_configure_ECLIPSE_model() removes any that are
 		vector<size_t> degenerate_elements;
 		int volume_e_removed(0U), surface_e_removed(0U), line_e_removed(0U);
 		for (auto it = model_domain.CellsBegin(); it != model_domain.CellsEnd(); ++it) {
@@ -119,24 +154,19 @@ namespace csmp {
 				else if ((*it)->IsSurface()) surface_e_removed++;
 				else if ((*it)->IsLine()) line_e_removed++;
 				degenerate_elements.push_back((*it)->Idx());
-				auto eclipseCoord = modelOut.EclipseCoordinates(*it);
-				std::cerr << "Broken element at " << eclipseCoord.i << ' ' << eclipseCoord.j << ' ' << eclipseCoord.k << ' '
-					<< parseFiniteElementType((*it)->FE()->ElementType())
-					<< '\n';
-#if 0
-				for (auto nit = (*it)->NodesBegin(); nit != (*it)->NodesEnd(); ++nit) {
-					std::cerr << (*nit)->Coordinate() << '\n';
-				}
-				std::cerr << "Done\n";
-#endif
+				std::cerr << "Broken element " << (*it)->Idx() << ' ' << parseFiniteElementType((*it)->FE()->ElementType()) << '\n';
 			}
 		}
 		if (volume_e_removed > 0 || surface_e_removed > 0 || line_e_removed > 0) {
-			cout << "\nread_and_configure_ECLIPSE_model: removing degenerate elements:\n";
-			cout << "\n\tvolume elements removed:  " << volume_e_removed;
-			cout << "\n\tsurface elements removed: " << surface_e_removed;
-			cout << "\n\tline elements removed:    " << line_e_removed;
+			cout << "\nEclipseMeshInterface_Example: elements with det J <= 0:\n";
+			cout << "\n\tvolume elements:  " << volume_e_removed;
+			cout << "\n\tsurface elements: " << surface_e_removed;
+			cout << "\n\tline elements:    " << line_e_removed;
 		}
+		else cout << "\nEclipseMeshInterface_Example: all " << model_domain.Cells() << " elements have det J > 0" << endl;
+
+		// complete CSMP binary file set (mesh, regions, boundaries, node flags, properties)
+		modelOut.OutputToBinaryFile(model_name.c_str());
 
 		VTK_Interface<3U>  vtk_output;
 		vtk_output.OutputNodeDataToVTK(modelOut, "EclipseInterfaceExample", 0);

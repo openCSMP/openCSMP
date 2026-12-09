@@ -123,6 +123,16 @@ installation of the prerequisites in step 2.
    The large suite of unit and integration tests also serves as a collection of
    code usage examples.
 
+8. **Browse the API documentation (optional):**
+   With [Doxygen](https://www.doxygen.nl) and Graphviz installed
+   (`sudo apt install doxygen graphviz` or `brew install doxygen graphviz`), run
+   ```bash
+   cmake --build build --target doc      # or: make doc   inside build/
+   ```
+   and open `doxygen_doc/html/index.html` in a browser. It documents every class,
+   with inheritance and collaboration diagrams. See
+   [API documentation](#api-documentation-make-doc).
+
 To work with the code and write your own programs you will want an integrated
 development environment (IDE). CLion, for example, can open the project directly
 from its `CMakeLists.txt`.
@@ -239,6 +249,7 @@ connection is needed the first time you configure.
 | IAPS H2O EOS | *(auto-detected)*    | H₂O equation of state                              | Built from the source in `thirdparty/iaps_h2o_eos/` |
 | OpenNURBS    | `-DOPENNURBS_ENABLE=ON` | NURBS geometry kernel (McNeel & Associates)     | Uses the checkout given with `-DOPENNURBS_ROOT=<dir>`; otherwise cloned into `build/_deps/` (branch `OPENNURBS_GIT_BRANCH`, default `8.x`). Needs zlib. |
 | SAMG         | `-DSAMG_ENABLE=ON`   | Fraunhofer algebraic multigrid solver (commercial) | See [SAMG Solver](#samg-solver-commercial) |
+| Doxygen, Graphviz | *(auto-detected)* | API documentation with class and call graphs (`make doc`) | `sudo apt install doxygen graphviz` / `brew install doxygen graphviz`. Optional; re-run CMake after installing. See [API documentation](#api-documentation-make-doc). |
 
 ### Compilers
 
@@ -483,8 +494,8 @@ source ~/.zshrc
 ├── hydrothermal_system_modelling    hydrothermal CVFEM modules and simulator
 ├── thirdparty
 │   └── iaps_h2o_eos                 H₂O equation of state
-├── doc                              user guide, interface guide, conventions, how-tos
-├── latex
+├── doc                              user guide, interface guide, conventions, how-tos,
+│                                    Doxyfile (API documentation, see make doc)
 └── LICENSES
 ```
 
@@ -515,6 +526,25 @@ Documentation:
   in the header and source files. Your IDE can show these together with command
   completion. The syntax is explained in
   `doc/CSMP_doxygen_doc_guidelines_basic.pdf` and its advanced version.
+
+### API documentation (make doc)
+
+The Doxygen comments in the code can be turned into a browsable HTML reference of
+all classes and functions, with inheritance, collaboration and call graphs:
+
+```bash
+cmake --build build --target doc      # or: cd build && make doc
+```
+
+- The output is written to `doxygen_doc/html/` in the repository root (ignored by
+  git); open `doxygen_doc/html/index.html`. This README is the start page.
+- It needs Doxygen and Graphviz (`sudo apt install doxygen graphviz` or
+  `brew install doxygen graphviz`). Re-run CMake after installing them; its
+  configuration summary shows `Doxygen (make doc): YES  (dot: TRUE)`.
+- Warnings about the documentation comments go to `doxygen_doc/warnings.log`.
+- The settings are in `doc/Doxyfile`. All its paths are relative to the
+  repository root, so you can also run `doxygen doc/Doxyfile` from there. Please
+  keep machine-specific paths out of that file.
 
 ### More on the Complex Systems Modelling Platform
 
