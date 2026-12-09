@@ -956,10 +956,10 @@ void DES2PhaseSlightlyCompressibleTransport<dim,FLOW_FUNCTIONS>::ComputeRateofCh
                       } else { //tensor k
                           TensorVariable<dim> kk;
                           eptr->Read( key_kk, kk );
-                          VectorVariable<dim> kV;
-                          kV = kk * gravity;
-                          double kV_magnitude = kV.Length();
-                          gravity *= kV_magnitude * thickness * this->sg_.Read(key_g) * (f_rhow - f_rhon); //positive
+                          // buoyancy flux K g (rho_w - rho_n): along K times the direction of gravity, which is the direction of
+                          // gravity only if that is a principal axis of the tensor
+                          gravity = kk * gravity;
+                          gravity *= thickness * this->sg_.Read(key_g) * (f_rhow - f_rhon);
                       }
                       double gravity_nrml = gravity.DotProduct(facetNrml);
                       vn_gravity_component_of_velocity = this->flowfunctions_.krw_at(eptr, f_sw) / f_muw * gravity_nrml;
@@ -1365,10 +1365,10 @@ void DES2PhaseSlightlyCompressibleTransport<dim,FLOW_FUNCTIONS>::ComputeRateofCh
               } else { //tensor k
                 TensorVariable<dim> kk;
                 eptr->Read(key_kk, kk);
-                VectorVariable<dim> kV;
-                kV = kk * gravity;
-                double kV_magnitude = kV.Length();
-                gravity *= kV_magnitude * thickness * this->sg_.Read(key_g) * (f_rhow - f_rhon); //positive
+                // buoyancy flux K g (rho_w - rho_n): along K times the direction of gravity, which is the direction of
+                // gravity only if that is a principal axis of the tensor
+                gravity = kk * gravity;
+                gravity *= thickness * this->sg_.Read(key_g) * (f_rhow - f_rhon);
               }
               double gravity_nrml = gravity.DotProduct(facetNrml);
               vn_gravity_component_of_velocity = this->flowfunctions_.krw_at(eptr, f_sw) / f_muw * gravity_nrml;
@@ -3039,10 +3039,10 @@ double DES2PhaseSlightlyCompressibleTransport<dim,FLOW_FUNCTIONS>::ComputeFluxBa
           } else { //tensor k
             TensorVariable<dim> kk;
             eptr->Read( key_kk, kk );
-            VectorVariable<dim> kV;
-            kV = kk * gravity;
-            double kV_magnitude = kV.Length();
-            gravity *= kV_magnitude * thickness * this->sg_.Read(key_g) * (f_rhow - f_rhon); //positive
+            // buoyancy flux K g (rho_w - rho_n): along K times the direction of gravity, which is the direction of
+            // gravity only if that is a principal axis of the tensor
+            gravity = kk * gravity;
+            gravity *= thickness * this->sg_.Read(key_g) * (f_rhow - f_rhon);
           }
           double gravity_nrml = gravity.DotProduct(facetNrml);
           vn_gravity_component_of_velocity = this->flowfunctions_.krw_at(eptr, f_sw) / f_muw * gravity_nrml;
@@ -3499,16 +3499,17 @@ void DES2PhaseSlightlyCompressibleTransport<dim,FLOW_FUNCTIONS>::ComputeFlowProp
                 if(dim==3u) gravity(2u) = 0.;
                 e.Store( key_dip, gravity );
             }
-            // projection of tensor on the dip vector
+            // gravity term K dip g ( lambda_w rho_w + lambda_n rho_n ): along K times the dip vector, which is the
+            // direction of the dip vector only if that is a principal axis of the tensor
             e.Read( key_kk, kk );
             VectorVariable<dim> kV;
             kV = kk * gravity;
-            double kV_magnitude = kV.Length();
             double gravity_w(0.), gravity_n(0.);
-            if(e_sw > e_swr) gravity_w = this->sg_.Read(key_g) * kV_magnitude * thickness * this->flowfunctions_.krw_at(&e, e_sw) / e_muw * (e_rhow);
-            if(e_sn > e_snr) gravity_n = this->sg_.Read(key_g) * kV_magnitude * thickness * this->flowfunctions_.krn_at(&e, e_sw) / e_mun * (e_rhon); 
+            if(e_sw > e_swr) gravity_w = this->sg_.Read(key_g) * thickness * this->flowfunctions_.krw_at(&e, e_sw) / e_muw * (e_rhow);
+            if(e_sn > e_snr) gravity_n = this->sg_.Read(key_g) * thickness * this->flowfunctions_.krn_at(&e, e_sw) / e_mun * (e_rhon); 
             gravity_w *= fabs(gravity[v]);
             gravity_n *= fabs(gravity[v]);      
+            gravity = kV;
             gravity *= (gravity_w + gravity_n);      
             e.Store( gt_key, gravity );
         }  
@@ -3532,6 +3533,24 @@ void DES2PhaseSlightlyCompressibleTransport<dim,FLOW_FUNCTIONS>::ComputeFlowProp
     //e.Store( this->key_diffpc, makeScalar( e.Status( this->key_diffpc ), diffusivity ) );
    
  } // end ComputeFlowPropertiesAtBaryCenter
+
+
+
+
+/**
+    Computes for all elements of the region what the pressure equation needs from the nodal state (saturations,
+    viscosities, densities, compressibilities): 'total mobility permeability product' or, with tensor permeability,
+    'tensor total mobility permeability product'; with gravity 'gravity term'; 'total system compressibility'.
+    See ComputeFlowPropertiesAtBaryCenter(). These are the properties that ComputePressureGradientAndFlowVelocities()
+    expects to find after a pressure solve; an application that solves the pressure itself can call this function
+    beforehand instead of computing them itself.
+*/
+template<uint32_t dim, template<uint32_t> class FLOW_FUNCTIONS>
+void DES2PhaseSlightlyCompressibleTransport<dim,FLOW_FUNCTIONS>::ComputeFlowProperties()
+{
+    const auto cells_end(this->gref_.CellsEnd());
+    for ( auto eit=this->gref_.CellsBegin(); eit!=cells_end; ++eit ) ComputeFlowPropertiesAtBaryCenter( *(*eit) );
+}
 
 
 
@@ -3948,7 +3967,14 @@ void DES2PhaseSlightlyCompressibleTransport<dim,FLOW_FUNCTIONS>::ComputeRateofCh
 #endif
                               eptr->Store( key_dip, gravity );
                           }
-                          gravity *=  e_k * thickness * this->sg_.Read(key_g) * (f_rhow - f_rhon); //positive
+                          if(!this->tensor_k_) { //scalar k
+                              gravity *=  e_k * thickness * this->sg_.Read(key_g) * (f_rhow - f_rhon); //positive
+                          } else { //tensor k: buoyancy flux K g (rho_w - rho_n), as in ComputeRateofChange()
+                              TensorVariable<dim> kk;
+                              eptr->Read( key_kk, kk );
+                              gravity = kk * gravity;
+                              gravity *= thickness * this->sg_.Read(key_g) * (f_rhow - f_rhon);
+                          }
                           double gravity_nrml = gravity.DotProduct(facetNrml);
                           vn_gravity_component_of_velocity = this->flowfunctions_.krw_at(eptr, f_sw) / f_muw * gravity_nrml;
                           vw_gravity_component_of_velocity = this->flowfunctions_.krn_at(eptr, f_sw) / f_mun * gravity_nrml;
@@ -3957,8 +3983,14 @@ void DES2PhaseSlightlyCompressibleTransport<dim,FLOW_FUNCTIONS>::ComputeRateofCh
                     if(this->with_capillary_spreading_){
                         VectorVariable<dim> grad;
                         eptr->Read(this->key_gradSn, grad);
-
-                        grad *= ( -1.0* e_k * thickness * this->flowfunctions_.dpcds_at(eptr, f_sw) );
+                        if(!this->tensor_k_) { //scalar k
+                            grad *= ( -1.0* e_k * thickness * this->flowfunctions_.dpcds_at(eptr, f_sw) );
+                        } else { //tensor k, as in the capillary flux below and in ComputeRateofChange()
+                            TensorVariable<dim> kk;
+                            eptr->Read( key_kk, kk );
+                            grad = kk * grad;
+                            grad *= ( -1.0 * thickness * this->flowfunctions_.dpcds_at(eptr, f_sw) );
+                        }
                         double grad_nrml = grad.DotProduct(facetNrml);
                         vn_capillary_component_of_velocity = this->flowfunctions_.krw_at(eptr, f_sw) / f_muw * grad_nrml;
                         vw_capillary_component_of_velocity = this->flowfunctions_.krn_at(eptr, f_sw) / f_mun * grad_nrml;
