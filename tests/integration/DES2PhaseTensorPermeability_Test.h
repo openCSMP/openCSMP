@@ -51,11 +51,26 @@ namespace csmp {
 
     @note With DES the tolerances of the comparisons are wider than with TDS: differences at rounding level change
     the order of the events and grow to 1e-4 ... 1e-3 in the saturation.
-    @attention Not covered: tensor permeability in 3D, second order in space with a tensor, and the gravity term
-    that the scheme computes itself (ComputeFlowPropertiesAtBaryCenter(), used by its own pressure solves); the
-    tests provide the gravity term.
+    Further:
+    - Test_SecondOrderInSpace(): with second order in space, the unit tensor against the scalar (displacement;
+      segregation with capillary spreading), gravity oblique to the principal axes, and the rotated problem.
+    - Test_FlowPropertiesOfTheScheme(): the mobility product and the gravity term that the scheme computes itself
+      (DES2PhaseSlightlyCompressibleTransport::ComputeFlowProperties()) against K lambda_t and
+      K g ( lambda_w rho_w + lambda_n rho_n ) computed here, for scalar and tensor permeability.
+    - Test_Hexahedra(): 3D, a cube of 3 x 3 x 3 hexahedra (y is elevation). Unit tensor against scalar in a
+      displacement and in segregation with capillary spreading; a uniform tensor whose principal axes are oblique
+      to all mesh axes with a linear pressure on the boundary (velocity and flux balance, also on the skewed
+      mesh); gravity oblique to the principal axes; and the rotated problem, in which mesh, tensor and gravity
+      are rotated together about an axis that is oblique to all coordinate axes.
+    - Test_PrismModel(): 3D, the prism_test model (tetrahedra, prisms, pyramids). A uniform oblique tensor with a
+      linear pressure on the boundary: velocity in every element and flux balance of the interior finite volumes;
+      the unit tensor against the scalar in a displacement; a displacement through an anisotropic matrix with
+      isotropic fractures: flux balance, bounds, and the rate of change in place against the carbonic flux at
+      the nodes of fixed saturation.
 
-    Fixture (tests/dataset): DES2PhaseSlightlyCompressibleTransport_Test-variables.txt.
+    Fixtures (tests/dataset): DES2PhaseSlightlyCompressibleTransport_Test-variables.txt; for the prism_test model
+    prism_test.dat, prism_test.asc, prism_test-regions.txt, prism_test-configuration.txt and
+    DES2PhaseTransportPrismModel_Test-variables.txt.
     @date December 2026
 */
 class DES2PhaseTensorPermeability_Test : public Test {
@@ -69,6 +84,10 @@ class DES2PhaseTensorPermeability_Test : public Test {
     void Test_GravityAlongPrincipalAxis();
     void Test_ObliqueGravity();
     void Test_RotatedProblem();
+    void Test_SecondOrderInSpace();
+    void Test_FlowPropertiesOfTheScheme();
+    void Test_Hexahedra();
+    void Test_PrismModel();
 };
 
 } // end csmp

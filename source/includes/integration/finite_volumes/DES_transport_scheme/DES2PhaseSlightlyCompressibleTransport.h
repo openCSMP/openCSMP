@@ -65,10 +65,11 @@ template<uint32_t> class NimbleRegion;
       (DES2PhaseGravityCapillarity_Test, DES2PhaseTransportPrismModel_Test).
 
     <b>Tensor permeability</b> (constructor argument tensor_k; 'tensor permeability' and 'tensor total mobility
-    permeability product'): tested in 2D for pressure-driven flow, gravity and capillary spreading, with tensors
-    whose principal axes are at an angle to the mesh and to gravity, see DES2PhaseTensorPermeability_Test. The
-    buoyancy flux is K g ( rho_w - rho_n ), i.e. along K times the direction of gravity. (Until December 2026 it was
-    taken parallel to gravity with the magnitude of K g, which is right only if gravity is along a principal axis.)
+    permeability product'): tested in 2D and 3D for pressure-driven flow, gravity and capillary spreading, first and
+    second order in space, with tensors whose principal axes are at an angle to the mesh and to gravity, see
+    DES2PhaseTensorPermeability_Test. The buoyancy flux is K g ( rho_w - rho_n ), i.e. along K times the direction
+    of gravity. (Until December 2026 it was taken parallel to gravity with the magnitude of K g, which is right only
+    if gravity is along a principal axis, and second order used the scalar permeability in two places.)
 
     <b>Use</b>
     @code
@@ -151,6 +152,9 @@ class DES2PhaseSlightlyCompressibleTransport : public DES2PhaseTransport<dim,FLO
     void SetSecondOrderInSpace(bool second_order );
     /// discards all events and the event queue and creates them anew from the present state of the model
     void ReinitializeEvents();
+    /// computes mobility products, gravity term and total compressibility of all elements of the region from the
+    /// nodal state, as the pressure equation needs them (see the definition)
+    void ComputeFlowProperties();
 
     /// Switches the conservative facet fluxes of non-simplex elements on or off (default: on).
     ///

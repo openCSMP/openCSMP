@@ -3537,6 +3537,24 @@ void DES2PhaseSlightlyCompressibleTransport<dim,FLOW_FUNCTIONS>::ComputeFlowProp
 
 
 
+/**
+    Computes for all elements of the region what the pressure equation needs from the nodal state (saturations,
+    viscosities, densities, compressibilities): 'total mobility permeability product' or, with tensor permeability,
+    'tensor total mobility permeability product'; with gravity 'gravity term'; 'total system compressibility'.
+    See ComputeFlowPropertiesAtBaryCenter(). These are the properties that ComputePressureGradientAndFlowVelocities()
+    expects to find after a pressure solve; an application that solves the pressure itself can call this function
+    beforehand instead of computing them itself.
+*/
+template<uint32_t dim, template<uint32_t> class FLOW_FUNCTIONS>
+void DES2PhaseSlightlyCompressibleTransport<dim,FLOW_FUNCTIONS>::ComputeFlowProperties()
+{
+    const auto cells_end(this->gref_.CellsEnd());
+    for ( auto eit=this->gref_.CellsBegin(); eit!=cells_end; ++eit ) ComputeFlowPropertiesAtBaryCenter( *(*eit) );
+}
+
+
+
+
 //solve pressure on entire model - used in TDS scheme
 template<uint32_t dim, template<uint32_t> class FLOW_FUNCTIONS>
 void DES2PhaseSlightlyCompressibleTransport<dim,FLOW_FUNCTIONS>::ComputeSteadyStatePressure()
@@ -3965,8 +3983,14 @@ void DES2PhaseSlightlyCompressibleTransport<dim,FLOW_FUNCTIONS>::ComputeRateofCh
                     if(this->with_capillary_spreading_){
                         VectorVariable<dim> grad;
                         eptr->Read(this->key_gradSn, grad);
-
-                        grad *= ( -1.0* e_k * thickness * this->flowfunctions_.dpcds_at(eptr, f_sw) );
+                        if(!this->tensor_k_) { //scalar k
+                            grad *= ( -1.0* e_k * thickness * this->flowfunctions_.dpcds_at(eptr, f_sw) );
+                        } else { //tensor k, as in the capillary flux below and in ComputeRateofChange()
+                            TensorVariable<dim> kk;
+                            eptr->Read( key_kk, kk );
+                            grad = kk * grad;
+                            grad *= ( -1.0 * thickness * this->flowfunctions_.dpcds_at(eptr, f_sw) );
+                        }
                         double grad_nrml = grad.DotProduct(facetNrml);
                         vn_capillary_component_of_velocity = this->flowfunctions_.krw_at(eptr, f_sw) / f_muw * grad_nrml;
                         vw_capillary_component_of_velocity = this->flowfunctions_.krn_at(eptr, f_sw) / f_mun * grad_nrml;

@@ -6,11 +6,14 @@
 
 #include "DES2PhaseSlightlyCompressibleTransport.h"
 
+#include "ANSYS_Model3D.h"
+#include "ComputationalSettings.h"
 #include "DES2PhaseTransport.h"
 #include "EigenSolver.h"
 #include "Element.h"
 #include "FlowFunctionsModule.h"
 #include "Index.h"
+#include "InputDataManager.h"
 #include "Model.h"
 #include "Node.h"
 #include "NumIntegral_dNT_lhsop_dN_dV.h"
@@ -22,6 +25,7 @@
 #include "vsetMakers.h"
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <deque>
 #include <functional>
@@ -97,6 +101,7 @@ struct Setup {
     bool     skewed = false;
     bool     tensor = true;                               // false: the scalar 'permeability', taken from xx
     bool     capillarity = false;
+    bool     second_order = false;
     Boundary boundary = LEFT_TO_RIGHT;
     double   courant = courant_multiplier;
     double   length = model_length;                       // side of the square, m
@@ -157,6 +162,8 @@ class Square {
             { "density carbonic phase", density_carbonic },  { "density aqueous phase", density_aqueous },
             { "residual saturation aqueous phase", 0. }, { "residual saturation carbonic phase", 0. },
             { "brooks corey parameter", 3. },            { "entry pressure", 300. },
+            { "compressibility aqueous phase", 4.0e-10 },  { "compressibility carbonic phase", 1.0e-8 },
+            { "compressibility rock", 1.0e-10 },
             { "acceleration gravity", setup_.acceleration } };
         for ( const auto& property : properties ) model_->InputPropertyValue( property.first, makeScalar(PLAIN,property.second) );
 
@@ -223,9 +230,8 @@ class Square {
         flow_functions_.reset( new FlowFunctionsModule1<2U>( database, model_->Read( database.StorageKey("acceleration gravity") ) ) );
         UpdateMobilities();
         SolvePressure();
-        const bool second_order_in_space{ false };
         transport_.reset( new Transport( *model_, "Model", setup_.gravity, setup_.capillarity, setup_.courant, pep_parameter, 1.,
-                                         setup_.tensor, second_order_in_space, *flow_functions_ ) );
+                                         setup_.tensor, setup_.second_order, *flow_functions_ ) );
      }
 
     Transport& Scheme() { return *transport_; }
@@ -337,6 +343,37 @@ class Square {
              for ( uint32_t k{0U}; k<2U; ++k ) deviation = max( deviation, fabs( v(k) - expected[k] ) / magnitude );
           }
         return deviation;
+     }
+
+    /// Highest relative difference between the mobility product and the gravity term this class computes
+    /// (UpdateMobilities()) and those the scheme computes itself (ComputeFlowProperties()).
+    void FlowPropertyDeviation( double& mobility_deviation, double& gravity_deviation )
+     {
+        UpdateMobilities();
+        Region<2U>& domain( model_->Region("Model") );
+        vector<double> mobility, gravity;
+        const auto collect = [&]( vector<double>& m, vector<double>& g ) {
+             for ( auto eit=domain.CellsBegin(); eit!=domain.CellsEnd(); ++eit ) {
+                  if ( setup_.tensor ) {
+                       TensorVariable<2U> lt;
+                       (*eit)->Read( tensor_mob_key_, lt );
+                       for ( uint32_t i{0U}; i<2U; ++i ) for ( uint32_t j{0U}; j<2U; ++j ) m.push_back( lt(i,j) );
+                    }
+                  else m.push_back( (*eit)->Read( mob_key_ ) );
+                  VectorVariable<2U> term;
+                  (*eit)->Read( gt_key_, term );
+                  g.push_back( term(0) );  g.push_back( term(1) );
+               } };
+        collect( mobility, gravity );
+        transport_->ComputeFlowProperties();
+        vector<double> scheme_mobility, scheme_gravity;
+        collect( scheme_mobility, scheme_gravity );
+        const auto deviation = []( const vector<double>& a, const vector<double>& b ) {
+             double scale{0.}, d{0.};
+             for ( size_t i{0}; i<a.size(); ++i ) { scale = max( scale, fabs(a[i]) );  d = max( d, fabs( a[i] - b[i] ) ); }
+             return scale > 0. ? d / scale : d; };
+        mobility_deviation = deviation( mobility, scheme_mobility );
+        gravity_deviation  = deviation( gravity, scheme_gravity );
      }
 
     /// highest deviation of the nodal pressure from the linear profile, relative to inlet_pressure
@@ -473,6 +510,10 @@ void DES2PhaseTensorPermeability_Test::run()
     Test_GravityAlongPrincipalAxis();
     Test_ObliqueGravity();
     Test_RotatedProblem();
+    Test_SecondOrderInSpace();
+    Test_FlowPropertiesOfTheScheme();
+    Test_Hexahedra();
+    Test_PrismModel();
  }
 
 
@@ -812,6 +853,717 @@ void DES2PhaseTensorPermeability_Test::Test_RotatedProblem()
            _test( outcome[0].sn.size() == outcome[1].sn.size() );
            _test( difference < ( stepping == DES ? rotation_tolerance_des : rotation_tolerance_tds ) );
         }
+ }
+
+
+/**
+    Second order in space with a tensor: the comparisons of the other tests, with time-driven stepping. (With DES
+    and second order, differences at rounding level grow to a few percent at single nodes of a front, so that only
+    the volume in place is compared.)
+*/
+void DES2PhaseTensorPermeability_Test::Test_SecondOrderInSpace()
+ {
+    cout <<"\n\nDES2PhaseTensorPermeability_Test::Test_SecondOrderInSpace\n";
+    // displacement: unit tensor against scalar
+    for ( const Stepping stepping : { TDS, DES } ) {
+         Setup setup;
+         setup.second_order = true;
+         setup.permeability = heterogeneousIsotropic();
+         Outcome outcome[2];
+         for ( const bool tensor : { false, true } ) {
+              setup.tensor = tensor;
+              Square square( setup );
+              square.Run( stepping, 4, 5.0e4 );
+              outcome[ tensor ? 1 : 0 ] = square.Result();
+           }
+         cout <<"   displacement, "<< ( stepping == DES ? "DES" : "TDS" ) <<": carbonic phase in place "<< outcome[0].in_place <<" m2 (scalar), "
+              << outcome[1].in_place <<" m2 (unit tensor); highest difference in saturation "<< outcome[0].highestDifference( outcome[1] ) <<"\n";
+         _test( outcome[0].in_place > 0. );
+         if ( stepping == TDS ) _test( outcome[0].highestDifference( outcome[1] ) < equal_tolerance_tds );
+         else                   _test( fabs( outcome[1].in_place / outcome[0].in_place - 1. ) < 1.0e-3 );
+      }
+    // segregation with capillary spreading: unit tensor against scalar
+     {
+        Setup scalar{ closedBox( true ) };
+        scalar.second_order = true;
+        scalar.tensor = false;
+        Setup tensor{ closedBox( true ) };
+        tensor.second_order = true;
+        const Outcome reference{ runBox( scalar, TDS ) }, with_tensor{ runBox( tensor, TDS ) };
+        cout <<"   segregation with capillary spreading, TDS: saturation between "<< reference.lowest <<" and "<< reference.highest
+             <<"; highest difference in saturation, unit tensor against scalar "<< reference.highestDifference( with_tensor ) <<"\n";
+        _test( range( reference ) > 0.1 );
+        _test( reference.highestDifference( with_tensor ) < principal_tolerance_tds );
+     }
+    // gravity oblique to the principal axes, flow along x only
+     {
+        const double angle{ pi / 6. };
+        Setup tensor{ closedBox( false ) };
+        tensor.second_order = true;
+        tensor.dip[0] = sin(angle);  tensor.dip[1] = -cos(angle);
+        tensor.permeability = []( double, double ) { return Tensor2{ mean_permeability, 0., 1.0e-6 * mean_permeability }; };
+        Setup scalar{ closedBox( false ) };
+        scalar.second_order = true;
+        scalar.tensor = false;
+        scalar.dip[0] = 1.;  scalar.dip[1] = 0.;
+        scalar.acceleration = standard_gravity * sin(angle);
+        const Outcome reference{ runBox( scalar, TDS ) }, with_tensor{ runBox( tensor, TDS ) };
+        cout <<"   oblique gravity, flow along x only, TDS: saturation between "<< reference.lowest <<" and "<< reference.highest
+             <<"; highest difference in saturation "<< reference.highestDifference( with_tensor ) <<"\n";
+        _test( range( reference ) > 0.1 );
+        _test( reference.highestDifference( with_tensor ) < oblique_tolerance_des );
+     }
+    // Rotated problem with gravity and capillary spreading. Unlike with first order, the two orientations do not
+    // agree to rounding error: their time increments differ, and the results by their errors in time. The
+    // difference must be small and must shrink with the Courant number.
+    double rotation_difference[2];
+    for ( const int refinement : { 0, 1 } ) {
+        const double tilt{ pi / 6. }, rotation{ 25. * pi / 180. };
+        Outcome outcome[2];
+        for ( const bool rotate : { false, true } ) {
+             Setup setup{ closedBox( true ) };
+             setup.second_order = true;
+             if ( refinement == 1 ) setup.courant = courant_multiplier / 8.;
+             const double angle{ rotate ? rotation : 0. };
+             setup.rotation = angle;
+             setup.dip[0] = sin(angle);  setup.dip[1] = -cos(angle);
+             setup.permeability = [tilt,angle]( double, double ) { return rotated( mean_permeability, 0.1 * mean_permeability, tilt + angle ); };
+             setup.initial_sn = []( double x, double y ) {
+                 const double dx{ x - 0.35 * box_length }, dy{ y - 0.4 * box_length };
+                 return dx*dx + dy*dy < 0.04 * box_length * box_length ? 0.7 : 0.2; };
+             outcome[ rotate ? 1 : 0 ] = runBox( setup, TDS );
+          }
+        rotation_difference[refinement] = outcome[0].highestDifference( outcome[1] );
+        cout <<"   rotated problem, TDS"<< ( refinement == 1 ? ", an eighth of the Courant number" : "" ) <<": saturation between "
+             << outcome[0].lowest <<" and "<< outcome[0].highest <<"; highest difference in saturation "<< rotation_difference[refinement] <<"\n";
+     }
+    _test( rotation_difference[0] < 0.03 );
+    _test( rotation_difference[1] < 0.5 * rotation_difference[0] );
+ }
+
+
+
+
+/**
+    What the scheme computes itself for a pressure solve against what this test computes.
+*/
+void DES2PhaseTensorPermeability_Test::Test_FlowPropertiesOfTheScheme()
+ {
+    cout <<"\n\nDES2PhaseTensorPermeability_Test::Test_FlowPropertiesOfTheScheme\n";
+    for ( const bool tensor : { false, true } ) {
+         Setup setup{ closedBox( false ) };
+         setup.tensor = tensor;
+         setup.permeability = []( double, double ) { return rotated( mean_permeability, 0.1 * mean_permeability, pi / 6. ); };
+         setup.initial_sn = []( double x, double y ) { return 0.1 + 0.07 * x + 0.01 * y; };
+         Square square( setup );
+         double mobility_deviation{1.}, gravity_deviation{1.};
+         square.FlowPropertyDeviation( mobility_deviation, gravity_deviation );
+         cout <<"   "<< ( tensor ? "tensor" : "scalar" ) <<" permeability: highest relative difference of the mobility product "
+              << mobility_deviation <<", of the gravity term "<< gravity_deviation <<"\n";
+         _test( mobility_deviation < 1.0e-12 );
+         _test( gravity_deviation < 1.0e-12 );
+      }
+ }
+
+
+
+
+namespace {
+
+// ---------------------------------------------------------------------------------------------------------------
+// 3D
+// ---------------------------------------------------------------------------------------------------------------
+
+typedef array<array<double,3>,3> Matrix3;
+typedef array<double,3> Vector3;
+
+Matrix3 diagonal3( double a, double b, double c ) { return {{ {{ a, 0., 0. }}, {{ 0., b, 0. }}, {{ 0., 0., c }} }}; }
+
+Matrix3 product( const Matrix3& a, const Matrix3& b )
+{
+    Matrix3 c{};
+    for ( size_t i{0}; i<3; ++i ) for ( size_t j{0}; j<3; ++j ) for ( size_t k{0}; k<3; ++k ) c[i][j] += a[i][k] * b[k][j];
+    return c;
+}
+
+Matrix3 transposed( const Matrix3& a )
+{
+    Matrix3 t{};
+    for ( size_t i{0}; i<3; ++i ) for ( size_t j{0}; j<3; ++j ) t[i][j] = a[j][i];
+    return t;
+}
+
+Vector3 applied( const Matrix3& a, const Vector3& v )
+{
+    Vector3 r{};
+    for ( size_t i{0}; i<3; ++i ) for ( size_t j{0}; j<3; ++j ) r[i] += a[i][j] * v[j];
+    return r;
+}
+
+/// rotation by 'angle' (radians) about the axis (ax,ay,az)
+Matrix3 rotationAbout( double ax, double ay, double az, double angle )
+{
+    const double length{ sqrt( ax*ax + ay*ay + az*az ) };
+    const double x{ ax/length }, y{ ay/length }, z{ az/length }, c{ cos(angle) }, s{ sin(angle) }, C{ 1. - c };
+    return {{ {{ c + x*x*C,   x*y*C - z*s, x*z*C + y*s }},
+              {{ y*x*C + z*s, c + y*y*C,   y*z*C - x*s }},
+              {{ z*x*C - y*s, z*y*C + x*s, c + z*z*C   }} }};
+}
+
+/// tensor with the principal values k1, k2, k3 along the columns of the rotation q
+Matrix3 tensorWithAxes( const Matrix3& q, double k1, double k2, double k3 )
+{
+    return product( product( q, diagonal3( k1, k2, k3 ) ), transposed( q ) );
+}
+
+/// principal axes oblique to all coordinate axes
+Matrix3 obliqueAxes() { return rotationAbout( 1., 2., 3., 40. * pi / 180. ); }
+
+const double cube_length{ 3. };                 // m; create_Hexahedra_VSet makes 3 x 3 x 3 unit cubes
+const double cube_interval{ 1.0e5 };            // s
+const size_t cube_intervals{ 4 };
+const char*  prism_model_name{ "prism_test" };
+const char*  prism_variables_file{ "DES2PhaseTransportPrismModel_Test-variables.txt" };
+const double prism_inlet_pressure_threshold{ 1.9e6 }; // Pa; LEFT is at 2 MPa, RIGHT at 1.5 MPa (configuration file)
+
+typedef DES2PhaseSlightlyCompressibleTransport<3U,FlowFunctionsModule1> Transport3;
+
+void setFluidProperties( Model<3U>& model, double acceleration )
+{
+    const pair<const char*,double> properties[] = {
+        { "thickness", 1. },
+        { "fluid volume source", 0. },               { "nodal fluid volume source", 0. },
+        { "saturation carbonic phase", 0. },         { "saturation aqueous phase", 1. },
+        { "viscosity carbonic phase", viscosity_carbonic },  { "viscosity aqueous phase", viscosity_aqueous },
+        { "density carbonic phase", density_carbonic },  { "density aqueous phase", density_aqueous },
+        { "residual saturation aqueous phase", 0. }, { "residual saturation carbonic phase", 0. },
+        { "brooks corey parameter", 3. },            { "entry pressure", 300. },
+        { "acceleration gravity", acceleration } };
+    for ( const auto& property : properties ) model.InputPropertyValue( property.first, makeScalar(PLAIN,property.second) );
+}
+
+/// Mobility products (scalar and tensor) and gravity term K dip g ( lambda_w rho_w + lambda_n rho_n ) of all
+/// elements; with DES the mobilities are those of the model time. thickness = 1.
+void updateFlowProperties( Model<3U>& model, FlowFunctionsModule1<3U>& flow_functions, const Transport3* transport, bool des, double time,
+                           bool tensor, bool gravity, double acceleration, const Vector3& dip )
+{
+    auto& database( model.Database() );
+    const Index sn_key( database.StorageKey("saturation carbonic phase") ), sw_key( database.StorageKey("saturation aqueous phase") );
+    const Index k_key( database.StorageKey("permeability") ), mob_key( database.StorageKey("total mobility permeability product") );
+    const INDEX<TENSOR,ELEMENT> kk_key( database.StorageKey("tensor permeability") );
+    const INDEX<TENSOR,ELEMENT> tensor_mob_key( database.StorageKey("tensor total mobility permeability product") );
+    const INDEX<VECTOR,ELEMENT> gt_key( database.StorageKey("gravity term") );
+    Region<3U>& domain( model.Region("Model") );
+    for ( auto nit=domain.NodesBegin(); nit!=domain.NodesEnd(); ++nit )
+      if ( (*nit)->Status( sw_key ) != DIRICH )
+        (*nit)->Store( sw_key, makeScalar( (*nit)->Status( sw_key ), 1. - (*nit)->Read( sn_key ) ) );
+    for ( auto eit=domain.CellsBegin(); eit!=domain.CellsEnd(); ++eit ) {
+         double sw{0.};
+         for ( uint32_t i{0U}; i<(*eit)->Nodes(); ++i ) {
+              const Node<3U>* const node( (*eit)->N(i) );
+              sw += 1. - ( des && transport ? transport->SynchronizedSaturation( node, time ) : node->Read( sn_key ) );
+           }
+         sw /= static_cast<double>( (*eit)->Nodes() );
+         const double mobility_w{ flow_functions.krw_at( *eit, sw ) / viscosity_aqueous };
+         const double mobility_n{ flow_functions.krn_at( *eit, sw ) / viscosity_carbonic };
+         const double k{ (*eit)->Read( k_key ) };
+         (*eit)->Store( mob_key, makeScalar( PLAIN, k * ( mobility_w + mobility_n ) ) );
+         TensorVariable<3U> kk;
+         (*eit)->Read( kk_key, kk );
+         VectorVariable<3U> term(PLAIN,0.);
+         if ( gravity ) {
+              const double weight{ acceleration * ( mobility_w * density_aqueous + mobility_n * density_carbonic ) };
+              for ( uint32_t i{0U}; i<3U; ++i ) {
+                   if ( tensor ) for ( uint32_t j{0U}; j<3U; ++j ) term(i) += weight * kk(i,j) * dip[j];
+                   else term(i) = weight * k * dip[i];
+                }
+           }
+         (*eit)->Store( gt_key, term );
+         kk *= mobility_w + mobility_n;
+         (*eit)->Store( tensor_mob_key, kk );
+      }
+}
+
+/// Galerkin finite elements with the conductance the scheme uses, and the gravity term on the right-hand side
+void solvePressure( Model<3U>& model, bool tensor, bool gravity )
+{
+    EigenSolver  solver; // direct solve
+    PDE_Integrator<3U,Element>       pressure( solver );
+    NumIntegral_dNT_lhsop_dN_dV<3U>  conductance( model.Database(),
+                                                  tensor ? "tensor total mobility permeability product" : "total mobility permeability product",
+                                                  "fluid pressure", "fluid pressure" );
+    NumIntegral_NT_rhsop_N_dV<3U>    source( model.Database(), "fluid volume source", "fluid pressure" );
+    NumIntegral_dNT_op_dV<3U>        gravity_term( model.Database(), "gravity term", "fluid pressure" );
+    pressure.Add( &conductance );
+    pressure.Add( &source );
+    if ( gravity ) pressure.Add( &gravity_term );
+    model.Apply( pressure );
+}
+
+void storeTensor( Element<3U>* element, const Matrix3& k, Model<3U>& model )
+{
+    const INDEX<TENSOR,ELEMENT> kk_key( model.Database().StorageKey("tensor permeability") );
+    TensorVariable<3U> kk(PLAIN,0.);
+    for ( uint32_t i{0U}; i<3U; ++i ) for ( uint32_t j{0U}; j<3U; ++j ) kk(i,j) = k[i][j];
+    element->Store( kk_key, kk );
+}
+
+/// saturation statistics, volume in place, rate of change in place, carbonic supply from the nodes of fixed
+/// saturation and flux imbalance of the interior finite volumes; the saturations are appended in the order of 'nodes'
+void evaluate( Model<3U>& model, Transport3& transport, FlowFunctionsModule1<3U>& flow_functions, const vector<Node<3U>*>& nodes,
+               bool des, double time, Outcome& outcome )
+{
+    auto& database( model.Database() );
+    const Index sn_key( database.StorageKey("saturation carbonic phase") ), pv_key( database.StorageKey("FV pore volume") );
+    const Index rate_key( database.StorageKey("variation rate nonwetting phase") ), source_key( database.StorageKey("nodal fluid volume source") );
+    for ( Node<3U>* node : nodes ) {
+         const double sn{ des ? transport.SynchronizedSaturation( node, time ) : node->Read( sn_key ) };
+         const double pv{ node->Read( pv_key ) };
+         outcome.sn.push_back( sn );
+         outcome.in_place += sn * pv;
+         outcome.lowest = min( outcome.lowest, sn );
+         outcome.highest = max( outcome.highest, sn );
+         outcome.rate_in_place += ( node->Read( source_key ) - node->Read( rate_key ) ) * pv;
+         if ( !node->AtBoundary() ) {
+              double throughflow{0.};
+              const double balance{ transport.ComputeFluxBalance( node, &throughflow ) };
+              if ( throughflow > 0. ) outcome.highest_imbalance = max( outcome.highest_imbalance, fabs(balance) / throughflow );
+           }
+      }
+    const auto fractional_flow = [&flow_functions]( Element<3U>* element, double sn ) {
+         const double mobility_n{ flow_functions.krn_at( element, 1. - sn ) / viscosity_carbonic };
+         const double mobility_w{ flow_functions.krw_at( element, 1. - sn ) / viscosity_aqueous };
+         return mobility_n / ( mobility_n + mobility_w ); };
+    Region<3U>& domain( model.Region("Model") );
+    for ( auto nit=domain.NodesBegin(); nit!=domain.NodesEnd(); ++nit ) {
+         Node<3U>* const node( *nit );
+         if ( node->Status( sn_key ) != DIRICH ) continue;
+         for ( uint32_t t{0U}; t<node->Parents(); ++t ) {
+              Element<3U>* const element( node->Parent(t) );
+              const uint32_t sector( node->ParentNodeNumber(t) );
+              for ( uint32_t i{0U}; i<element->FV()->FacetsPerSector( sector ); ++i ) {
+                   const uint32_t facet( element->FV()->FacetSurroundingSector( sector, i ) );
+                   const uint32_t inside( element->FV()->InsideNode( facet ) ), outside( element->FV()->OutsideNode( facet ) );
+                   const Node<3U>* const other( element->N( sector == inside ? outside : inside ) );
+                   if ( other->Status( sn_key ) == DIRICH ) continue;
+                   const double leaving{ ( sector == inside ? 1. : -1. ) * transport.FacetFlux( element, facet ) };
+                   outcome.carbonic_supply += leaving * fractional_flow( element, leaving > 0. ? node->Read( sn_key ) : other->Read( sn_key ) );
+                }
+           }
+      }
+}
+
+/// highest relative deviation of 'total velocity' from - K grad p / viscosity of water for a pressure gradient of
+/// 'gradient' Pa/m along the negative x direction (single-phase state)
+double velocityDeviation( Model<3U>& model, double gradient )
+{
+    const INDEX<VECTOR,ELEMENT> v_key( model.Database().StorageKey("total velocity") );
+    const INDEX<TENSOR,ELEMENT> kk_key( model.Database().StorageKey("tensor permeability") );
+    const Region<3U>& domain( model.Region("Model") );
+    double deviation{0.};
+    for ( auto eit=domain.CellsBegin(); eit!=domain.CellsEnd(); ++eit ) {
+         TensorVariable<3U> kk;
+         (*eit)->Read( kk_key, kk );
+         VectorVariable<3U> v;
+         (*eit)->Read( v_key, v );
+         double expected[3], magnitude{0.};
+         for ( uint32_t k{0U}; k<3U; ++k ) { expected[k] = kk(k,0) * gradient / viscosity_aqueous;  magnitude += expected[k] * expected[k]; }
+         for ( uint32_t k{0U}; k<3U; ++k ) deviation = max( deviation, fabs( v(k) - expected[k] ) / sqrt(magnitude) );
+      }
+    return deviation;
+}
+
+
+struct Setup3 {
+    bool     skewed = false;
+    bool     tensor = true;
+    bool     capillarity = false;
+    bool     gravity = false;
+    bool     second_order = false;
+    Boundary boundary = CLOSED;
+    double   acceleration = standard_gravity;
+    Vector3  dip{{ 0., -1., 0. }};                        // direction of gravity; y is elevation
+    bool     rotated = false;
+    Matrix3  rotation = diagonal3( 1., 1., 1. );          // of the mesh about the origin
+    function<Matrix3(double,double,double)> permeability =
+        []( double, double, double ) { return diagonal3( mean_permeability, mean_permeability, mean_permeability ); };
+    function<double(double,double,double)>  initial_sn = []( double, double, double ) { return 0.; }; // in unrotated coordinates
+};
+
+
+/// a cube of 3 x 3 x 3 hexahedra
+class Cube {
+  public:
+    explicit Cube( const Setup3& setup ) : setup_( setup )
+     {
+        create_Hexahedra_VSet( vset_, setup_.skewed );
+        if ( setup_.rotated ) { // the same mesh, rotated about the origin (node numbering of create_Hexahedra_VSet)
+             deque<double> x( 64 ), y( 64 ), z( 64 );
+             for ( size_t k{0}; k<4; ++k ) for ( size_t j{0}; j<4; ++j ) for ( size_t i{0}; i<4; ++i ) {
+                  const Vector3 r{ applied( setup_.rotation, Vector3{{ static_cast<double>(i), static_cast<double>(j), static_cast<double>(k) }} ) };
+                  x[ 16*k + 4*j + i ] = r[0];  y[ 16*k + 4*j + i ] = r[1];  z[ 16*k + 4*j + i ] = r[2];
+               }
+             vset_.AddXYZ( x, y, z );
+          }
+        model_.reset( new Model<3U>( vset_, variables_file ) );
+        setFluidProperties( *model_, setup_.acceleration );
+        model_->InputPropertyValue( "porosity", makeScalar(PLAIN,porosity) );
+        model_->InputPropertyValue( "fluid pressure", makeScalar(PLAIN,0.) );
+        model_->InputPropertyValue( "permeability", makeScalar(PLAIN,mean_permeability) );
+        model_->InputPropertyValue( "vertical permeability", makeScalar(PLAIN,mean_permeability) );
+
+        auto& database( model_->Database() );
+        const Index sn_key( database.StorageKey("saturation carbonic phase") ), sw_key( database.StorageKey("saturation aqueous phase") );
+        const Index p_key( database.StorageKey("fluid pressure") ), k_key( database.StorageKey("permeability") );
+        const Index kv_key( database.StorageKey("vertical permeability") );
+        const INDEX<VECTOR,ELEMENT> dip_key( database.StorageKey("dip vector") );
+        VectorVariable<3U> dip(PLAIN,0.);
+        for ( uint32_t k{0U}; k<3U; ++k ) dip(k) = setup_.dip[k];
+
+        Region<3U>& domain( model_->Region("Model") );
+        for ( auto eit=domain.CellsBegin(); eit!=domain.CellsEnd(); ++eit ) {
+             Vector3 centre{};
+             for ( uint32_t i{0U}; i<(*eit)->Nodes(); ++i ) {
+                  const Vector3 u{ Unrotated( (*eit)->N(i) ) };
+                  for ( size_t k{0}; k<3; ++k ) centre[k] += u[k] / (*eit)->Nodes();
+               }
+             const Matrix3 k{ setup_.permeability( centre[0], centre[1], centre[2] ) };
+             (*eit)->Store( k_key,  makeScalar(PLAIN,k[0][0]) );
+             (*eit)->Store( kv_key, makeScalar(PLAIN,k[0][0]) );
+             storeTensor( *eit, k, *model_ );
+             (*eit)->Store( dip_key, dip );
+          }
+        for ( auto nit=domain.NodesBegin(); nit!=domain.NodesEnd(); ++nit ) {
+             const Vector3 u{ Unrotated( *nit ) };
+             const double sn_initial{ setup_.initial_sn( u[0], u[1], u[2] ) };
+             (*nit)->Store( sn_key, makeScalar(PLAIN,sn_initial) );
+             (*nit)->Store( sw_key, makeScalar(PLAIN,1.-sn_initial) );
+             const bool on_boundary{ (*nit)->AtBoundary() != NOT };
+             if ( setup_.boundary == CLOSED ) { // the pressure is fixed at the origin
+                  if ( fabs(u[0]) + fabs(u[1]) + fabs(u[2]) < 1.0e-6 ) (*nit)->Store( p_key, makeScalar(DIRICH,1.0e7) );
+               }
+             else if ( setup_.boundary == LINEAR_PRESSURE ) {
+                  if ( on_boundary ) (*nit)->Store( p_key, makeScalar( DIRICH, inlet_pressure * ( 1. - (*nit)->Coordinate()[0] / cube_length ) ) );
+               }
+             else if ( on_boundary && u[0] < 0.5 ) {
+                  (*nit)->Store( p_key,  makeScalar(DIRICH,inlet_pressure) );
+                  (*nit)->Store( sn_key, makeScalar(DIRICH,inlet_saturation) );
+                  (*nit)->Store( sw_key, makeScalar(DIRICH,1.-inlet_saturation) );
+               }
+             else if ( on_boundary && u[0] > cube_length - 0.5 ) {
+                  (*nit)->Store( p_key,  makeScalar(DIRICH,0.) );
+                  (*nit)->Store( sn_key, makeScalar(DIRICH,0.) );
+                  (*nit)->Store( sw_key, makeScalar(DIRICH,1.) );
+               }
+          }
+        flow_functions_.reset( new FlowFunctionsModule1<3U>( database, setup_.acceleration ) );
+        updateFlowProperties( *model_, *flow_functions_, nullptr, false, 0., setup_.tensor, setup_.gravity, setup_.acceleration, setup_.dip );
+        solvePressure( *model_, setup_.tensor, setup_.gravity );
+        transport_.reset( new Transport3( *model_, "Model", setup_.gravity, setup_.capillarity, courant_multiplier, pep_parameter, 1.,
+                                          setup_.tensor, setup_.second_order, *flow_functions_ ) );
+     }
+
+    void Run( Stepping stepping, size_t intervals, double interval )
+     {
+        des_ = stepping == DES;
+        for ( size_t i{0}; i<intervals; ++i ) {
+             updateFlowProperties( *model_, *flow_functions_, transport_.get(), des_, time_, setup_.tensor, setup_.gravity, setup_.acceleration, setup_.dip );
+             solvePressure( *model_, setup_.tensor, setup_.gravity );
+             if ( des_ ) transport_->AdvectVariable_DES( interval, time_ + interval, 1 );
+             else        transport_->AdvectVariable_TDS( interval, 1 );
+             time_ += interval;
+          }
+     }
+
+    /// the free nodes in the order of their position in the unrotated mesh
+    Outcome Result()
+     {
+        const Index sn_key( model_->Database().StorageKey("saturation carbonic phase") );
+        Region<3U>& domain( model_->Region("Model") );
+        vector<Node<3U>*> nodes;
+        for ( auto nit=domain.NodesBegin(); nit!=domain.NodesEnd(); ++nit )
+          if ( (*nit)->Status( sn_key ) != DIRICH ) nodes.push_back( *nit );
+        const auto key = [this]( const Node<3U>* node ) {
+             const Vector3 u{ Unrotated( node ) };
+             return array<long,3>{{ lround(u[0]), lround(u[1]), lround(u[2]) }}; };
+        sort( nodes.begin(), nodes.end(), [&key]( const Node<3U>* a, const Node<3U>* b ) { return key(a) < key(b); } );
+        Outcome outcome;
+        evaluate( *model_, *transport_, *flow_functions_, nodes, des_, time_, outcome );
+        return outcome;
+     }
+
+    double VelocityDeviation() { return velocityDeviation( *model_, inlet_pressure / cube_length ); }
+
+  private:
+    Vector3 Unrotated( const Node<3U>* node ) const
+     {
+        const Vector3 x{{ node->Coordinate()[0], node->Coordinate()[1], node->Coordinate()[2] }};
+        return setup_.rotated ? applied( transposed( setup_.rotation ), x ) : x;
+     }
+
+    const Setup3                            setup_;
+    VSet<3U>                                vset_;
+    unique_ptr<Model<3U> >                  model_;
+    unique_ptr<FlowFunctionsModule1<3U> >   flow_functions_;
+    unique_ptr<Transport3>                  transport_;
+    double time_ = 0.;
+    bool   des_ = false;
+};
+
+Outcome runCube( const Setup3& setup, Stepping stepping )
+{
+    Cube cube( setup );
+    cube.Run( stepping, cube_intervals, cube_interval );
+    return cube.Result();
+}
+
+
+/// the prism_test model with a permeability tensor
+class PrismTensorModel {
+  public:
+    /// @param boundary  LEFT_TO_RIGHT: the pressures of the configuration file on LEFT and RIGHT, carbonic phase
+    ///                  injected across LEFT; LINEAR_PRESSURE: a pressure linear in x on the whole boundary
+    /// @param permeability  tensor of an element from the scalar permeability of the configuration file
+    PrismTensorModel( Boundary boundary, bool tensor, const function<Matrix3(double)>& permeability ) : tensor_( tensor )
+     {
+        model_.reset( new ANSYS_Model3D( prism_model_name, prism_variables_file, true /* binary .dat file */ ) );
+        setFluidProperties( *model_, standard_gravity );
+        InputDataManager<3U>   configuration;
+        ComputationalSettings  run_settings;
+        configuration.ConfigureFromFile( *model_, prism_model_name, false, true, true, true, true, true, run_settings );
+
+        auto& database( model_->Database() );
+        const Index sn_key( database.StorageKey("saturation carbonic phase") ), sw_key( database.StorageKey("saturation aqueous phase") );
+        const Index p_key( database.StorageKey("fluid pressure") ), k_key( database.StorageKey("permeability") );
+        const Index kv_key( database.StorageKey("vertical permeability") );
+        Region<3U>& domain( model_->Region("Model") );
+        for ( auto eit=domain.CellsBegin(); eit!=domain.CellsEnd(); ++eit ) {
+             const Matrix3 k{ permeability( (*eit)->Read( k_key ) ) };
+             (*eit)->Store( kv_key, makeScalar( PLAIN, (*eit)->Read( k_key ) ) );
+             storeTensor( *eit, k, *model_ );
+          }
+        double x_min{ 1.0e300 }, x_max{ -1.0e300 };
+        for ( auto nit=domain.NodesBegin(); nit!=domain.NodesEnd(); ++nit ) {
+             x_min = min( x_min, (*nit)->Coordinate()[0] );
+             x_max = max( x_max, (*nit)->Coordinate()[0] );
+          }
+        length_ = x_max - x_min;
+        for ( auto nit=domain.NodesBegin(); nit!=domain.NodesEnd(); ++nit ) {
+             if ( boundary == LINEAR_PRESSURE ) {
+                  if ( (*nit)->AtBoundary() != NOT )
+                    (*nit)->Store( p_key, makeScalar( DIRICH, inlet_pressure * ( 1. - ( (*nit)->Coordinate()[0] - x_min ) / length_ ) ) );
+               }
+             else if ( (*nit)->Status( p_key ) == DIRICH && (*nit)->Read( p_key ) > prism_inlet_pressure_threshold ) {
+                  (*nit)->Store( sn_key, makeScalar(DIRICH,inlet_saturation) );
+                  (*nit)->Store( sw_key, makeScalar(DIRICH,1.-inlet_saturation) );
+               }
+          }
+        flow_functions_.reset( new FlowFunctionsModule1<3U>( database, standard_gravity ) );
+        const Vector3 dip{{ 0., -1., 0. }};
+        updateFlowProperties( *model_, *flow_functions_, nullptr, false, 0., tensor_, false, standard_gravity, dip );
+        solvePressure( *model_, tensor_, false );
+        transport_.reset( new Transport3( *model_, "Model", false, false, courant_multiplier, pep_parameter, 1., tensor_, false, *flow_functions_ ) );
+     }
+
+    Transport3& Scheme() { return *transport_; }
+
+    void RunDES( size_t intervals, double interval )
+     {
+        const Vector3 dip{{ 0., -1., 0. }};
+        for ( size_t i{0}; i<intervals; ++i ) {
+             updateFlowProperties( *model_, *flow_functions_, transport_.get(), true, time_, tensor_, false, standard_gravity, dip );
+             solvePressure( *model_, tensor_, false );
+             transport_->AdvectVariable_DES( interval, time_ + interval, 1 );
+             time_ += interval;
+          }
+        des_ = true;
+     }
+
+    /// the free nodes in the order of their coordinates
+    Outcome Result()
+     {
+        const Index sn_key( model_->Database().StorageKey("saturation carbonic phase") );
+        Region<3U>& domain( model_->Region("Model") );
+        vector<Node<3U>*> nodes;
+        for ( auto nit=domain.NodesBegin(); nit!=domain.NodesEnd(); ++nit )
+          if ( (*nit)->Status( sn_key ) != DIRICH ) nodes.push_back( *nit );
+        sort( nodes.begin(), nodes.end(), []( const Node<3U>* a, const Node<3U>* b ) {
+                  for ( uint32_t k{0U}; k<3U; ++k )
+                    if ( a->Coordinate()[k] != b->Coordinate()[k] ) return a->Coordinate()[k] < b->Coordinate()[k];
+                  return false; } );
+        Outcome outcome;
+        evaluate( *model_, *transport_, *flow_functions_, nodes, des_, time_, outcome );
+        return outcome;
+     }
+
+    double VelocityDeviation() { return velocityDeviation( *model_, inlet_pressure / length_ ); }
+
+  private:
+    const bool                              tensor_;
+    unique_ptr<Model<3U> >                  model_;
+    unique_ptr<FlowFunctionsModule1<3U> >   flow_functions_;
+    unique_ptr<Transport3>                  transport_;
+    double length_ = 0., time_ = 0.;
+    bool   des_ = false;
+};
+
+} // anonymous namespace
+
+
+
+
+/**
+    3D, hexahedra.
+*/
+void DES2PhaseTensorPermeability_Test::Test_Hexahedra()
+ {
+    cout <<"\n\nDES2PhaseTensorPermeability_Test::Test_Hexahedra\n";
+
+    // 1. unit tensor against scalar: displacement along x; segregation with capillary spreading
+    for ( const Stepping stepping : { TDS, DES } ) {
+         Setup3 displacement;
+         displacement.boundary = LEFT_TO_RIGHT;
+         Setup3 segregation;
+         segregation.gravity = segregation.capillarity = true;
+         segregation.initial_sn = []( double, double, double ) { return 0.5; };
+         int test{0};
+         for ( Setup3 setup : { displacement, segregation } ) {
+              const double interval{ test == 0 ? 100. : cube_interval };
+              Outcome outcome[2];
+              for ( const bool tensor : { false, true } ) {
+                   setup.tensor = tensor;
+                   Cube cube( setup );
+                   cube.Run( stepping, cube_intervals, interval );
+                   outcome[ tensor ? 1 : 0 ] = cube.Result();
+                }
+              cout <<"   "<< ( test == 0 ? "displacement" : "segregation with capillary spreading" ) <<", "<< ( stepping == DES ? "DES" : "TDS" )
+                   <<": saturation between "<< outcome[0].lowest <<" and "<< outcome[0].highest
+                   <<"; highest difference in saturation, unit tensor against scalar "<< outcome[0].highestDifference( outcome[1] ) <<"\n";
+              _test( range( outcome[0] ) > 0.05 );
+              _test( outcome[0].highestDifference( outcome[1] ) < ( stepping == DES ? principal_tolerance_des : principal_tolerance_tds ) );
+              ++test;
+           }
+      }
+
+    // 2. uniform tensor with principal axes oblique to all mesh axes, linear pressure on the boundary
+    for ( const bool skewed : { false, true } ) {
+         Setup3 setup;
+         setup.skewed = skewed;
+         setup.boundary = LINEAR_PRESSURE;
+         setup.permeability = []( double, double, double ) {
+             return tensorWithAxes( obliqueAxes(), mean_permeability, 0.3 * mean_permeability, 0.1 * mean_permeability ); };
+         Cube cube( setup );
+         const double deviation{ cube.VelocityDeviation() };
+         const Outcome outcome{ cube.Result() };
+         cout <<"   uniform oblique tensor, "<< ( skewed ? "skewed" : "regular" ) <<" mesh: highest deviation of the velocity from - K grad p / viscosity "
+              << deviation <<" (relative); highest flux imbalance / throughflow "<< outcome.highest_imbalance <<"\n";
+         _test( deviation < velocity_tolerance );
+         _test( outcome.highest_imbalance < flux_balance_tolerance );
+      }
+
+    // 3. gravity at 30 degrees from the vertical in the x-y plane; flow is possible along x only
+     {
+        const double angle{ pi / 6. };
+        Setup3 tensor;
+        tensor.gravity = true;
+        tensor.initial_sn = []( double, double, double ) { return 0.5; };
+        tensor.dip = Vector3{{ sin(angle), -cos(angle), 0. }};
+        tensor.permeability = []( double, double, double ) { return diagonal3( mean_permeability, 1.0e-6 * mean_permeability, 1.0e-6 * mean_permeability ); };
+        Setup3 scalar;
+        scalar.tensor = false;
+        scalar.gravity = true;
+        scalar.initial_sn = tensor.initial_sn;
+        scalar.dip = Vector3{{ 1., 0., 0. }};
+        scalar.acceleration = standard_gravity * sin(angle);
+        const Outcome reference{ runCube( scalar, TDS ) }, with_tensor{ runCube( tensor, TDS ) };
+        cout <<"   oblique gravity, flow along x only, TDS: saturation between "<< reference.lowest <<" and "<< reference.highest
+             <<" (scalar), "<< with_tensor.lowest <<" and "<< with_tensor.highest <<" (tensor); highest difference in saturation "
+             << reference.highestDifference( with_tensor ) <<"\n";
+        _test( range( reference ) > 0.05 );
+        _test( reference.highestDifference( with_tensor ) < oblique_tolerance_des );
+     }
+
+    // 4. the same problem in two orientations: oblique tensor, gravity, capillary spreading, a region of high saturation
+    for ( const Stepping stepping : { TDS, DES } ) {
+         const Matrix3 rotation{ rotationAbout( 2., -1., 1.5, 25. * pi / 180. ) };
+         Outcome outcome[2];
+         for ( const bool rotate : { false, true } ) {
+              Setup3 setup;
+              setup.gravity = setup.capillarity = true;
+              const Matrix3 r{ rotate ? rotation : diagonal3( 1., 1., 1. ) };
+              setup.rotated = rotate;
+              setup.rotation = r;
+              setup.dip = applied( r, Vector3{{ 0., -1., 0. }} );
+              setup.permeability = [r]( double, double, double ) {
+                  return tensorWithAxes( product( r, obliqueAxes() ), mean_permeability, 0.3 * mean_permeability, 0.1 * mean_permeability ); };
+              setup.initial_sn = []( double x, double y, double z ) { return x + y + 0.5 * z < 3.2 ? 0.7 : 0.2; };
+              outcome[ rotate ? 1 : 0 ] = runCube( setup, stepping );
+           }
+         cout <<"   rotated problem, "<< ( stepping == DES ? "DES" : "TDS" ) <<": saturation between "<< outcome[0].lowest <<" and "<< outcome[0].highest
+              <<"; carbonic phase in place "<< outcome[0].in_place <<" m3 and "<< outcome[1].in_place
+              <<" m3 (rotated); highest difference in saturation "<< outcome[0].highestDifference( outcome[1] ) <<"\n";
+         _test( outcome[0].sn.size() == outcome[1].sn.size() );
+         _test( outcome[0].highestDifference( outcome[1] ) < ( stepping == DES ? rotation_tolerance_des : rotation_tolerance_tds ) );
+      }
+ }
+
+
+
+
+/**
+    3D, tetrahedra, prisms and pyramids.
+*/
+void DES2PhaseTensorPermeability_Test::Test_PrismModel()
+ {
+    cout <<"\n\nDES2PhaseTensorPermeability_Test::Test_PrismModel\n";
+    const Matrix3 axes( obliqueAxes() );
+
+    // 1. uniform oblique tensor, linear pressure on the boundary
+     {
+        PrismTensorModel model( LINEAR_PRESSURE, true, [&axes]( double ) {
+            return tensorWithAxes( axes, mean_permeability, 0.3 * mean_permeability, 0.1 * mean_permeability ); } );
+        const double deviation{ model.VelocityDeviation() };
+        const Outcome outcome{ model.Result() };
+        cout <<"   uniform oblique tensor: highest deviation of the velocity from - K grad p / viscosity "<< deviation
+             <<" (relative); highest flux imbalance / throughflow "<< outcome.highest_imbalance <<"\n";
+        _test( deviation < 1.0e-7 );
+        _test( outcome.highest_imbalance < flux_balance_tolerance );
+     }
+
+    // 2. unit tensor against scalar, displacement with DES
+     {
+        Outcome outcome[2];
+        for ( const bool tensor : { false, true } ) {
+             PrismTensorModel model( LEFT_TO_RIGHT, tensor, []( double k ) { return diagonal3( k, k, k ); } );
+             model.RunDES( 2, 100. );
+             outcome[ tensor ? 1 : 0 ] = model.Result();
+          }
+        cout <<"   displacement, DES: carbonic phase in place "<< outcome[0].in_place <<" m3 (scalar), "<< outcome[1].in_place
+             <<" m3 (unit tensor); highest difference in saturation "<< outcome[0].highestDifference( outcome[1] ) <<"\n";
+        _test( outcome[0].in_place > 0. );
+        _test( outcome[0].highestDifference( outcome[1] ) < principal_tolerance_des );
+     }
+
+    // 3. anisotropic matrix (oblique axes), isotropic fractures
+     {
+        PrismTensorModel model( LEFT_TO_RIGHT, true, [&axes]( double k ) {
+            return k > 5.0e-11 ? diagonal3( k, k, k ) : tensorWithAxes( axes, 3. * k, k, 0.3 * k ); } );
+        // one interval: after a new pressure the finite volumes keep the fluxes of the old one until their next
+        // event, so that the rate of change and the supply computed here from the new pressure differ slightly
+        model.RunDES( 1, 400. );
+        const Outcome outcome{ model.Result() };
+        model.Scheme().SetConservativeFacetFluxes( false );
+        const double imbalance_without{ model.Result().highest_imbalance };
+        cout <<"   anisotropic matrix, isotropic fractures, DES: highest flux imbalance / throughflow "<< outcome.highest_imbalance
+             <<" (with the velocity at the barycentre instead: "<< imbalance_without <<"); saturation between "<< outcome.lowest <<" and "
+             << outcome.highest <<"\n      rate of change in place "<< outcome.rate_in_place <<" m3/s, carbonic phase supplied "
+             << outcome.carbonic_supply <<" m3/s, relative difference "<< outcome.rate_in_place / outcome.carbonic_supply - 1. <<"\n";
+        _test( outcome.highest_imbalance < flux_balance_tolerance );
+        _test( imbalance_without > 1.0e-3 );
+        _test( outcome.lowest >= -1.0e-9 && outcome.highest <= inlet_saturation + 1.0e-9 );
+        _test( outcome.in_place > 0. );
+        _test( fabs( outcome.rate_in_place / outcome.carbonic_supply - 1. ) < rate_tolerance );
+     }
  }
 
 } // end csmp
