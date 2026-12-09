@@ -22,3 +22,4 @@ interface number		nIF	none	1	0.	1e8	interface
 node number			nN	none	1	0.	1e8	node
 porosity		PHI	X	1	0.	1.	element
 tensor permeability	K	m2	3	0.	1.e-6	element
+cpg indices	CPG	NA	4	0	1e9	element

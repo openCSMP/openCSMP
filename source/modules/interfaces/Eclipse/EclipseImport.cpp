@@ -14,6 +14,7 @@
 
 #include "ErrorHandler.h"
 #include "FiniteElement.h"
+#include "ArrayVariable.h"
 #include "PropertyData.h"
 #include "PropertyDatabase.h"
 #include "ScalarVariable.h"
@@ -555,6 +556,80 @@ std::vector<size_t> CellMap::ElementsOf( const CellIndex& cell ) const
     return elements;
 }
 
+void CellMap::SetGrid( const GridDimensions& dims, std::vector<uint8_t> activity )
+{
+    if ( activity.size() != dims.Cells() )
+      throw csmp::Exception( ERROR, "eclipse::CellMap::SetGrid", std::to_string( activity.size() ) + " activity values for "
+                             + std::to_string( dims.Cells() ) + " cells" );
+    dims_     = dims;
+    activity_ = std::move( activity );
+}
+
+bool CellMap::IsActive( const CellIndex& cell ) const
+{
+    if ( cell.i >= dims_.nx || cell.j >= dims_.ny || cell.k >= dims_.nz ) return false;
+    return activity_[dims_.Linear( cell )] != 0;
+}
+
+CellMap CellMap::FromModel( Model<3U>& model )
+{
+    const char* where = "eclipse::CellMap::FromModel";
+    if ( !model.Database().IsDefined( variable_name ) )
+      throw csmp::Exception( ERROR, where, variable_name, "is not defined in the model (import with ImportSettings::cpg_indices)" );
+    const Index key( model.Database().StorageKey( variable_name ) );
+    if ( key.type != ARRAY || key.place != ELEMENT || key.dataDepth != 4 )
+      throw csmp::Exception( ERROR, where, variable_name, "must be an element ARRAY of 4" );
+
+    // element → (I, J, K, global cell number), all 1-based; 0 for elements without a cell
+    CellMap map;
+    std::vector<std::pair<CellIndex, size_t>> cells;   // cell and 0-based global number, one entry per element with a cell
+    for ( auto it = model.Mesh().ElementsBegin(); it != model.Mesh().ElementsEnd(); ++it ) {
+         const std::vector<double> v = it->ReadArray( key );
+         if ( v.size() != 4 ) throw csmp::Exception( ERROR, where, variable_name, "has not 4 entries" );
+         if ( v[0] == 0. && v[1] == 0. && v[2] == 0. && v[3] == 0. ) continue;
+         for ( double x : v )
+           if ( x < 1. || x != std::floor( x ) )
+             throw csmp::Exception( ERROR, where, variable_name, "element " + std::to_string( it->Idx() ) + ": not a positive integer index" );
+         const CellIndex c{ uint32_t( v[0] - 1. ), uint32_t( v[1] - 1. ), uint32_t( v[2] - 1. ) };
+         map.Add( it->Idx(), c );
+         cells.emplace_back( c, size_t( v[3] - 1. ) );
+      }
+    if ( cells.empty() ) throw csmp::Exception( ERROR, where, variable_name, "no element has a cell" );
+
+    // dimensions: global number g = i + nx ( j + ny k )
+    GridDimensions d;
+    for ( const auto& [c, g] : cells ) { d.nx = std::max( d.nx, c.i + 1 ); d.ny = std::max( d.ny, c.j + 1 ); d.nz = std::max( d.nz, c.k + 1 ); }
+    // differences of two cells: g1 − g2 = (i1 − i2) + nx (j1 − j2) + nx ny (k1 − k2)
+    auto diff = []( size_t a, size_t b ) { return int64_t( a ) - int64_t( b ); };
+    std::map<uint32_t, std::pair<CellIndex, size_t>> first_in_layer;
+    for ( const auto& [c, g] : cells ) {
+         const auto [it, added] = first_in_layer.emplace( c.k, std::make_pair( c, g ) );
+         const auto& [c0, g0] = it->second;
+         if ( !added && c.j != c0.j ) {   // same layer, other row
+              d.nx = uint32_t( ( diff( g, g0 ) - diff( c.i, c0.i ) ) / diff( c.j, c0.j ) );
+              break;
+           }
+      }
+    {
+      const auto& [c0, g0] = cells.front();
+      for ( const auto& [c, g] : cells )
+        if ( c.k != c0.k ) {   // other layer
+             d.ny = uint32_t( ( diff( g, g0 ) - diff( c.i, c0.i ) - int64_t( d.nx ) * diff( c.j, c0.j ) )
+                              / ( int64_t( d.nx ) * diff( c.k, c0.k ) ) );
+             break;
+          }
+    }
+    std::vector<uint8_t> activity( d.Cells(), 0 );
+    for ( const auto& [c, g] : cells ) {
+         if ( c.i >= d.nx || c.j >= d.ny || d.Linear( c ) != g )
+           throw csmp::Exception( ERROR, where, variable_name, "indices (" + std::to_string( c.i + 1 ) + "," + std::to_string( c.j + 1 ) + ","
+                                  + std::to_string( c.k + 1 ) + ") contradict the global cell number " + std::to_string( g + 1 ) );
+         activity[g] = 1;
+      }
+    map.SetGrid( d, std::move( activity ) );
+    return map;
+}
+
 
 ImportSettings ImportSettings::Defaults()
 {
@@ -723,6 +798,17 @@ void PropertyMapper::Apply( const Deck& deck, const ImportSettings& settings, Me
            cells[n] = ( include && inactive( n ) && m.keyword == "PORO" ? settings.inactive_porosity : ( *v )[n] ) * m.to_SI;
          writeProperty( result, m, cells, d );
       }
+
+    if ( settings.cpg_indices ) {   // I, J, K, global cell number (1-based); 0 for elements without a cell
+         PropertyData data( ELEMENT, ARRAY, 3U, 4U );
+         data.Reserve( result.vset.Elements() );
+         for ( size_t e{ 0 }; e < result.vset.Elements(); ++e ) {
+              const auto c = result.cells.CellOf( e );
+              if ( c ) pushBack( data, ArrayVariable( { double( c->i + 1 ), double( c->j + 1 ), double( c->k + 1 ), double( d.Linear( *c ) + 1 ) }, ANY ) );
+              else     pushBack( data, ArrayVariable( 4U, 0. ) );
+           }
+         result.vset.AddData( CellMap::variable_name, data );
+      }
 }
 
 
@@ -779,7 +865,14 @@ std::unique_ptr<Model<3U>> EclipseImporter::BuildModel( const std::filesystem::p
     for ( auto it = mesh.vset.PropertyValuesBegin(); it != mesh.vset.PropertyValuesEnd(); ++it )
       if ( !model->Database().IsDefined( it->first.c_str() ) )
         throw csmp::Exception( ERROR, "eclipse::EclipseImporter::BuildModel", it->first, "is written by the import but not defined in '"
-                               + variables_file + "'" );
+                               + variables_file + "'" + ( it->first == CellMap::variable_name
+                                 ? " (ImportSettings::cpg_indices; add the line: cpg indices  CPG  NA  4  0  1e9  element)" : "" ) );
+    if ( settings_.cpg_indices ) {
+         const Index key( model->Database().StorageKey( CellMap::variable_name ) );
+         if ( key.type != ARRAY || key.place != ELEMENT || key.dataDepth != 4 )
+           throw csmp::Exception( ERROR, "eclipse::EclipseImporter::BuildModel", CellMap::variable_name, "must be declared in '" + variables_file
+                                  + "' as an element ARRAY of 4: cpg indices  CPG  NA  4  0  1e9  element" );
+      }
     const std::string name = grdecl_file.stem().string();
     model->Name( name.c_str() );
     mesh.topology.ModelName( name.c_str() );

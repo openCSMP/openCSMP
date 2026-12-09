@@ -37,6 +37,27 @@ std::unique_ptr<csmp::Model<3U>> model =
 auto cell = report.cells.CellOf( element_index );   // (i,j,k) of an element, 0-based
 ```
 
+**Cell indices (cpg indices).** `report.cells` (`CellMap`) maps elements to corner-point cells and back
+(`CellOf`, `ElementsOf`), and knows the grid dimensions (`Dimensions()`) and which cells were converted (`IsActive()`).
+To keep the map for later CSMP runs, set `settings.cpg_indices = true`: the import then writes the element variable
+`cpg indices`, an ARRAY of 4 with the Eclipse I, J, K and the global cell number (all 1-based, I fastest; `0 0 0 0` for
+fault face elements, which have no cell). It is saved with the model, and a later run rebuilds the map:
+
+```cpp
+csmp::Model<3U> model( "NPD5" );                                         // read from the binary files
+csmp::eclipse::CellMap cells = csmp::eclipse::CellMap::FromModel( model );
+std::vector<size_t> elements = cells.ElementsOf( { 9, 19, 2 } );          // Eclipse cell (10, 20, 3)
+```
+
+The variables file must declare it (otherwise `BuildModel()` throws and names the line to add):
+
+```
+cpg indices	CPG	NA	4	0	1e9	element
+```
+
+`FromModel()` recovers NX and NY from the global cell numbers (exact as soon as two rows of one layer and two layers
+have elements) and takes NZ as the deepest layer with elements. `CellMap` replaces the unfinished `GridIJK.h` (removed).
+
 Examples: `EclipseMeshInterface_Example` (menu 3.2) prompts for the inactive-cell mode and prints the import report,
 regions, wells, faults, boundaries and the cell of an element; `Interfaces_Example` (menu 3.1, option 7, and option 10
 "build all") writes NPD5 to `csmp_native_format_models`. Both read `CSMP_Eclipse_example-variables.txt`. With NPD5 the
@@ -304,7 +325,6 @@ Earlier, `doc/Doxyfile` also had machine-specific paths and ten headers had uncl
 | The permeability unit of `PermPropertySetup()` is not used | `EclipseInterface.cpp` | Always mD → m² with CSMP's 1e-15 (exact 9.869233e-16), which is the intended convention. |
 | `CreateModel()` ignores its `regions`, `faults`, `wells` and `tetra_mesh` parameters | `CornerPointGrid.cpp` | No fault regions, no tetrahedral option (wells, inactive cells and regions are handled by `EclipseInterface`). |
 | Invalid pyramids and tetrahedra of degenerate cells are still left out | `CornerPointGrid.cpp` | NPD5: 2 tetrahedra, i.e. two small holes. Reported in `ConversionReport().removed_elements`. |
-| About 5,700 lines of the 2015 polygon mesher (`PolygonCell`, `PolygonGrid`, `MeshingTools`) | `interfaces/Eclipse` | Not on the active path; only one enum is still used. |
 
 ---
 
@@ -478,7 +498,7 @@ sequenceDiagram
 | `WritePropertiesToVSet()` | `PropertyMapper` | units from `PropertyMapping` |
 | `ijk`, `elementMap`, `elmt_to_ijk_` | `CellIndex`, `CellMap` | three-way comparison over i, j, k |
 | `EclipseModel`, `EclipseModelSettings` | `EclipseImporter`, `ImportSettings`, `ImportReport` | returns a plain `Model<3U>` |
-| `PolygonCell`, `PolygonGrid`, `MeshingTools` | removed | |
+| `PolygonCell`, `PolygonGrid`, `MeshingTools`, `CornerPointCell`, `GridIJK` | removed (December 2026) | about 8,200 lines that no code used: the 2015 polygon mesher and an unfinished index map. The old path used only the enum `CORNER_POINT_CELL_FACE_INDEX` from `CornerPointCell.h`; it moved to `EclipseInterface.h` |
 
 ---
 
@@ -491,7 +511,7 @@ Both tests are in the `interfaces` suite (`openCSMP-tests --suite interfaces`).
 | `EclipseInterface_Test` (existing path) | `tests/dataset/EclipseInterface_Test.grdecl`: 3 × 2 × 2 cells, one inactive, well `W1`, SATNUM, FACIES | region `Model`, 11 hexahedra, total volume, no det J ≤ 0, porosity per layer, permeability, well region `W1` with 2 line elements on the NW pillar edge | passes |
 | | variants written at run time | inactive cell above an active one (layer, well); SATNUM/FACIES regions; node flags and TOPOTYPE; Boundary objects; binary file set read back with the same elements, regions, boundaries and flags; INCLUDE and CROP; NNC and PINCH rejected; negative permeability (active: error, inactive: ignored); a 1 m thick dart-shaped cell → 2 prisms, volume 600,000 m³ exact | passes |
 | | `examples/data/Eclipse/NPD5.grdecl`, copied at run time | **88938 elements, 100498 nodes**; all volume elements, det J > 0, porosity in (0,1], permeability > 0; 1173 fault throw faces, no twisted cells | passes |
-| `EclipseImport_Test` (redesign) | `tests/dataset/EclipseImport_Test.grdecl` (+ `_PORO.inc`): the same grid with fault `F1`, wells `W1` (two COMPDAT records) and `W2` (SHUT), INCLUDE, NOECHO, MAPUNITS, comments at line ends | parsing, NNC rejection, validation, geometry, elements and cell map, well and fault regions, model and properties | passes |
+| `EclipseImport_Test` (redesign) | `tests/dataset/EclipseImport_Test.grdecl` (+ `_PORO.inc`): the same grid with fault `F1`, wells `W1` (two COMPDAT records) and `W2` (SHUT), INCLUDE, NOECHO, MAPUNITS, comments at line ends | parsing, NNC rejection, validation, geometry, elements and cell map, well and fault regions, model and properties; cpg indices: off by default, values per element (0 for fault faces), grid dimensions and activity (Exclude, Include), binary file set read back and `CellMap::FromModel()` giving the same map, error if the variables file does not declare the variable | passes |
 | | `EclipseInterface_Test.grdecl` (inactive cells excluded, included, cropped) and NPD5, built with both paths | same nodes (coordinates, box and TOPOTYPE flags), elements (types, nodes), regions, Boundary objects, porosity and permeability (not for NPD5, see clamping above), conversion report | passes: identical |
 | | NPD5 with the default settings | 88938 volume elements, det J > 0; 1177 fault face elements in 5 fault regions | passes |
 
@@ -513,6 +533,29 @@ the test binary gets `CSMP_SOURCE_DIR` from `CMakeLists.txt`.
 6. ~~Stage 2: move `ConstructPillarsAndColumns()`, `ConstructFiniteElementsFromColumns()`, `CellGenerator`, the twisted-cell
    split and `AssignBoundaryFlags()` into `CornerPointCellConverter`; drop `MeshResult::grid`~~ (done; same mesh, same
    example results)
-7. Remove the old classes (`EclipseModel`, `EclipseInterface`, `EclipseTextFileInterface`, `CellGenerator`, `Pillar`,
-   `PolygonCell`, `PolygonGrid`, `MeshingTools`, `CornerPointGrid`). Then `TestSameMeshAsOldPath` loses its oracle: before
-   removing them, store the NPD5 mesh as a reference (or a checksum of nodes and elements) and compare with that.
+7. Remove the old classes (`EclipseModel`, `EclipseInterface`, `CellGenerator`, `Pillar`, `CornerPointGrid`). The unused
+   `PolygonCell`, `PolygonGrid`, `MeshingTools`, `CornerPointCell` and `GridIJK` were already removed in December 2026. `EclipseModel` is marked `[[deprecated]]` since December 2026
+   (pointing to `EclipseImporter`). On hold; the TODO list below must be done first.
+
+### TODO before step 7 (on hold)
+
+- [ ] Port `read_and_configure_ECLIPSE_model()` in the application repository to `EclipseImporter` (it still uses
+      `EclipseModel`; removing the old classes would break that build).
+- [ ] `TestSameMeshAsOldPath` uses the old path as its reference: store the NPD5 mesh (or a checksum of nodes, elements
+      and node flags) as reference data and compare with that instead.
+- [ ] Go through `EclipseInterface_Test` and port the requirements `EclipseImport_Test` does not cover yet (layer index
+      below an inactive cell, boundary flags, Boundary objects and binary files, inactive-cell options, NNC rejection,
+      negative permeability, ...); then remove `EclipseInterface_Test` with the old path.
+- [ ] `EclipseTextFileInterface` stays: `StraightLineMeshInterface` uses it as a general text reader. Decide whether to
+      move and rename it to a generic reader.
+- [x] Cell index access in the style of Eclipse (the intent of the unfinished, unused `GridIJK.h`): done in December
+      2026, see "Cell indices (cpg indices)" above. `GridIJK.h` was removed.
+      What was planned: `ImportReport::cells` (`CellMap`)
+      already maps element numbers ↔ (i,j,k) both ways. Missing:
+      - grid dimensions and cell activity next to the map (they are only in the `Deck`, which `BuildModel()` does not
+        return);
+      - persistence: the map exists only in memory during the import. Store it as an element variable (e.g. the Eclipse
+        I, J, K, or the linear cell index, with a "no cell" value for fault face elements) so that
+        `OutputToBinaryFile()` saves it and later CSMP runs can rebuild the map from the model. To decide: variable name
+        and type, whether it is optional (`ImportSettings`), and that it must be defined in the variables file.
+- [ ] Then step 7, followed by the full ctest suite and both examples.

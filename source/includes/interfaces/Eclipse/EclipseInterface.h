@@ -5,11 +5,21 @@
 #ifndef ECLIPSE_INTERFACE_UOM_H
 #define ECLIPSE_INTERFACE_UOM_H
 
-#include "CornerPointCell.h"
 #include "CornerPointGrid.h"
 #include "Parameter.h"
 
 namespace csmp {
+
+/// faces of a corner-point cell as numbered by the old path (well paths, faults); moved here from the removed
+/// CornerPointCell.h (the redesign uses eclipse::CellFace)
+enum CORNER_POINT_CELL_FACE_INDEX {
+    CORNER_POINT_CELL_FACE_Xplus  = 4,
+    CORNER_POINT_CELL_FACE_Xminus = 2,
+    CORNER_POINT_CELL_FACE_Yplus  = 3,
+    CORNER_POINT_CELL_FACE_Yminus = 1,
+    CORNER_POINT_CELL_FACE_Zplus  = 0,
+    CORNER_POINT_CELL_FACE_Zminus = 5
+};
 
 class ModelTopology;
 template<uint32_t> class VSet;

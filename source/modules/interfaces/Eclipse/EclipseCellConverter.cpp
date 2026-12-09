@@ -683,6 +683,7 @@ void CornerPointCellConverter::Convert( const CornerPointGeometry& geometry, con
     if ( !data.actnum.empty() ) applyInactiveCells( settings.inactive_cells, d, activity );
 
     Conversion( data, activity, settings, result ).Run();
+    result.cells.SetGrid( d, activity );
 
     if ( result.removed_elements > 0 && !settings.remove_degenerate_elements )
       throw csmp::Exception( ERROR, where_converter, std::to_string( result.removed_elements )

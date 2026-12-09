@@ -12,7 +12,6 @@
 
 #include "ErrorHandler.h"
 #include "EclipseInterface.h"
-#include "PolygonGrid.h"
 #include "VSet.h"
 #include "ModelTopology.h"
 #include "ArrayVariable.h"
@@ -1382,7 +1381,7 @@ bool CornerPointGrid::ConstructLineElement( ColumnCell& cell, uint32_t& i, uint3
 MASTER METHOD for the creation of corner point grids
 from the original cell-centered grids read by the EclipseInterface.
 
-The PolygonGridManager is used to construct the pillars.
+The pillars and columns are built by ConstructPillarsAndColumns().
 
 @todo this is confused! - why should the corner point grid be responsible for building the CSMP model? - code should be in the EclipseModel
 

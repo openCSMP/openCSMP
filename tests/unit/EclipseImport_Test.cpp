@@ -42,6 +42,7 @@ void EclipseImport_Test::run()
     TestMesh();
     TestModelAndProperties();
     TestSameMeshAsOldPath();
+    TestCpgIndices();
 }
 
 
@@ -454,6 +455,101 @@ void EclipseImport_Test::CompareWithOldPath( const std::string& deck, int inacti
         cout << '\n' << label << ex.What() << endl;
         _fail( "building with the old path or the new import raised an exception" );
       }
+}
+
+// ---------------------------------------------------------------------------------------------------------------------
+// 6. Cpg indices: optional element variable with the corner-point grid indices; CellMap as Eclipse-style cell access
+// ---------------------------------------------------------------------------------------------------------------------
+void EclipseImport_Test::TestCpgIndices()
+{
+    const char* const name{ eclipse::CellMap::variable_name };
+    eclipse::ImportSettings settings( eclipse::ImportSettings::Defaults() );
+
+    // off by default: nothing written
+    try {
+        _test( !settings.cpg_indices );
+        const eclipse::EclipseImporter importer( settings );
+        const eclipse::MeshResult mesh = importer.BuildMesh( importer.Read( grdecl_file ) );
+        bool written{ false };
+        for ( auto it = mesh.vset.PropertyValuesBegin(); it != mesh.vset.PropertyValuesEnd(); ++it ) written = written || it->first == name;
+        _test( !written );
+      }
+    catch ( const csmp::Exception& ex ) {
+        cout << "\nEclipseImport_Test::TestCpgIndices (off): " << ex.What() << endl;
+        _fail( "raised an exception" );
+      }
+
+    // on: values per element, grid dimensions and activity, binary round trip with CellMap::FromModel()
+    settings.cpg_indices = true;
+    try {
+        const eclipse::EclipseImporter importer( settings );
+        const eclipse::GridDimensions dims = importer.Read( grdecl_file ).grid.dims;
+        eclipse::ImportReport report;
+        const std::unique_ptr<Model<3U>> model = importer.BuildModel( grdecl_file, variables_file, &report );
+        const eclipse::CellMap& cells = report.cells;
+
+        _test( cells.Dimensions().nx == dims.nx && cells.Dimensions().ny == dims.ny && cells.Dimensions().nz == dims.nz );
+        _test( cells.IsActive( { 0, 0, 0 } ) );
+        _test( !cells.IsActive( { 0, 1, 1 } ) );          // ACTNUM = 0 (I = 1, J = 2, K = 2), excluded
+        _test( !cells.IsActive( { dims.nx, 0, 0 } ) );    // outside the grid
+
+        const csmp::Index key( model->Database().StorageKey( name ) );
+        size_t with_cell{ 0 }, without_cell{ 0 };
+        for ( auto it = model->Mesh().ElementsBegin(); it != model->Mesh().ElementsEnd(); ++it ) {
+             const std::vector<double> v = it->ReadArray( key );
+             _test( v.size() == 4 );
+             if ( v.size() != 4 ) continue;
+             if ( const auto c = cells.CellOf( it->Idx() ) ) {
+                  _test( v[0] == c->i + 1. && v[1] == c->j + 1. && v[2] == c->k + 1. && v[3] == dims.Linear( *c ) + 1. );
+                  ++with_cell;
+               }
+             else {
+                  _test( v[0] == 0. && v[1] == 0. && v[2] == 0. && v[3] == 0. );
+                  ++without_cell;
+               }
+          }
+        _test( with_cell == cells.Elements() );
+        _test( without_cell > 0 );                         // the fault faces of F1 have no cell
+
+        // a later run: the model read back from its binary files gives the same map
+        const std::string binary{ "EclipseImport_Test_cpg" };
+        model->OutputToBinaryFile( binary.c_str() );
+        Model<3U> back( binary );
+        const eclipse::CellMap rebuilt = eclipse::CellMap::FromModel( back );
+        _test( rebuilt.Elements() == cells.Elements() );
+        for ( size_t e{ 0 }; e < model->Mesh().Elements(); ++e ) _test( rebuilt.CellOf( e ) == cells.CellOf( e ) );
+        _test( rebuilt.Dimensions().nx == dims.nx && rebuilt.Dimensions().ny == dims.ny && rebuilt.Dimensions().nz == dims.nz );
+        _test( rebuilt.IsActive( { 0, 0, 0 } ) );
+        _test( !rebuilt.IsActive( { 0, 1, 1 } ) );
+      }
+    catch ( const csmp::Exception& ex ) {
+        cout << "\nEclipseImport_Test::TestCpgIndices (on): " << ex.What() << endl;
+        _fail( "raised an exception" );
+      }
+
+    // Include: the inactive cell is converted, so it is active in the map
+    try {
+        eclipse::ImportSettings include( settings );
+        include.inactive_cells = eclipse::ImportSettings::InactiveCells::Include;
+        const eclipse::EclipseImporter importer( include );
+        const eclipse::MeshResult mesh = importer.BuildMesh( importer.Read( grdecl_file ) );
+        _test( mesh.cells.IsActive( { 0, 1, 1 } ) );
+        _test( !mesh.cells.ElementsOf( { 0, 1, 1 } ).empty() );
+      }
+    catch ( const csmp::Exception& ex ) {
+        cout << "\nEclipseImport_Test::TestCpgIndices (Include): " << ex.What() << endl;
+        _fail( "raised an exception" );
+      }
+
+    // not declared in the variables file: the import throws and names the variable
+    bool thrown{ false };
+    try {
+        eclipse::EclipseImporter( settings ).BuildModel( grdecl_file, "EclipseInterface_Test-variables.txt" );
+      }
+    catch ( const csmp::Exception& ex ) {
+        thrown = std::string( ex.What() ).find( name ) != std::string::npos;
+      }
+    _test( thrown );
 }
 
 } // csmp

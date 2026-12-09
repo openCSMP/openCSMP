@@ -31,6 +31,9 @@ namespace csmp {
                     map both ways, element numbers from 0, material ids
     4. Model      : region "Model", well region 'W1' on the NW pillar edge, fault region 'F1', porosity per layer,
                     permeability tensor converted from mD to m²
+    6. Cpg indices: ImportSettings::cpg_indices writes the element variable "cpg indices" (I, J, K, global cell number),
+                    CellMap knows the grid dimensions and the cell activity, and CellMap::FromModel() rebuilds the map from
+                    a model read back from its binary files
     5. Same mesh  : the old path (EclipseModel) and this import build the same model from EclipseInterface_Test.grdecl
                     (inactive cells excluded, included and cropped) and from NPD5: nodes, elements, node flags,
                     regions, boundaries and properties (fault surfaces off, as the old path has none)
@@ -49,6 +52,7 @@ class EclipseImport_Test : public Test
     void TestMesh();
     void TestModelAndProperties();
     void TestSameMeshAsOldPath();
+    void TestCpgIndices();
     void CompareWithOldPath( const std::string& deck, int inactive_mode, bool compare_properties );
 };
 

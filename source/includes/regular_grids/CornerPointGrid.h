@@ -5,7 +5,6 @@
 #ifndef CORNER_POINT_GRID_UOM_H
 #define CORNER_POINT_GRID_UOM_H
 
-#include "CornerPointCell.h"
 #include "Pillar.h"
 
 /**

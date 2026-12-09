@@ -24,8 +24,13 @@ element types like prisms and tetrahedra.
 @date 2014, 2016, 2018
 @revised SKM 12/04/2018
 
+@deprecated Use csmp::eclipse::EclipseImporter (EclipseImport.h) instead: EclipseImporter( ImportSettings::Defaults() )
+.BuildModel( grdecl_file, variables_file, &report ) returns a plain Model<3U> with the same mesh, plus wells, fault
+surfaces, regions and the element ↔ cell map; see README_ECLIPSE_INTERFACE.md, "Using the new importer". EclipseModel
+and the classes behind it (EclipseInterface, CornerPointGrid, CellGenerator) will be removed.
+
 */
-class EclipseModel : public csmp::Model<3U> {
+class [[deprecated( "use csmp::eclipse::EclipseImporter (EclipseImport.h)" )]] EclipseModel : public csmp::Model<3U> {
   public:
       /// CSMP model construction from Eclipse files; property database is created from "variables_file.txt"
       EclipseModel( EclipseModelSettings& settings,

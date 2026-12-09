@@ -203,16 +203,43 @@ class CornerPointGeometry {
 };
 
 /// bidirectional map between CSMP element numbers and corner-point cells: a degenerate cell may give several
-/// elements, and a completed cell also owns its well line element
+/// elements, and a completed cell also owns its well line element. With the grid dimensions and the cell activity it
+/// gives access to the cells as in Eclipse (replaces the unfinished GridIJK, which was removed). The import fills it
+/// (ImportReport::cells); in a later CSMP run FromModel() rebuilds it from the element variable "cpg indices"
+/// (ImportSettings::cpg_indices), which OutputToBinaryFile() saves with the model.
 class CellMap {
   public:
+    /// name of the element variable with the corner-point grid indices: ARRAY of 4 (Eclipse I, J, K, 1-based, and the
+    /// global cell number, 1-based with I fastest; 0 0 0 0 for elements without a cell, i.e. fault faces). Declared in the
+    /// variables file as:  cpg indices  CPG  NA  4  0  1e9  element
+    static constexpr const char* variable_name{ "cpg indices" };
+
     void Add( size_t element, const CellIndex& cell );
     std::optional<CellIndex> CellOf( size_t element ) const;
     std::vector<size_t>      ElementsOf( const CellIndex& cell ) const;   ///< in increasing element number
     size_t                   Elements() const { return cell_of_.size(); }
+
+    /// grid dimensions and activity per cell (linear index, I fastest)
+    void SetGrid( const GridDimensions& dims, std::vector<uint8_t> activity );
+    const GridDimensions& Dimensions() const { return dims_; }
+    /// the cell was converted: ACTNUM after ImportSettings::inactive_cells (Include: all cells; Crop: the rectangle).
+    /// A converted cell can still have no elements (fully collapsed, or all its elements had det J <= 0). In a map from
+    /// FromModel(): the cell has elements.
+    bool IsActive( const CellIndex& cell ) const;
+
+    /**
+    rebuilds the map from the element variable "cpg indices" of a model, e.g. one read from its binary files. NX and NY
+    follow from the global cell numbers: exact if cells with elements lie in two rows in J of one layer (NX), and in two
+    layers (NY); otherwise the largest I resp. J with elements. NZ is the deepest layer with elements. Throws if the
+    variable is not defined or the indices contradict each other.
+    */
+    static CellMap FromModel( Model<3U>& model );
+
   private:
     std::map<size_t, CellIndex>      cell_of_;
     std::multimap<CellIndex, size_t> elements_of_;
+    GridDimensions                   dims_;
+    std::vector<uint8_t>             activity_;
 };
 
 /// elements in CSMP form plus the map back to the corner-point cells and the names of the regions created
@@ -244,6 +271,10 @@ struct ImportSettings {
     bool create_boundaries{ false };         ///< Boundary objects TOP, BOTTOM, LEFT, RIGHT, FRONT, BACK, IRREGULAR from the node flags
     /// elements with det J <= 0 that cannot be repaired are left out and counted (true), or the import throws (false)
     bool remove_degenerate_elements{ true };
+    /// write the element variable "cpg indices" (CellMap::variable_name): per element the Eclipse I, J, K and global
+    /// cell number, saved with the model so that later CSMP runs can map elements to cells (CellMap::FromModel()). The
+    /// variables file must declare it (BuildModel() throws otherwise, naming the line to add).
+    bool cpg_indices{ false };
 
     /// how an Eclipse keyword becomes a CSMP variable, including the unit conversion to SI
     struct PropertyMapping {

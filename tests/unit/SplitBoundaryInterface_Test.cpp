@@ -9,7 +9,6 @@
 #include "VTU_Interface.h"
 #include "ANSYS_Model2D.h"
 #include "ANSYS_Model3D.h"
-#include "EclipseModel.h"
 #include "VTK_Interface.h"
 #include "compareFloats.h"
 #include "SteadyStateDiffusor.h"
