@@ -51,6 +51,10 @@ namespace csmp {
 
     @note With DES the tolerances of the comparisons are wider than with TDS: differences at rounding level change
     the order of the events and grow to 1e-4 ... 1e-3 in the saturation.
+    @note Second order in space amplifies differences at rounding level, also with TDS: two identical runs with
+    gravity or capillary spreading differ by 1e-6 to 3e-3 in the saturation (Test_Threads() prints this), and the
+    difference shrinks with the Courant number (Test_SecondOrderInSpace()). The comparisons with second order
+    have tolerances to match.
     Further:
     - Test_SecondOrderInSpace(): with second order in space, the unit tensor against the scalar (displacement;
       segregation with capillary spreading), gravity oblique to the principal axes, and the rotated problem.
@@ -67,6 +71,11 @@ namespace csmp {
       the unit tensor against the scalar in a displacement; a displacement through an anisotropic matrix with
       isotropic fractures: flux balance, bounds, and the rate of change in place against the carbonic flux at
       the nodes of fixed saturation.
+
+    - Test_SecondOrderIn3D(): second order in space on the hexahedra (unit tensor against scalar, oblique gravity,
+      rotated problem) and on the prism_test model (unit tensor against scalar; anisotropic matrix).
+    - Test_Threads(): the rates of change computed by two threads (OpenMP) against one, in 2D and 3D, first and
+      second order, TDS and DES. Only meaningful if the test is compiled with OpenMP; it says whether it is.
 
     Fixtures (tests/dataset): DES2PhaseSlightlyCompressibleTransport_Test-variables.txt; for the prism_test model
     prism_test.dat, prism_test.asc, prism_test-regions.txt, prism_test-configuration.txt and
@@ -88,6 +97,8 @@ class DES2PhaseTensorPermeability_Test : public Test {
     void Test_FlowPropertiesOfTheScheme();
     void Test_Hexahedra();
     void Test_PrismModel();
+    void Test_SecondOrderIn3D();
+    void Test_Threads();
 };
 
 } // end csmp

@@ -77,8 +77,16 @@ DES2PhaseSlightlyCompressibleTransport<dim,FLOW_FUNCTIONS>::DES2PhaseSlightlyCom
     mean difference from time-driven stepping falls from 0.011 to 0.0008 (0.0005 with 0.03), at 1.5 times the cost
     (2.2 times with 0.03). Second order therefore lowers the fraction to 0.1 unless it is smaller already; set
     another value afterwards if required.
-    @attention Second order has been tested in 1D, on quadrilaterals and in the mixed-element model of
-    DES2PhaseTransportPrismModel_Test, without gravity and capillary spreading.
+    @attention Second order amplifies differences at rounding level. With gravity or capillary spreading, two
+    identical runs (in which only the order of nodes and elements differs, as it does from one instance of a model
+    to the next) differ by 1e-6 to 1e-2 in the saturation at single nodes, where first order agrees to 1e-10; the
+    difference shrinks with the CFL multiplier and does not affect the volume balance. See
+    DES2PhaseTensorPermeability_Test (Test_SecondOrderInSpace(), Test_Threads()). Forward stepping in time with a
+    linear reconstruction is only marginally stable; a two-stage time integration would be the remedy.
+    @attention Second order has been tested in 1D, on quadrilaterals, hexahedra and in the mixed-element model
+    prism_test, with scalar and tensor permeability; with gravity and capillary spreading on quadrilaterals and
+    hexahedra (DES2PhaseSlightlyCompressibleTransport_Test, DES2PhaseTransportPrismModel_Test,
+    DES2PhaseTensorPermeability_Test).
 */
 template<uint32_t dim, template<uint32_t> class FLOW_FUNCTIONS>
 void DES2PhaseSlightlyCompressibleTransport<dim,FLOW_FUNCTIONS>::SetSecondOrderInSpace( bool second_order )
