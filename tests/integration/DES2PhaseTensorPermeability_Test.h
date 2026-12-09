@@ -35,9 +35,25 @@ namespace csmp {
       carbonic phase across the facets next to the nodes of fixed saturation; DES and TDS agree. With capillary
       spreading the bounds and the agreement of DES and TDS are checked.
 
-    @attention Not covered: gravity with a tensor permeability. In its tensor branches the scheme takes the
-    buoyancy flux to be parallel to gravity, with the magnitude of K g, which is right only if gravity is along a
-    principal axis of the tensor.
+    Gravity (a closed box of 10 m with 20 x 20 quadrilaterals in which the phases segregate; the pressure is the
+    finite-element solution with the gravity term K g ( lambda_w rho_w + lambda_n rho_n ) on the right-hand side):
+    - Test_GravityAlongPrincipalAxis(): the unit tensor against the scalar; a horizontal permeability of ten times
+      the vertical one against the scalar problem with the vertical permeability, with and without capillary
+      spreading.
+    - Test_ObliqueGravity(): gravity at 30 degrees from the principal axes of a tensor that lets fluid move along
+      one mesh axis only; the buoyancy flux K g then is the component of gravity along that axis times the
+      permeability, and the result must be that of the corresponding scalar problem. This is the test of the
+      direction of the buoyancy flux.
+    - Test_RotatedProblem(): a patch of high saturation, a tensor at 30 degrees from the sides of the box, gravity
+      and capillary spreading, computed twice: as it is, and with mesh, tensor and gravity rotated together by 25
+      degrees. The saturations must be the same node by node. This is the test of the off-diagonal terms in the
+      gravity and capillary fluxes.
+
+    @note With DES the tolerances of the comparisons are wider than with TDS: differences at rounding level change
+    the order of the events and grow to 1e-4 ... 1e-3 in the saturation.
+    @attention Not covered: tensor permeability in 3D, second order in space with a tensor, and the gravity term
+    that the scheme computes itself (ComputeFlowPropertiesAtBaryCenter(), used by its own pressure solves); the
+    tests provide the gravity term.
 
     Fixture (tests/dataset): DES2PhaseSlightlyCompressibleTransport_Test-variables.txt.
     @date December 2026
@@ -50,6 +66,9 @@ class DES2PhaseTensorPermeability_Test : public Test {
     void Test_UniformRotatedTensor();
     void Test_MirrorSymmetry();
     void Test_HeterogeneousAnisotropicDisplacement();
+    void Test_GravityAlongPrincipalAxis();
+    void Test_ObliqueGravity();
+    void Test_RotatedProblem();
 };
 
 } // end csmp

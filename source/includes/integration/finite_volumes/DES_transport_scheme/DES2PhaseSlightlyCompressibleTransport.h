@@ -65,10 +65,10 @@ template<uint32_t> class NimbleRegion;
       (DES2PhaseGravityCapillarity_Test, DES2PhaseTransportPrismModel_Test).
 
     <b>Tensor permeability</b> (constructor argument tensor_k; 'tensor permeability' and 'tensor total mobility
-    permeability product'): tested for pressure-driven flow and capillary spreading, see
-    DES2PhaseTensorPermeability_Test. Not tested with gravity: the tensor branches take the buoyancy flux to be
-    parallel to gravity, with the magnitude of K g, which is right only if gravity is along a principal axis of the
-    tensor.
+    permeability product'): tested in 2D for pressure-driven flow, gravity and capillary spreading, with tensors
+    whose principal axes are at an angle to the mesh and to gravity, see DES2PhaseTensorPermeability_Test. The
+    buoyancy flux is K g ( rho_w - rho_n ), i.e. along K times the direction of gravity. (Until December 2026 it was
+    taken parallel to gravity with the magnitude of K g, which is right only if gravity is along a principal axis.)
 
     <b>Use</b>
     @code
