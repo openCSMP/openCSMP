@@ -98,6 +98,10 @@
 // --- finite volumes ---
 #include "ExplicitTransport_Test.h"
 #include "DES2PhaseSlightlyCompressibleTransport_Test.h"
+#include "DES2PhaseGravityCapillarity_Test.h"
+#include "DESAdvectionDiffusion_Test.h"
+#include "DES2PhaseTensorPermeability_Test.h"
+#include "DES2PhaseTransportPrismModel_Test.h"
 #include "KurganovSinglePhase_Transport_Test.h"
 #include "FiniteVolumePolicy_Test.h"
 #include "FluxMismatch_Test.h"
@@ -494,6 +498,10 @@ int main()
       composite.addTest( new ExplicitTransport_Test("BOX40x3x10m","ExplicitTransport_Test-variables.txt") );
       composite.addTest( new FluxMismatch_Test() );
       composite.addTest( new DES2PhaseSlightlyCompressibleTransport_Test() );
+      composite.addTest( new DES2PhaseGravityCapillarity_Test() );
+      composite.addTest( new DESAdvectionDiffusion_Test() );
+      composite.addTest( new DES2PhaseTensorPermeability_Test() );
+      composite.addTest( new DES2PhaseTransportPrismModel_Test() ); // runs to breakthrough: minutes
       composite.addTest( new BoreHole_stability_VerticalWell3D_VVCase("box_with_hole2") );
 
       // misc

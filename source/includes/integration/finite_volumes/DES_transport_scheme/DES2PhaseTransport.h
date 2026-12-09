@@ -20,6 +20,20 @@ template<uint32_t> class Region;
 template<uint32_t> class Model;
 
 
+/**
+    Base class of the two-phase transport schemes with discrete event (DES) and time-driven (TDS) stepping.
+
+    Holds what the schemes share: the finite-volume geometry of the region (pore volume of the finite volume of
+    each node, area and normal of each facet, both stored as variables of the model), the events (one per node
+    whose saturation is computed, FullList), the list of events that are being processed (PEPList), the priority
+    queue of scheduled events (EventHeap) and the switches that the derived schemes honour. The physics, i.e. the
+    rates of change, scheduling, update and synchronisation of the events, is implemented by the derived class,
+    see DES2PhaseSlightlyCompressibleTransport for a description of the method.
+
+    'DES array' (NODE, 8 components) holds the state of each event: [0] time of the last update, [1] scheduled
+    time, [2] stable (CFL) time increment, [3] target time increment, [4] change of the saturation since the last
+    synchronisation, [5] target change, [6] CFL multiplier, [7] time of the update before the last.
+*/
 template<uint32_t dim, template<uint32_t> class FLOW_FUNCTIONS>
 class DES2PhaseTransport {
 
@@ -40,6 +54,70 @@ class DES2PhaseTransport {
     virtual void AdvectVariable_TDS( double time_interval, size_t num_threads=1 ) = 0;
     
     void SetNoFlowBoundaryCondition(bool no_flow_boundary) {no_flow_boundary_ = no_flow_boundary;}; 
+
+    /// Switches the divergence compensation of the saturation transport on or off (default: on).
+    ///
+    /// The total volume fluxes across the facets of a finite volume come from the finite-element
+    /// pressure solution. They do not always balance: with one velocity per element they leave an
+    /// imbalance in non-simplex elements (the derived class DES2PhaseSlightlyCompressibleTransport
+    /// corrects these fluxes by default, see its SetConservativeFacetFluxes()), and they never
+    /// balance at a node on the boundary across which fluid enters or leaves the model. A finite
+    /// volume that receives more total volume than it gives away accumulates carbonic phase beyond
+    /// the saturations found upstream (up to the upper limit of the variable).
+    ///
+    /// With the compensation, the flux balance of each sector of the finite volume, less the
+    /// fluid sources and sinks in that sector ('fluid volume source', ELEMENT variable, times the
+    /// sector volume), is removed at the fractional flow of the node. This is the advective form
+    ///   PV dS/dt = - sum_facets (fn_facet - fn_node) F_facet + source terms,
+    /// which leaves the result unchanged where the total flux balances and otherwise keeps the
+    /// saturation of the node within the saturations upstream. On a model boundary the
+    /// unbalanced flux is the flux across the boundary, so the compensation there acts as a free
+    /// outflow (or as an inflow at the saturation of the node).
+    ///
+    /// Sources and sinks: 'nodal fluid volume source' (carbonic phase, per pore volume and
+    /// second) is added to the saturation as before. A source of total volume is taken out of
+    /// the balance, so that it dilutes the carbonic phase unless 'nodal fluid volume source'
+    /// supplies it. A sink of total volume withdraws the phases at the fractional flow of the
+    /// node, unless 'nodal fluid volume source' is set at that node, in which case that value
+    /// alone states what the sink withdraws.
+    /// The compensation is not applied to truncated finite volumes (on the perimeter of a
+    /// region smaller than the model).
+    ///
+    /// @attention The storage term of a transient (compressible) pressure solution is not known
+    /// to the transport scheme. The divergence it causes is treated like an imbalance.
+    void SetDivergenceCompensation( bool on ) noexcept { divergence_compensation_ = on; }
+    /// @return true if the divergence compensation is switched on, see SetDivergenceCompensation()
+    bool DivergenceCompensation() const noexcept { return divergence_compensation_; }
+
+    /// Sets how far a finite volume may drift before its neighbours are told
+    /// (default: 0.3, with gravity forces 0.03, second order in space at most 0.1).
+    ///
+    /// When an event is processed, its neighbours are brought to the same time and their rates of
+    /// change are recomputed. A neighbour whose saturation has changed, since it was last
+    /// synchronised, by more than this fraction of its target change (CFL multiplier times stable
+    /// time increment times rate of change) is synchronised in turn, i.e. its own neighbours are
+    /// brought to the present time as well, and so on. Until that happens, the finite volumes next
+    /// to it keep exchanging the flux that belongs to its earlier saturation. This is the error of
+    /// discrete event stepping in time; it does not affect the volume balance where the scheme
+    /// keeps one flux per facet (DES2PhaseSlightlyCompressibleTransport::StoreOrRecallCarbonicFlux()).
+    ///
+    /// Smaller fractions are more accurate and cost more updates; zero synchronises everything
+    /// connected to an event.
+    /// - Pressure-driven flow: the flux across a facet depends on the node upstream only. With 0.3
+    ///   the profiles of DES and TDS agree to 0.0002 in the 1D displacement test (with 1, the value
+    ///   used before this parameter existed: 0.006). With 0.03 the 2D benchmark takes 3.4 times longer.
+    /// - Gravity: where the phases flow in opposite directions the flux depends on both nodes of a
+    ///   facet, and the solution is far more sensitive: in the first-order segregation case of
+    ///   DES2PhaseGravityCapillarity_Test the mean deviation from the reference solution is 0.04
+    ///   with a fraction of 0.3 and 0.004 (that of TDS) with 0.03. The default is
+    ///   therefore 0.03 if the scheme is constructed with gravity forces.
+    /// - Second order in space: the limited saturations at a facet depend on both nodes and on
+    ///   their neighbours; DES2PhaseSlightlyCompressibleTransport lowers the fraction to 0.1, see
+    ///   its SetSecondOrderInSpace().
+    /// @param fraction  between 0 and 1
+    void SetSynchronizationFraction( double fraction ) noexcept { synchronization_fraction_ = fraction; }
+    /// @return see SetSynchronizationFraction()
+    double SynchronizationFraction() const noexcept { return synchronization_fraction_; }
 
     /// Switches the built-in stage timers on or off (default: off).
     ///
@@ -81,6 +159,8 @@ class DES2PhaseTransport {
     size_t	rate_count_;
     size_t	update_count_;
     double T_RateOfChange_, T_Schedule_, T_InsertToHeap_, T_Update_, T_Synchronize_, T_RemoveFromHeap_, T_AdvectVariable_; //time recordings
+    bool divergence_compensation_ = true; ///< see SetDivergenceCompensation()
+    double synchronization_fraction_ = 0.3; ///< see SetSynchronizationFraction(); 0.03 with gravity (constructor)
     bool stage_timers_ = false; ///< if true the time recordings above are taken, see EnableStageTimers()
     /// @return the processor time if the stage timers are switched on, otherwise zero (no system call)
     std::clock_t StageClock() const noexcept { return stage_timers_ ? std::clock() : std::clock_t{0}; }

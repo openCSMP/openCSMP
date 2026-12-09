@@ -3,6 +3,8 @@
 // SPDX-License-Identifier: LGPL-3.0-only
 
 #include "DESAdvectionDiffusion.h"
+#include "ConservativeFacetFluxes.h"
+#include "Element.h"
 #include "Region.h"
 #include "Model.h"
 #include "CSMP_mathUtilities.h"
@@ -52,7 +54,7 @@ void DESAdvectionDiffusion<dim>::InitializeVariablsAndKeys()
     if(!db_.IsDefined("rate count")) sg_.CreateProperty( "rate count", "RC", "none", SCALAR, NODE, 1, 0.00E+00 ,1.00E+10);
     if(!db_.IsDefined("schedule count")) sg_.CreateProperty( "schedule count", "SDC", "none", SCALAR, NODE, 1, 0.00E+00 ,1.00E+10);
     if(!db_.IsDefined("synchronize count")) sg_.CreateProperty( "synchronize count", "SC", "none", SCALAR, NODE, 1, 0.00E+00 ,1.00E+10);
-    if(!db_.IsDefined("DES array")) sg_.CreateProperty( "DES array", "DESa", "none", ARRAY, NODE, 6, -1.00E+10 ,1.00E+10);
+    if(!db_.IsDefined("DES array")) sg_.CreateProperty( "DES array", "DESa", "none", ARRAY, NODE, 8, -1.00E+10 ,1.00E+10); // 8 as in DES2PhaseTransport, which shares the variable
     if(!db_.IsDefined("porosity")) sg_.CreateProperty( "porosity", "phi", "none", SCALAR, ELEMENT, 1, 1.00E-05, 1.00E+01);
     if(!db_.IsDefined("thickness")) sg_.CreateProperty( "thickness", "thi", "m", SCALAR, ELEMENT, 1, 0.0E+0, 1.00E+10);
     if(!db_.IsDefined("facet area")) sg_.CreateProperty( "facet area", "fA", "m2", SCALAR, FACET_INTEGRATION_POINT, 1, -1.00E+10, 1.00E+10);
@@ -60,7 +62,12 @@ void DESAdvectionDiffusion<dim>::InitializeVariablsAndKeys()
     if(!db_.IsDefined("concentration")) sg_.CreateProperty( "concentration", "C", "kg m-3", SCALAR, NODE, 1, -5.00E-01, 1.00E+03);
     if(!db_.IsDefined("new concentration")) sg_.CreateProperty( "new concentration", "Cn", "kg m-3", SCALAR, NODE, 1, -5.00E-01, 1.00E+03);
     if(!db_.IsDefined("flux balance")) sg_.CreateProperty( "flux balance", "fb", "m3 s-1", SCALAR, NODE, 1, -1.00E+10, 1.00E+10);
-    if(!db_.IsDefined("nodal concentration source")) sg_.CreateProperty( "nodal concentration source", "nCq", "kg/m3 s", SCALAR, NODE, 1, -1.00E+04, 1.00E+04);
+    const bool source_given( db_.IsDefined("nodal concentration source") );
+    if(!source_given) sg_.CreateProperty( "nodal concentration source", "nCq", "kg/m3 s", SCALAR, NODE, 1, -1.00E+04, 1.00E+04);
+    // fluxes across the finite-volume facets, positive from the inside node to the outside node of the facet:
+    // of the fluid (see ComputeFacetVolumeFluxes()) and of the solute (see StoreOrRecallSoluteFlux())
+    if(!db_.IsDefined("facet volume flux")) sg_.CreateProperty( "facet volume flux", "fVF", "m3 s-1", SCALAR, FACET_INTEGRATION_POINT, 1, -1.00E+10, 1.00E+10);
+    if(!db_.IsDefined("facet solute flux")) sg_.CreateProperty( "facet solute flux", "fSF", "kg s-1", SCALAR, FACET_INTEGRATION_POINT, 1, -1.00E+13, 1.00E+13);
     if(!db_.IsDefined("velocity")) sg_.CreateProperty( "velocity", "v", "m s-1", VECTOR, ELEMENT, 3, -1.00E+02, 1.00E+02);
     if(!db_.IsDefined("FV pore volume")) sg_.CreateProperty( "FV pore volume", "fvpV", "m3", SCALAR, NODE, 1, 0.00E+00 ,1.00E+8);
     
@@ -75,6 +82,8 @@ void DESAdvectionDiffusion<dim>::InitializeVariablsAndKeys()
     key_thi = INDEX<SCALAR,ELEMENT>( db_.StorageKey("thickness") ); 
     key_fA = INDEX<SCALAR,FACET_INTEGRATION_POINT>( db_.StorageKey("facet area") );
     key_fn = INDEX<VECTOR,FACET_INTEGRATION_POINT>( db_.StorageKey("facet normal") );    
+    key_fF = INDEX<SCALAR,FACET_INTEGRATION_POINT>( db_.StorageKey("facet volume flux") );
+    key_fS = INDEX<SCALAR,FACET_INTEGRATION_POINT>( db_.StorageKey("facet solute flux") );
     key_C0 = INDEX<SCALAR,NODE>( db_.StorageKey("concentration") );
     key_FB = INDEX<SCALAR,NODE>( db_.StorageKey("flux balance") );
     key_C1 = INDEX<SCALAR,NODE>( db_.StorageKey("new concentration") );
@@ -110,6 +119,12 @@ void DESAdvectionDiffusion<dim>::InitializeVariablsAndKeys()
     if ( key_fA.place != FACET_INTEGRATION_POINT || key_fA.type != SCALAR )
       throw csmp::Exception( FATAL_ERROR, "DESAdvectionDiffusion::InitializeVariablsAndKeys:",
         "The 'facet area' variable must be SCALAR and placed on FACET_INTEGRATION_POINT"  );       
+    if ( key_fF.place != FACET_INTEGRATION_POINT || key_fF.type != SCALAR )
+      throw csmp::Exception( FATAL_ERROR, "DESAdvectionDiffusion::InitializeVariablsAndKeys:",
+        "The 'facet volume flux' variable must be SCALAR and placed on FACET_INTEGRATION_POINT"  );
+    if ( key_fS.place != FACET_INTEGRATION_POINT || key_fS.type != SCALAR )
+      throw csmp::Exception( FATAL_ERROR, "DESAdvectionDiffusion::InitializeVariablsAndKeys:",
+        "The 'facet solute flux' variable must be SCALAR and placed on FACET_INTEGRATION_POINT"  );
     if ( key_fn.place != FACET_INTEGRATION_POINT || key_fn.type != VECTOR )
       throw csmp::Exception( FATAL_ERROR, "DESAdvectionDiffusion::InitializeVariablsAndKeys:",
         "The 'facet normal' variable must be VECTOR and placed on FACET_INTEGRATION_POINT"  );       
@@ -137,7 +152,8 @@ void DESAdvectionDiffusion<dim>::InitializeVariablsAndKeys()
     sg_.Region("Model").InputPropertyValue( "rate count", makeScalar(PLAIN,0.), COMPLETE );   
     sg_.Region("Model").InputPropertyValue( "schedule count", makeScalar(PLAIN,0.), COMPLETE ); 
     sg_.Region("Model").InputPropertyValue( "synchronize count", makeScalar(PLAIN,0.), COMPLETE ); 
-    sg_.Region("Model").InputPropertyValue( "DES array", ArrayVariable(6,0.,PLAIN), COMPLETE);     
+    sg_.Region("Model").InputPropertyValue( "DES array", ArrayVariable(8,0.,PLAIN), COMPLETE);
+    if(!source_given) sg_.Region("Model").InputPropertyValue( "nodal concentration source", makeScalar(PLAIN,0.), COMPLETE ); // no sources
     sg_.Region("Model").InputPropertyValue( "new concentration", makeScalar(PLAIN,0.), COMPLETE );
     sg_.Region("Model").InputPropertyValue( "flux balance", makeScalar(PLAIN,0.), COMPLETE );    
     db_.RangeOf( db_.Name(key_C0), lower_limit_, upper_limit_ );
@@ -275,6 +291,7 @@ void DESAdvectionDiffusion<dim>::AdvectVariable_DES( double model_time, size_t n
 template<uint32_t dim>
 void DESAdvectionDiffusion<dim>::InitializeEvents()
 {        
+    ComputeFacetVolumeFluxes();
     //create events for all nodes and add them to event lists
     size_t index = 0;
     size_t dirich_count = 0;
@@ -302,6 +319,9 @@ void DESAdvectionDiffusion<dim>::InitializeEvents()
 
     //add all events (pointers) to PEPList
     for(auto& event : FullList) PEPList.push_back(&event);
+    // all nodes are at the same time, see NodeIsAtPresentTime()
+    event_epoch_.assign( FullList.size(), epoch_ );
+    all_nodes_at_same_time_ = true;
 
     cout<<FullList.size()<<" events created for all nodes, excluding "<<dirich_count<<" DIRICH nodes"<<endl;
 }  
@@ -309,7 +329,77 @@ void DESAdvectionDiffusion<dim>::InitializeEvents()
 
 
 
-//Compute the flux balance and CFL time increment for a node/FV
+/**
+    Computes the fluxes of the fluid across all finite-volume facets ('facet volume flux', m3/s, positive from the
+    inside node to the outside node of the facet) from the flow field that is stored in the model. The rates of
+    change and the time increments are computed from these fluxes.
+
+    - Default: 'velocity' of the element times facet normal and facet area. This balances over the finite volumes
+      if the velocity is constant per element and divergence-free in the sense of the finite-element pressure
+      equation, which is the case in lines, triangles and tetrahedra.
+    - After UseConservativeFacetFluxes(): in quadrilaterals, hexahedra, prisms and pyramids the fluxes are computed
+      from the nodal pressures and the conductivity of the element such that they balance exactly, see
+      ComputeConservativeFacetFluxes(). Without this, the imbalance in such elements is several percent of the
+      throughflow, and the scheme, which removes the imbalance at the concentration of the node (see Update_DES()),
+      does not conserve the mass of the solute.
+
+    Called when the events are created and by FlowChanged().
+*/
+template<uint32_t dim>
+void DESAdvectionDiffusion<dim>::ComputeFacetVolumeFluxes()
+{
+    std::vector<double> flux, pressure;
+    VectorVariable<dim> vD, facetNrml;
+    const double no_gravity[3] = { 0., 0., 0. };
+    auto compute = [&]( Element<dim>* eptr ) {
+        const auto facets(eptr->Facets());
+        if( conservative_facet_fluxes_ && NeedsConservativeFacetFluxes<dim>( eptr ) ) {
+            const auto nodes(eptr->Nodes());
+            pressure.resize( nodes );
+            for ( auto j{0U}; j<nodes; ++j ) pressure[j] = eptr->N(j)->Read( key_pressure_ );
+            if( !tensor_k_ ) {
+                ComputeConservativeFacetFluxes<dim>( eptr, pressure.data(), eptr->Read( key_conductivity_ ), nullptr, no_gravity,
+                                                     key_fn, key_fA, flux );
+            } else {
+                TensorVariable<dim> K;
+                eptr->Read( key_conductivity_, K );
+                ComputeConservativeFacetFluxes<dim>( eptr, pressure.data(), 0., &K, no_gravity, key_fn, key_fA, flux );
+            }
+        } else {
+            eptr->Read( key_V, vD );
+            flux.resize( facets );
+            for ( auto j{0U}; j<facets; ++j ) {
+                eptr->Read( j, 0U, key_fn, facetNrml );
+                flux[j] = vD.DotProduct(facetNrml) * eptr->Read( j, 0U, key_fA );
+            }
+        }
+        for ( auto j{0U}; j<facets; ++j ) eptr->Store( j, 0U, key_fF, makeScalar( PLAIN, flux[j] ) );
+    };
+
+    // the elements of the region and, as in InitializeFiniteVolumeProperties(), those around its perimeter nodes
+    const auto it_end(gref_.CellsEnd());
+    for ( auto it=gref_.CellsBegin(); it!=it_end; ++it ) compute( *it );
+    const auto nit_end(gref_.NodesEnd());
+    for ( auto nit=gref_.PerimeterNodesBegin(); nit!=nit_end; ++nit ) {
+        const auto parent_elements((*nit)->Parents());
+        for ( auto i{0U}; i<parent_elements; ++i ) compute( (*nit)->Parent(i) );
+    }
+}
+
+
+
+
+/**
+    Computes the 'flux balance' of the finite volume of a node (sum of the facet volume fluxes, m3/s, positive if more
+    leaves than enters) and its stable time increment, from 'facet volume flux'.
+
+    The update of the concentration (Update_DES(), Update_TDS()) is that of the advective form of the transport
+    equation, PV dC/dt = - sum_f F_f C_upstream + C sum_f F_f = sum over the inflow facets of |F_f| ( C_upstream - C ),
+    which keeps the concentration between those of the node and of its upstream neighbours as long as the time
+    increment does not exceed pore volume / inflow. With balanced fluxes inflow and outflow are equal; where they
+    are not, the larger of the two is used. (Until December 2026 it was the outflow, which is too long an increment
+    where more enters than leaves.)
+*/
 template<uint32_t dim>
 void DESAdvectionDiffusion<dim>::ComputeFluxBalanceAndCFL( Event<dim>* event )
 {
@@ -318,9 +408,8 @@ void DESAdvectionDiffusion<dim>::ComputeFluxBalanceAndCFL( Event<dim>* event )
   assert( nd->Status( key_C0 ) != DIRICH);
 
   if(nd  != nullptr && nd->Status( key_C0 ) != DIRICH) {
-    double flux_balance(0.), outflow(0.);
+    double flux_balance(0.), outflow(0.), inflow(0.);
     
-    VectorVariable<dim> vD, facetNrml;
     const auto node_parent_elements(nd->Parents());
     
     for ( auto t=0U; t<node_parent_elements; t++ )
@@ -328,40 +417,94 @@ void DESAdvectionDiffusion<dim>::ComputeFluxBalanceAndCFL( Event<dim>* event )
         Element<dim>* const eptr(nd->Parent(t));
         assert( eptr != nullptr );
         const auto pnid(nd->ParentNodeNumber(t));
-        eptr->Read( key_V, vD);
 
         const auto sector_facets(eptr->FV()->FacetsPerSector(pnid));
         for ( auto i{0U}; i<sector_facets; i++ )
         {
             const auto iFacet( eptr->FV()->FacetSurroundingSector(pnid,i) );
             const auto inside_node(eptr->FV()->InsideNode(iFacet));
-                        
-            eptr->Read( iFacet, 0U,  key_fn, facetNrml );
-            const double  vD_n = vD.DotProduct(facetNrml);
-            const double  facetArea = eptr->Read( iFacet, 0U, key_fA ); 
-            
             const double sign = ( pnid == inside_node ) ? 1. : -1.;
-            //compute facet fluid flux
-            double facet_flux = sign * vD_n * facetArea;
+            //facet fluid flux out of the finite volume
+            const double facet_flux = sign * eptr->Read( iFacet, 0U, key_fF );
             //update flux balance
             flux_balance += facet_flux;
-            //update outflow
+            //update outflow and inflow
             if ( facet_flux > 0. ) outflow += facet_flux;
+            else inflow -= facet_flux;
         }
     }
         
     nd->Store(  key_FB, makeScalar( nd->Status(  key_FB ), flux_balance ) );//flux balance
     
     //CFL time increment 
+    const double throughflow( max( outflow, inflow ) );
     ArrayVariable array;
     nd->Read(key_time, array);
-    if (outflow < numeric_limits<double>::epsilon())
+    if (throughflow < numeric_limits<double>::epsilon())
         array.Component(2, numeric_limits<double>::max());
     else 
-        array.Component(2, nd->Read( key_fvPV ) / outflow);  
+        array.Component(2, nd->Read( key_fvPV ) / throughflow);  
     nd->Store(key_time, array);
   }
 }
+
+
+
+/**
+    @return true if the concentration stored at the node is that of the present time of the event processing: the
+    node has a fixed concentration, or all nodes are at the same time (time-driven stepping, creation of the
+    events), or the node has been updated in the current batch of events, see Update_DES().
+*/
+template<uint32_t dim>
+bool DESAdvectionDiffusion<dim>::NodeIsAtPresentTime( const Node<dim>* nd ) const
+{
+    if( all_nodes_at_same_time_ ) return true;
+    if( nd->Status( key_C0 ) == DIRICH ) return true;
+    const double index( nd->Read( key_EventIndex ) );
+    if( isnan(index) || index < 0. ) return false;
+    const size_t i( static_cast<size_t>(index) );
+    return i < event_epoch_.size() && event_epoch_[i] == epoch_;
+}
+
+
+
+
+/**
+    Bookkeeping of the solute flux per facet, which makes discrete event stepping conserve mass.
+
+    The rate of change of a finite volume is the sum of the fluxes across its facets. If each finite volume evaluated
+    these fluxes for itself whenever its rate of change is recomputed, the two finite volumes on either side of a
+    facet would use fluxes computed at different times from different concentrations, and what leaves one would not
+    be what enters the other. (This is how the scheme worked until December 2026.)
+
+    Instead, each facet has one stored flux ('facet solute flux'), which both finite volumes use:
+    - if the node on the other side of the facet is at the present time too (NodeIsAtPresentTime()), the flux just
+      computed replaces the stored one. The rate of change of the other node is being recomputed in the same batch
+      of events and arrives at the same value;
+    - otherwise the stored flux is used, i.e. the flux that the other node is still being integrated with. It dates
+      from the time when the two nodes were last updated together. How stale it may become is limited by the
+      synchronisation of the neighbours, see SetSynchronizationFraction().
+    With time-driven stepping all nodes are at the same time and every flux is the one just computed.
+
+    @param eptr, iFacet  the facet
+    @param sign  1 if the node whose rate of change is being computed is the inside node of the facet, otherwise -1
+    @param flux  solute flux out of that node across the facet as just computed
+    @param other_node  node on the other side of the facet
+    @return the flux out of the node to be used in its rate of change
+    @note Thread safety: when the rates of change of both nodes of a facet are computed by different threads, both
+    store the same value.
+*/
+template<uint32_t dim>
+double DESAdvectionDiffusion<dim>::StoreOrRecallSoluteFlux( Element<dim>* eptr, uint32_t iFacet, double sign, double flux,
+                                                             const Node<dim>* other_node ) const
+{
+    if( NodeIsAtPresentTime( other_node ) ) {
+        eptr->Store( iFacet, 0U, key_fS, makeScalar( PLAIN, sign * flux ) );
+        return flux;
+    }
+    return sign * eptr->Read( iFacet, 0U, key_fS );
+}
+
 
 
 
@@ -381,7 +524,6 @@ void DESAdvectionDiffusion<dim>::ComputeRateofChange( Event<dim>* event )
     nd->Store( key_rate, makeScalar( nd->Status(key_rate), nd->Read(key_rate) + 1 ) );
 
     double accumulation(0.);
-    VectorVariable<dim> vD, facetNrml;
     const auto node_parent_elements(nd->Parents());
     
     for ( auto t=0U; t<node_parent_elements; t++ )
@@ -389,7 +531,6 @@ void DESAdvectionDiffusion<dim>::ComputeRateofChange( Event<dim>* event )
         Element<dim>* const eptr(nd->Parent(t));
         assert( eptr != nullptr );
         const auto pnid(nd->ParentNodeNumber(t));
-        eptr->Read( key_V, vD);
 
         const auto sector_facets(eptr->FV()->FacetsPerSector(pnid));
         for ( auto i{0U}; i<sector_facets; i++ )
@@ -398,17 +539,19 @@ void DESAdvectionDiffusion<dim>::ComputeRateofChange( Event<dim>* event )
             const auto inside_node(eptr->FV()->InsideNode(iFacet));
             const auto outside_node(eptr->FV()->OutsideNode(iFacet));
             
-            eptr->Read( iFacet, 0U, key_fn, facetNrml );
-            const double  vD_n = vD.DotProduct(facetNrml);
-            const double  facetArea = eptr->Read( iFacet, 0U, key_fA ); 
+            // fluid flux from the inside node to the outside node of the facet, see ComputeFacetVolumeFluxes()
+            const double  inside_to_outside = eptr->Read( iFacet, 0U, key_fF );
             
             const double sign = ( pnid == inside_node ) ? 1. : -1.;
-            //compute facet fluid flux
-            double facet_flux = sign * vD_n * facetArea;
+            //facet fluid flux out of the finite volume
+            double facet_flux = sign * inside_to_outside;
             // finding the upstream node
-            const auto upstream_node = (vD_n < 0.) ? outside_node : inside_node;
+            const auto upstream_node = (inside_to_outside < 0.) ? outside_node : inside_node;
             const double C_upstream = eptr->N(upstream_node)->Read( key_C0 );
-            accumulation += facet_flux * C_upstream;  
+            // one solute flux per facet for both finite volumes: the one just computed if the other node is at
+            // the present time, otherwise the one it is being integrated with
+            accumulation += StoreOrRecallSoluteFlux( eptr, iFacet, sign, facet_flux * C_upstream,
+                                                     eptr->N( pnid == inside_node ? outside_node : inside_node ) );
         }
     }    
 
@@ -478,6 +621,10 @@ void DESAdvectionDiffusion<dim>::Update_DES(Event<dim>* event, double t_clock)
     
   if(nd  != nullptr && nd->Status( key_C0 ) != DIRICH) {
     update_count_++;//recording  
+    { // the node is brought to the present time, see NodeIsAtPresentTime()
+        const size_t event_index( static_cast<size_t>( nd->Read( key_EventIndex ) ) );
+        if( event_index < event_epoch_.size() ) event_epoch_[event_index] = epoch_;
+    }
     const VARIABLE_FLAG status(nd->Status( key_C0 ));
     ArrayVariable array;
     nd->Read(key_time, array);
@@ -587,7 +734,7 @@ void DESAdvectionDiffusion<dim>::Synchronize(Event<dim>* event, double t_clock, 
                     neighbor_node->Read(key_time, neighbor_array); 
                     double dC_cumulative = neighbor_array[4];//cumulative change of solution
                     double dC_target = neighbor_array[5];//target change of solution
-                    if (fabs(dC_cumulative) >= fabs(dC_target)) {
+                    if (fabs(dC_cumulative) >= synchronization_fraction_ * fabs(dC_target)) { // see SetSynchronizationFraction()
                         #if defined(_OPENMP)
                         double t_begin = omp_get_wtime();
                         #else
@@ -614,10 +761,168 @@ void DESAdvectionDiffusion<dim>::Synchronize(Event<dim>* event, double t_clock, 
 
 
 
+/**
+    Has the facet fluxes of non-simplex elements computed from pressure and conductivity such that they balance,
+    see the declaration and ComputeFacetVolumeFluxes(), and applies this at once (FlowChanged()).
+*/
+template<uint32_t dim>
+void DESAdvectionDiffusion<dim>::UseConservativeFacetFluxes( const char* pressure_variable, const char* conductivity_variable )
+{
+    key_pressure_ = db_.StorageKey( pressure_variable );
+    key_conductivity_ = db_.StorageKey( conductivity_variable );
+    if ( key_pressure_.place != NODE || key_pressure_.type != SCALAR )
+      throw csmp::Exception( FATAL_ERROR, "DESAdvectionDiffusion::UseConservativeFacetFluxes:",
+        "The pressure variable must be SCALAR and placed on NODE" );
+    if ( key_conductivity_.place != ELEMENT || key_conductivity_.type != ( tensor_k_ ? TENSOR : SCALAR ) )
+      throw csmp::Exception( FATAL_ERROR, "DESAdvectionDiffusion::UseConservativeFacetFluxes:",
+        "The conductivity variable must be placed on ELEMENT and be SCALAR, or TENSOR if the scheme was constructed with tensor_k" );
+    conservative_facet_fluxes_ = true;
+    FlowChanged();
+}
+
+
+
+
+/**
+    Brings all nodes to the model time with the rates of change they are being integrated with and puts all events
+    into the PEPList, as after the creation of the events. Used where the nodes must be at the same time: before
+    the flow field changes and before time-driven stepping.
+*/
+template<uint32_t dim>
+void DESAdvectionDiffusion<dim>::BringAllNodesToModelTime()
+{
+    PEPList.clear();
+    for ( auto& event : FullList ) {
+        if( !all_nodes_at_same_time_ ) {
+            ArrayVariable array;
+            event.getNode()->Read( key_time, array );
+            if( array[0] < model_time_ ) Update_DES( &event, model_time_ );
+        }
+        if( event.inQueue() ) {
+            EventHeap.remove( event.getHeapNode() );
+            event.inQueue(false);
+        }
+        event.valid(false);
+        event.inPEPStack(true);
+        PEPList.push_back( &event );
+    }
+    event_epoch_.assign( FullList.size(), epoch_ );
+    all_nodes_at_same_time_ = true;
+    batch_time_ = model_time_;
+}
+
+
+
+
+/**
+    See the declaration. The solute fluxes that are stored per facet are computed anew with the rates of change at
+    the beginning of the next call of AdvectVariable_DES() or AdvectVariable_TDS(), because all nodes are at the
+    same time then.
+*/
+template<uint32_t dim>
+void DESAdvectionDiffusion<dim>::FlowChanged()
+{
+    BringAllNodesToModelTime();
+    ComputeFacetVolumeFluxes();
+    for ( auto& event : FullList ) ComputeFluxBalanceAndCFL( &event );
+}
+
+
+
+
+/**
+    @return the concentration of the node at model_time, see the declaration: the stored concentration plus the time
+    since the last update of the node times the rate of change used by Update_DES(), limited to the admissible range.
+*/
+template<uint32_t dim>
+double DESAdvectionDiffusion<dim>::SynchronizedConcentration( const Node<dim>* nd, double model_time ) const
+{
+    const double stored( nd->Read( key_C0 ) );
+    if( nd->Status( key_C0 ) == DIRICH ) return stored;
+    ArrayVariable array;
+    nd->Read( key_time, array );
+    const double elapsed( model_time - array[0] );
+    if( !( elapsed > 0. ) ) return stored;
+    const double change_rate( nd->Read( key_C1 ) - stored * nd->Read( key_FB ) );
+    const double value( stored - elapsed / nd->Read( key_fvPV ) * change_rate + nd->Read( key_NQC ) * elapsed );
+    return min( upper_limit_, max( lower_limit_, value ) );
+}
+
+
+
+
+/**
+    Start of AdvectVariable_DES().
+    - From here on every finite volume has its own time; the events in the PEPList, whose rates of change are
+      computed first, were brought to their time together (see NodeIsAtPresentTime()).
+    - Events that are neither in the queue nor in the PEPList, because their next update fell beyond the end of an
+      earlier call, are woken if it falls before the end of this call: they are brought to the time of the last
+      batch and into the PEPList, to be scheduled anew. (Until December 2026 such an event was not processed again
+      until a neighbour synchronised it.)
+*/
+template<uint32_t dim>
+void DESAdvectionDiffusion<dim>::PrepareDiscreteEventStepping( double model_time )
+{
+    if( all_nodes_at_same_time_ ) {
+        event_epoch_.assign( FullList.size(), epoch_ );
+        all_nodes_at_same_time_ = false;
+        return; // all events are in the PEPList
+    }
+    for ( auto& event : FullList ) {
+        if( !event.valid() || event.inQueue() || event.inPEPStack() ) continue;
+        ArrayVariable array;
+        event.getNode()->Read( key_time, array );
+        if( array[0] + array[3] >= model_time ) continue;
+        if( array[0] < batch_time_ ) Update_DES( &event, batch_time_ );
+        else event_epoch_[ static_cast<size_t>( event.getNode()->Read( key_EventIndex ) ) ] = epoch_;
+        event.valid(false);
+        event.inPEPStack(true);
+        PEPList.push_back( &event );
+    }
+}
+
+
+
+
+/**
+    Start of AdvectVariable_TDS(): all nodes at the same time and all events in the PEPList, also after
+    AdvectVariable_DES(), which leaves the nodes at their own times and only the last batch in the PEPList.
+*/
+template<uint32_t dim>
+void DESAdvectionDiffusion<dim>::PrepareTimeDrivenStepping()
+{
+    if( !all_nodes_at_same_time_ ) BringAllNodesToModelTime();
+}
+
+
+
+
+/**
+    End of AdvectVariable_TDS(): the model time and the time stamps of the nodes advance by the interval, so that
+    AdvectVariable_DES() can follow.
+*/
+template<uint32_t dim>
+void DESAdvectionDiffusion<dim>::FinishTimeDrivenStepping( double time_interval )
+{
+    model_time_ += time_interval;
+    batch_time_ = model_time_;
+    for ( auto& event : FullList ) {
+        ArrayVariable array;
+        event.getNode()->Read( key_time, array );
+        array.Component(0, model_time_);
+        event.getNode()->Store( key_time, array );
+    }
+}
+
+
+
+
 //advect variable with TDS (time-driven simulation), serial mode
 template<uint32_t dim>
 void DESAdvectionDiffusion<dim>::AdvectVariable_TDS_serial( double time_interval )
 {
+    PrepareTimeDrivenStepping();
+
     cout<<"Start DESAdvectionDiffusion<dim>::AdvectVariable_TDS_serial "<<endl;
 
     double begin=clock();
@@ -670,6 +975,7 @@ void DESAdvectionDiffusion<dim>::AdvectVariable_TDS_serial( double time_interval
         substep++;
     };
     
+    FinishTimeDrivenStepping( time_interval );
     T_AdvectVariable_+= clock() - begin;
 
     cout <<"Finish DESAdvectionDiffusion<dim>::AdvectVariable_TDS_serial "<<endl;
@@ -691,6 +997,8 @@ void DESAdvectionDiffusion<dim>::AdvectVariable_TDS_serial( double time_interval
 template<uint32_t dim>
 void DESAdvectionDiffusion<dim>::AdvectVariable_TDS_parallel( double time_interval, size_t num_threads )
 {
+    PrepareTimeDrivenStepping();
+
     cout<<"Start DESAdvectionDiffusion<dim>::AdvectVariable_TDS_parallel "<<endl;
     cout<<"Using threads = "<<num_threads<<" Maximum available threads ="<< omp_get_max_threads() << endl;
 
@@ -769,6 +1077,7 @@ void DESAdvectionDiffusion<dim>::AdvectVariable_TDS_parallel( double time_interv
         substep++;
     };
     
+    FinishTimeDrivenStepping( time_interval );
     T_AdvectVariable_+= omp_get_wtime() - begin;
 
     cout <<"Finish DESAdvectionDiffusion<dim>::AdvectVariable_TDS_parallel "<<endl;
@@ -805,6 +1114,8 @@ void DESAdvectionDiffusion<dim>::AdvectVariable_DES_serial( double model_time )
     }
     */
     
+    PrepareDiscreteEventStepping( model_time );
+
     while (!Finished)
     { 
         clock_t T_begin;
@@ -844,6 +1155,7 @@ void DESAdvectionDiffusion<dim>::AdvectVariable_DES_serial( double model_time )
 
         if (time == model_time) {
             Finished = true;
+            model_time_ = model_time;
             
             const auto End(PEPList.end());
             for ( auto e=PEPList.begin(); e!=End; ++e )
@@ -852,6 +1164,8 @@ void DESAdvectionDiffusion<dim>::AdvectVariable_DES_serial( double model_time )
         };
 
         PEPList.clear();
+        ++epoch_; // a new batch of events: the nodes updated from here on are at the present time
+        batch_time_ = time;
     
         double dt_PEP=numeric_limits<double>::max();
         size_t count = 0U;
@@ -935,6 +1249,8 @@ void DESAdvectionDiffusion<dim>::AdvectVariable_DES_parallel( double model_time,
     }
     */
 
+    PrepareDiscreteEventStepping( model_time );
+
     while (!Finished)
     {   
         double T_begin;
@@ -987,6 +1303,7 @@ void DESAdvectionDiffusion<dim>::AdvectVariable_DES_parallel( double model_time,
 
         if (time == model_time) {
             Finished = true;
+            model_time_ = model_time;
             const typename vector<Event<dim>*>::iterator End(PEPList.end());
             for ( typename vector<Event<dim>*>::iterator e=PEPList.begin(); e!=End; ++e )
                 (*e)->valid(false);
@@ -994,6 +1311,8 @@ void DESAdvectionDiffusion<dim>::AdvectVariable_DES_parallel( double model_time,
         };
 
         PEPList.clear();
+        ++epoch_; // a new batch of events: the nodes updated from here on are at the present time
+        batch_time_ = time;
     
         double dt_PEP=numeric_limits<double>::max();
         size_t count = 0U;
