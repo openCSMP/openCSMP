@@ -31,12 +31,18 @@ namespace csmp {
                     map both ways, element numbers from 0, material ids
     4. Model      : region "Model", well region 'W1' on the NW pillar edge, fault region 'F1', porosity per layer,
                     permeability tensor converted from mD to m²
+    5. Same mesh  : the old path (EclipseModel) and this import build the same model from EclipseInterface_Test.grdecl
+                    (inactive cells excluded, included and cropped) and from NPD5: nodes, elements, node flags,
+                    regions, boundaries and properties (fault surfaces off, as the old path has none);
+                    removed with the old path in step 7
     6. Cpg indices: ImportSettings::cpg_indices writes the element variable "cpg indices" (I, J, K, global cell number),
                     CellMap knows the grid dimensions and the cell activity, and CellMap::FromModel() rebuilds the map from
                     a model read back from its binary files
-    5. Same mesh  : the old path (EclipseModel) and this import build the same model from EclipseInterface_Test.grdecl
-                    (inactive cells excluded, included and cropped) and from NPD5: nodes, elements, node flags,
-                    regions, boundaries and properties (fault surfaces off, as the old path has none)
+    7. Ported from EclipseInterface_Test (so that it can be removed with the old path): valid elements and well
+                    geometry, layer index below an inactive cell, SATNUM/FACIES regions, node box and TOPOTYPE flags,
+                    Boundary objects and binary files read back, Include/Crop, negative permeability, a twisted thin
+                    cell split into 2 prisms, and the NPD5 baseline (88938 cell elements, 100498 nodes, 1173 fault
+                    throw faces, porosity and permeability ranges). Variants of the deck are written at run time.
 
     The existing path is tested separately by EclipseInterface_Test.
 */
@@ -53,6 +59,16 @@ class EclipseImport_Test : public Test
     void TestModelAndProperties();
     void TestSameMeshAsOldPath();
     void TestCpgIndices();
+    // requirements ported from EclipseInterface_Test, checked on the new importer alone
+    void TestElementsAndWellGeometry();
+    void TestLayerIndexBelowInactiveCell();
+    void TestRegionKeywords();
+    void TestBoundaryFlags();
+    void TestBoundariesAndBinaryFiles();
+    void TestInactiveCellOptions();
+    void TestNegativePermeability();
+    void TestTwistedThinCell();
+    void TestNPD5Regression();
     void CompareWithOldPath( const std::string& deck, int inactive_mode, bool compare_properties );
 };
 

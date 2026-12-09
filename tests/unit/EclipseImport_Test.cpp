@@ -11,13 +11,18 @@
 #include "Element.h"
 #include "Node.h"
 #include "TensorVariable.h"
+#include "Box.h"
+#include "CSMP_global_enumerations.h"
 
 #include <algorithm>
 #include <cmath>
 #include <filesystem>
+#include <fstream>
 #include <iostream>
+#include <limits>
 #include <map>
 #include <set>
+#include <sstream>
 
 using namespace std;
 
@@ -32,6 +37,82 @@ constexpr double cell_volume{ 100. * 100. * 10. };    // m³
 constexpr double mD{ 9.869233e-16 };                  // m² per millidarcy
 constexpr double tol{ 1.e-10 };
 
+/// writes '<name>.grdecl': the test deck with one text replaced (must occur once) and text appended
+void writeVariant( const string& name, const string& from, const string& to, const string& append = "" )
+{
+    std::ifstream in( grdecl_file );
+    std::stringstream buffer;
+    buffer << in.rdbuf();
+    string deck( buffer.str() );
+    if ( !from.empty() ) {
+         const size_t pos( deck.find( from ) );
+         if ( pos == string::npos || deck.find( from, pos + 1 ) != string::npos )
+           throw csmp::Exception( ERROR, "EclipseImport_Test::writeVariant", "'" + from + "' must occur exactly once" );
+         deck.replace( pos, from.size(), to );
+      }
+    std::ofstream( name + ".grdecl" ) << deck << '\n' << append << '\n';
+}
+
+/// SATNUM per layer; FACIES 1 in columns I = 1..2 and 2 in column I = 3 of layer 1, 3 in layer 2
+const char* const region_arrays{ "SATNUM\n  6*1 6*2 /\nFACIES\n  2*1 2 2*1 2 6*3 /\n" };
+
+/// imports '<name>.grdecl' and returns the message of the csmp::Exception it raised, or "" if it was imported
+string exceptionWhenImporting( const string& name, const eclipse::ImportSettings& settings = eclipse::ImportSettings::Defaults() )
+{
+    try { (void)eclipse::EclipseImporter( settings ).BuildModel( name + ".grdecl", variables_file ); }
+    catch ( const csmp::Exception& ex ) { return ex.What(); }
+    return "";
+}
+
+/// true if the Jacobian determinant of the element is positive at all its integration points
+bool hasPositiveJacobian( const Element<3U>& e )
+{
+    for ( uint32_t ip{ 0U }; ip < e.IntegrationPoints(); ++ip )
+      if ( e.det_J_AtIntegrationPoint( ip ) <= 0. ) return false;
+    return true;
+}
+
+size_t countVolumeElements( Region<3U>& region, double* volume = nullptr )
+{
+    size_t n{ 0U };
+    if ( volume ) *volume = 0.;
+    for ( auto it = region.CellsBegin(); it != region.CellsEnd(); ++it )
+      if ( (*it)->IsVolume() ) { ++n; if ( volume ) *volume += (*it)->Volume(); }
+    return n;
+}
+
+/// the node at the given CSMP coordinates, nullptr if there is none
+const Node<3U>* nodeAt( Model<3U>& model, double x, double y, double z )
+{
+    for ( auto it = model.Mesh().NodesBegin(); it != model.Mesh().NodesEnd(); ++it ) {
+         const Point<3U> p( it->Coordinate() );
+         if ( fabs( p[0] - x ) < 1.e-6 && fabs( p[1] - y ) < 1.e-6 && fabs( p[2] - z ) < 1.e-6 ) return &*it;
+      }
+    return nullptr;
+}
+
+Point<3U> centroid( const Element<3U>& e )
+{
+    Point<3U> c( 0. );
+    for ( uint32_t n{ 0U }; n < e.Nodes(); ++n ) c += e.N( n )->Coordinate();
+    c *= 1. / e.Nodes();
+    return c;
+}
+
+/// NPD5 is 13.7 MB, so it is not duplicated in tests/dataset: copies it from the examples data into the working directory
+bool npd5Available()
+{
+    namespace fs = std::filesystem;
+    if ( !fs::exists( "NPD5.grdecl" ) ) {
+#ifdef CSMP_SOURCE_DIR
+         const fs::path source( fs::path( CSMP_SOURCE_DIR ) / "examples" / "data" / "Eclipse" / "NPD5.grdecl" );
+         std::error_code ec;
+         if ( fs::exists( source ) ) fs::copy_file( source, "NPD5.grdecl", ec );
+#endif
+      }
+    return fs::exists( "NPD5.grdecl" );
+}
+
 } // anonymous namespace
 
 
@@ -43,6 +124,15 @@ void EclipseImport_Test::run()
     TestModelAndProperties();
     TestSameMeshAsOldPath();
     TestCpgIndices();
+    TestElementsAndWellGeometry();
+    TestLayerIndexBelowInactiveCell();
+    TestRegionKeywords();
+    TestBoundaryFlags();
+    TestBoundariesAndBinaryFiles();
+    TestInactiveCellOptions();
+    TestNegativePermeability();
+    TestTwistedThinCell();
+    TestNPD5Regression();
 }
 
 
@@ -308,44 +398,10 @@ void EclipseImport_Test::TestSameMeshAsOldPath()
     CompareWithOldPath( "EclipseInterface_Test", 1, true );   // included
     CompareWithOldPath( "EclipseInterface_Test", 2, true );   // cropped
 
-    // NPD5 is 13.7 MB, so it is not duplicated in tests/dataset: copy it from the examples data into the working directory
-    namespace fs = std::filesystem;
-    if ( !fs::exists( "NPD5.grdecl" ) ) {
-#ifdef CSMP_SOURCE_DIR
-         const fs::path source( fs::path( CSMP_SOURCE_DIR ) / "examples" / "data" / "Eclipse" / "NPD5.grdecl" );
-         std::error_code ec;
-         if ( fs::exists( source ) ) fs::copy_file( source, "NPD5.grdecl", ec );
-#endif
-      }
-    if ( !fs::exists( "NPD5.grdecl" ) ) { cout << "\nEclipseImport_Test::TestSameMeshAsOldPath: NPD5 skipped (NPD5.grdecl not found)" << endl; return; }
+    if ( !npd5Available() ) { cout << "\nEclipseImport_Test::TestSameMeshAsOldPath: NPD5 skipped (NPD5.grdecl not found)" << endl; return; }
     // properties are not compared: the old path clamps permeabilities to the range of its property setup
     CompareWithOldPath( "NPD5", 0, false );
-
-    // NPD5 with the default settings: fault surfaces from its FAULTS records, on top of the same 88938 cell elements
-    try {
-        eclipse::ImportSettings settings( eclipse::ImportSettings::Defaults() );
-        settings.create_boundaries = true;
-        eclipse::ImportReport report;
-        const std::unique_ptr<Model<3U>> model = eclipse::EclipseImporter( settings ).BuildModel( "NPD5.grdecl", "EclipseInterface_Test-variables.txt", &report );
-        _test( !report.faults.empty() );
-        size_t volume{ 0 }, surface{ 0 }, invalid{ 0 };
-        for ( auto it = model->Mesh().ElementsBegin(); it != model->Mesh().ElementsEnd(); ++it ) {
-             if ( it->IsVolume() ) ++volume;
-             if ( it->IsSurface() ) ++surface;
-             for ( uint32_t ip{ 0 }; it->IsVolume() && ip < it->IntegrationPoints(); ++ip )
-               if ( it->det_J_AtIntegrationPoint( ip ) <= 0. ) { ++invalid; break; }
-          }
-        _test( volume == 88938 );
-        _test( surface > 0 );
-        _test( invalid == 0 );
-        for ( const string& fault : report.faults ) _test( model->ContainsRegion( fault ) && model->Region( fault ).Cells() > 0 );
-        cout << "\nEclipseImport_Test::TestSameMeshAsOldPath: NPD5 with defaults: " << volume << " volume elements, " << surface
-             << " fault face elements in " << report.faults.size() << " fault regions, " << report.fault_throw_faces << " fault throw faces" << endl;
-      }
-    catch ( const csmp::Exception& ex ) {
-        cout << "\nEclipseImport_Test::TestSameMeshAsOldPath (NPD5 defaults): " << ex.What() << endl;
-        _fail( "importing NPD5 with the default settings raised an exception" );
-      }
+    // NPD5 with the default settings (fault surfaces etc.): TestNPD5Regression
 }
 
 
@@ -550,6 +606,391 @@ void EclipseImport_Test::TestCpgIndices()
         thrown = std::string( ex.What() ).find( name ) != std::string::npos;
       }
     _test( thrown );
+}
+
+// ---------------------------------------------------------------------------------------------------------------------
+// 7. Requirements ported from EclipseInterface_Test (the test of the old path), checked on the new importer alone
+// ---------------------------------------------------------------------------------------------------------------------
+
+// valid elements and the geometry of the well line elements (EclipseInterface_Test::testSmallDeckWithWell)
+void EclipseImport_Test::TestElementsAndWellGeometry()
+{
+    try {
+        const std::unique_ptr<Model<3U>> model = eclipse::EclipseImporter( eclipse::ImportSettings::Defaults() ).BuildModel( grdecl_file, variables_file );
+        Region<3U>& domain( model->Region( "Model" ) );
+        size_t volumes{ 0U }, lines{ 0U }, invalid{ 0U };
+        for ( auto it = domain.CellsBegin(); it != domain.CellsEnd(); ++it ) {
+             if ( (*it)->IsVolume() ) { ++volumes; if ( !hasPositiveJacobian( **it ) ) ++invalid; }
+             else if ( (*it)->IsLine() ) ++lines;
+          }
+        _test( volumes == 11U );
+        _test( invalid == 0U );
+        _test( lines == 2U );   // the well elements are also members of "Model"
+
+        // well 'W1': on the NW pillar of column (1,1), from 1000 m to 1020 m depth (y = −depth), 20 m long
+        _test( model->ContainsRegion( "W1" ) );
+        if ( model->ContainsRegion( "W1" ) ) {
+             double length{ 0. }, y_min{ numeric_limits<double>::max() }, y_max{ -numeric_limits<double>::max() };
+             Region<3U>& well( model->Region( "W1" ) );
+             for ( auto it = well.CellsBegin(); it != well.CellsEnd(); ++it ) {
+                  for ( uint32_t n{ 0U }; n < (*it)->Nodes(); ++n ) {
+                       y_min = min( y_min, (*it)->N( n )->Coordinate()[1] );
+                       y_max = max( y_max, (*it)->N( n )->Coordinate()[1] );
+                    }
+                  length += fabs( (*it)->N( 1 )->Coordinate()[1] - (*it)->N( 0 )->Coordinate()[1] );
+               }
+             _equal( length, 20., tol );
+             _equal( y_max, -1000., tol );
+             _equal( y_min, -1020., tol );
+          }
+      }
+    catch ( const csmp::Exception& ex ) {
+        cout << "\nEclipseImport_Test::TestElementsAndWellGeometry: " << ex.What() << endl;
+        _fail( "raised an exception" );
+      }
+}
+
+
+// an inactive cell above an active one: the element gets the properties and the well of its own layer (the old
+// converter used the position of the cell in its column instead of its layer index)
+void EclipseImport_Test::TestLayerIndexBelowInactiveCell()
+{
+    try {
+        const string name( "EclipseImport_Test_layer" );
+        writeVariant( name, "9*1 0 2*1 /", "0 8*1 0 2*1 /" );   // cell (1,1,1) inactive as well
+        const std::unique_ptr<Model<3U>> model = eclipse::EclipseImporter( eclipse::ImportSettings::Defaults() ).BuildModel( name + ".grdecl", variables_file );
+        Region<3U>& domain( model->Region( "Model" ) );
+        _test( countVolumeElements( domain ) == 10U );
+        // the only element of column (1,1) is in layer 2: porosity 0.25, centre at 1015 m
+        const csmp::Index phi_key( model->Database().StorageKey( "porosity" ) );
+        size_t found{ 0U };
+        for ( auto it = domain.CellsBegin(); it != domain.CellsEnd(); ++it ) {
+             if ( !(*it)->IsVolume() ) continue;
+             const Point<3U> c( centroid( **it ) );
+             if ( c[0] < 100. && c[2] < 100. ) { ++found; _equal( (*it)->Read( phi_key ), 0.25, tol ); _equal( c[1], -1015., tol ); }
+          }
+        _test( found == 1U );
+        // well 'W1' completed in K = 1 and K = 2: only the active cell of layer 2 gets a line element, 1010 m … 1020 m
+        _test( model->ContainsRegion( "W1" ) );
+        if ( model->ContainsRegion( "W1" ) ) {
+             Region<3U>& well( model->Region( "W1" ) );
+             _test( well.Cells() == 1U );
+             for ( auto it = well.CellsBegin(); it != well.CellsEnd(); ++it ) {
+                  const double y0( (*it)->N( 0 )->Coordinate()[1] ), y1( (*it)->N( 1 )->Coordinate()[1] );
+                  _equal( max( y0, y1 ), -1010., tol );
+                  _equal( min( y0, y1 ), -1020., tol );
+               }
+          }
+      }
+    catch ( const csmp::Exception& ex ) {
+        cout << "\nEclipseImport_Test::TestLayerIndexBelowInactiveCell: " << ex.What() << endl;
+        _fail( "raised an exception" );
+      }
+}
+
+
+// one region per value of SATNUM and FACIES, with the volume elements only; ZONES is not in the deck and is skipped
+void EclipseImport_Test::TestRegionKeywords()
+{
+    try {
+        const string name( "EclipseImport_Test_regions" );
+        writeVariant( name, "", "", region_arrays );
+        eclipse::ImportSettings settings( eclipse::ImportSettings::Defaults() );
+        settings.region_keywords = { "SATNUM", "FACIES", "ZONES" };
+        eclipse::ImportReport report;
+        const std::unique_ptr<Model<3U>> model = eclipse::EclipseImporter( settings ).BuildModel( name + ".grdecl", variables_file, &report );
+        const map<string, size_t> expected{ { "SATNUM_1", 6U }, { "SATNUM_2", 5U }, { "FACIES_1", 4U }, { "FACIES_2", 2U }, { "FACIES_3", 5U } };
+        for ( const auto& [region, cells] : expected ) {
+             _test( model->ContainsRegion( region ) );
+             if ( model->ContainsRegion( region ) ) {
+                  _test( model->Region( region ).Cells() == cells );            // no well or fault face elements
+                  _test( countVolumeElements( model->Region( region ) ) == cells );
+               }
+          }
+        set<string> expected_names;
+        for ( const auto& [region, cells] : expected ) expected_names.insert( region );
+        _test( report.regions == expected_names );                              // nothing for ZONES
+      }
+    catch ( const csmp::Exception& ex ) {
+        cout << "\nEclipseImport_Test::TestRegionKeywords: " << ex.What() << endl;
+        _fail( "raised an exception" );
+      }
+}
+
+
+// box and TOPOTYPE flags from the topology: interior nodes NOT, outer planes TOP / BOTTOM / sides, IRREGULAR around
+// the inactive cell (I=1, J=2, K=2), edges and corners
+void EclipseImport_Test::TestBoundaryFlags()
+{
+    try {
+        const std::unique_ptr<Model<3U>> model = eclipse::EclipseImporter( eclipse::ImportSettings::Defaults() ).BuildModel( grdecl_file, variables_file );
+
+        // exactly two interior nodes: pillar (I=3, J=2) at 1010 m and 1015 m (the throw of column I = 3)
+        size_t interior{ 0U }, inconsistent{ 0U };
+        for ( auto it = model->Mesh().NodesBegin(); it != model->Mesh().NodesEnd(); ++it ) {
+             const bool inside( it->AtBoundary() == NOT );
+             if ( inside ) ++interior;
+             if ( inside != ( it->Attribute() == MESH_VERTEX ) ) ++inconsistent;
+          }
+        _test( interior == 2U );
+        _test( inconsistent == 0U );
+        for ( double y : { -1010., -1015. } ) {
+             const Node<3U>* n( nodeAt( *model, 200., y, 100. ) );
+             _test( n && n->AtBoundary() == NOT );
+          }
+
+        // pillar (I=2, J=2) at 1010 m: inner corner of the notch left by the inactive cell, whose ceiling is the bottom
+        // face of the lowest cell of column (1,2), hence BOTTOM; its walls are IRREGULAR
+        if ( const Node<3U>* n = nodeAt( *model, 100., -1010., 100. ) ) {
+             _test( n->AtBoundary() == BOTTOM );
+             _test( n->Attribute() == EXTERIOR_POINT );
+          }
+        else _fail( "node (100, -1010, 100) not found" );
+
+        // the uppermost and lowest node of every pillar are on TOP and BOTTOM
+        map<pair<long,long>, pair<const Node<3U>*, const Node<3U>*>> pillar_ends;   // (x, z) → lowest, highest
+        for ( auto it = model->Mesh().NodesBegin(); it != model->Mesh().NodesEnd(); ++it ) {
+             const Point<3U> p( it->Coordinate() );
+             auto& ends = pillar_ends[ { lround( p[0] ), lround( p[2] ) } ];
+             if ( !ends.first  || p[1] < ends.first->Coordinate()[1] )  ends.first = &*it;
+             if ( !ends.second || p[1] > ends.second->Coordinate()[1] ) ends.second = &*it;
+          }
+        _test( pillar_ends.size() == 12U );
+        for ( const auto& [xz, ends] : pillar_ends ) {
+             _test( belongsToSide( BOTTOM, ends.first->AtBoundary() ) );
+             _test( belongsToSide( TOP, ends.second->AtBoundary() ) );
+          }
+
+        // corner of the grid, middle of the J = 1 side (FRONT or BACK), middle of the I = 1 side (LEFT or RIGHT)
+        if ( const Node<3U>* n = nodeAt( *model, 0., -1000., 0. ) ) {
+             _test( isCorner( n->AtBoundary() ) );
+             _test( n->Attribute() == EXTERIOR_POINT );
+          }
+        else _fail( "node (0, -1000, 0) not found" );
+        if ( const Node<3U>* n = nodeAt( *model, 100., -1010., 0. ) ) {
+             _test( isFRONT( n->AtBoundary() ) || isBACK( n->AtBoundary() ) );
+             _test( isSide( n->AtBoundary() ) );
+             _test( n->Attribute() == EXTERIOR_SURFACE );
+          }
+        else _fail( "node (100, -1010, 0) not found" );
+        if ( const Node<3U>* n = nodeAt( *model, 0., -1010., 100. ) ) _test( isLEFT( n->AtBoundary() ) || isRIGHT( n->AtBoundary() ) );
+        else _fail( "node (0, -1010, 100) not found" );
+      }
+    catch ( const csmp::Exception& ex ) {
+        cout << "\nEclipseImport_Test::TestBoundaryFlags: " << ex.What() << endl;
+        _fail( "raised an exception" );
+      }
+}
+
+
+// Boundary objects from the node flags (create_boundaries), and a CSMP binary file set that reads back with the same
+// elements, regions, boundaries and flags
+void EclipseImport_Test::TestBoundariesAndBinaryFiles()
+{
+    try {
+        const string name( "EclipseImport_Test_boundaries" ), binary( "EclipseImport_Test_binary" );
+        writeVariant( name, "", "", region_arrays );
+        map<int, size_t> flags, topotypes;
+        size_t elements{ 0U }, nodes{ 0U };
+        {
+          eclipse::ImportSettings settings( eclipse::ImportSettings::Defaults() );
+          settings.create_boundaries = true;
+          settings.region_keywords   = { "SATNUM" };
+          const std::unique_ptr<Model<3U>> model = eclipse::EclipseImporter( settings ).BuildModel( name + ".grdecl", variables_file );
+          for ( const char* b : { "TOP", "BOTTOM", "IRREGULAR" } ) {
+               _test( model->ContainsBoundary( b ) );
+               if ( !model->ContainsBoundary( b ) ) cout << "\nEclipseImport_Test::TestBoundariesAndBinaryFiles: no boundary " << b << endl;
+            }
+          _test( model->ContainsBoundary( "LEFT" ) || model->ContainsBoundary( "RIGHT" ) );
+          _test( model->ContainsBoundary( "FRONT" ) || model->ContainsBoundary( "BACK" ) );
+          for ( auto it = model->Mesh().NodesBegin(); it != model->Mesh().NodesEnd(); ++it ) {
+               ++flags[ it->AtBoundary() ];
+               ++topotypes[ it->Attribute() ];
+            }
+          elements = model->Mesh().Elements();
+          nodes    = model->Mesh().Nodes();
+          model->OutputToBinaryFile( binary.c_str() );
+        }
+        Model<3U> back( binary );
+        _test( back.Mesh().Elements() == elements );
+        _test( back.Mesh().Nodes() == nodes );
+        for ( const char* r : { "Model", "W1", "F1", "SATNUM_1", "SATNUM_2" } ) _test( back.ContainsRegion( r ) );
+        for ( const char* b : { "TOP", "BOTTOM", "IRREGULAR" } ) _test( back.ContainsBoundary( b ) );
+        map<int, size_t> flags_back, topotypes_back;
+        for ( auto it = back.Mesh().NodesBegin(); it != back.Mesh().NodesEnd(); ++it ) {
+             ++flags_back[ it->AtBoundary() ];
+             ++topotypes_back[ it->Attribute() ];
+          }
+        _test( flags_back == flags );
+        _test( topotypes_back == topotypes );
+        _test( back.Database().IsDefined( "porosity" ) );
+      }
+    catch ( const csmp::Exception& ex ) {
+        cout << "\nEclipseImport_Test::TestBoundariesAndBinaryFiles: " << ex.What() << endl;
+        _fail( "raised an exception" );
+      }
+}
+
+
+// inactive cells: Include gives elements with the fill properties in region INACTIVE_CELLS; Crop keeps the largest
+// rectangle of fully active columns (I = 2..3, J = 1..2)
+void EclipseImport_Test::TestInactiveCellOptions()
+{
+    try {
+        eclipse::ImportSettings settings( eclipse::ImportSettings::Defaults() );
+        settings.inactive_cells           = eclipse::ImportSettings::InactiveCells::Include;
+        settings.inactive_porosity        = 0.05;
+        settings.inactive_permeability_mD = 1.e-3;
+        const std::unique_ptr<Model<3U>> model = eclipse::EclipseImporter( settings ).BuildModel( grdecl_file, variables_file );
+        double volume{ 0. };
+        _test( countVolumeElements( model->Region( "Model" ), &volume ) == 12U );
+        _equal( volume, 12. * cell_volume, 1.e-6 );
+        _test( model->ContainsRegion( "INACTIVE_CELLS" ) );
+        if ( model->ContainsRegion( "INACTIVE_CELLS" ) ) {
+             Region<3U>& inactive( model->Region( "INACTIVE_CELLS" ) );
+             _test( inactive.Cells() == 1U );
+             const csmp::Index phi_key( model->Database().StorageKey( "porosity" ) );
+             const csmp::Index k_key  ( model->Database().StorageKey( "tensor permeability" ) );
+             for ( auto it = inactive.CellsBegin(); it != inactive.CellsEnd(); ++it ) {
+                  _equal( (*it)->Read( phi_key ), 0.05, tol );
+                  TensorVariable<3U> k;
+                  (*it)->Read( k_key, k );
+                  _equal( k( 1, 1 ), 1.e-3 * 1.e-15, 1.e-25 );   // ImportSettings::Defaults(): mD → m² with 1e-15
+                  const Point<3U> c( centroid( **it ) );
+                  _equal( c[0], 50., tol );
+                  _equal( c[2], 150., tol );
+               }
+          }
+        // no IRREGULAR nodes any more: the model is a box (apart from the 5 m throw of column I = 3 at top and bottom)
+        size_t irregular{ 0U };
+        for ( auto it = model->Mesh().NodesBegin(); it != model->Mesh().NodesEnd(); ++it ) if ( it->AtBoundary() == IRREGULAR ) ++irregular;
+        _test( irregular == 0U );
+      }
+    catch ( const csmp::Exception& ex ) {
+        cout << "\nEclipseImport_Test::TestInactiveCellOptions (Include): " << ex.What() << endl;
+        _fail( "raised an exception" );
+      }
+
+    try {
+        eclipse::ImportSettings settings( eclipse::ImportSettings::Defaults() );
+        settings.inactive_cells = eclipse::ImportSettings::InactiveCells::Crop;
+        const std::unique_ptr<Model<3U>> model = eclipse::EclipseImporter( settings ).BuildModel( grdecl_file, variables_file );
+        double volume{ 0. };
+        _test( countVolumeElements( model->Region( "Model" ), &volume ) == 8U );
+        _equal( volume, 8. * cell_volume, 1.e-6 );
+        Point<3U> lo, hi;
+        model->MinMaxCoordinates( lo, hi );
+        _equal( lo[0], 100., tol );
+        _equal( hi[0], 300., tol );
+        _equal( lo[2], 0., tol );
+        _equal( hi[2], 200., tol );
+        _test( !model->ContainsRegion( "W1" ) );   // the well column is cropped away
+      }
+    catch ( const csmp::Exception& ex ) {
+        cout << "\nEclipseImport_Test::TestInactiveCellOptions (Crop): " << ex.What() << endl;
+        _fail( "raised an exception" );
+      }
+}
+
+
+// a negative permeability in a cell with elements is an error that names the cell; in an inactive cell it does not matter
+void EclipseImport_Test::TestNegativePermeability()
+{
+    writeVariant( "EclipseImport_Test_negk", "PERMX\n  12*100.0 /", "PERMX\n  4*100.0 -5.0 7*100.0 /" );
+    const string active( exceptionWhenImporting( "EclipseImport_Test_negk" ) );
+    _test( active.find( "negative permeability" ) != string::npos );
+    _test( active.find( "(2,2,1)" ) != string::npos );   // linear cell 4 = I=2, J=2, K=1
+    writeVariant( "EclipseImport_Test_negk_inactive", "PERMX\n  12*100.0 /", "PERMX\n  9*100.0 -999.0 2*100.0 /" );
+    _test( exceptionWhenImporting( "EclipseImport_Test_negk_inactive" ).empty() );
+}
+
+
+// a thin cell whose plan view is not convex (one inclined pillar) self-intersects as a hexahedron and becomes 2 prisms
+void EclipseImport_Test::TestTwistedThinCell()
+{
+    // 1 x 1 x 3 cells: pillars NW, NE, SW vertical; SE inclined from (100,100) at 1000 m to (20,20) at 1100 m.
+    // Layer 1 (1000-1090 m) is a valid hexahedron; layer 2 (1090-1091 m) is 1 m thick and dart-shaped in plan;
+    // layer 3 (1091-1100 m) is dart-shaped too. Both must be split along the diagonal NW-SE (through the reflex corner).
+    const string name( "EclipseImport_Test_twisted" );
+    std::ofstream( name + ".grdecl" ) <<
+        "SPECGRID\n 1 1 3 1 F /\n"
+        "COORD\n 0 0 1000  0 0 1100\n 100 0 1000  100 0 1100\n 0 100 1000  0 100 1100\n 100 100 1000  20 20 1100\n/\n"
+        "ZCORN\n 4*1000 4*1090  4*1090 4*1091  4*1091 4*1100 /\n"
+        "PORO\n 3*0.2 /\n"
+        "PERMX\n 3*100.0 /\n";
+    try {
+        eclipse::ImportReport report;
+        const std::unique_ptr<Model<3U>> model = eclipse::EclipseImporter( eclipse::ImportSettings::Defaults() ).BuildModel( name + ".grdecl", variables_file, &report );
+        _test( report.twisted_cells == 2U );
+        _test( report.split_twisted_cells == 2U );
+        _test( report.removed_degenerate_elements == 0U );
+
+        Region<3U>& domain( model->Region( "Model" ) );
+        size_t prisms{ 0U }, invalid{ 0U };
+        double volume{ 0. };
+        for ( auto it = domain.CellsBegin(); it != domain.CellsEnd(); ++it ) {
+             if ( (*it)->FE_Type() == ISOPARAMETRIC_LINEAR_PRISM ) ++prisms;
+             if ( !hasPositiveJacobian( **it ) ) ++invalid;
+             volume += (*it)->Volume();
+          }
+        _test( invalid == 0U );
+        _test( prisms == 4U );            // 2 per twisted cell
+        _test( domain.Cells() == 11U );   // layer 1: 5 pyramids + 2 tetrahedra to match the split face beneath it
+        // the cross-section at depth d is the dart (0,0), (100,0), (s,s), (0,100), s = 100 - 0.8 (d - 1000): area 100 s
+        _equal( volume, 600000., 1.e-3 );
+      }
+    catch ( const csmp::Exception& ex ) {
+        cout << "\nEclipseImport_Test::TestTwistedThinCell: " << ex.What() << endl;
+        _fail( "raised an exception" );
+      }
+}
+
+
+// NPD5 with the default settings: the regression baseline of the new importer (EclipseInterface_Test::testNPD5Regression)
+void EclipseImport_Test::TestNPD5Regression()
+{
+    if ( !npd5Available() ) { cout << "\nEclipseImport_Test::TestNPD5Regression: skipped (NPD5.grdecl not found)" << endl; return; }
+    try {
+        eclipse::ImportSettings settings( eclipse::ImportSettings::Defaults() );
+        settings.create_boundaries = true;
+        eclipse::ImportReport report;
+        const std::unique_ptr<Model<3U>> model = eclipse::EclipseImporter( settings ).BuildModel( "NPD5.grdecl", "EclipseInterface_Test-variables.txt", &report );
+
+        // reference values (December 2026): 88775 active cells → 88938 cell elements and 100498 nodes, as the old path
+        _test( model->Mesh().Nodes() == 100498U );
+        _test( !report.faults.empty() );
+        const csmp::Index phi_key( model->Database().StorageKey( "porosity" ) );
+        const csmp::Index k_key  ( model->Database().StorageKey( "tensor permeability" ) );
+        size_t volume{ 0 }, surface{ 0 }, other{ 0 }, invalid{ 0 }, bad_phi{ 0 }, bad_k{ 0 };
+        for ( auto it = model->Mesh().ElementsBegin(); it != model->Mesh().ElementsEnd(); ++it ) {
+             if ( it->IsSurface() ) { ++surface; continue; }
+             if ( !it->IsVolume() ) { ++other; continue; }
+             ++volume;
+             if ( !hasPositiveJacobian( *it ) ) ++invalid;
+             const double phi{ it->Read( phi_key ) };
+             if ( !( phi > 0. && phi <= 1. ) ) ++bad_phi;
+             TensorVariable<3U> k;
+             it->Read( k_key, k );
+             if ( !( k( 0, 0 ) > 0. ) ) ++bad_k;
+          }
+        _test( volume == 88938U );
+        _test( surface > 0U );     // fault faces
+        _test( other == 0U );      // NPD5 has no wells
+        _test( invalid == 0U );
+        _test( bad_phi == 0U );
+        _test( bad_k == 0U );
+        _test( report.fault_throw_faces == 1173U );
+        _test( report.removed_degenerate_elements == 2U );   // two invalid tetrahedra of degenerate cells (README, still open)
+        _test( report.twisted_cells == 0U );
+        for ( const string& fault : report.faults ) _test( model->ContainsRegion( fault ) && model->Region( fault ).Cells() > 0 );
+        cout << "\nEclipseImport_Test::TestNPD5Regression: " << volume << " volume elements, " << surface << " fault face elements in "
+             << report.faults.size() << " fault regions; porosity outside (0,1]: " << bad_phi << ", permeability <= 0: " << bad_k
+             << ", det J <= 0: " << invalid << ", fault throw faces " << report.fault_throw_faces << endl;
+      }
+    catch ( const csmp::Exception& ex ) {
+        cout << "\nEclipseImport_Test::TestNPD5Regression: " << ex.What() << endl;
+        _fail( "importing NPD5 with the default settings raised an exception" );
+      }
 }
 
 } // csmp
