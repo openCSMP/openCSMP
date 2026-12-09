@@ -90,7 +90,7 @@ class DES2PhaseTransport {
     bool DivergenceCompensation() const noexcept { return divergence_compensation_; }
 
     /// Sets how far a finite volume may drift before its neighbours are told
-    /// (default: 0.3, with gravity forces 0.03).
+    /// (default: 0.3, with gravity forces 0.03, second order in space at most 0.1).
     ///
     /// When an event is processed, its neighbours are brought to the same time and their rates of
     /// change are recomputed. A neighbour whose saturation has changed, since it was last
@@ -111,6 +111,9 @@ class DES2PhaseTransport {
     ///   DES2PhaseGravityCapillarity_Test the mean deviation from the reference solution is 0.04
     ///   with a fraction of 0.3 and 0.004 (that of TDS) with 0.03. The default is
     ///   therefore 0.03 if the scheme is constructed with gravity forces.
+    /// - Second order in space: the limited saturations at a facet depend on both nodes and on
+    ///   their neighbours; DES2PhaseSlightlyCompressibleTransport lowers the fraction to 0.1, see
+    ///   its SetSecondOrderInSpace().
     /// @param fraction  between 0 and 1
     void SetSynchronizationFraction( double fraction ) noexcept { synchronization_fraction_ = fraction; }
     /// @return see SetSynchronizationFraction()

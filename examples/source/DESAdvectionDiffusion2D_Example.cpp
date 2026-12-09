@@ -231,6 +231,8 @@ void DESAdvectionDiffusion2D_Example::Run()
     cerr <<"\n\nmain: Starting DES simulation: "<<endl;
     clock_t T_begin= clock();    
     DESAdvectionDiffusion<2U> DES_transport(model, "Model", cfl_multiplier, PEP_factor, false);
+    // fluid fluxes that balance over the finite volumes also in non-simplex elements (needed for mass conservation)
+    DES_transport.UseConservativeFacetFluxes( "fluid pressure", "conductivity" );
    
     while ( model_time < max_time )
     {
@@ -269,6 +271,8 @@ void DESAdvectionDiffusion2D_Example::Run()
     cerr <<"\n\nmain: Starting TDS simulation: "<<endl;
     clock_t	T_begin= clock();   
     DESAdvectionDiffusion<2U> TDS_transport(model, "Model", cfl_multiplier, PEP_factor, false);
+    // fluid fluxes that balance over the finite volumes also in non-simplex elements (needed for mass conservation)
+    TDS_transport.UseConservativeFacetFluxes( "fluid pressure", "conductivity" );
     
     while ( model_time < max_time )
     {

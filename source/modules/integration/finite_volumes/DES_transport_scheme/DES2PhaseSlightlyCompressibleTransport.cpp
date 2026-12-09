@@ -3,6 +3,7 @@
 // SPDX-License-Identifier: LGPL-3.0-only
 
 #include "DES2PhaseSlightlyCompressibleTransport.h"
+#include "ConservativeFacetFluxes.h"
 #include "NimbleRegion.h"
 #include "Region.h"
 #include "Model.h"
@@ -43,6 +44,7 @@ DES2PhaseSlightlyCompressibleTransport<dim,FLOW_FUNCTIONS>::DES2PhaseSlightlyCom
     : DES2PhaseTransport<dim,FLOW_FUNCTIONS>(m,target_region,with_gravity_forces,with_capillary_spreading,cfl_multiplier,PEP_multiplier,relaxing_factor,tensor_k,ff),
       second_order_in_space_(second_order_in_space)
 {
+    if( second_order_in_space_ ) this->synchronization_fraction_ = std::min( this->synchronization_fraction_, 0.1 ); // see SetSecondOrderInSpace()
     InitializeVariablsAndKeys();
     this->InitializeEvents();
     cout<<"\nDES2PhaseSlightlyCompressibleTransport constructed"<<endl;
@@ -67,6 +69,14 @@ DES2PhaseSlightlyCompressibleTransport<dim,FLOW_FUNCTIONS>::DES2PhaseSlightlyCom
     @note Until December 2026 second order gave a plateau at a saturation of about 0.66 instead of the rarefaction
     of the Buckley-Leverett solution. The cause was the time increment, which did not take the speed of the
     saturation wave into account, see SaturationWaveRate().
+    @note Synchronisation: the reconstructed and limited saturations at a facet depend on both of its nodes and on
+    the extrema among their neighbours, so that with discrete event stepping second order is more sensitive than
+    first order to neighbours whose saturations belong to an earlier time. With a synchronisation fraction of 0.3
+    (DES2PhaseTransport::SetSynchronizationFraction()) the 2D benchmark with heterogeneous permeability showed
+    oscillations behind the inlet and a saturation of 0.918 where 0.9 is injected; with 0.1 they are gone and the
+    mean difference from time-driven stepping falls from 0.011 to 0.0008 (0.0005 with 0.03), at 1.5 times the cost
+    (2.2 times with 0.03). Second order therefore lowers the fraction to 0.1 unless it is smaller already; set
+    another value afterwards if required.
     @attention Second order has been tested in 1D, on quadrilaterals and in the mixed-element model of
     DES2PhaseTransportPrismModel_Test, without gravity and capillary spreading.
 */
@@ -75,6 +85,7 @@ void DES2PhaseSlightlyCompressibleTransport<dim,FLOW_FUNCTIONS>::SetSecondOrderI
 {
     if( second_order == second_order_in_space_ ) return;
     second_order_in_space_ = second_order;
+    if( second_order_in_space_ ) this->synchronization_fraction_ = std::min( this->synchronization_fraction_, 0.1 );
     if( second_order_in_space_ && distance_facet_FVBarycenter_.empty() ) { // geometric data of the reconstruction
         CalculateCenterOfMass();
         CalculateDistanceFacetFVBary();
@@ -397,7 +408,8 @@ void DES2PhaseSlightlyCompressibleTransport<dim,FLOW_FUNCTIONS>::ComputeSaturati
     so. 'total mobility permeability product' (or its tensor counterpart) and, with gravity, 'gravity term' must
     have been computed before; an exception is thrown if they are not available.
 
-    @note The 'pressure gradient' stored here is - grad p.
+    @note The 'pressure gradient' stored here is - grad p. The rates of change do not read it; they use
+    'total velocity' and the facet fluxes.
 */
 template<uint32_t dim, template<uint32_t> class FLOW_FUNCTIONS>
 void DES2PhaseSlightlyCompressibleTransport<dim,FLOW_FUNCTIONS>::ComputePressureGradientAndFlowVelocities (Event<dim>* event )
@@ -495,10 +507,7 @@ void DES2PhaseSlightlyCompressibleTransport<dim,FLOW_FUNCTIONS>::ComputePressure
 template<uint32_t dim, template<uint32_t> class FLOW_FUNCTIONS>
 bool DES2PhaseSlightlyCompressibleTransport<dim,FLOW_FUNCTIONS>::NeedsFacetFluxes( const Element<dim>* eptr ) const
 {
-    if( eptr->FE()->IsSimplex() ) return false;
-    if( dim == 3U ) return eptr->FE()->IsVolume();
-    if( dim == 2U ) return eptr->FE()->IsSurface();
-    return false;
+    return NeedsConservativeFacetFluxes<dim>( eptr );
 }
 
 
@@ -521,26 +530,10 @@ const std::vector<double>* DES2PhaseSlightlyCompressibleTransport<dim,FLOW_FUNCT
 
 
 /**
-    Computes the total volume flux across each finite-volume facet of a non-simplex element such that the fluxes
-    balance over a finite volume exactly as the finite-element pressure equation does.
-
-    <b>Why:</b> the pressure is the Galerkin finite-element solution. For node i it satisfies
-    sum_e R_i^e = 0 (plus sources and boundary terms), where R_i^e = - integral( grad N_i . v ) dV is the contribution
-    of element e, evaluated at its integration points, and v = - lambda_t k grad p (+ gravity term) is the total
-    velocity. A finite volume conserves volume if the fluxes leaving the sector of node i in element e add up to
-    R_i^e. Fluxes v.n A with one velocity per element, or with the velocity at the facet integration points, do so
-    only where grad p is constant in the element, i.e. in simplices. In quadrilaterals, hexahedra, prisms and pyramids
-    they leave an imbalance of several percent of the throughflow wherever the permeability or the element shape
-    changes, and this imbalance makes the saturation overshoot.
-
-    <b>How:</b>
-    -# geometric flux of each facet f: F_f = v(x_f) . n_f A_f, with the velocity at the facet integration point x_f;
-    -# target of each sector: R_i^e from the integration points of the element;
-    -# mismatch m_i = R_i^e - (sum of F_f leaving sector i);
-    -# the smallest correction (in the sum of squares) that removes the mismatch is added to the F_f. It is
-       c_f = y_inside(f) - y_outside(f) with L y = m, where L is the Laplacian of the graph whose vertices are the
-       nodes of the element and whose edges are its facets (solved here with a dense elimination; the element has no
-       more than a few nodes).
+    Updates the total volume fluxes across the finite-volume facets of a non-simplex element such that the fluxes
+    balance over a finite volume exactly as the finite-element pressure equation does. The method is that of
+    ComputeConservativeFacetFluxes(), see there; without it the imbalance is several percent of the throughflow and makes
+    the saturation overshoot.
 
     The fluxes are stored in facet_fluxes_ together with the values they were computed from (nodal pressures,
     mobility and gravity term of the element). A call with unchanged values returns immediately, so the function can
@@ -575,89 +568,19 @@ void DES2PhaseSlightlyCompressibleTransport<dim,FLOW_FUNCTIONS>::UpdateFacetFlux
         eptr->Read( LT_key, LT );
         for ( auto k{0U}; k<dim; ++k ) for ( auto l{0U}; l<dim; ++l ) state.push_back( LT(k,l) );
     }
-    VectorVariable<dim> gravity(ANY, 0.);
+    double gravity[3] = { 0., 0., 0. };
     if( this->with_gravity_forces_ ) {
         static Index  gt_key(this->db_.StorageKey("gravity term"));
-        eptr->Read( gt_key, gravity );
-        for ( auto k{0U}; k<dim; ++k ) state.push_back( gravity(k) );
+        VectorVariable<dim> gravity_term(ANY, 0.);
+        eptr->Read( gt_key, gravity_term );
+        for ( auto k{0U}; k<dim; ++k ) { gravity[k] = gravity_term(k); state.push_back( gravity[k] ); }
     }
 
     FacetFluxRecord& record( facet_fluxes_[eptr] );
     if( record.flux.size() == facets && record.state == state ) return; // nothing has changed
     record.state = state;
-    record.flux.assign( facets, 0. );
-
-    // total velocity from the derivatives of the interpolation functions at a point, as in
-    // ComputePressureGradientAndFlowVelocities()
-    DenseMatrix<DM_MIN> DN;
-    auto velocity = [&]( double v[3] ) {
-        double minus_grad_p[3] = { 0., 0., 0. };
-        for ( auto j{0U}; j<nodes; ++j )
-            for ( auto k{0U}; k<dim; ++k ) minus_grad_p[k] += -DN(k,j) * state[j];
-        for ( auto k{0U}; k<dim; ++k ) {
-            if( !this->tensor_k_ ) v[k] = e_lt * minus_grad_p[k];
-            else { v[k] = 0.; for ( auto l{0U}; l<dim; ++l ) v[k] += LT(k,l) * minus_grad_p[l]; }
-            if( this->with_gravity_forces_ ) v[k] += gravity(k);
-        }
-    };
-    double v[3];
-
-    // 1. geometric fluxes, velocity at the facet integration point
-    VectorVariable<dim> facetNrml;
-    for ( auto f{0U}; f<facets; ++f ) {
-        eptr->dN_At( eptr->FV()->FacetIntegrationPoint( f, 0U ), DN );
-        velocity( v );
-        eptr->Read( f, 0U, this->key_fn, facetNrml );
-        double v_n(0.);
-        for ( auto k{0U}; k<dim; ++k ) v_n += v[k] * facetNrml(k);
-        record.flux[f] = v_n * eptr->Read( f, 0U, this->key_fA );
-    }
-
-    // 2. what has to leave each sector according to the pressure equation: R_i = - integral( grad N_i . v ) dV
-    static thread_local std::vector<double> mismatch, matrix;
-    mismatch.assign( nodes, 0. );
-    const uint32_t integration_points( eptr->IntegrationPoints() );
-    for ( auto q{0U}; q<integration_points; ++q ) {
-        const double detJ( eptr->dN_AtIntegrationPoint( DN, q ) );
-        const double weight( eptr->WeightAtIntegrationPoint(q) * detJ );
-        velocity( v );
-        for ( auto i{0U}; i<nodes; ++i ) {
-            double dN_dot_v(0.);
-            for ( auto k{0U}; k<dim; ++k ) dN_dot_v += DN(k,i) * v[k];
-            mismatch[i] -= weight * dN_dot_v;
-        }
-    }
-
-    // 3. less what leaves each sector with the geometric fluxes
-    for ( auto f{0U}; f<facets; ++f ) {
-        mismatch[ eptr->FV()->InsideNode(f) ]  -= record.flux[f];
-        mismatch[ eptr->FV()->OutsideNode(f) ] += record.flux[f];
-    }
-
-    // 4. smallest correction: (L + 1 1^T / nodes) y = mismatch, L = Laplacian of the facet graph. The added term
-    //    makes the matrix regular without changing the solution, because the mismatch adds up to zero.
-    const uint32_t cols( nodes + 1U );
-    matrix.assign( static_cast<size_t>(nodes) * cols, 1. / static_cast<double>(nodes) );
-    auto M = [&]( uint32_t r, uint32_t c ) -> double& { return matrix[ static_cast<size_t>(r) * cols + c ]; };
-    for ( auto i{0U}; i<nodes; ++i ) M(i,nodes) = mismatch[i];
-    for ( auto f{0U}; f<facets; ++f ) {
-        const uint32_t a( eptr->FV()->InsideNode(f) ), b( eptr->FV()->OutsideNode(f) );
-        M(a,a) += 1.;  M(b,b) += 1.;  M(a,b) -= 1.;  M(b,a) -= 1.;
-    }
-    for ( auto c{0U}; c<nodes; ++c ) { // Gauss-Jordan elimination with partial pivoting
-        uint32_t pivot(c);
-        for ( auto r{c+1U}; r<nodes; ++r ) if( fabs( M(r,c) ) > fabs( M(pivot,c) ) ) pivot = r;
-        if( pivot != c ) for ( auto k{0U}; k<cols; ++k ) std::swap( M(c,k), M(pivot,k) );
-        for ( auto r{0U}; r<nodes; ++r ) {
-            if( r == c ) continue;
-            const double factor( M(r,c) / M(c,c) );
-            for ( auto k{c}; k<cols; ++k ) M(r,k) -= factor * M(c,k);
-        }
-    }
-    for ( auto f{0U}; f<facets; ++f ) {
-        const uint32_t a( eptr->FV()->InsideNode(f) ), b( eptr->FV()->OutsideNode(f) );
-        record.flux[f] += M(a,nodes) / M(a,a) - M(b,nodes) / M(b,b);
-    }
+    ComputeConservativeFacetFluxes<dim>( eptr, state.data(), e_lt, this->tensor_k_ ? &LT : nullptr, gravity,
+                                         this->key_fn, this->key_fA, record.flux );
 }
 
 
@@ -890,7 +813,7 @@ void DES2PhaseSlightlyCompressibleTransport<dim,FLOW_FUNCTIONS>::ComputeRateofCh
           //some variables to use
           double flux_balance(0.), outflow(0.), tot_inflow(0.), tot_outflow(0.), carb_accumulation(0.), aq_accumulation(0.);
           const size_t v( (dim==1u) ? 0u : 1u );
-          VectorVariable<dim> facetNrml, gravity, gradP;
+          VectorVariable<dim> facetNrml, gravity;
           // Work arrays, one set per thread, so that no memory is allocated per event.
           // NRST: shape functions at the facet integration point; n_*: nodal values of the parent element
           thread_local vector<double> NRST, n_sw, n_sn, n_muw, n_mun, n_rhow, n_rhon;
@@ -941,7 +864,6 @@ void DES2PhaseSlightlyCompressibleTransport<dim,FLOW_FUNCTIONS>::ComputeRateofCh
               const double e_swr = eptr->Read(key_srH2O);
               const double e_snr = eptr->Read(key_srCO2);
 
-              eptr->Read(this->key_gradP, gradP); //pressure gradient
               double thickness = eptr->Read(this->key_thi); //thickness
               double e_k = eptr->Read(this->key_k); //permeability
 
@@ -1322,7 +1244,7 @@ void DES2PhaseSlightlyCompressibleTransport<dim,FLOW_FUNCTIONS>::ComputeRateofCh
     //some variables to use
     double flux_balance(0.), outflow(0.), tot_inflow(0.), tot_outflow(0.), carb_accumulation(0.), aq_accumulation(0.), tot_PV(0.);
     const size_t v( (dim==1u) ? 0u : 1u );
-    VectorVariable<dim> facetNrml, gravity, gradP;
+    VectorVariable<dim> facetNrml, gravity;
     vector<double> IPOL, NRST;
 
     //loop over for nodes in the set
@@ -1377,7 +1299,6 @@ void DES2PhaseSlightlyCompressibleTransport<dim,FLOW_FUNCTIONS>::ComputeRateofCh
           const double e_swr = eptr->Read(key_srH2O);
           const double e_snr = eptr->Read(key_srCO2);
 
-          eptr->Read(this->key_gradP, gradP); //pressure gradient
           double thickness = eptr->Read(this->key_thi); //thickness
           double e_k = eptr->Read(this->key_k); //permeability
 
@@ -3022,7 +2943,7 @@ double DES2PhaseSlightlyCompressibleTransport<dim,FLOW_FUNCTIONS>::ComputeFluxBa
     //some variables to use
     double carb_accumulation(0.), aq_accumulation(0.);
     const size_t v( (dim==1u) ? 0u : 1u );
-    VectorVariable<dim> facetNrml, gravity, gradP;
+    VectorVariable<dim> facetNrml, gravity;
     vector<double> IPOL, NRST;
 
     const auto node_parent_elements(nd->Parents());
@@ -3060,7 +2981,6 @@ double DES2PhaseSlightlyCompressibleTransport<dim,FLOW_FUNCTIONS>::ComputeFluxBa
       const double e_swr = eptr->Read(key_srH2O);
       const double e_snr = eptr->Read(key_srCO2);
 
-      eptr->Read(this->key_gradP, gradP); //pressure gradient
       double thickness = eptr->Read(this->key_thi); //thickness
       double e_k = eptr->Read(this->key_k); //permeability
 //      double e_phi = eptr->Read(this->key_phi); //porosity
@@ -3910,7 +3830,7 @@ void DES2PhaseSlightlyCompressibleTransport<dim,FLOW_FUNCTIONS>::ComputeRateofCh
             double wave_rate(0.); // sum over the facets of the rates that limit the time increment (m3/s)
             double own_response(0.); // change of the outflow of carbonic phase with the saturation of this node (m3/s)
             const uint32_t v( (dim==1u) ? 0u : 1u );
-            VectorVariable<dim> facetNrml, gravity, gradP;
+            VectorVariable<dim> facetNrml, gravity;
             vector<double> IPOL, NRST;
 
             const size_t node_parent_elements(nd->Parents());
@@ -3955,7 +3875,6 @@ void DES2PhaseSlightlyCompressibleTransport<dim,FLOW_FUNCTIONS>::ComputeRateofCh
                 const double e_snr = eptr->Read(key_srCO2);
 
         
-                eptr->Read(this->key_gradP, gradP); //pressure gradient
                 double thickness = eptr->Read(this->key_thi); //thickness
                 double e_k = eptr->Read(this->key_k); //permeability
 // not used:                double e_phi = eptr->Read(this->key_phi); //porosity

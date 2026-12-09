@@ -184,6 +184,8 @@ void DESAdvectionDiffusion3D_Example::Run()
   cerr <<"\n\nmain: Starting DES simulation: "<<endl; 
   clock_t	T_begin= clock();
   DESAdvectionDiffusion<3U>	DES_advector( model3D, "Model", Courant_multiplier, PEP_factor, false);
+  // fluid fluxes that balance over the finite volumes also in non-simplex elements (needed for mass conservation)
+  DES_advector.UseConservativeFacetFluxes( "fluid pressure", "conductivity" );
   
   for ( int i=0; i<20; ++i ) {
       DES_advector.AdvectVariable_DES( model_time+time_interval/20., n_threads);
@@ -205,6 +207,8 @@ void DESAdvectionDiffusion3D_Example::Run()
   cerr <<"\n\nmain: Starting TDS simulation: "<<endl; 
   clock_t	T_begin= clock();
   DESAdvectionDiffusion<3U>	TDS_advector( model3D, "Model", Courant_multiplier, PEP_factor, false); 
+  // fluid fluxes that balance over the finite volumes also in non-simplex elements (needed for mass conservation)
+  TDS_advector.UseConservativeFacetFluxes( "fluid pressure", "conductivity" );
 
   for ( int i=0; i<20; ++i ) {
       TDS_advector.AdvectVariable_TDS( time_interval/20., n_threads);

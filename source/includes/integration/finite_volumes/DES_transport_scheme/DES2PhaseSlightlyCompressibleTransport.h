@@ -140,7 +140,8 @@ class DES2PhaseSlightlyCompressibleTransport : public DES2PhaseTransport<dim,FLO
     /// @param model_time  time at the end of the interval; pass the time of the previous call plus time_increment
     /// @param num_threads  threads for the rates of change (1 unless compiled with OpenMP)
     virtual void AdvectVariable_DES( double time_increment, double model_time, size_t num_threads);
-    /// switches between first and second order in space and creates the events anew
+    /// switches between first and second order in space and creates the events anew; second order lowers the
+    /// synchronisation fraction to 0.1 (see the definition)
     void SetSecondOrderInSpace(bool second_order );
     /// discards all events and the event queue and creates them anew from the present state of the model
     void ReinitializeEvents();
