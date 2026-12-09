@@ -9,13 +9,63 @@ There are two parts:
 | Part | Files | Status |
 |---|---|---|
 | **Existing path** | `EclipseModel`, `EclipseInterface`, `EclipseTextFileInterface`, `CellGenerator`, `regular_grids/CornerPointGrid` | **Works** (December 2026, after the fixes listed below), including twisted cells, node flags, Boundary objects, inactive-cell options and regions from keywords. Tested by `EclipseInterface_Test`. |
-| **Redesign** | `EclipseImport.h` (namespace `csmp::eclipse`) | Interface draft only; every function throws "not implemented". Specified by `EclipseImport_Test`. |
+| **Redesign** | `EclipseImport.h`, `EclipseImport.cpp` (namespace `csmp::eclipse`) | **Stage 1 implemented** (December 2026): new parser, geometry, cell map, properties, regions and fault surfaces; the cells still become elements through `CornerPointGrid` / `CellGenerator`. Builds the same mesh as the existing path (NPD5 included). Tested by `EclipseImport_Test`. |
 
-The redesign replaces the existing path once it reproduces its results (see [Tests](#tests)).
+The redesign replaces the existing path once it has proven itself and the conversion code has moved into it
+(see [Order of work](#order-of-work)).
 
-Contents: [Using the existing interface](#using-the-existing-interface) ·
+Contents: [Using the new importer](#using-the-new-importer) · [Using the existing interface](#using-the-existing-interface) ·
 [How the existing path works](#how-the-existing-path-works) · [Defects](#defects) ·
 [Redesign](#redesign) · [Old → new](#old--new) · [Tests](#tests) · [Order of work](#order-of-work)
+
+---
+
+## Using the new importer
+
+```cpp
+#include "EclipseImport.h"
+
+csmp::eclipse::ImportSettings settings( csmp::eclipse::ImportSettings::Defaults() );   // PORO, PERM (mD → m², 1e-15), ROCKNUM
+settings.inactive_cells    = csmp::eclipse::ImportSettings::InactiveCells::Exclude;      // or Include, Crop
+settings.region_keywords   = { "SATNUM", "ZONES", "FACIES" };
+settings.create_boundaries = true;
+
+csmp::eclipse::ImportReport report;
+std::unique_ptr<csmp::Model<3U>> model =
+    csmp::eclipse::EclipseImporter( settings ).BuildModel( "NPD5.grdecl", "NPD5-variables.txt", &report );
+
+auto cell = report.cells.CellOf( element_index );   // (i,j,k) of an element, 0-based
+```
+
+Examples: `EclipseMeshInterface_Example` (menu 3.2) prompts for the inactive-cell mode and prints the import report,
+regions, wells, faults, boundaries and the cell of an element; `Interfaces_Example` (menu 3.1, option 7, and option 10
+"build all") writes NPD5 to `csmp_native_format_models`. Both read `CSMP_Eclipse_example-variables.txt`. With NPD5 the
+cell elements are those of the existing path (table below) plus the fault face elements:
+
+| Mode | Elements | of which fault faces | Fault regions |
+|---|---|---|---|
+| Exclude | 90,115 | 1,177 | FAULT3, FAULT5, FAULT6, FAULT9, FAULT10 |
+| Include | 109,395 (19,280 in `INACTIVE_CELLS`) | 1,177 | the same 5 |
+| Crop (I = 1..78, J = 14..66) | 46,436 | 913 | 4 (FAULT5 lies outside) |
+
+The variables file must define every property the import writes (`porosity`, `tensor permeability`, and `rock type`
+if the deck has ROCKNUM); otherwise `BuildModel()` throws instead of asking on the console. The model has the regions
+`Model`, `ALL_CELLS`, one per well with open completions, one per fault (face elements), `INACTIVE_CELLS` (Include)
+and `<KEYWORD>_<value>`.
+
+Differences from the existing path:
+
+- Fault surfaces: one region of quadrilateral (triangular where collapsed) face elements per fault in FAULTS.
+  `settings.fault_surfaces = false` gives exactly the existing path's mesh.
+- Wells are created in WELSPECS order with all their COMPDAT records; SHUT completions get no line element.
+- Permeabilities are converted, not clamped: the existing path clamps them to the range of its property setup
+  (21225 values in NPD5) without saying where.
+- The parser tolerates two quirks of some exporters (both in NPD5): `%` comment lines, and FAULTS records without
+  their `/` (split into records of 8 items, with a warning).
+- EQUALS, COPY, ADD, MULTIPLY, MINVALUE, MAXVALUE and OPERATE are skipped with a warning: their property changes are
+  not applied.
+- Not used yet: `ImportSettings::regions_file` (the existing path reads it but does not apply it either); MAPAXES is
+  read but not applied (as in the existing path).
 
 ---
 
@@ -59,8 +109,8 @@ Only the properties that were set up are written to the model; other keywords in
 | Fault throws | Lateral faces of neighbouring active cells that do not match are accepted and counted (NPD5: 1173). The elements on either side share no nodes there, so **these faults are sealing**. `FaultThrowSetup( true )` throws instead. |
 | Create boundaries | Boundary objects from the node flags; edge boundaries only if all six sides exist. The faces at fault throws have no neighbouring element, so they form the boundary `INTERNAL`, or belong to `IRREGULAR` where they meet the outside. |
 
-Example: `EclipseMeshInterface_Example` (menu 3.2) prompts for the inactive-cell mode and prints the conversion report,
-regions, wells and boundaries. With NPD5:
+The existing path with NPD5 (these were the results of `EclipseMeshInterface_Example` before it moved to the new
+importer; `EclipseImport_Test` checks that the new importer gives the same cell elements):
 
 | Mode | Elements | Nodes | Fault throw faces | Elements left out |
 |---|---|---|---|---|
@@ -80,7 +130,7 @@ naming the keyword: CSMP elements connect only through shared nodes.
 
 The well models (`Well`, `WellManager`, also in the application repository) are built on the well regions.
 
-Example: `examples/source/EclipseMeshInterface_Example.cpp` (menu 3.2), with `examples/data/Eclipse/NPD5.grdecl`.
+No example uses the existing path any more; `EclipseInterface_Test` keeps it tested until it is removed.
 
 ---
 
@@ -260,8 +310,13 @@ Earlier, `doc/Doxyfile` also had machine-specific paths and ten headers had uncl
 
 ## Redesign
 
-The draft is in `EclipseImport.h`. Each stage has one job and passes plain values on. Only the facade knows the order
-of the stages.
+Declared in `EclipseImport.h`, implemented in `EclipseImport.cpp`. Each stage has one job and passes plain values on.
+Only the facade knows the order of the stages.
+
+**Stage 1 (now):** `CornerPointCellConverter::Convert()` fills a `CornerPointGrid` (pillars from COORD, ZCORN reordered
+into its per-cell layout, the cell activity after Include / Crop) and calls `CreateModel()`; `WellCompletionBuilder`
+calls `CornerPointGrid::ConstructLineElement()`. The grid is kept in `MeshResult::grid` for that. Everything else is
+new code. **Stage 2:** move the conversion code into the converter and remove the old classes.
 
 ### Classes
 
@@ -408,9 +463,9 @@ sequenceDiagram
 | 13 property arrays, `multflt_` | `Deck::cell_properties`, `fault_multipliers` | maps keyed by keyword |
 | `EclipseWell`, `EclipseWellCompletion`, `well_face_path_` | `WellHead`, `WellCompletion` | all COMPDAT records, OPEN/SHUT kept |
 | `EclipseFault` | `FaultFace` | FAULTS records expanded to single faces |
-| `CornerPointGrid` pillars and columns | `CornerPointGeometry` | moved |
-| `CornerPointGrid::ConstructFiniteElementsFromColumns()` + `CellGenerator` | `CornerPointCellConverter` | moved; same classification and elements |
-| `EclipseInterface::AddWell()`, `ConstructLineElement()` | `WellCompletionBuilder` | same line elements and regions |
+| `CornerPointGrid` pillars and columns | `CornerPointGeometry` | new code for corners and volumes; the converter still fills a `CornerPointGrid` (stage 1) |
+| `CornerPointGrid::ConstructFiniteElementsFromColumns()` + `CellGenerator` | `CornerPointCellConverter` | stage 1 calls them; stage 2 moves them |
+| `EclipseInterface::AddWell()`, `ConstructLineElement()` | `WellCompletionBuilder` | same line elements; regions in WELSPECS order |
 | — (FAULTS read, never used) | `FaultSurfaceBuilder` | new |
 | `WritePropertiesToVSet()` | `PropertyMapper` | units from `PropertyMapping` |
 | `ijk`, `elementMap`, `elmt_to_ijk_` | `CellIndex`, `CellMap` | three-way comparison over i, j, k |
@@ -428,7 +483,9 @@ Both tests are in the `interfaces` suite (`openCSMP-tests --suite interfaces`).
 | `EclipseInterface_Test` (existing path) | `tests/dataset/EclipseInterface_Test.grdecl`: 3 × 2 × 2 cells, one inactive, well `W1`, SATNUM, FACIES | region `Model`, 11 hexahedra, total volume, no det J ≤ 0, porosity per layer, permeability, well region `W1` with 2 line elements on the NW pillar edge | passes |
 | | variants written at run time | inactive cell above an active one (layer, well); SATNUM/FACIES regions; node flags and TOPOTYPE; Boundary objects; binary file set read back with the same elements, regions, boundaries and flags; INCLUDE and CROP; NNC and PINCH rejected; negative permeability (active: error, inactive: ignored); a 1 m thick dart-shaped cell → 2 prisms, volume 600,000 m³ exact | passes |
 | | `examples/data/Eclipse/NPD5.grdecl`, copied at run time | **88938 elements, 100498 nodes**; all volume elements, det J > 0, porosity in (0,1], permeability > 0; 1173 fault throw faces, no twisted cells | passes |
-| `EclipseImport_Test` (redesign) | `tests/dataset/EclipseImport_Test.grdecl` (+ `_PORO.inc`): the same grid with fault `F1`, wells `W1` (two COMPDAT records) and `W2` (SHUT), INCLUDE, NOECHO, MAPUNITS, comments at line ends | parsing, NNC rejection, validation, geometry, elements and cell map, well and fault regions, model and properties | fails at all 5 stages until implemented, as intended |
+| `EclipseImport_Test` (redesign) | `tests/dataset/EclipseImport_Test.grdecl` (+ `_PORO.inc`): the same grid with fault `F1`, wells `W1` (two COMPDAT records) and `W2` (SHUT), INCLUDE, NOECHO, MAPUNITS, comments at line ends | parsing, NNC rejection, validation, geometry, elements and cell map, well and fault regions, model and properties | passes |
+| | `EclipseInterface_Test.grdecl` (inactive cells excluded, included, cropped) and NPD5, built with both paths | same nodes (coordinates, box and TOPOTYPE flags), elements (types, nodes), regions, Boundary objects, porosity and permeability (not for NPD5, see clamping above), conversion report | passes: identical |
+| | NPD5 with the default settings | 88938 volume elements, det J > 0; 1177 fault face elements in 5 fault regions | passes |
 
 The NPD5 numbers are the regression baseline for the new importer. To keep the 13.7 MB file out of `tests/dataset`,
 the test binary gets `CSMP_SOURCE_DIR` from `CMakeLists.txt`.
@@ -437,11 +494,15 @@ the test binary gets `CSMP_SOURCE_DIR` from `CMakeLists.txt`.
 
 ## Order of work
 
-Each step turns one stage of `EclipseImport_Test` green; `EclipseInterface_Test` must stay green throughout.
+`EclipseInterface_Test` and the comparison in `EclipseImport_Test` must stay green throughout.
 
-1. `GrdeclTokenizer`, `GrdeclParser`, `CornerPointData::Validate()`: parsing and validation pass.
-2. `CornerPointGeometry`, moving the pillar code out of `CornerPointGrid`: geometry passes.
-3. `CornerPointCellConverter` from `CellGenerator`, with `CellMap`; then `WellCompletionBuilder`: elements pass.
-4. `PropertyMapper`, `FaultSurfaceBuilder` and the facade: model and properties pass.
-5. Build NPD5 with `EclipseImporter` and compare with the baseline; port `EclipseMeshInterface_Example`,
-   `Interfaces_Example` and `read_and_configure_ECLIPSE_model()`; then remove the old classes.
+1. ~~`GrdeclTokenizer`, `GrdeclParser`, `CornerPointData::Validate()`~~ (stage 1, done)
+2. ~~`CornerPointGeometry`, `CellMap`~~ (stage 1, done)
+3. ~~`CornerPointCellConverter` and `WellCompletionBuilder` calling `CornerPointGrid`~~ (stage 1, done)
+4. ~~`PropertyMapper`, `FaultSurfaceBuilder` and the facade; NPD5 compared with the existing path~~ (stage 1, done)
+5. ~~Port `EclipseMeshInterface_Example` and `Interfaces_Example` to `EclipseImporter`~~ (done); port
+   `read_and_configure_ECLIPSE_model()` (application repository).
+6. Stage 2: move `ConstructPillarsAndColumns()`, `ConstructFiniteElementsFromColumns()`, `CellGenerator`, the twisted-cell
+   split and `AssignBoundaryFlags()` into `CornerPointCellConverter`; drop `MeshResult::grid`.
+7. Remove the old classes (`EclipseModel`, `EclipseInterface`, `EclipseTextFileInterface`, `PolygonCell`, `PolygonGrid`,
+   `MeshingTools`, `CornerPointGrid`).

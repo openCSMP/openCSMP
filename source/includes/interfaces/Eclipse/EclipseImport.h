@@ -8,11 +8,12 @@
 /**
     @file EclipseImport.h
 
-    INTERFACE DRAFT of the redesigned Eclipse (*.grdecl) import; see README_ECLIPSE_INTERFACE.md in this directory.
-    Nothing here is implemented yet: every function throws a csmp::Exception "not implemented", so that
-    EclipseImport_Test compiles and fails, and states what the implementation has to deliver. The existing path
-    (EclipseModel → EclipseInterface → CornerPointGrid / CellGenerator) stays in use until this one reproduces its
-    results; EclipseInterface_Test pins those down (NPD5: 88938 elements, 100498 nodes).
+    Redesigned Eclipse (*.grdecl) import; see README_ECLIPSE_INTERFACE.md in this directory. Implemented in
+    EclipseImport.cpp; EclipseImport_Test states what it delivers. Stage 1 of the redesign: reading, geometry, cell map,
+    properties, regions and fault surfaces are new; the conversion of cells into elements and the well line elements still
+    go through CornerPointGrid / CellGenerator (the code of the old path), so both paths give the same mesh
+    (EclipseImport_Test::testSameMeshAsOldPath; NPD5: 88938 elements, 100498 nodes). The old path (EclipseModel → EclipseInterface)
+    stays available until the new one has proven itself.
 
     Pipeline (each stage has one job and hands a value to the next):
 
@@ -26,7 +27,7 @@
     - Grid dimensions live in one place (Deck::grid.dims); nothing depends on the order of keywords.
     - The corner-point cells become finite elements directly: one hexahedron per regular cell; only degenerate cells
       (collapsed pillar edges) are split into pyramids, prisms or tetrahedra. This is the existing CornerPointGrid /
-      CellGenerator conversion, moved, not new meshing.
+      CellGenerator conversion (stage 1: called, not yet moved).
     - Wells: the import only creates the well regions (line elements along the cell edges); the well models
       (Well, WellManager) are built on these regions elsewhere.
     - Errors are exceptions that reach the caller (no stage swallows them or returns 'true' regardless). Decks with
@@ -48,6 +49,7 @@
 #include "Model.h"
 
 #include <array>
+#include <deque>
 #include <compare>
 #include <cstdint>
 #include <filesystem>
@@ -61,11 +63,11 @@
 
 namespace csmp::eclipse {
 
-[[noreturn]] inline void notImplemented( const char* where )
-{
-    throw csmp::Exception( ERROR, where, "not implemented yet (Eclipse interface redesign, see EclipseImport.h)" );
-}
+} // namespace csmp::eclipse
 
+namespace csmp { class CornerPointGrid; }
+
+namespace csmp::eclipse {
 
 // =====================================================================================================================
 // 1. Plain data
@@ -121,8 +123,8 @@ struct CornerPointData {
     std::optional<std::array<double,6>> mapaxes;  ///< MAPAXES, if given
 
     /// throws a csmp::Exception naming the offending keyword if any array length does not match dims
-    void Validate() const { notImplemented( "CornerPointData::Validate" ); }
-    size_t ActiveCells() const { notImplemented( "CornerPointData::ActiveCells" ); }
+    void Validate() const;
+    size_t ActiveCells() const;
 };
 
 /// everything read from a *.grdecl file and its INCLUDE files, before any element is created
@@ -156,24 +158,32 @@ struct Token {
 class GrdeclTokenizer {
   public:
     GrdeclTokenizer( std::istream& in, std::string source_name ) : in_( in ), source_( std::move( source_name ) ) {}
-    Token Next() { notImplemented( "GrdeclTokenizer::Next" ); }
+    Token Next();
     const std::string& Source() const { return source_; }
+    size_t Line() const { return line_; }   ///< number of the line read last
   private:
-    std::istream& in_;
-    std::string   source_;
+    void Split( const std::string& line );
+    std::istream&     in_;
+    std::string       source_;
+    size_t            line_{0};
+    std::deque<Token> pending_;   ///< tokens of the current line not yet returned
 };
 
 /// reads keywords into a Deck. Keyword handlers are registered in one table; a keyword without a handler is
 /// skipped: data keywords up to their '/', and keywords known to carry no data (NOECHO, ECHO, ...) without
 /// consuming anything. Every handler consumes its terminating '/'. INCLUDE files are resolved relative to the
 /// including file. NNC, EDITNNC, EDITNNCR, NNCGEN and PINCH throw a csmp::Exception naming keyword, file and line
-/// (non-standard connections cannot be represented).
+/// (non-standard connections cannot be represented). Two quirks of some exporters are tolerated (both in NPD5.grdecl):
+/// '%' comment lines, and FAULTS records without their '/' (split into records of 8 items, with a warning). Unknown list
+/// keywords (EQUALS, COPY, MULTIPLY, ...) are skipped up to their empty record and listed in Deck::skipped_keywords;
+/// for those that change cell properties a warning says that they are not applied.
 class GrdeclParser {
   public:
-    Deck Parse( const std::filesystem::path& grdecl_file ) const { notImplemented( "GrdeclParser::Parse" ); }
+    Deck Parse( const std::filesystem::path& grdecl_file ) const;
     /// for tests: parses text; INCLUDE paths are resolved relative to base_dir
-    Deck ParseString( const std::string& text, const std::filesystem::path& base_dir = {} ) const
-      { notImplemented( "GrdeclParser::ParseString" ); }
+    Deck ParseString( const std::string& text, const std::filesystem::path& base_dir = {} ) const;
+  private:
+    void ParseStream( std::istream& in, const std::string& source, const std::filesystem::path& base_dir, Deck& deck ) const;
 };
 
 
@@ -182,15 +192,18 @@ class GrdeclParser {
 // =====================================================================================================================
 
 /// pillars and cell corner points of a validated CornerPointData, in CSMP coordinates
-/// (x east, y up = −depth, z north, as CornerPointGrid::ConvertFromReservoirToCSMPcoordinateSystem; MAPAXES applied if present)
+/// (x east, y up = −depth, z north, as CornerPointGrid::ConvertFromReservoirToCSMPcoordinateSystem). MAPAXES is read into
+/// the Deck but not applied, as in the old path.
 class CornerPointGeometry {
   public:
     explicit CornerPointGeometry( const CornerPointData& grid ) : grid_( grid ) {}
-    const GridDimensions& Dimensions() const { return grid_.dims; }
-    bool IsActive( const CellIndex& ) const { notImplemented( "CornerPointGeometry::IsActive" ); }
+    const GridDimensions&  Dimensions() const { return grid_.dims; }
+    const CornerPointData& Data() const { return grid_; }
+    bool IsActive( const CellIndex& ) const;
     /// the 8 corners in Eclipse order: top NW, NE, SW, SE, then bottom NW, NE, SW, SE (corner 0 → 4 = NW pillar edge)
-    std::array<Point<3U>,8> CellCorners( const CellIndex& ) const { notImplemented( "CornerPointGeometry::CellCorners" ); }
-    double CellVolume( const CellIndex& ) const { notImplemented( "CornerPointGeometry::CellVolume" ); }
+    std::array<Point<3U>,8> CellCorners( const CellIndex& ) const;
+    /// volume of the trilinear hexahedron through the 8 corners (exact; 2 x 2 x 2 Gauss points)
+    double CellVolume( const CellIndex& ) const;
   private:
     const CornerPointData& grid_;
 };
@@ -199,10 +212,13 @@ class CornerPointGeometry {
 /// elements, and a completed cell also owns its well line element
 class CellMap {
   public:
-    void Add( size_t element, const CellIndex& cell ) { notImplemented( "CellMap::Add" ); }
-    std::optional<CellIndex> CellOf( size_t element ) const { notImplemented( "CellMap::CellOf" ); }
-    std::vector<size_t>      ElementsOf( const CellIndex& cell ) const { notImplemented( "CellMap::ElementsOf" ); }
-    size_t                   Elements() const { notImplemented( "CellMap::Elements" ); }
+    void Add( size_t element, const CellIndex& cell );
+    std::optional<CellIndex> CellOf( size_t element ) const;
+    std::vector<size_t>      ElementsOf( const CellIndex& cell ) const;   ///< in increasing element number
+    size_t                   Elements() const { return cell_of_.size(); }
+  private:
+    std::map<size_t, CellIndex>      cell_of_;
+    std::multimap<CellIndex, size_t> elements_of_;
 };
 
 /// elements in CSMP form plus the map back to the corner-point cells and the names of the regions created
@@ -212,11 +228,15 @@ struct MeshResult {
     CellMap               cells;
     std::set<std::string> wells;             ///< names of the well regions created
     std::set<std::string> faults;            ///< names of the fault regions created
+    std::set<std::string> regions;           ///< INACTIVE_CELLS and <KEYWORD>_<value> regions
+    size_t twisted_cells{0}, split_twisted_cells{0}, removed_elements{0}, fault_throw_faces{0};   ///< from the conversion
+    /// stage 1: the converter's state (CornerPointGrid / CellGenerator), which WellCompletionBuilder still needs
+    std::shared_ptr<csmp::CornerPointGrid> grid;
 };
 
 /// options of the import; they correspond to EclipseModelSettings::MeshSetup() and its *PropertySetup() functions
 struct ImportSettings {
-    std::string regions_file;                ///< optional '<prefix>-regions.txt' selecting regions, as MeshSetup(regions_file, …)
+    std::string regions_file;                ///< '<prefix>-regions.txt' selecting regions: not used yet (the old path read it but did not apply it)
     /// inactive cells (ACTNUM = 0): Exclude (no elements; the outline may be stair-stepped), Include (elements with the
     /// fill properties below, region "INACTIVE_CELLS"), or Crop (only the largest rectangle in I, J of fully active columns)
     enum class InactiveCells { Exclude, Include, Crop } inactive_cells{ InactiveCells::Exclude };
@@ -227,7 +247,8 @@ struct ImportSettings {
     bool well_regions{ true };               ///< one region of line elements per well with open completions
     bool fault_surfaces{ true };             ///< face elements and one region per fault
     bool create_boundaries{ false };         ///< Boundary objects TOP, BOTTOM, LEFT, RIGHT, FRONT, BACK, IRREGULAR from the node flags
-    bool remove_degenerate_elements{ true }; ///< remove elements with det J <= 0, as read_and_configure_ECLIPSE_model() does
+    /// elements with det J <= 0 that cannot be repaired are left out and counted (true), or the import throws (false)
+    bool remove_degenerate_elements{ true };
 
     /// how an Eclipse keyword becomes a CSMP variable, including the unit conversion to SI
     struct PropertyMapping {
@@ -243,7 +264,7 @@ struct ImportSettings {
     /// porosity (PORO → "porosity"), permeability (PERMX/Y/Z → "tensor permeability", mD → m² with 1e-15), rock type
     /// (ROCKNUM → "rock type"). Only these keywords are written to the VSet; a negative permeability in a cell that has
     /// elements throws (the old path made it positive silently).
-    static ImportSettings Defaults() { notImplemented( "ImportSettings::Defaults" ); }
+    static ImportSettings Defaults();
 };
 
 /// turns the active cells into finite elements: a regular cell becomes one hexahedron; a cell with collapsed pillar
@@ -260,8 +281,7 @@ struct ImportSettings {
 /// Fills result.vset, the region of all elements in result.topology, and result.cells.
 class CornerPointCellConverter {
   public:
-    void Convert( const CornerPointGeometry&, const ImportSettings&, MeshResult& result ) const
-      { notImplemented( "CornerPointCellConverter::Convert" ); }
+    void Convert( const CornerPointGeometry&, const ImportSettings&, MeshResult& result ) const;
 };
 
 /// well regions: for every open completion one ISOPARAMETRIC_LINEAR_BAR along the vertical edge on the cell's NW pillar
@@ -270,21 +290,25 @@ class CornerPointCellConverter {
 /// CornerPointGrid::ConstructLineElement().) The well models (Well, WellManager) are built on these regions elsewhere.
 class WellCompletionBuilder {
   public:
-    void Build( const Deck&, const CornerPointGeometry&, MeshResult& result ) const
-      { notImplemented( "WellCompletionBuilder::Build" ); }
+    void Build( const Deck&, const CornerPointGeometry&, MeshResult& result ) const;
 };
 
 /// face elements on the fault planes of the Deck, collected into one region per fault name (new: the old path read
-/// FAULTS but never used them)
+/// FAULTS but never used them). A face uses the nodes of the cell named in FAULTS, or of its neighbour across the face if
+/// that cell has no elements: ISOPARAMETRIC_LINEAR_QUADRILATERAL, or ISOPARAMETRIC_LINEAR_TRIANGLE where a pillar edge
+/// is collapsed. A face named twice (e.g. X+ of one cell and X- of the next) gives one element.
 class FaultSurfaceBuilder {
   public:
-    void Build( const Deck&, const CornerPointGeometry&, MeshResult& result ) const { notImplemented( "FaultSurfaceBuilder::Build" ); }
+    void Build( const Deck&, const CornerPointGeometry&, MeshResult& result ) const;
 };
 
-/// writes the cell properties of the Deck to the VSet according to ImportSettings::properties, through result.cells
+/// writes the cell properties of the Deck to the VSet according to ImportSettings::properties, through result.cells.
+/// Elements without a cell (fault faces) get 0; well line elements get the values of their cell. With
+/// InactiveCells::Include, inactive cells get the fill porosity (PORO) and permeability (PERM). Values are converted
+/// with to_SI and not clamped (the old path clamped them to the database range without saying where).
 class PropertyMapper {
   public:
-    void Apply( const Deck&, const ImportSettings&, MeshResult& result ) const { notImplemented( "PropertyMapper::Apply" ); }
+    void Apply( const Deck&, const ImportSettings&, MeshResult& result ) const;
 };
 
 
@@ -308,13 +332,16 @@ struct ImportReport {
 class EclipseImporter {
   public:
     explicit EclipseImporter( ImportSettings settings ) : settings_( std::move( settings ) ) {}
-    Deck       Read( const std::filesystem::path& grdecl_file ) const { notImplemented( "EclipseImporter::Read" ); }
-    MeshResult BuildMesh( const Deck& ) const { notImplemented( "EclipseImporter::BuildMesh" ); }
+    /// parses and validates
+    Deck       Read( const std::filesystem::path& grdecl_file ) const;
+    /// elements, wells, faults, properties and regions; the Deck must be valid
+    MeshResult BuildMesh( const Deck& ) const;
     /// complete import. The property database comes from variables_file. The model has the region "Model" with all
     /// elements, one region per well and fault, INACTIVE_CELLS (Include), one region per value of the region keywords, and
     /// Boundary objects if settings.create_boundaries; OutputToBinaryFile() then gives a complete CSMP binary file set.
+    /// Throws if a property written to the mesh is not defined in the variables file (instead of asking on the console).
     std::unique_ptr<Model<3U>> BuildModel( const std::filesystem::path& grdecl_file, const std::string& variables_file,
-                                           ImportReport* report = nullptr ) const { notImplemented( "EclipseImporter::BuildModel" ); }
+                                           ImportReport* report = nullptr ) const;
     const ImportSettings& Settings() const { return settings_; }
   private:
     ImportSettings settings_;

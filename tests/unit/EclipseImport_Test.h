@@ -7,6 +7,8 @@
 
 #include "Test.h"
 
+#include <string>
+
 namespace csmp {
 
 /**
@@ -29,8 +31,11 @@ namespace csmp {
                     map both ways, element numbers from 0, material ids
     4. Model      : region "Model", well region 'W1' on the NW pillar edge, fault region 'F1', porosity per layer,
                     permeability tensor converted from mD to m²
+    5. Same mesh  : the old path (EclipseModel) and this import build the same model from EclipseInterface_Test.grdecl
+                    (inactive cells excluded, included and cropped) and from NPD5: nodes, elements, node flags,
+                    regions, boundaries and properties (fault surfaces off, as the old path has none)
 
-    The existing path is tested separately by EclipseInterface_Test, whose results this import has to reproduce.
+    The existing path is tested separately by EclipseInterface_Test.
 */
 class EclipseImport_Test : public Test
 {
@@ -43,6 +48,8 @@ class EclipseImport_Test : public Test
     void testGeometry();
     void testMesh();
     void testModelAndProperties();
+    void testSameMeshAsOldPath();
+    void compareWithOldPath( const std::string& deck, int inactive_mode, bool compare_properties );
 };
 
 } // csmp

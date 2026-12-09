@@ -5,6 +5,8 @@
 #include "EclipseImport_Test.h"
 
 #include "EclipseImport.h"
+#include "EclipseModel.h"
+#include "Boundary.h"
 #include "Region.h"
 #include "Element.h"
 #include "Node.h"
@@ -12,7 +14,9 @@
 
 #include <algorithm>
 #include <cmath>
+#include <filesystem>
 #include <iostream>
+#include <map>
 #include <set>
 
 using namespace std;
@@ -37,6 +41,7 @@ void EclipseImport_Test::run()
     testGeometry();
     testMesh();
     testModelAndProperties();
+    testSameMeshAsOldPath();
 }
 
 
@@ -289,6 +294,165 @@ void EclipseImport_Test::testModelAndProperties()
     catch ( const csmp::Exception& ex ) {
         cout << "\nEclipseImport_Test::testModelAndProperties: " << ex.What() << endl;
         _fail( "the complete import raised an exception" );
+      }
+}
+
+
+// ---------------------------------------------------------------------------------------------------------------------
+// 5. Same mesh as the old path (stage 1 of the redesign: the conversion of cells still goes through CornerPointGrid)
+// ---------------------------------------------------------------------------------------------------------------------
+void EclipseImport_Test::testSameMeshAsOldPath()
+{
+    compareWithOldPath( "EclipseInterface_Test", 0, true );   // inactive cells excluded
+    compareWithOldPath( "EclipseInterface_Test", 1, true );   // included
+    compareWithOldPath( "EclipseInterface_Test", 2, true );   // cropped
+
+    // NPD5 is 13.7 MB, so it is not duplicated in tests/dataset: copy it from the examples data into the working directory
+    namespace fs = std::filesystem;
+    if ( !fs::exists( "NPD5.grdecl" ) ) {
+#ifdef CSMP_SOURCE_DIR
+         const fs::path source( fs::path( CSMP_SOURCE_DIR ) / "examples" / "data" / "Eclipse" / "NPD5.grdecl" );
+         std::error_code ec;
+         if ( fs::exists( source ) ) fs::copy_file( source, "NPD5.grdecl", ec );
+#endif
+      }
+    if ( !fs::exists( "NPD5.grdecl" ) ) { cout << "\nEclipseImport_Test::testSameMeshAsOldPath: NPD5 skipped (NPD5.grdecl not found)" << endl; return; }
+    // properties are not compared: the old path clamps permeabilities to the range of its property setup
+    compareWithOldPath( "NPD5", 0, false );
+
+    // NPD5 with the default settings: fault surfaces from its FAULTS records, on top of the same 88938 cell elements
+    try {
+        eclipse::ImportSettings settings( eclipse::ImportSettings::Defaults() );
+        settings.create_boundaries = true;
+        eclipse::ImportReport report;
+        const std::unique_ptr<Model<3U>> model = eclipse::EclipseImporter( settings ).BuildModel( "NPD5.grdecl", "EclipseInterface_Test-variables.txt", &report );
+        _test( !report.faults.empty() );
+        size_t volume{ 0 }, surface{ 0 }, invalid{ 0 };
+        for ( auto it = model->Mesh().ElementsBegin(); it != model->Mesh().ElementsEnd(); ++it ) {
+             if ( it->IsVolume() ) ++volume;
+             if ( it->IsSurface() ) ++surface;
+             for ( uint32_t ip{ 0 }; it->IsVolume() && ip < it->IntegrationPoints(); ++ip )
+               if ( it->det_J_AtIntegrationPoint( ip ) <= 0. ) { ++invalid; break; }
+          }
+        _test( volume == 88938 );
+        _test( surface > 0 );
+        _test( invalid == 0 );
+        for ( const string& fault : report.faults ) _test( model->ContainsRegion( fault ) && model->Region( fault ).Cells() > 0 );
+        cout << "\nEclipseImport_Test::testSameMeshAsOldPath: NPD5 with defaults: " << volume << " volume elements, " << surface
+             << " fault face elements in " << report.faults.size() << " fault regions, " << report.fault_throw_faces << " fault throw faces" << endl;
+      }
+    catch ( const csmp::Exception& ex ) {
+        cout << "\nEclipseImport_Test::testSameMeshAsOldPath (NPD5 defaults): " << ex.What() << endl;
+        _fail( "importing NPD5 with the default settings raised an exception" );
+      }
+}
+
+
+/// builds the deck with EclipseModel and with EclipseImporter and compares the models
+void EclipseImport_Test::compareWithOldPath( const std::string& deck, int inactive_mode, bool compare_properties )
+{
+    const char* const variables{ "EclipseInterface_Test-variables.txt" };
+    const vector<string> region_keywords{ "SATNUM", "FACIES" };
+    const string label = "EclipseImport_Test::compareWithOldPath(" + deck + ", " + to_string( inactive_mode ) + "): ";
+    try {
+        // old path, with the settings of EclipseInterface_Test
+        EclipseModelSettings old_settings( deck );
+        old_settings.MeshSetup( deck, true, false, true );
+        old_settings.PoroPropertySetup( "porosity", SCALAR, ELEMENT );
+        old_settings.PermPropertySetup( "tensor permeability", TENSOR, ELEMENT, "mD" );
+        old_settings.InactiveCellsSetup( inactive_mode == 0 ? ECLIPSE_INACTIVE_CELLS::EXCLUDE
+                                         : inactive_mode == 1 ? ECLIPSE_INACTIVE_CELLS::INCLUDE : ECLIPSE_INACTIVE_CELLS::CROP );
+        old_settings.RegionKeywordsSetup( region_keywords );
+        EclipseModel old_model( old_settings, deck, variables );
+
+        // new path
+        eclipse::ImportSettings settings( eclipse::ImportSettings::Defaults() );
+        settings.inactive_cells = inactive_mode == 0 ? eclipse::ImportSettings::InactiveCells::Exclude
+                                  : inactive_mode == 1 ? eclipse::ImportSettings::InactiveCells::Include
+                                                       : eclipse::ImportSettings::InactiveCells::Crop;
+        settings.region_keywords   = region_keywords;
+        settings.create_boundaries = true;
+        settings.fault_surfaces    = false;   // the old path has no fault surfaces
+        eclipse::ImportReport report;
+        const std::unique_ptr<Model<3U>> model = eclipse::EclipseImporter( settings ).BuildModel( deck + ".grdecl", variables, &report );
+        _test( model != nullptr );
+        if ( !model ) return;
+        const EclipseModel& m_old = old_model;   // const access to Mesh()
+        const Model<3U>&    m_new = *model;
+
+        // nodes: same number, coordinates, box and TOPOTYPE flags, in the same order
+        _test( m_old.Mesh().Nodes() == m_new.Mesh().Nodes() );
+        size_t node_mismatch{ 0 };
+        if ( m_old.Mesh().Nodes() == m_new.Mesh().Nodes() ) {
+             auto a = m_old.Mesh().NodesBegin();
+             for ( auto b = m_new.Mesh().NodesBegin(); b != m_new.Mesh().NodesEnd(); ++a, ++b ) {
+                  const Point<3U> pa( a->Coordinate() ), pb( b->Coordinate() );
+                  if ( a->Idx() != b->Idx() || fabs( pa[0] - pb[0] ) + fabs( pa[1] - pb[1] ) + fabs( pa[2] - pb[2] ) > 1.e-9
+                       || a->AtBoundary() != b->AtBoundary() || a->Attribute() != b->Attribute() ) ++node_mismatch;
+               }
+          }
+        _test( node_mismatch == 0 );
+
+        // elements: same number, types and nodes, in the same order
+        _test( m_old.Mesh().Elements() == m_new.Mesh().Elements() );
+        size_t element_mismatch{ 0 };
+        if ( m_old.Mesh().Elements() == m_new.Mesh().Elements() ) {
+             auto a = m_old.Mesh().ElementsBegin();
+             for ( auto b = m_new.Mesh().ElementsBegin(); b != m_new.Mesh().ElementsEnd(); ++a, ++b ) {
+                  bool same = a->Idx() == b->Idx() && a->FE()->ElementType() == b->FE()->ElementType() && a->Nodes() == b->Nodes();
+                  for ( uint32_t n{ 0 }; same && n < a->Nodes(); ++n ) same = a->N( n )->Idx() == b->N( n )->Idx();
+                  if ( !same ) ++element_mismatch;
+               }
+          }
+        _test( element_mismatch == 0 );
+
+        // regions and boundaries: same names and sizes
+        map<string, size_t> regions_old, regions_new, boundaries_old, boundaries_new;
+        for ( auto it = old_model.RegionsBegin(); it != old_model.RegionsEnd(); ++it ) regions_old[it->first] = it->second.Cells();
+        for ( auto it = model->RegionsBegin(); it != model->RegionsEnd(); ++it ) regions_new[it->first] = it->second.Cells();
+        for ( auto it = old_model.BoundariesBegin(); it != old_model.BoundariesEnd(); ++it ) boundaries_old[it->first] = it->second.Cells();
+        for ( auto it = model->BoundariesBegin(); it != model->BoundariesEnd(); ++it ) boundaries_new[it->first] = it->second.Cells();
+        _test( regions_old == regions_new );
+        _test( boundaries_old == boundaries_new );
+        if ( regions_old != regions_new ) {
+             cout << '\n' << label << "regions old:";
+             for ( const auto& [n, c] : regions_old ) cout << ' ' << n << '(' << c << ')';
+             cout << "\n" << label << "regions new:";
+             for ( const auto& [n, c] : regions_new ) cout << ' ' << n << '(' << c << ')';
+             cout << endl;
+          }
+
+        // properties of the volume elements
+        if ( compare_properties && element_mismatch == 0 && m_old.Mesh().Elements() == m_new.Mesh().Elements() ) {
+             const csmp::Index phi_old( old_model.Database().StorageKey( "porosity" ) ), phi_new( model->Database().StorageKey( "porosity" ) );
+             const csmp::Index k_old( old_model.Database().StorageKey( "tensor permeability" ) );
+             const csmp::Index k_new( model->Database().StorageKey( "tensor permeability" ) );
+             size_t property_mismatch{ 0 };
+             auto a = old_model.Mesh().ElementsBegin();
+             for ( auto b = model->Mesh().ElementsBegin(); b != model->Mesh().ElementsEnd(); ++a, ++b ) {
+                  if ( !b->IsVolume() ) continue;
+                  TensorVariable<3U> ka, kb;
+                  a->Read( k_old, ka );
+                  b->Read( k_new, kb );
+                  bool same = fabs( a->Read( phi_old ) - b->Read( phi_new ) ) < 1.e-12;
+                  for ( uint32_t r{ 0 }; r < 3; ++r ) for ( uint32_t c{ 0 }; c < 3; ++c ) same = same && fabs( ka( r, c ) - kb( r, c ) ) < 1.e-25;
+                  if ( !same ) ++property_mismatch;
+               }
+             _test( property_mismatch == 0 );
+          }
+
+        // report against the old conversion report
+        const auto& old_report = old_model.ConversionReport();
+        _test( report.fault_throw_faces == old_report.fault_throw_faces );
+        _test( report.twisted_cells == old_report.twisted_cells && report.split_twisted_cells == old_report.split_twisted_cells );
+        _test( report.removed_degenerate_elements == old_report.removed_elements );
+
+        cout << '\n' << label << m_new.Mesh().Elements() << " elements, " << m_new.Mesh().Nodes() << " nodes; mismatches: nodes "
+             << node_mismatch << ", elements " << element_mismatch << endl;
+      }
+    catch ( const csmp::Exception& ex ) {
+        cout << '\n' << label << ex.What() << endl;
+        _fail( "building with the old path or the new import raised an exception" );
       }
 }
 

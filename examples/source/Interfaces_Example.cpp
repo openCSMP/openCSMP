@@ -6,6 +6,7 @@
 
 // for creating and changing directories etc.
 #include <filesystem>
+#include <memory>
 using namespace std::filesystem;
 
 // CSMP Interfaces
@@ -17,7 +18,7 @@ using namespace std::filesystem;
 #include "VSetConverter.h"
 #include "ModelTopology.h"
 #include "SKUA_InputCheck.h"
-#include "EclipseModel.h"
+#include "EclipseImport.h"
 #include "IntrepidInterface.h"
 #include "RhinoSurfaceReader.h"
 #include "Exception.h"
@@ -684,87 +685,22 @@ template void Interfaces_Example::BuildFromSKUAModel<3U>(const string&);
 void Interfaces_Example::BuildFromEclipseModel(const string& model_name) {
   cout<<"\nStart building Eclipse model '"<<model_name<<"'..."<<endl;
   stayInInputMeshes();
-  
-  // Setup mesh
-  std::string regions_file(model_name);
-  bool exclude_inactive_cells(true);
-  bool tetra_mesh(false);
-  const bool create_boundaries(false);
-  EclipseModelSettings settings(model_name);
-  settings.MeshSetup(regions_file,
-                     exclude_inactive_cells,
-                     tetra_mesh,
-                     create_boundaries);
-  // Setup properties
-  // porosity
-  std::string   porosity_name("porosity");
-  VARIABLE_TYPE porosity_type(SCALAR);
-  PLACEMENT     porosity_place(ELEMENT);
-  settings.PoroPropertySetup(porosity_name,porosity_type,porosity_place);
-  // permeability
-  std::string   permeability_name("tensor permeability");
-  VARIABLE_TYPE permeability_type(TENSOR);
-  PLACEMENT     permeability_place(ELEMENT);
-  std::string   permeability_unit("mD"); // other options m²,D
-  settings.PermPropertySetup(permeability_name,permeability_type,
-                             permeability_place,permeability_unit);
-  // rock type
-  std::string   rocktype_name("rock type");
-  VARIABLE_TYPE rocktype_type(SCALAR);
-  PLACEMENT     rocktype_place(ELEMENT);
-  settings.RockNumPropertySetup(rocktype_name,rocktype_type,rocktype_place);
 
-  const string variables_file = "initial-variables.txt";
-  EclipseModel modelOut(settings, model_name, variables_file);
-
-  // Get Fault Regions
-  std::vector<std::string> faults;
-  modelOut.GetFaults(faults);
-
-  // Get Well Regions
-  std::vector<std::string> wells;
-  modelOut.GetWells(wells);
-
-  // We are in the process of rewriting the Eclipse interface, and the
-  // following part is not yet fully ported.  - AJB
-
-  auto&  model_domain(modelOut.Region("Model"));
-  modelOut.Region("Model").UpdateMemberIndexes();
-
-  // eliminating any potentially dysfunctional elements / cells from the model
-  // ----------------------------------------------------------------------------
-  // elements that have a negative Jacobian determinant are assumed to be degenerate and flagged for deletion
-  vector<size_t> degenerate_elements;
-  int volume_e_removed(0U), surface_e_removed(0U), line_e_removed(0U);
-  for (auto it = model_domain.CellsBegin(); it != model_domain.CellsEnd(); ++it) {
-    // find broken elements
-    // (an element is regarded as broken if the determinant of its Jacobian inverse is negative at least
-    //  at one of the integration points; here det J ≤ 0 is tested)
-    bool broken_elmt(false);
-    for (uint32_t ipoint = 0U; ipoint<(*it)->IntegrationPoints(); ++ipoint)
-      if ((*it)->det_J_AtIntegrationPoint(ipoint) <= 0.) {
-        broken_elmt = true;
-        break;
-      }
-    if (broken_elmt) {
-      if ((*it)->IsVolume()) volume_e_removed++;
-      else if ((*it)->IsSurface()) surface_e_removed++;
-      else if ((*it)->IsLine()) line_e_removed++;
-      degenerate_elements.push_back((*it)->Idx());
-      // (EclipseCoordinates() was called here; its element → cell map is never filled, so it crashed)
-      std::cerr << "Broken element " << (*it)->Idx() << ' ' << parseFiniteElementType((*it)->FE()->ElementType()) << '\n';
-    }
-  }
-  if (volume_e_removed > 0 || surface_e_removed > 0 || line_e_removed > 0) {
-    cout << "\nread_and_configure_ECLIPSE_model: removing degenerate elements:\n";
-    cout << "\n\tvolume elements removed:  " << volume_e_removed;
-    cout << "\n\tsurface elements removed: " << surface_e_removed;
-    cout << "\n\tline elements removed:    " << line_e_removed;
-  }
+  // eclipse::EclipseImporter: PORO -> "porosity", PERMX/Y/Z -> "tensor permeability" (mD -> m², 1 mD = 1e-15 m²),
+  // ROCKNUM -> "rock type"; one region per well and per fault; elements with det J <= 0 are left out and counted
+  eclipse::ImportSettings settings(eclipse::ImportSettings::Defaults());
+  settings.create_boundaries = false;
+  // initial-variables.txt does not define "tensor permeability" and "rock type", which the import writes
+  const string variables_file = "../variables_and_configuration_files/CSMP_Eclipse_example-variables.txt";
+  eclipse::ImportReport report;
+  const std::unique_ptr<Model<3U>> model(eclipse::EclipseImporter(settings).BuildModel(model_name + ".grdecl", variables_file, &report));
+  if (report.removed_degenerate_elements > 0)
+    cout << "\nInterfaces_Example: " << report.removed_degenerate_elements << " elements with det J <= 0 were left out" << endl;
+  cout << "\nInterfaces_Example: " << report.wells.size() << " well regions, " << report.faults.size() << " fault regions" << endl;
 
   createAndMoveToNativeBinaryFileDirectory();
-  modelOut.OutputToBinaryFile( model_name.c_str() );
-  if(output_vtu_) OutputRegionIDToVTU(modelOut);
+  model->OutputToBinaryFile( model_name.c_str() );
+  if(output_vtu_) OutputRegionIDToVTU(*model);
   cout<<"\nEclipse model '"<<model_name<<"' saved to disk"<<endl;
   current_path("../");
 }
