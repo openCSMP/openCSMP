@@ -49,7 +49,7 @@ sum_over_integration_points [B]^T [JI]^T [property] detJ
 as the elements righthand contribution. The integration is performed 
 numerically.  
 
-@section arguments Input Arguments 
+@section NumIntegral_BT_op_dV_cpp_arguments Input Arguments 
 
 A reference to element, the contribution of which is to be aquired and
 the time-increment over which the deformation shall occur. 
@@ -57,7 +57,7 @@ the time-increment over which the deformation shall occur.
 The result of the computation is returned into the base class protected
 member Vec {V}.   
 
-@section application Application
+@section NumIntegral_BT_op_dV_cpp_application Application
 
 In linear elasticity computations.  
 */

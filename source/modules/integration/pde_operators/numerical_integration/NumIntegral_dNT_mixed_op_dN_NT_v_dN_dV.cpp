@@ -225,7 +225,7 @@ void NumIntegral_dNT_mixed_op_dN_NT_v_dN_dV<dim,CELL>::GetOperands( const CELL<d
 
 /**
  
-@section application Application
+@section NumIntegral_dNT_mixed_op_dN_NT_v_dN_dV_cpp_application Application
 
 In linear elasticity computations.  
 */

@@ -20,7 +20,7 @@ that forms part of their HDF data file storage.
 @author Stephen G. Roberts
 @date 1996
 
-@section motivation Motivation
+@section VData_h_motivation Motivation
 
 Mesh connectivity usually termed as VData typically consists of lists
 of (1) node and constraint-point coordinates (constraint points can be nodes
@@ -34,13 +34,13 @@ values apply to these nodes.
 The class VData brings all these datasets together into an object 
 which holds the information to build this V-type mesh connectivity.
 
-@section applicability Applicability
+@section VData_h_applicability Applicability
 
 VData can be used as isolated object but it is also integrated into
 the VSet which also holds property data which are assigned to the 
 mesh.
  
-@section structure Structure
+@section VData_h_structure Structure
  
 The VData object contains coordinate objects, deques of
 vectors to store the connectivity and maps to hold the boundary flags

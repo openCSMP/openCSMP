@@ -27,7 +27,7 @@ template<uint32_t> class PropertyDatabase;
     The variables that are specific to each relperm model and capillary pressure curve are stored
     there. All other variables are stored here.
     
-    @section example Example
+    @section FlowFunctionsModule_h_example Example
     ...
     Initialize( model_domain, e );
     InitializeForBaryCenter( e );

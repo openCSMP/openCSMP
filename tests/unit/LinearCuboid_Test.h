@@ -3,7 +3,7 @@
 // SPDX-License-Identifier: LGPL-3.0-only
 
 /** 
-@class LinearCuboid_Test
+@class csmp::LinearCuboid_Test
 @author Hani Akbari (Jan. 2017)
 This class tests implementation of LinearCuboid element.
 

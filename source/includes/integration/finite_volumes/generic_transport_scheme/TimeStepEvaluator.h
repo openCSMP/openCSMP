@@ -56,22 +56,22 @@ class TimeStepEvaluator {
 \bug
 \warning
 
-@section motivation Motivation
+@section TimeStepEvaluator_h_motivation Motivation
 
 
-@section design Design Intent
+@section TimeStepEvaluator_h_design Design Intent
 
 
-@section applicability Applicability
+@section TimeStepEvaluator_h_applicability Applicability
 
 
-@section collaborations Collaborations
+@section TimeStepEvaluator_h_collaborations Collaborations
 
 
-@section implementation Implementation
+@section TimeStepEvaluator_h_implementation Implementation
 
 
-@section examples Application Examples
+@section TimeStepEvaluator_h_examples Application Examples
 
 @code
 

@@ -464,7 +464,7 @@ void RhinoSurfaceReader::OutputObjectTo(const char* obj, VSet<3U>& vset) const
 /** Writes all objects from the Rhino output file into a single Gocad file.
 
 
-@section application Application
+@section RhinoSurfaceReader_cpp_application Application
 
 Not necessarily recommended since GoCad often has difficulties in reading
 individual surfaces.  
@@ -672,17 +672,17 @@ void RhinoSurfaceReader::ExchangeCoordinateAxes(int axis_a, int axis_b)
 Muliplies the triangle coordinates by the supplied factors and reorganises
 the triangles if their sense of rotation changes. 
 
-@section arguments Input Arguments 
+@section RhinoSurfaceReader_cpp_arguments Input Arguments 
 
 The scale factors for the x, y, and z axis are entered. A factor of 
 1. is to be entered if an axis shall not be scaled and a factor of -1.
 if an axis shall be inverted. 
 
-@section application Application
+@section RhinoSurfaceReader_cpp_application_2 Application
 
 To scale an object for a new frame of reference.  
 
-@section messages Messages 
+@section RhinoSurfaceReader_cpp_messages Messages 
 
 Nothing is done if no objects are present. 
  */
@@ -733,16 +733,16 @@ void RhinoSurfaceReader::ScaleCoordinates(double x_fac, double y_fac, double z_f
 /** Moves the triangle coordinates by the specified amounts in the x, y, and
 z, directions. 
 
-@section arguments Input Arguments 
+@section RhinoSurfaceReader_cpp_arguments_2 Input Arguments 
 
 The three method arguments specify the amount by which each point coordinate
 is to be moved. A value of zero leaves the coordinates in place. 
 
-@section application Application
+@section RhinoSurfaceReader_cpp_application_3 Application
 
 To transform the stored surfaces to another space position. 
 
-@section messages Messages 
+@section RhinoSurfaceReader_cpp_messages_2 Messages 
 
 If no objects are stored, Nothing is done.  
 */

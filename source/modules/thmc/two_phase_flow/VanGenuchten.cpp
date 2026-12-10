@@ -420,7 +420,7 @@ Member function that computes the capillary pressure from the
 pore parameters (pore and pore throat radii) and interfacial tension during the
 visitation. Reference saturation is the non-wetting phase saturation.
 
-@section arguments Input Arguments
+@section VanGenuchten_cpp_arguments Input Arguments
 
 Reference saturation, pore throat radius, pore radius.
 

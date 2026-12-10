@@ -112,7 +112,7 @@ private:
 @author S. Geiger
 @date 2002
  
-@section motivation Motivation 
+@section TwoPhaseExplicitNodeCenteredFVTransport_h_motivation Motivation 
 
 The TwoPhaseExplicitNodeCenteredFVTransport module performs 
 advection a single non-wetting phase in two-phase flow simulations. 
@@ -124,7 +124,7 @@ need to be applied. The value of the advected variable at inflow
 boundaries is not modified and governs what gets transported into
 the model domain.  
  
-@section applicability Applicability
+@section TwoPhaseExplicitNodeCenteredFVTransport_h_applicability Applicability
 
 Use the explicit scheme if the transport velocity field is rapidly changing /
 invalidated by the transport itself. In this case the scheme is faster
@@ -136,7 +136,7 @@ leads global advection steps that are smaller than about 1/1,000 of the
 model length in the direction of the flow. In this case the computations
 would be prohibitively slow.
  
-@section structure Structure
+@section TwoPhaseExplicitNodeCenteredFVTransport_h_structure Structure
 
 The explicit advection scheme consists out of the three modules which are
 documented in a power-point documentation in the documentation folder.  
@@ -150,7 +150,7 @@ finite-volume stencil contributions from each finite element, so that the accumu
 can proceed on an element by element basis. No FV mesh needs to be stored.
  
  
-@section implementation Implementation
+@section TwoPhaseExplicitNodeCenteredFVTransport_h_implementation Implementation
 
 Flux-balances are computed for all finite volumes including those 
 which are located on the boundaries of the Region or Model to 
@@ -158,7 +158,7 @@ which the transport scheme is applied. They are compensated for also
 on all domain boundaries.  
 
 
-@section examples Application Examples
+@section TwoPhaseExplicitNodeCenteredFVTransport_h_examples Application Examples
 
 This is an example of how the second order accurate scheme is applied:  
  

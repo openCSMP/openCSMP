@@ -1093,6 +1093,8 @@ list(APPEND CSMP_CONSUMER_INCLUDE_DIRS ${CSMP_EIGEN_INCLUDE_DIR})
 #
 #   Create / update it with (never overwrites files that already exist there):
 #     cmake --build <build dir> --target setup_examples
+#   This also writes the launcher <workspace>/openCSMP-examples (openCSMP-examples.cmd on
+#   Windows), which starts the openCSMP-examples of this build in the workspace.
 #
 #   Default location: ~/openCSMP/examples; change with -DCSMP_EXAMPLES_WORKSPACE=/some/dir
 #   At run time the executable uses, in this order: the option --workspace <dir>, the
@@ -1112,11 +1114,17 @@ unset(_csmp_home)
 message(STATUS "Examples workspace: ${CSMP_EXAMPLES_WORKSPACE}")
 
 if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/examples/example_inputs")
+    # the workspace gets a launcher that starts this build's openCSMP-examples in it
+    set(_csmp_examples_executable "")
+    if(BUILD_EXAMPLES)
+        set(_csmp_examples_executable "-DCSMP_EXAMPLES_EXECUTABLE=$<TARGET_FILE:openCSMP-examples>")
+    endif()
     add_custom_target(setup_examples
             COMMAND ${CMAKE_COMMAND}
             "-DCSMP_EXAMPLE_INPUTS=${CMAKE_CURRENT_SOURCE_DIR}/examples/example_inputs"
             "-DCSMP_EXAMPLES_WORKSPACE=${CSMP_EXAMPLES_WORKSPACE}"
             "-DCSMP_REPOSITORY=${CMAKE_CURRENT_SOURCE_DIR}"
+            ${_csmp_examples_executable}
             -P "${CMAKE_CURRENT_SOURCE_DIR}/cmake/CsmpSetupExamples.cmake"
             COMMENT "Setting up the examples workspace in ${CSMP_EXAMPLES_WORKSPACE}"
             VERBATIM
@@ -1478,11 +1486,15 @@ endif()
 # ===============================================================================================
 # Documentation:  make doc
 # Runs Doxygen with doc/Doxyfile from the source root; output goes to <source>/doxygen_doc.
+# Python 3 is needed by the input filter (doc/doxygen/doxygen_filter.py), which arranges the documentation by
+# directory, examples and tests, and by doc/doxygen/hoist_navtree.py, which makes these top-level headings.
 # ===============================================================================================
 find_package(Doxygen QUIET OPTIONAL_COMPONENTS dot)
-if(DOXYGEN_FOUND)
+find_package(Python3 QUIET COMPONENTS Interpreter)
+if(DOXYGEN_FOUND AND Python3_Interpreter_FOUND)
     add_custom_target(doc
         COMMAND Doxygen::doxygen ${CMAKE_SOURCE_DIR}/doc/Doxyfile
+        COMMAND Python3::Interpreter ${CMAKE_SOURCE_DIR}/doc/doxygen/hoist_navtree.py ${CMAKE_SOURCE_DIR}/doxygen_doc/html
         WORKING_DIRECTORY ${CMAKE_SOURCE_DIR}
         COMMENT "Generating API documentation in ${CMAKE_SOURCE_DIR}/doxygen_doc/html"
         VERBATIM
@@ -1492,7 +1504,7 @@ if(DOXYGEN_FOUND)
     endif()
 else()
     add_custom_target(doc
-        COMMAND ${CMAKE_COMMAND} -E echo "Doxygen not found: install doxygen and graphviz, then re-run cmake"
+        COMMAND ${CMAKE_COMMAND} -E echo "Doxygen or Python 3 not found: install doxygen, graphviz and python3, then re-run cmake"
         COMMAND ${CMAKE_COMMAND} -E false
         VERBATIM
     )

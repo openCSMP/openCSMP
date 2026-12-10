@@ -19,7 +19,7 @@ template<uint32_t> class Model;
 @author S.G. Roberts
 @date 2001
  
-@section motivation Motivation
+@section InputDataManager_h_motivation Motivation
  
 To have an ASCII-file based interface to CSMP which allows to assign
 material properties and initial conditions to models and their
@@ -38,7 +38,7 @@ properties for this purpose inside of CSMP are element properties. This
 is because each subregion must at least consist of one finite element.
 
 
-@section design Design Intent
+@section InputDataManager_h_design Design Intent
 
 A simple design is achieved by dividing the input data into five 
 different data blocks. The user decides which blocks to read,
@@ -97,19 +97,19 @@ Again, a blank line indicates the end of this block and users can
 write any comments, references, and observations made on models
 as kind of a documentation, following the configuration.
  
-@section applicability Applicability
+@section InputDataManager_h_applicability Applicability
 
 The InputDataManager can be used to configure any CSMP model, but its
 functionality is restricted to that of public interfaces of the
 Model.
  
-@section participants Participants
+@section InputDataManager_h_participants Participants
  
 The data input manager requires a Model to act on- and
 interacts with the ComputationalSettings object that is used to 
 store runtime information. 
  
-@section consequences Consequences
+@section InputDataManager_h_consequences Consequences
  
 The decision that CSMP variable names may contain white space forced us
 to restrict the use of token (string item) separators to the tab keys.
@@ -121,7 +121,7 @@ To write a comment, start the line with a # sign.
 The data input manager allows the user to configure CSMP models without
 the need for compilation of a program.
  
-@section examples Application Examples
+@section InputDataManager_h_examples Application Examples
 
 An example configuration file as would be used to configure a model
 created with the Triangle mesher and including comments is shown

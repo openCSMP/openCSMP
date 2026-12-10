@@ -28,7 +28,7 @@ is out of equilibrium such that the solver must be invoked. In
 order to always invoke the solver during first visitations, the absolute
 quantities are set to 0.0 and the rates are set to 1.0.  
 
-@section arguments Input Arguments 
+@section AlterationVisitor_cpp_arguments Input Arguments 
 
 The first constructor argument is a reference to the Model which the
 AlterationVisitor uses to query and initialize a range of variables. 
@@ -48,13 +48,13 @@ shall be carried out the time increment must be set to a large value.
 1.0e+10 will do. Because of a sophisticated algorithm used this larger
 increment will rarely noticeably slow the calculations down. 
 
-@section implementation Implementation
+@section AlterationVisitor_cpp_implementation Implementation
 
 The input text files are read by the 'ODE_StiffSolver' and by the private
 method 'ReadDependentVariablePhaseState()'. The variable indices are 
 retrieved from the PropertyDatabase. 
 
-@section messages Messages 
+@section AlterationVisitor_cpp_messages Messages 
 
 The 'ODE_StiffSolver' and the method 'ReadDependentVariablePhaseState()'
 will report reading problems and/or the absence of the necessary text 
@@ -161,7 +161,7 @@ Sets the integration time for the ODE solver.  If the realistic reaction
 rates are used this time corresponds to the time which the chemical 
 system has to evolve.  
 
-@section arguments Input Arguments 
+@section AlterationVisitor_cpp_arguments_2 Input Arguments 
 
 The new integration time for the ODE solver. 
 */
@@ -183,7 +183,7 @@ theoretically is about 1.0e-16. This is due to the fact that the
 depedendent variables are represented in double precision
 (18 significant digits). 
 
-@section arguments Input Arguments 
+@section AlterationVisitor_cpp_arguments_3 Input Arguments 
 
 The accuracy to which all reactant and product concentrations shall be
 calculated. 
@@ -202,7 +202,7 @@ visitation. Thus, if a reactant concentration changed by more than
 the the total quantity times the factor, the solver will be called.
 The default factor is 1.5. 
 
-@section arguments Input Arguments 
+@section AlterationVisitor_cpp_arguments_4 Input Arguments 
 
 The multiplication factor for absolute reactant concentrations. 
 */
@@ -222,7 +222,7 @@ rate was exceeded during the final step of the ODE solver in the last
 invocation of the solver, the solver will be called again in the 
 current node visitation. 
 
-@section arguments Input Arguments 
+@section AlterationVisitor_cpp_arguments_5 Input Arguments 
 
 The new rate above which the solver shall be applied to the chemical
 system of interest.  
@@ -242,7 +242,7 @@ void AlterationVisitor<dim>::ThresholdReactantChangeRate( double rate )
 Submits the AlterationVisitor to the Model initiating the visitation
 of all nodes during which the reaction calculations will be carried out.
 
-@section arguments Input Arguments 
+@section AlterationVisitor_cpp_arguments_6 Input Arguments 
 
 A reference to the model (Model) to which the AlterationVisitor is
 applied and a boolean flag which determines whether the visitation is
@@ -252,7 +252,7 @@ the 'stdout' interface of the computer system in use, calling the
 visitor in verbose mode is about 5-25 % slower than if the verbose 
 mode is disabled.  
 
-@section messages Messages 
+@section AlterationVisitor_cpp_messages_2 Messages 
 
 The Visit() method as well as the ODE solver report errors and other
 information during their execution. 
@@ -298,12 +298,12 @@ The rock density is the composite density of the minerals
 and the fluid stored in the pore space. The effects of the aqueous 
 solutes are ignored at this stage. 
 
-@section arguments Input Arguments 
+@section AlterationVisitor_cpp_arguments_7 Input Arguments 
 
 The method takes a pointer to the visited node as argument. It permits
 access to the public interface of the Node. 
 
-@section implementation Implementation
+@section AlterationVisitor_cpp_implementation_2 Implementation
 
 1. Dirichlet nodes are tested by checking the variable "H2O_aq" and 
 ignoring these nodes ever after if "H2O_aq" is flagged DIRICH. 
@@ -381,12 +381,12 @@ next fluid-pressure computation step:
 src = ((am'h2o(t+1) - 55.2)/55.2) 18.02 1.0e-3 fmass) / rho'f  
 
 
-@section application Application
+@section AlterationVisitor_cpp_application Application
 
 Reaction calculations where the reactants are specified as node variables.
  
 
-@section messages Messages 
+@section AlterationVisitor_cpp_messages_3 Messages 
 
 Visit() always reports to 'stdout' how many successful as well as useless
 steps the ODE solver performed to obtain a solution. Many bad steps
@@ -642,7 +642,7 @@ For each reactant, the information obtained from the file is stored
 in a map of Index - Reactant pairs. This map will be used by the 
 Visit() method to query reactant data.  
 
-@section arguments Input Arguments 
+@section AlterationVisitor_cpp_arguments_8 Input Arguments 
 
 The name (with extension) of the file which contains the information
 about the reactants. 
@@ -650,11 +650,11 @@ about the reactants.
 @return The method returns for how many reactants it has retrieved information
 from the text file.  
 
-@section application Application
+@section AlterationVisitor_cpp_application_2 Application
 
 Currently, the method is used in the constructor of the A.V. 
 
-@section messages Messages 
+@section AlterationVisitor_cpp_messages_4 Messages 
 
 Errors are reported if the file cannot be opened, if the reactant 
 names do not correspond to those in the file from which the ODE solver
@@ -771,11 +771,11 @@ for the current reaction system and returns these.
 @return a double which holds the sum of the concentration-charge products
 for the current reaction system. 
 
-@section implementation Implementation
+@section AlterationVisitor_cpp_implementation_3 Implementation
 
 The species concentrations are queried from the ODE solver object. 
 
-@section application Application
+@section AlterationVisitor_cpp_application_3 Application
 
 To test whether charge balance is maintained in the reacting system. 
 */

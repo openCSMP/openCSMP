@@ -13,7 +13,6 @@
 #include <vector>
 
 using namespace std;
-using namespace ajb;
 
 namespace csmp {
 

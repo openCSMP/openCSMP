@@ -21,7 +21,7 @@ template<uint32_t> class Element;
 PDE-operator for off-diagonal terms on the right hand side of a matrix
 equation.
  
-@section motivation Motivation
+@section Integral_var_NT_rhsop_N_dV_h_motivation Motivation
  
 In transient coupled problems, the following matrix formulation is seen
 often:
@@ -39,11 +39,11 @@ contribution must be assembled into the u2 (u1) part of the global rhs
 vector! Since Integral_NT_op_N_dV cannot deal with that, I wrote this
 alternative version.
  
-@section applicability Applicability
+@section Integral_var_NT_rhsop_N_dV_h_applicability Applicability
  
 Only in transient problems
  
-@section structure Structure
+@section Integral_var_NT_rhsop_N_dV_h_structure Structure
  
 Additional variable "basic" compared to other classes derived from
 MathOperatorRHS. Corresponds to the u1 variable mentioned in the example

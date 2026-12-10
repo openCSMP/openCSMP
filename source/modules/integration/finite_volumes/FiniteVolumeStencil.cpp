@@ -19,7 +19,7 @@ namespace csmp {
  const FiniteVolumeStencil<dim>& fvs - reference to the FiniteVolumeStencil
  object.  
 
-@section application Application 
+@section FiniteVolumeStencil_cpp_application Application 
 
  Standard as for any parametrised constructor. Method parametr should be previously
  initialised as well.
@@ -57,7 +57,7 @@ FiniteVolumeStencil<dim>::FiniteVolumeStencil( const FiniteVolumeStencil<dim>& f
  const FiniteVolumeStencil<dim>& fvs - reference to the FiniteVolumeStencil
  object.  
 
-@section application Application 
+@section FiniteVolumeStencil_cpp_application_2 Application 
 
  Standard as for any "equals" operator.
 */
@@ -101,16 +101,16 @@ FiniteVolumeStencil<dim>&  FiniteVolumeStencil<dim>::operator=( const FiniteVolu
  uint32_t n_spts          - number of integration points per facet;
  uint32_t n_vpts          - number of integration points per sector;
  
-@section implementation Implementation 
+@section FiniteVolumeStencil_cpp_implementation Implementation 
 
  The method is setting up dynamic storage vectors for the tabulated points, 
  associated with the sectors.
 
-@section application Application 
+@section FiniteVolumeStencil_cpp_application_3 Application 
 
  Can be used at the stencil initialization procedure.
 
-@section messages Messages 
+@section FiniteVolumeStencil_cpp_messages Messages 
 */
 template<uint32_t dim>
 void FiniteVolumeStencil<dim>::Resize( uint32_t n_isrf,
@@ -159,7 +159,7 @@ void FiniteVolumeStencil<dim>::Resize( uint32_t n_isrf,
 
  const char* csp_finite_element_type - pointer to the character array of the FE type.  
 
-@section application Application 
+@section FiniteVolumeStencil_cpp_application_4 Application 
 
  Standard as for any parametrised constructor. Method parameter should be CSP
  FE type.
@@ -206,16 +206,16 @@ struct TempVecs {
  uint32_t n_spts          - number of integration points per facet;
  uint32_t n_vpts          - number of integration points per sector;
  
-@section implementation Implementation 
+@section FiniteVolumeStencil_cpp_implementation_2 Implementation 
 
  The method is setting up dynamic storage vectors for the tabulated points, 
  associated with the sectors.
 
-@section application Application 
+@section FiniteVolumeStencil_cpp_application_5 Application 
 
  Can be used at the stencil initialization procedure.
 
-@section messages Messages 
+@section FiniteVolumeStencil_cpp_messages_2 Messages 
 */
 template<uint32_t dim>
 void FiniteVolumeStencil<dim>::ResizeTemporaryVectors( TempVecs<dim>& tvecs,
@@ -279,12 +279,12 @@ void FiniteVolumeStencil<dim>::ResizeTemporaryVectors( TempVecs<dim>& tvecs,
 
 @param csp_finite_element_type - pointer to the character array of the FE type.
 
-@section implementation Implementation 
+@section FiniteVolumeStencil_cpp_implementation_3 Implementation 
 
  Resizes and defines the private data of the tabulated points, weights and normals, 
  associated with the specific type of the finite element type.
 
-@section application Application 
+@section FiniteVolumeStencil_cpp_application_6 Application 
 
  Should be called at the moment of stencil creation for specific type of the 
  finite element within CSP. Alternatively, could be used for re-definition of
@@ -295,7 +295,7 @@ void FiniteVolumeStencil<dim>::ResizeTemporaryVectors( TempVecs<dim>& tvecs,
  only with linear isoparametric finite elements.  
  
  
-@section messages Messages 
+@section FiniteVolumeStencil_cpp_messages_3 Messages 
 */
 template<uint32_t dim>
 void FiniteVolumeStencil<dim>::Initialize( const char* csp_finite_element_type )

@@ -148,14 +148,14 @@ bool TensorVariable<3U>::In( fstream& fp )
   By default the length of the eigenvectors is equivalent to the eigenvalues
   but it can be normalized to one.
 
-  @section arguments Input Arguments
+  @section TensorVariable_cpp_arguments Input Arguments
 
   Flag to normalize length of eigenvectors to 1.
 
   @return Eigenvalues and vectors are returned into the supplied Vector and
   TensorVariables, respectively. Method returns false if the rank of the matrix is zero.
 
-  @section implementation Implementation
+  @section TensorVariable_cpp_implementation Implementation
 
   Cubic root finding algorithm using Cardano's formula and the eigenvectors
   are calculated via LU-backsubstitution.
@@ -248,14 +248,14 @@ bool TensorVariable<3U>::Eigen( VectorVariable<3U>& evals, TensorVariable<3U>& e
 
   Computes eigenvalues and eigenvectors for 3d TensorVariable (doesn't have to be symmetric)
 
-  @section arguments Input Arguments
+  @section TensorVariable_cpp_arguments_2 Input Arguments
 
   eigenVectors, eigenValues
 
   @return Eigenvalues and vectors are returned into the supplied Vector and
   TensorVariables, respectively.
 
-  @section implementation Implementation
+  @section TensorVariable_cpp_implementation_2 Implementation
   Uses:
   1) Symmetric Householder reduction to tridiagonal form,
   derived from the Algol procedures tred2 by
@@ -542,7 +542,7 @@ A weakly non-symmetric tensor is one whose skew-symmetric part is small
 relative to its symmetric part — for example a permeability or stress tensor
 that has accumulated small numerical asymmetries during computation.
 
-@section method Method
+@section TensorVariable_cpp_method Method
 
 The tensor A is decomposed into its symmetric part S and skew-symmetric
 part W:

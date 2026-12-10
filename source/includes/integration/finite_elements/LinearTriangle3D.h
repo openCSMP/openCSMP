@@ -20,7 +20,7 @@ suspended in 3D space; linear element interpolation functions.
 @author S. Geiger
 
  
-@section motivation Motivation
+@section LinearTriangle3D_h_motivation Motivation
 
 To carry out computations using linear triangular and tetrahedral 
 elements with exact integration in which surfaces inside the tetrahedral
@@ -29,19 +29,19 @@ has to be put into the FiniteElementManager in
 order to be accessible for computations.  
  
 
-@section collaboration Collaboration
+@section LinearTriangle3D_h_collaboration Collaboration
 
 The LinearTriangle3D collaborates with the 'Element' class within 
 a bridge pattern proving polymorphic behaviour of the 'Element'.
  
 
-@section implementation Implementation
+@section LinearTriangle3D_h_implementation Implementation
 
 See CSMP User's guide for a full listing of shape functions and their
 derivatives.  
  
  
-@section examples Application Examples
+@section LinearTriangle3D_h_examples Application Examples
 
 The shape function values and their derivatives can be output to VTK
 by the public method 'OutputToVTK()'. This result can be visualized

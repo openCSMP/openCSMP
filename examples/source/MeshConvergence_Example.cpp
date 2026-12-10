@@ -262,14 +262,14 @@ struct ConvergenceResult {
 
     @brief CSMP for Beginners -- Example 7: Mesh Convergence Study
 
-    @section purpose Purpose
+    @section MeshConvergence_Example_cpp_purpose Purpose
 
     This interactive example demonstrates FEM mesh convergence using
     the Method of Manufactured Solutions (MMS). We solve the Poisson
     equation on a unit square with a known exact solution, then measure
     how the error decreases as the mesh is refined.
 
-    @section physics Physics
+    @section MeshConvergence_Example_cpp_physics Physics
 
     We solve:
         −∇²p = −∇·(∇p) = f    in [0,1] × [0,1]
@@ -295,7 +295,7 @@ struct ConvergenceResult {
                                   nodes of uniform meshes, nodal superconvergence)
     (An element-wise constant source term would limit both rates to ≈2.)
 
-    @section method Method of Manufactured Solutions
+    @section MeshConvergence_Example_cpp_method Method of Manufactured Solutions
 
     The MMS works as follows:
       1. Choose any smooth function p_exact(x,y)
@@ -323,7 +323,7 @@ struct ConvergenceResult {
     Output (VTK): p1_pressure, p1_error, p1_source at levels 1 and n;
     p2_pressure, p2_error at levels 0 and min(n,5) (e.g. p1_pressure1.vtk, p2_error0.vtk).
 
-    @section requirements Requirements
+    @section MeshConvergence_Example_cpp_requirements Requirements
 
     - CSMP-1phase-variables.txt  (variable definition file)
     - No mesh file needed -- mesh built programmatically

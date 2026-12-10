@@ -48,7 +48,7 @@ Integral_dNT_op_dN_dV<dim,CELL>::Integral_dNT_op_dN_dV( const PropertyDatabase<d
 
 /**
  
-@section arguments Input Arguments 
+@section Integral_dNT_op_dN_dV_cpp_arguments Input Arguments 
 
 A reference to the current Element.  
 */

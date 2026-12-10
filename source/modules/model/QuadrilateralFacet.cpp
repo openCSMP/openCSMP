@@ -151,13 +151,13 @@ double  facetArea1( const Point<2U>& pt0,
 Computes the area of the facet using 4-point numerical integration
 with symmetric integration point locations about sqrt(1/3).  
 
-@section arguments Input Arguments 
+@section QuadrilateralFacet_cpp_arguments Input Arguments 
 
 The corner points of the quadrilateral facet.  
 
 @return Returns the facet area.  
 
-@section implementation Implementation
+@section QuadrilateralFacet_cpp_implementation Implementation
 
 Local shape function derivatives dnr and dns at integration points: 
 
@@ -178,7 +178,7 @@ IP 4, dnr, dns:
 -0.105662432702594 -0.394337567297406 0.394337567297406  0.105662432702594
 
 
-@section application Application
+@section QuadrilateralFacet_cpp_application Application
 
 Finite volume computations on volumetric finite elements.  
 */

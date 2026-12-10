@@ -16,13 +16,13 @@ Constructor associates Element with instance of specific finite element.
 This initialized the bridge pattern. Also, vectors of pointers to nodes,
 constraint points and neighbor elements are constructed.
 
-@section input Input Arguments
+@section Element_cpp_input Input Arguments
 
 Finite element, for example LinearTriangle. The element type determines how
 many nodes and constraint points the Element will have and if affects the
 element dimensionality which can be queried with Dim().
 
-@section application Application
+@section Element_cpp_application Application
 
 Elements are constructed inside the MeshManager. There are 2 methods
 for VSets and VSets respectively. VSets (a class that will be
@@ -299,13 +299,13 @@ visiting each Element sequentially, a Visitor can target the Elements
 neigbor elements to which it simultaneously has access. This allows to
 implement a mesh traversal technique like streamline routing.
 
-@section implementation Implementation
+@section Element_cpp_implementation Implementation
 
 The visitor is queried for its application Target. Depending on the result
 it is applied to this Element or passed on to all of its Nodes,
 IntegrationPoints or Neighbors.
 
-@section application Application
+@section Element_cpp_application_2 Application
 
 The Accept method is used, for instance, by the TranportVisitor class.
 
@@ -650,17 +650,17 @@ Element lies at the model boundary and a Neighbor does not exist.
 Also constraint points do not exist unless you defined these for the
 specific FiniteElement which you are using.
 
-@section input Input Arguments
+@section Element_cpp_input_2 Input Arguments
 
 An integer from 0...n-1, where n is the number of nodes per Element. Nodes
 are numbered clockwise for regular-gridded meshes (since Y points downward)
 and counter-clockwise for all other meshes.
 
-@section implementation Implementation
+@section Element_cpp_implementation_2 Implementation
 
 A range check is performed.
 
-@section application Application
+@section Element_cpp_application_3 Application
 
 Use only when the other methods of the Element fail to give you enough
 information about the target object. For instance when you want to retrieve
@@ -726,7 +726,7 @@ before passing it to CoordinateMatrix().
 
 @note Element The node coordinates are returned into the supplied matrix.
 
-@section application Application
+@section Element_cpp_application_4 Application
 
 Finite-element forms of differential equations require the global node
 coordinates of the element to calculate the element constribution to the
@@ -755,12 +755,12 @@ BaryCenter() calculates the node coordinate average for the element. This
 coordinate value is equivalent to the center of gravity of the Element
 type.
 
-@section input Input Arguments
+@section Element_cpp_input_3 Input Arguments
 
 The barycentre is returned into a CSMP vector variable a reference to which
 is supplied as single argument.
 
-@section application Application
+@section Element_cpp_application_5 Application
 
 The element barycentre could be used for instance to output element material
 properties from the Model as point data. This is done if you use the
@@ -802,7 +802,7 @@ This is done by projecting each node onto the direction vector and calculating
 the difference between the largest and smallest magnitude. The distance between both
 projections will be given by the absolute value of this difference.
 
-@section application Application
+@section Element_cpp_application_6 Application
 
 The length of the element in a certain dimension is used to weigh the error of the element,
 when evaluating the quality of a certain mesh.

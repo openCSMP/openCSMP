@@ -36,7 +36,7 @@ Storees have to follow:
  - providing a @code PLACEMENT Placement() const { return PLACEMENT; } @endcode function, in which PLACEMENT is i.e. ELEMENT, NODE etc. (global csmp enum)
  - in the assignment operator (and copy ctor), add: @code this->LVS( el.LVS() ); @endcode
 
-@section design Design
+@section LocalVariableStorage_h_design Design
 
 We use CRT static polymorphism here to allow for non-virtual Placement() functions and exploit compile time type information.
 All methods specific to storees with integration points (Element, Face, InterFace) will fail AT COMPILE TIME when
@@ -44,7 +44,7 @@ used for storees without integration points (Region, Boundary, SplitBoundary)
 
 @note Ideally we would like to use type traits instead of crt, but this would require change of csmp interface and wouldn't provide any performance increase
 
-@section implementation Implementation
+@section LocalVariableStorage_h_implementation Implementation
 
 We store always in order: all ScalarVariable data/flags, then all VectorVariable data/flags, then all TensorVariable data/flags and finally all ArrayVariable data/flags
 At integration points this holds, whith all ELEMENT_INTEGRATION_POINT variables first (storing all such values for the first integration point, then for the second and so forth), then all SECTOR_INTEGRATION_POINT and last all FACET_INTEGRATION_POINT (for each IP)

@@ -144,19 +144,19 @@ namespace csmp
      @class Brine Brine.h "eos/h2o_nacl/Brine.h"
 
      @author Thomas Driesner, ETH Zuerich
-     @section contact Contact
+     @section Brine_h_contact Contact
      thomas.driesner@erdw.ethz.ch
 
      @changes changes Latest Changes                                                                                  
   
-     @section motivation Motivation
+     @section Brine_h_motivation Motivation
      Brine is legacy code from Thomas Driesner's developments for the H2O-NaCl system, but it is REQUIRED in the CSMP context. There, it is essential to build accurate lookup tables for the H2O-NaCl system, which are then actually used by CSMP. As long as we don't distribute the lookup tables per se for the various platforms, the Brine legacy will remain in CSMP.
      
      Brine computes the properties of H<sub>2</sub>O-NaCl fluids as a function of temperature-pressure-composition [Celsius, bar, mole fraction NaCl] , according to the paper
      
      Driesner T. (2007): The system H2O-NaCl. Part II: Correlations for molar volume, enthalpy, and isobaric heat capacity from 0 to 1000oC, 1 to 5000 bar, and 0 to 1 XNaCl. Geochimica et Cosmochimica Acta 71, 4902-4919.
 
-     @section usage Usage
+     @section Brine_h_usage Usage
      Construct an instance of "Brine" with the temperature (in C), Pressure (Pa) and NaCl Concentration (mass fraction) that live in your code part as constructor arguments. "Brine" has an internal mechanism (via const&) to make sure that it always uses the current values of temperature, pressure, and composition that you have calculated externally. Public member names should be self-explanatory. Don't experiment with making private memebrs public as that will almost inevitably lead to wrong results!
 
      @code
@@ -181,14 +181,14 @@ namespace csmp
      ... // move on
      @endcode
      
-     @section dependencies Dependencies
+     @section Brine_h_dependencies Dependencies
      
-     @section issues Known issues
+     @section Brine_h_issues Known issues
      Performance is not optimized. Whenever one of the public members is invoked ALL properties are being computed. There is currently no intention to improve this as Brine should only be used to compute the lookup tables.
      Pressure() still returns values in bars, a legacy from the SoWat development.
      Composition() is in mole fraction NaCl, to convert to other units, the functions in "ConvertConcentrationUnitsNaCl.h" may be useful
      
-     @section testing Testing
+     @section Brine_h_testing Testing
      testing was done in the period before publication in 2007, prior to writing this documentation, no details are available anymore
   */
 

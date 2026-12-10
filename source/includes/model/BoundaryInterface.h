@@ -26,7 +26,7 @@ boundaries which are of a lower spatial dimensional than the model and consist o
 The BoundaryInterface manages the boundaries of the model, including 
 their construction and removal.
 
-@section implementation Implementation
+@section BoundaryInterface_h_implementation Implementation
 
 By contrast with the RegionInterface whose interfaces for Region creation
 rely on the existance of a master region that contains all elements of the model, no such 

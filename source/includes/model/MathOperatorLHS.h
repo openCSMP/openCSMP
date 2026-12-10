@@ -38,7 +38,7 @@ Therefore, the columns are determined by the Basic Operand.
 @author Stephen G. Roberts
 @date 1999
 
-@section motivation Motivation
+@section MathOperatorLHS_h_motivation Motivation
 
 To be able to write PDE equations in finite element form, using the 
 PDE_Integrator class. 

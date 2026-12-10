@@ -17,7 +17,7 @@ class ExampleSuite;
 @author P. Lang
 @date 2010
 
-@section examples Application Examples
+@section Example_h_examples Application Examples
 
 @code
 // DECLARATION

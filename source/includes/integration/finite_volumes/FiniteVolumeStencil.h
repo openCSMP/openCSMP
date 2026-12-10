@@ -31,7 +31,7 @@ of the finite element for which the stencil was initialized.
 @author A.Paluszny
 @date 2003
 
-@section motivation Motivation
+@section FiniteVolumeStencil_h_motivation Motivation
  
 Class provides a whole set of functionality, related to construction of the
 node-centered FV virtual cells for realisation of the CVPEM in CSP.
@@ -49,17 +49,17 @@ integration points in the parametric space of the finite element, integration
 weights, normals and correction multiplies for unification of the parametric
 paces of different elements.
  
-@section applicability Applicability
+@section FiniteVolumeStencil_h_applicability Applicability
 
 Class is applicable to any FE model, containing isoparametric linear
 elements. It can work on the mono- and poly-element type meshes, containing
 tetrahedrons, hexahedrons, prisms  and pyramids.
  
-@section participants Participants
+@section FiniteVolumeStencil_h_participants Participants
 
 Gets it data from IntegrationPointsAndWeights.
  
-@section implementation Implementation
+@section FiniteVolumeStencil_h_implementation Implementation
 
 Class provides facet / sector integration methods for finite volumes
 associated with specific finite elements. For tabulation of the points
@@ -249,7 +249,7 @@ Returns the number of internal facets - division walls inside the FE.
 
 @return Returns the number of the internal facets.
 
-@section implementation Implementation
+@section FiniteVolumeStencil_h_implementation_2 Implementation
 
 Accesses the private data of the class, retreiving the value.
 */
@@ -268,7 +268,7 @@ the number of facets, adding flux to the given node.
 
 @return the number of the facets in front of the node of given element type.
 
-@section implementation Implementation
+@section FiniteVolumeStencil_h_implementation_3 Implementation
 
 Accesses the private data of the class, retrieving the value.
 */
@@ -287,7 +287,7 @@ Returns number of internal FV sectors, given FE is divided to.
 
 @return the number of sectors.
 
-@section implementation Implementation
+@section FiniteVolumeStencil_h_implementation_4 Implementation
 
 Accesses the private data of the class, retreiving the value.
 */
@@ -307,7 +307,7 @@ Returns number of integration points per facet.
 
 @return the number of integration points per facet.
 
-@section implementation Implementation 
+@section FiniteVolumeStencil_h_implementation_5 Implementation 
 
 Accesses the private data of the class, retreiving the value.
 For current implementation this value is 1.
@@ -335,7 +335,7 @@ type.
 
 @return the number of integration points per volumetric sector.
 
-@section implementation Implementation
+@section FiniteVolumeStencil_h_implementation_6 Implementation
 
 Accesses the private data of the class, retreiving the value.
 For current implementation this value is 1.
@@ -365,11 +365,11 @@ of the given facet integration point.
 @return reference to STL vector of the parametric coordinates 
 of the given facet integration point
 
-@section implementation Implementation
+@section FiniteVolumeStencil_h_implementation_7 Implementation
 
 Accesses the private data of the tabulated points, associated with the facet.
 
-@section application  Application
+@section FiniteVolumeStencil_h_application  Application
 
 For current implementation index ip is constrained to 0 only, i.e. the
 FVPEM method is working with 1 facet integration point only.
@@ -478,7 +478,7 @@ which the outward pointing normal points.
 @param inside_node ocal index of the FE edge start  node
 @param outside_node local index of the FE edge end node
 
-@section implementation Implementation
+@section FiniteVolumeStencil_h_implementation_8 Implementation
 
 Accesses the private pair of nodes, associated with the facet.
 */
@@ -521,11 +521,11 @@ of the given sector integration point, associated with given sector "volume".
 @return reference to STL vector of the parametric coordinates
 of the given facet integration point
 
-@section implementation Implementation
+@section FiniteVolumeStencil_h_implementation_9 Implementation
 
 Accesses the private data of the tabulated points, associated with the sector.
 
-@section application Application
+@section FiniteVolumeStencil_h_application_2 Application
 
 For current implementation index ip is constrained to 0 only, i.e. the
 FVPEM method is working with 1 facet integration point only.
@@ -624,11 +624,11 @@ associated with given facet "facet".
 
 @return the value of the facet integration weight.
 
-@section implementation Implementation
+@section FiniteVolumeStencil_h_implementation_10 Implementation
 
 Accesses the private data of the tabulated points, associated with the facet.
 
-@section application Application
+@section FiniteVolumeStencil_h_application_3 Application
 
 For current implementation index ip is constrained to 0 only, i.e. the
 FVPEM method is working with 1 facet integration point only.
@@ -661,11 +661,11 @@ spaces of different element types.
 
 @return the value of the facet projection weight.
 
-@section implementation Implementation
+@section FiniteVolumeStencil_h_implementation_11 Implementation
 
 Accesses the private data of the tabulated points, associated with the facet.
 
-@section application Application
+@section FiniteVolumeStencil_h_application_4 Application
 
 For current implementation index ip is constrained to 0 only, i.e. the
 FVPEM method is working with 1 facet integration point only.
@@ -696,11 +696,11 @@ associated with given sector "volume".
 
 @return the value of the sector integration weight=volume in parametric space.
 
-@section implementation Implementation
+@section FiniteVolumeStencil_h_implementation_12 Implementation
 
 Accesses the private data of the tabulated points, associated with the sector.
 
-@section application Application
+@section FiniteVolumeStencil_h_application_5 Application
 
 For current implementation index ip is constrained to 0 only, i.e. the
 FVPEM method is working with 1 facet integration point only.
@@ -743,7 +743,7 @@ Returns the normal vector in parametric space of the FE.
 @return to argument "nrml" reference to STL vector of the normal vector
  coordinates in parametric space of the FE. 
 
-@section implementation Implementation
+@section FiniteVolumeStencil_h_implementation_13 Implementation
  
 Accesses the private data of the class, retreiving tabulated vector.
 
@@ -786,7 +786,7 @@ Returns the component of the transformation from nodes to normals in physical sp
 
 @return a pair of weights, one for each tangent vector
 
-@section implementation Implementation
+@section FiniteVolumeStencil_h_implementation_14 Implementation
 
 Accesses the private data of the class, retreiving tabulated vector.
 

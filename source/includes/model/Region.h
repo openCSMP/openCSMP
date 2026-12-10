@@ -72,7 +72,7 @@ Examples: shale horizons, faults etc.
 @author Stephen G. Roberts
 @date 1999
 
-@section consequences Consequences
+@section Region_h_consequences Consequences
 
 When a new group is formed a group internal flag will be assigned to
 each node, constraint point and element.

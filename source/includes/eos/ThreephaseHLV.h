@@ -60,11 +60,11 @@ namespace csmp
   };
 
   /**
-     @class ThreephaeHLV ThreephaeHLV.h "eos/h2o_nacl/ThreephaeHLV.h"
+     @class csmp::ThreephaseHLV ThreephaseHLV.h "eos/ThreephaseHLV.h"
 
      @author: Thomas Driesner, ETH Zuerich, thomas.driesner@erdw.ethz.ch
 
-     @section motivation Motivation
+     @section ThreephaseHLV_h_motivation Motivation
      "ThreephaseHLV" computes the temperature-pressure-composition [Celsius, bar] coordinates of the vapor-liquid-halite threephase-coexistence surface of the system H2O-NaCl, according to the paper
      
      Driesner T. and Heinrich C.A. (2007): The system H2O-NaCl. Part I: Correlation formulae for phase relations in temperature-pressure-composition space from 0 to 1000oC, 0 to 5000 bar, and 0 to 1 XNaCl. Geochimica et Cosmochimica Acta 71, 4880-4901.
@@ -73,13 +73,13 @@ namespace csmp
 
      "ThreephaseHLV" is legacy code coming from Thomas Driesner's developments for the H2O-NaCl system. It is REQUIRED to build accurate lookup tables for the H2O-NaCl system. 
      
-     @section usage Usage
+     @section ThreephaseHLV_h_usage Usage
      Construct an instance of "ThreephaseHLV" with the temperature (in C) as constructor variable. "ThreephaseHLV" has an internal mechanism to make sure that it always uses the current value of that temperature. Public member names should be self-explanatory, I hope.
      
-     @section requirements Requirements:
+     @section ThreephaseHLV_h_requirements Requirements:
      "ThreephaseHLV" needs "TriplePointNaCl"
      
-     @section testing Testing:
+     @section ThreephaseHLV_h_testing Testing:
      Manually tested against CSMP version
   */
   

@@ -99,7 +99,7 @@ double analytical_pressure( double z, double t,
 
     @brief CSMP for Beginners -- Example 6: Atmospheric Pressure Diffusion
 
-    @section purpose Purpose
+    @section AtmosphericPressureDiffusion_Example_cpp_purpose Purpose
 
     This interactive example demonstrates transient pressure diffusion
     using atmospheric pressure fluctuations as the driving signal.
@@ -123,7 +123,7 @@ double analytical_pressure( double z, double t,
       five of which are given contrasting hydraulic properties; it is run
       for 100 years with Δt growing from 5 s by a factor 1.2 up to 14 days.
 
-    @section physics Physics
+    @section AtmosphericPressureDiffusion_Example_cpp_physics Physics
 
     The governing equation is the pressure diffusion equation:
 
@@ -141,7 +141,7 @@ double analytical_pressure( double z, double t,
     The analytical solution for a step change at the surface is:
         p(z,t) = p_low + (p_high − p_low) · erf( z / (2√(D·t)) )
 
-    @section model The Jura-slope1 Model
+    @section AtmosphericPressureDiffusion_Example_cpp_model The Jura-slope1 Model
 
     A 2D cross-section of the Swabian Jura in southern Germany with 16 regions
     (AMALTHEA_CLAY, BURG_SANDSTEIN, CRETACEOUS_MARL, FEUERLETTEN, IRON_SANDSTONE,
@@ -161,7 +161,7 @@ double analytical_pressure( double z, double t,
     fluid pressure on LEFT from the configuration file is overwritten by the
     initial condition (flag ANY), so LEFT, RIGHT and BOTTOM are no-flux.
  
-    @section requirements Requirements
+    @section AtmosphericPressureDiffusion_Example_cpp_requirements Requirements
 
     - Jura-slope1  (CSMP binary files + -configuration.txt)
     - CSMP_field_scale_mechanics_variables.txt

@@ -30,7 +30,7 @@ using the ODE_StiffSolver in a reaction based aproach.
 @author S. Geiger
 @date 1999
 
-@section motivation Motivation
+@section AlterationVisitor_h_motivation Motivation
  
 
 In order to carry out rate-dependent reaction calculations, one needs 
@@ -47,7 +47,7 @@ minerals, the scheme should also allow rate-dependent calculations.
 The scheme should be simple. This is achieved by the SNIA approach. 
  
  
-@section design Design Intent
+@section AlterationVisitor_h_design Design Intent
 
 Encapsulation appears critical in order to deal accurately with the 
 complexity of the aqueous systems. It is achieved by delegating 
@@ -124,31 +124,31 @@ above which the solver will be invoked can be set using the method
 'ThresholdReactantChangeRate()'. 
  
  
-@section applicability Applicability
+@section AlterationVisitor_h_applicability Applicability
  
 This specific implementation of the AlterationVisitor is suitable for 
 arbitrary chemical calculations in which the reactants are specified as 
 CSP node variables.
  
  
-@section structure Structure
+@section AlterationVisitor_h_structure Structure
 
 See general description of visitors in the User's Guide.
  
  
-@section participants Participants
+@section AlterationVisitor_h_participants Participants
 
 Participating objects are the 'ODE_StiffSolver' and the 'Reactant'
 classes.
  
  
-@section collaboration Collaboration
+@section AlterationVisitor_h_collaboration Collaboration
 
 Alike other visitors, the AlterationVisitor achieves its functionality 
 through collaborations with the Model, Region and Node objects.
  
  
-@section implementation Implementation
+@section AlterationVisitor_h_implementation Implementation
 
 Each visitation involves reading nodal properties from the Model
 storage (1), a conversion of these mineral fractions and concentrations 
@@ -167,7 +167,7 @@ to verbose mode. This is done using the second argument of the
 Equilibrate() method and is the default.
  
  
-@section examples Application Examples
+@section AlterationVisitor_h_examples Application Examples
 
 An AlterationVisitor is instantiated after a Model was constructed:  
 

@@ -16,6 +16,8 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cstdint>
+#include <cstdlib>
 #include <filesystem>
 #include <fstream>
 #include <iostream>
@@ -113,6 +115,196 @@ bool npd5Available()
     return fs::exists( "NPD5.grdecl" );
 }
 
+// ---- reference meshes: a compact fingerprint of a model, stored in EclipseImport_Test-reference.txt ------------------
+
+const char* const reference_file{ "EclipseImport_Test-reference.txt" };
+
+/// counts and hashes compare exactly; the sums compare with the relative tolerance fingerprint_tol
+struct MeshFingerprint {
+    std::map<string, uint64_t> exact;    ///< nodes, elements, hashes of elements, node flags, regions, boundaries
+    std::map<string, double>   sums;     ///< weighted coordinate sums, volume, properties
+};
+constexpr double fingerprint_tol{ 1.e-12 };
+
+/// FNV-1a over 64-bit values
+struct Hash64 {
+    uint64_t h{ 1469598103934665603ULL };
+    void Add( uint64_t v ) { for ( int b{ 0 }; b < 8; ++b ) { h ^= ( v >> ( 8 * b ) ) & 0xffU; h *= 1099511628211ULL; } }
+    void Add( const string& s ) { for ( unsigned char c : s ) Add( uint64_t( c ) ); Add( uint64_t( s.size() ) ); }
+};
+
+/// weight of the n-th node or element in the sums: in [1, 2), so that renumbering changes the sums
+double weightOf( size_t n ) { return 1. + double( ( n * 2654435761ULL ) % 1000ULL ) / 1000.; }
+
+/**
+fingerprint of a model: counts; hashes of the elements (number, type, nodes), of the node box and TOPOTYPE flags, of the
+regions (name, elements) and of the boundaries (name, faces by their nodes); weighted sums of the node coordinates
+relative to the first node, the total and weighted volume of the volume elements, and (if properties) weighted sums of
+porosity and of the permeability diagonal
+*/
+MeshFingerprint fingerprintOf( Model<3U>& model, bool properties )
+{
+    MeshFingerprint f;
+    f.exact["nodes"]    = model.Mesh().Nodes();
+    f.exact["elements"] = model.Mesh().Elements();
+
+    Hash64 flags;
+    Point<3U> origin( 0. );
+    bool first{ true };
+    double sx{ 0. }, sy{ 0. }, sz{ 0. };
+    for ( auto it = model.Mesh().NodesBegin(); it != model.Mesh().NodesEnd(); ++it ) {
+         flags.Add( it->Idx() );
+         flags.Add( uint64_t( int64_t( it->AtBoundary() ) ) );
+         flags.Add( uint64_t( int64_t( it->Attribute() ) ) );
+         const Point<3U> p( it->Coordinate() );
+         if ( first ) { origin = p; first = false; }
+         const double w( weightOf( it->Idx() ) );
+         sx += w * ( p[0] - origin[0] );
+         sy += w * ( p[1] - origin[1] );
+         sz += w * ( p[2] - origin[2] );
+      }
+    f.exact["node flags hash"] = flags.h;
+    f.sums["weighted x"] = sx;
+    f.sums["weighted y"] = sy;
+    f.sums["weighted z"] = sz;
+
+    Hash64 elements;
+    double volume{ 0. }, weighted_volume{ 0. };
+    for ( auto it = model.Mesh().ElementsBegin(); it != model.Mesh().ElementsEnd(); ++it ) {
+         elements.Add( it->Idx() );
+         elements.Add( uint64_t( int64_t( it->FE()->ElementType() ) ) );
+         elements.Add( it->Nodes() );
+         for ( uint32_t n{ 0 }; n < it->Nodes(); ++n ) elements.Add( it->N( n )->Idx() );
+         if ( it->IsVolume() ) { volume += it->Volume(); weighted_volume += weightOf( it->Idx() ) * it->Volume(); }
+      }
+    f.exact["elements hash"] = elements.h;
+    f.sums["volume"] = volume;
+    f.sums["weighted volume"] = weighted_volume;
+
+    Hash64 regions;
+    for ( auto it = model.RegionsBegin(); it != model.RegionsEnd(); ++it ) {
+         regions.Add( it->first );
+         vector<size_t> members;
+         for ( auto c = it->second.CellsBegin(); c != it->second.CellsEnd(); ++c ) members.push_back( (*c)->Idx() );
+         std::sort( members.begin(), members.end() );
+         regions.Add( members.size() );
+         for ( size_t e : members ) regions.Add( e );
+      }
+    f.exact["regions hash"] = regions.h;
+
+    Hash64 boundaries;
+    for ( auto it = model.BoundariesBegin(); it != model.BoundariesEnd(); ++it ) {
+         boundaries.Add( it->first );
+         vector<vector<size_t>> faces;
+         for ( auto c = it->second.CellsBegin(); c != it->second.CellsEnd(); ++c ) {
+              vector<size_t> nodes;
+              for ( uint32_t n{ 0 }; n < (*c)->Nodes(); ++n ) nodes.push_back( (*c)->N( n )->Idx() );
+              std::sort( nodes.begin(), nodes.end() );
+              faces.push_back( nodes );
+           }
+         std::sort( faces.begin(), faces.end() );
+         boundaries.Add( faces.size() );
+         for ( const auto& nodes : faces ) { boundaries.Add( nodes.size() ); for ( size_t n : nodes ) boundaries.Add( n ); }
+      }
+    f.exact["boundaries hash"] = boundaries.h;
+
+    if ( properties ) {
+         const csmp::Index phi_key( model.Database().StorageKey( "porosity" ) );
+         const csmp::Index k_key( model.Database().StorageKey( "tensor permeability" ) );
+         double phi{ 0. }, kxx{ 0. }, kyy{ 0. }, kzz{ 0. };
+         for ( auto it = model.Mesh().ElementsBegin(); it != model.Mesh().ElementsEnd(); ++it ) {
+              if ( !it->IsVolume() ) continue;
+              const double w( weightOf( it->Idx() ) );
+              TensorVariable<3U> k;
+              it->Read( k_key, k );
+              phi += w * it->Read( phi_key );
+              kxx += w * k( 0, 0 ) / mD;   // in mD, so that the sums are of order 1
+              kyy += w * k( 1, 1 ) / mD;
+              kzz += w * k( 2, 2 ) / mD;
+           }
+         f.sums["weighted porosity"] = phi;
+         f.sums["weighted kxx (mD)"] = kxx;
+         f.sums["weighted kyy (mD)"] = kyy;
+         f.sums["weighted kzz (mD)"] = kzz;
+      }
+    return f;
+}
+
+/// the entries in which a fingerprint differs from the reference (only the entries the reference has, so a reference
+/// without properties is compared without them)
+vector<string> differencesFrom( const MeshFingerprint& reference, const MeshFingerprint& f )
+{
+    vector<string> d;
+    for ( const auto& [key, value] : reference.exact ) {
+         const auto it = f.exact.find( key );
+         if ( it == f.exact.end() || it->second != value )
+           d.push_back( key + ": " + ( it == f.exact.end() ? string( "missing" ) : to_string( it->second ) ) + " instead of " + to_string( value ) );
+      }
+    for ( const auto& [key, value] : reference.sums ) {
+         const auto it = f.sums.find( key );
+         if ( it == f.sums.end() || fabs( it->second - value ) > fingerprint_tol * std::max( { 1., fabs( value ), fabs( it->second ) } ) ) {
+              std::ostringstream s;
+              s.precision( 17 );
+              s << key << ": " << ( it == f.sums.end() ? NAN : it->second ) << " instead of " << value;
+              d.push_back( s.str() );
+           }
+      }
+    return d;
+}
+
+/// the reference fingerprints by case: lines '<case> | <key> | <value>'; '#' starts a comment
+std::map<string, MeshFingerprint> readReference( const string& file )
+{
+    std::map<string, MeshFingerprint> cases;
+    std::ifstream in( file );
+    if ( !in ) throw csmp::Exception( ERROR, "EclipseImport_Test::readReference", "cannot open '" + file + "'" );
+    string line;
+    while ( std::getline( in, line ) ) {
+         if ( line.empty() || line[0] == '#' ) continue;
+         const size_t a( line.find( " | " ) ), b( line.find( " | ", a + 3 ) );
+         if ( a == string::npos || b == string::npos ) throw csmp::Exception( ERROR, "EclipseImport_Test::readReference", "bad line '" + line + "'" );
+         const string name( line.substr( 0, a ) ), key( line.substr( a + 3, b - a - 3 ) ), value( line.substr( b + 3 ) );
+         if ( key.find( "hash" ) != string::npos || key == "nodes" || key == "elements" ) cases[name].exact[key] = std::stoull( value );
+         else cases[name].sums[key] = std::stod( value );
+      }
+    return cases;
+}
+
+void appendReference( const string& file, const string& name, const MeshFingerprint& f )
+{
+    std::ofstream out( file, std::ios::app );
+    out.precision( 17 );
+    for ( const auto& [key, value] : f.exact ) out << name << " | " << key << " | " << value << '\n';
+    for ( const auto& [key, value] : f.sums )  out << name << " | " << key << " | " << value << '\n';
+}
+
+/// the cases of the reference: the deck, the inactive-cell mode and whether the properties belong to the reference
+struct ReferenceCase { string deck; eclipse::ImportSettings::InactiveCells mode; bool properties; };
+const vector<ReferenceCase> reference_cases{
+    { "EclipseInterface_Test", eclipse::ImportSettings::InactiveCells::Exclude, true },
+    { "EclipseInterface_Test", eclipse::ImportSettings::InactiveCells::Include, true },
+    { "EclipseInterface_Test", eclipse::ImportSettings::InactiveCells::Crop,    true },
+    { "NPD5",                  eclipse::ImportSettings::InactiveCells::Exclude, false } };   // the old path clamps NPD5 permeabilities
+
+string caseName( const string& deck, eclipse::ImportSettings::InactiveCells mode )
+{
+    using M = eclipse::ImportSettings::InactiveCells;
+    return deck + " / " + ( mode == M::Exclude ? "Exclude" : mode == M::Include ? "Include" : "Crop" );
+}
+
+/// the settings of the reference meshes: those of the old path's comparison (regions from SATNUM and FACIES, Boundary
+/// objects, no fault surfaces)
+eclipse::ImportSettings referenceSettings( eclipse::ImportSettings::InactiveCells mode )
+{
+    eclipse::ImportSettings settings( eclipse::ImportSettings::Defaults() );
+    settings.inactive_cells    = mode;
+    settings.region_keywords   = { "SATNUM", "FACIES" };
+    settings.create_boundaries = true;
+    settings.fault_surfaces    = false;
+    return settings;
+}
+const char* const reference_variables{ "EclipseInterface_Test-variables.txt" };
+
 } // anonymous namespace
 
 
@@ -133,6 +325,7 @@ void EclipseImport_Test::run()
     TestNegativePermeability();
     TestTwistedThinCell();
     TestNPD5Regression();
+    TestReferenceMesh();
 }
 
 
@@ -423,13 +616,11 @@ void EclipseImport_Test::CompareWithOldPath( const std::string& deck, int inacti
         EclipseModel old_model( old_settings, deck, variables );
 
         // new path
-        eclipse::ImportSettings settings( eclipse::ImportSettings::Defaults() );
-        settings.inactive_cells = inactive_mode == 0 ? eclipse::ImportSettings::InactiveCells::Exclude
-                                  : inactive_mode == 1 ? eclipse::ImportSettings::InactiveCells::Include
-                                                       : eclipse::ImportSettings::InactiveCells::Crop;
-        settings.region_keywords   = region_keywords;
-        settings.create_boundaries = true;
-        settings.fault_surfaces    = false;   // the old path has no fault surfaces
+        // the settings of the reference meshes: regions SATNUM and FACIES, Boundary objects, no fault surfaces (the old
+        // path has none)
+        const eclipse::ImportSettings settings( referenceSettings( inactive_mode == 0 ? eclipse::ImportSettings::InactiveCells::Exclude
+                                                                   : inactive_mode == 1 ? eclipse::ImportSettings::InactiveCells::Include
+                                                                                        : eclipse::ImportSettings::InactiveCells::Crop ) );
         eclipse::ImportReport report;
         const std::unique_ptr<Model<3U>> model = eclipse::EclipseImporter( settings ).BuildModel( deck + ".grdecl", variables, &report );
         _test( model != nullptr );
@@ -503,6 +694,18 @@ void EclipseImport_Test::CompareWithOldPath( const std::string& deck, int inacti
         _test( report.fault_throw_faces == old_report.fault_throw_faces );
         _test( report.twisted_cells == old_report.twisted_cells && report.split_twisted_cells == old_report.split_twisted_cells );
         _test( report.removed_degenerate_elements == old_report.removed_elements );
+
+        // the stored reference mesh (TestReferenceMesh) is what the old path builds; not while new fingerprints are written
+        if ( !std::getenv( "CSMP_WRITE_ECLIPSE_REFERENCE" ) ) {
+             const auto reference = readReference( reference_file );
+             const auto it = reference.find( caseName( deck, settings.inactive_cells ) );
+             _test( it != reference.end() );
+             if ( it != reference.end() ) {
+                  const vector<string> d( differencesFrom( it->second, fingerprintOf( old_model, compare_properties ) ) );
+                  _test( d.empty() );
+                  for ( const string& s : d ) cout << '\n' << label << "old path differs from the stored reference: " << s;
+               }
+          }
 
         cout << '\n' << label << m_new.Mesh().Elements() << " elements, " << m_new.Mesh().Nodes() << " nodes; mismatches: nodes "
              << node_mismatch << ", elements " << element_mismatch << endl;
@@ -991,6 +1194,61 @@ void EclipseImport_Test::TestNPD5Regression()
         cout << "\nEclipseImport_Test::TestNPD5Regression: " << ex.What() << endl;
         _fail( "importing NPD5 with the default settings raised an exception" );
       }
+}
+
+// ---------------------------------------------------------------------------------------------------------------------
+// 8. Reference meshes: the stored fingerprints (EclipseImport_Test-reference.txt) of the meshes that TestSameMeshAsOldPath
+//    compares with the old path. They replace the old path as the reference when it is removed (step 7). While the old
+//    path exists, CompareWithOldPath() checks that it gives the stored fingerprints too.
+//    To store new fingerprints after an intended change of the mesh: run with CSMP_WRITE_ECLIPSE_REFERENCE=<file>, check
+//    the differences, and copy the file to tests/dataset/EclipseImport_Test-reference.txt.
+// ---------------------------------------------------------------------------------------------------------------------
+void EclipseImport_Test::TestReferenceMesh()
+{
+    const char* const write_to = std::getenv( "CSMP_WRITE_ECLIPSE_REFERENCE" );
+    std::map<string, MeshFingerprint> reference;
+    if ( write_to ) {
+         std::ofstream( write_to ) <<
+             "# EclipseImport_Test reference meshes (EclipseImport_Test::TestReferenceMesh): fingerprints of the meshes the\n"
+             "# old path (EclipseModel) builds, which the new importer must reproduce. Lines: <case> | <key> | <value>.\n"
+             "# Counts and hashes compare exactly, sums with a relative tolerance of 1e-12. Written with\n"
+             "# CSMP_WRITE_ECLIPSE_REFERENCE=<file>; settings: regions SATNUM and FACIES, Boundary objects, no fault surfaces.\n";
+      }
+    else {
+         try { reference = readReference( reference_file ); }
+         catch ( const csmp::Exception& ex ) {
+             cout << "\nEclipseImport_Test::TestReferenceMesh: " << ex.What() << endl;
+             _fail( "no reference meshes" );
+             return;
+           }
+      }
+
+    for ( const ReferenceCase& c : reference_cases ) {
+         const string name( caseName( c.deck, c.mode ) );
+         if ( c.deck == "NPD5" && !npd5Available() ) { cout << "\nEclipseImport_Test::TestReferenceMesh: " << name << " skipped (NPD5.grdecl not found)" << endl; continue; }
+         try {
+             const std::unique_ptr<Model<3U>> model = eclipse::EclipseImporter( referenceSettings( c.mode ) ).BuildModel( c.deck + ".grdecl", reference_variables );
+             const MeshFingerprint f( fingerprintOf( *model, c.properties ) );
+             if ( write_to ) {
+                  appendReference( write_to, name, f );
+                  cout << "\nEclipseImport_Test::TestReferenceMesh: " << name << " written to '" << write_to << "'" << endl;
+                  continue;
+               }
+             const auto it = reference.find( name );
+             _test( it != reference.end() );
+             if ( it == reference.end() ) { cout << "\nEclipseImport_Test::TestReferenceMesh: no reference for " << name << endl; continue; }
+             const vector<string> d( differencesFrom( it->second, f ) );
+             _test( d.empty() );
+             for ( const string& s : d ) cout << "\nEclipseImport_Test::TestReferenceMesh: " << name << ": " << s;
+             cout << "\nEclipseImport_Test::TestReferenceMesh: " << name << ": " << ( d.empty() ? "same as the reference" : "DIFFERS from the reference" ) << endl;
+           }
+         catch ( const csmp::Exception& ex ) {
+             cout << "\nEclipseImport_Test::TestReferenceMesh (" << name << "): " << ex.What() << endl;
+             _fail( "raised an exception" );
+           }
+      }
+    // writing is not testing: a run with CSMP_WRITE_ECLIPSE_REFERENCE set must not pass unnoticed
+    if ( write_to ) _fail( "reference meshes written (CSMP_WRITE_ECLIPSE_REFERENCE is set), not compared" );
 }
 
 } // csmp

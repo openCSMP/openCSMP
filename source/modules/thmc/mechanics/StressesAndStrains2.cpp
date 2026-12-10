@@ -48,7 +48,7 @@ The stiffness matrices needed for the stress computation are calculated
 from the user-specified variables for 'Young's modulus' and
 'Poisson's ratio'. 
 
-@section arguments Input Arguments 
+@section StressesAndStrains2_cpp_arguments Input Arguments 
 
 Three character strings for the input variables of the calculation
  'Young's modulus', 'Poisson's ratio', and 'displacement', a boolean
@@ -56,7 +56,7 @@ Three character strings for the input variables of the calculation
  boolean variable specifying whether principal strains and stresses
  shall be computed.  
 
-@section messages Messages 
+@section StressesAndStrains2_cpp_messages Messages 
 
 The names of the output variables are hard-wired in this operator. Thus,
 checks are performed whether these variables actually exist in the
@@ -219,12 +219,12 @@ two-dimensional models. Clearly, this method only has an effect in 2D
 calculations and the chosen computation must match the preceding
 Algorithm.  
 
-@section arguments Input Arguments 
+@section StressesAndStrains2_cpp_arguments_2 Input Arguments 
 
 A boolean variable specifying whether the material property matrix
 used shall be initialized for plane strain or plane stress.   
 
-@section messages Messages 
+@section StressesAndStrains2_cpp_messages_2 Messages 
 
 If the method is called in a 3D calculation, the user is warned that
 it will have no effect.  
@@ -270,7 +270,7 @@ strain				tensor		node
 on or off. Clearly, these variables must be present in the variable 
 database file for the method to work.  
 
-@section arguments Input Arguments 
+@section StressesAndStrains2_cpp_arguments_3 Input Arguments 
 
 The boolean variable which specifies whether one wants the additional
 computations or not. The default is 'true'.  
@@ -291,12 +291,12 @@ for further processing by the ComputeContribution() method.
 Then Youngs modulus and the Poisson's ratio are read and the stiffness
 matrix is build   
 
-@section arguments Input Arguments 
+@section StressesAndStrains2_cpp_arguments_4 Input Arguments 
 
 The element from which accumulation into the global matrix takes place
 and the time-increment over which the force will be applied.  
 
-@section implementation Implementation
+@section StressesAndStrains2_cpp_implementation Implementation
 
 Since the forces are nodal properties the GetOperands method of the 
 base class MathOperatorRHS must be overloaded, such that the nodal Operand
@@ -375,7 +375,7 @@ void StressesAndStrains<2U>::GetOperands( const Element<2U>& e )
    in a second application cycle of this postprocessing 
    mathoperator.  
 
-@section arguments Input Arguments 
+@section StressesAndStrains2_cpp_arguments_5 Input Arguments 
 
 A reference to the Element for which the post-processing is done.  
 */
@@ -509,7 +509,7 @@ of each variable using the ranges associated with each of the Operands. x
 If principal stresses and strains were requested this method also does 
 the necessary computations before outputting these variables.  
 
-@section arguments Input Arguments 
+@section StressesAndStrains2_cpp_arguments_6 Input Arguments 
 
 A reference to the property memory manager and the Element for which the 
 variables are output.  

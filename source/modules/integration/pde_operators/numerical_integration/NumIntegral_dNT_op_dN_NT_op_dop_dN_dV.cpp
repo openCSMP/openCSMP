@@ -219,7 +219,7 @@ void NumIntegral_dNT_op_dN_NT_op_dop_dN_dV<dim,CELL>::GetOperands( const CELL<di
 
 /**
  
-@section application Application
+@section NumIntegral_dNT_op_dN_NT_op_dop_dN_dV_cpp_application Application
 
 In linear elasticity computations.  
 */

@@ -4808,7 +4808,7 @@ MeshManager connectivity information is input.
 @param get_indices_from_stored_variables  renumber_uniquely = true is default,
 else the current indexing of nodes, elements etc. is used.
 
-@section conventions Conventions
+@section MeshManager_cpp_conventions Conventions
 
 Connections will exist between elements of the
 topology, i.e., between:
@@ -4842,7 +4842,7 @@ Since pointers cannot be written to file as such,
 the first step in the output is to give all the entities
 a unique numbering: 0..n-1 elements, then faces, last interfaces.
 
-@section application Application
+@section MeshManager_cpp_application Application
 
 The data of the MeshManager is output to a VSet, for instance, when the
 whole model is to be saved to a binary file.
@@ -8396,7 +8396,7 @@ Now that these tasks have been completed one can:
 
 @attention function assumes that all elements in the iterator range have the same dimension, i.e. are lines, surfaces or volumes
 
-@section Application
+@section MeshManager_cpp_Application
 
 call method with template arguments as follows
 

@@ -64,10 +64,10 @@ FiniteVolumePolicy_Test<dim>::FiniteVolumePolicy_Test()
 
 Description:
 Constructor. This function specifies which specific modalities of the test are on.
-@section arguments Input Arguments
+@section FiniteVolumePolicy_Test_cpp_arguments Input Arguments
 
 
-@section application Application
+@section FiniteVolumePolicy_Test_cpp_application Application
 The idea of this function is to control the test functionality in one place, in an easy, fast way.
 
 tested: is a test function*/
@@ -98,7 +98,7 @@ void FiniteVolumePolicy_Test<dim>::Test_CreateVSet()
 Description:
 This function tests the creation of a VSet (not related to the  class).
 
-@section arguments Input Arguments
+@section FiniteVolumePolicy_Test_cpp_arguments_2 Input Arguments
 
 
 tested: is a test function*/
@@ -209,9 +209,9 @@ FiniteVolumePolicy_Test<dim>::~FiniteVolumePolicy_Test()
 
 Description:
 Destructor.
-@section arguments Input Arguments
+@section FiniteVolumePolicy_Test_cpp_arguments_3 Input Arguments
 None.
-@section application Application
+@section FiniteVolumePolicy_Test_cpp_application_2 Application
 Nothing to destroy.
 
 tested: is a test function*/
@@ -228,9 +228,9 @@ void FiniteVolumePolicy_Test<dim>::run()
 
 Description:
 Specifies the procedure of the test.
-@section arguments Input Arguments
+@section FiniteVolumePolicy_Test_cpp_arguments_4 Input Arguments
 None.
-@section application Application
+@section FiniteVolumePolicy_Test_cpp_application_3 Application
 Runs the tests.
 
 tested: is a test function*/
@@ -288,9 +288,9 @@ This test does the following:
 -convert the facet integration points to physical space and check if they correspond to the measured values
 -convert the sector integration points to physical space and check if they correspond to the measured values
 
-@section arguments Input Arguments
+@section FiniteVolumePolicy_Test_cpp_arguments_5 Input Arguments
 double fTolerance - specifies the tolerance of the test
-@section application Application
+@section FiniteVolumePolicy_Test_cpp_application_4 Application
 Runs the test for the Isoparametric Linear Bar element, for all dimensions.
 
 tested: is a test function*/
@@ -489,11 +489,11 @@ This test does the following:
 -convert the facet integration points to physical space and check if they correspond to the measured values
 -convert the sector integration points to physical space and check if they correspond to the measured values
 
-@section arguments Input Arguments
+@section FiniteVolumePolicy_Test_cpp_arguments_6 Input Arguments
 
 double fTolerance - specifies the tolerance of the test
 
-@section application Application
+@section FiniteVolumePolicy_Test_cpp_application_5 Application
 
 Runs the test for the Isoparametric Linear Triangle element, for all dimensions != 1.
 
@@ -894,9 +894,9 @@ This test does the following:
 -convert the facet integration points to physical space and check if they correspond to the measured values
 -convert the sector integration points to physical space and check if they correspond to the measured values
 
-@section arguments Input Arguments
+@section FiniteVolumePolicy_Test_cpp_arguments_7 Input Arguments
 double fTolerance - specifies the tolerance of the test
-@section application Application
+@section FiniteVolumePolicy_Test_cpp_application_6 Application
 Runs the test for the Isoparametric Linear Quadrilateral element, for all dimensions != 1.
 
 tested: is a test function*/
@@ -1364,9 +1364,9 @@ This test does the following:
 -convert the facet integration points to physical space and check if they correspond to the measured values
 -convert the sector integration points to physical space and check if they correspond to the measured values
 
-@section arguments Input Arguments
+@section FiniteVolumePolicy_Test_cpp_arguments_8 Input Arguments
 double fTolerance - specifies the tolerance of the test
-@section application Application
+@section FiniteVolumePolicy_Test_cpp_application_7 Application
 Runs the test for the Isoparametric Linear Tetrahedron element, for 3D.
 
 tested: is a test function*/
@@ -1833,9 +1833,9 @@ This test does the following:
 -convert the facet integration points to physical space and check if they correspond to the measured values
 -convert the sector integration points to physical space and check if they correspond to the measured values
 
-@section arguments Input Arguments
+@section FiniteVolumePolicy_Test_cpp_arguments_9 Input Arguments
 double fTolerance - specifies the tolerance of the test
-@section application Application
+@section FiniteVolumePolicy_Test_cpp_application_8 Application
 Runs the test for the Isoparametric Linear Pyramid element, for 3D.
 
 tested: is a test function*/
@@ -2605,9 +2605,9 @@ This test does the following:
 -convert the facet integration points to physical space and check if they correspond to the measured values
 -convert the sector integration points to physical space and check if they correspond to the measured values
 
-@section arguments Input Arguments
+@section FiniteVolumePolicy_Test_cpp_arguments_10 Input Arguments
 double fTolerance - specifies the tolerance of the test
-@section application Application
+@section FiniteVolumePolicy_Test_cpp_application_9 Application
 Runs the test for the Isoparametric Linear Hexahedron element, for 3D.
 
 @note This set of tests uses a unit iso parametric hexahedron.  That means that it is a Hexahedron with sides 2a*2b*2c
@@ -4088,9 +4088,9 @@ This test does the following:
 -convert the facet integration points to physical space and check if they correspond to the measured values
 -convert the sector integration points to physical space and check if they correspond to the measured values
 
-@section arguments Input Arguments
+@section FiniteVolumePolicy_Test_cpp_arguments_11 Input Arguments
 double fTolerance - specifies the tolerance of the test
-@section application Application
+@section FiniteVolumePolicy_Test_cpp_application_10 Application
 Runs the test for the Isoparametric Linear Prism element, for 3D.
 
 tested: is a test function*/

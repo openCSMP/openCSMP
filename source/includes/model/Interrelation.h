@@ -65,7 +65,7 @@ class Interrelation {
 @date 1999
 
 
-@section motivation Motivation
+@section Interrelation_h_motivation Motivation
 
 Traditionally, locally resolvable interdependencies of dependent model 
 variables are computed in so-called 'post-processing' operations which 
@@ -108,7 +108,7 @@ objects.
 
  
  
-@section design Design Intent
+@section Interrelation_h_design Design Intent
  
 
 In the CSMP modeling code, all calculations that do not involve the 
@@ -121,7 +121,7 @@ provided as the class 'ConductivityFromPerm' as defined in a header file
 with the same name.  
   
  
-@section applicability Applicability
+@section Interrelation_h_applicability Applicability
  
 
 All calculations in a CSP model which can be done in an element by element
@@ -140,7 +140,7 @@ within a cooling granite without the overhead of traversing the
 entire mesh.
  
  
-@section structure Structure
+@section Interrelation_h_structure Structure
  
 
 The Interrelation class is a base class from which the user inherits 
@@ -206,13 +206,13 @@ Please refer to the documentation of the Operand class to see
 how to write mathematical expressions involving Operand objects.
  
  
-@section participant Participants
+@section Interrelation_h_participant Participants
 
 An Interrelation object always contains Operands and a reference to the 
 PropertyDatabase in order to register and manage the physical variables.
  
  
-@section collaborations Collaborations
+@section Interrelation_h_collaborations Collaborations
  
 The Interrelation collaborates with Model and Region objects in 
 order to compute the desired properties. To apply an Interrelation to
@@ -223,7 +223,7 @@ model.Apply( my_interrelation );
  
  
  
-@section consequences Consequences
+@section Interrelation_h_consequences Consequences
 
 To make use of the Interrelation capability of CSP one must define and 
 compile Interrelation subclasses. A small library of these is provided
@@ -232,7 +232,7 @@ Interrelation objects from which all CSP users can profit and to which
 they can submit their own Interrelation subclasses.   
  
  
-@section implementation Implementation
+@section Interrelation_h_implementation Implementation
  
 
 The Interrelation uses a conditional loop within its Apply() interface
@@ -247,7 +247,7 @@ to make use of the rich interfaces of the Scalar-, Vector-, and
 TensorVariable classes.
  
  
-@section examples Application Examples
+@section Interrelation_h_examples Application Examples
 
 As already discussed above, one must define and compile Interrelation
 subclasses to make use of the Interrelation capability of CSP. The steps
@@ -338,7 +338,7 @@ physical variable.
 
 @return A constant iterator to the Operand map.
 
-@section application Application
+@section Interrelation_h_application Application
 
 Gives the Model access to the list of Operands inside an 
 Interrelation. The constant iterators are also used inside of the 
@@ -367,7 +367,7 @@ Returns an iterator to the result Operand / property of a calculation.
 @return An iterator to an STL map where the name of each physical variable is
 used as a key to store the Operands. 
 
-@section application Application
+@section Interrelation_h_application_2 Application
 
 Is used inside Apply() to modify the result property. 
 */
@@ -387,7 +387,7 @@ however carry out a calculation that only involves node variables, the
 application level is set to NODE automatically, to avoid that averages of 
 variable values are taken.  
 
-@section arguments Input Arguments
+@section Interrelation_h_arguments Input Arguments
 
 To modify the application level manually, supply the desired target object as 
 first method argument. 
@@ -395,7 +395,7 @@ first method argument.
 @return Without first argument, ApplicationLevel() returns the current setting
 of the private variable that defines the application level. 
 
-@section implementation Implementation
+@section Interrelation_h_implementation_2 Implementation
 
 The application level defines the target set of objects in the Model 
 hierarchy through which the Interrelation will loop in order to carry out 
@@ -422,16 +422,16 @@ redefining the range during each call to Calculate().
 @return The method returns the boolean variable 'true' if the value ofthe tested
 physical variable is within the specified range. 
 
-@section implementation Implementation
+@section Interrelation_h_implementation_3 Implementation
 
 Calls the Operand method IsWithinRange(). 
 
-@section application Application
+@section Interrelation_h_application_3 Application
 
 Is called inside the Interrelation method Apply() on each computed 
 variable value. 
 
-@section messages Messages
+@section Interrelation_h_messages Messages
 
 If the computed value is out of range, an error is reported. 
 */
@@ -450,7 +450,7 @@ Pure virtual function that the user overrides to express the interrelation
 between variables mathematically. A more detailed description of this 
 inheritance process is given in the introduction to the class above. 
 
-@section implementation Implementation
+@section Interrelation_h_implementation_4 Implementation
 
 Within Calculate() the user has access to Operands defined
 in the private data section of the Interrelation subclass. These Operands 
@@ -459,12 +459,12 @@ variables can be assigned to local variables of double, scalar, vector
 or tensor type. Please refer to the documentation of the Operand 
 interface to learn about the overloaded operators.  
 
-@section application Application
+@section Interrelation_h_application_4 Application
 
 To calculate local (element-restricted) interdependencies of physical
 variables inside of the CSP model. 
 
-@section messages Messages
+@section Interrelation_h_messages_2 Messages
 
 Use the method PrintValue() of the Operand class to output computed
 property values to screen. 

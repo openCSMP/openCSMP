@@ -24,11 +24,11 @@ are equivalent to the parts (CAD) or geobodies of the input model.
 @author P. Lang
 @date 2010
 
-@section motivation Motivation
+@section RegionInterface_h_motivation Motivation
 
 Break the complex interface of the model down into functional units.
 
-@section design Design Intent and Rules
+@section RegionInterface_h_design Design Intent and Rules
 
 Policy of the Model that manages any kind of Region objects, i.e. ModelSubDomain objects
 that consist of Elements.
@@ -44,11 +44,11 @@ this region called "Model" will include all parts of the model's computational d
 However, the "Model" region does not automatically include the other non-unique regions
 nor Faces or InterFace objects which are managed by the Boundary and SplitBoundary classes.
 
-@section collaborations Collaborations
+@section RegionInterface_h_collaborations Collaborations
 
 The RegionInterface relies on the functionality of the Region derived from the ModelSubDomain class.
 
-@section examples Application Examples
+@section RegionInterface_h_examples Application Examples
 
 Interface allows to construct a region or reference regions, for example:
 

@@ -478,14 +478,14 @@ void VTU_Interface_Test::run()
     const string skipped = reportedMessages( [&]() {
         _test( vtuIP.OutputDataToVTU( "VTU_TestNotWritten", list<string>{ "face ipoint scalar" }, "Model", static_cast<int>(0) ) );
       } );
-    _test( skipped.find( "Warning" ) != string::npos );
+    _test( skipped.find( "WARNING: " ) != string::npos );
     _test( skipped.find( "'face ipoint scalar'" ) != string::npos );
     _test( skipped.find( "not written" ) != string::npos );
     _test( outputFiles( "VTU_TestNotWritten", "", ".vtu" ).empty() );
     const string no_region = reportedMessages( [&]() {
         _test( vtuIP.OutputDataToVTU( "VTU_TestNotWritten", list<string>{ "ipoint scalar" }, "NO_SUCH_REGION", static_cast<int>(0) ) );
       } );
-    _test( no_region.find( "Warning" ) != string::npos );
+    _test( no_region.find( "WARNING: " ) != string::npos );
     _test( no_region.find( "'NO_SUCH_REGION'" ) != string::npos );
     _test( outputFiles( "VTU_TestNotWritten", "", ".vtu" ).empty() );
 

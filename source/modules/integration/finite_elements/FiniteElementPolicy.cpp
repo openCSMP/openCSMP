@@ -363,7 +363,7 @@ Writes the Elements node coordinates into a matrix of rows=nodes,
 columns=spatial dimensions. The coordinate matrix is internally initialized
 for connected FiniteElement subclass.
 
-@section implementation Implementation
+@section FiniteElementPolicy_cpp_implementation Implementation
 
 During the visitation of an element the coordinate matrix is initialized
 only once, if the method is called without argument.
@@ -467,7 +467,7 @@ double FiniteElementPolicy<dim,CELL>::PropertyIntegral( const csmp::Index& prop_
 Interpolates property value to a point within the element as specified
 using physical coordinates.
 
-@section implementation Implementation
+@section FiniteElementPolicy_cpp_implementation_2 Implementation
 
 If this method is used on an element with a local coordinate system
 the point in local coordinates has to be found iteratively. This is

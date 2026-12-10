@@ -65,7 +65,7 @@ have the extension '.text'.
 
 After successful matrix inversion, the solution vector is returned into 'x'.
 
-@section implementation Implementation 
+@section Solver_cpp_implementation Implementation 
 
 SolveMatrixEquation() first tries to calculate a "typical" size of the
 residual (the difference between the exact and the numerical solution).
@@ -78,12 +78,12 @@ Dirichlet boundary conditions and the solution matrix with corresponding
 If the matrix inversion fails, SolveMatrixEquation() calls the method
 Out() on the solution matrix and the righthand vector. 
 
-@section application Application 
+@section Solver_cpp_application Application 
 
 Everytime an Algorithm is passed to the Model, its computation 
 involves the solution of a matrix equation. 
 
-@section messages Messages 
+@section Solver_cpp_messages Messages 
 
 If verbose is enabled the method will print out the solution matrix,
 the solution vector, and the righthand vector. Also it will report
@@ -199,23 +199,23 @@ void  Solver::Solve( CompressedRowMatrix& A,
 Outputs the solution matrix to a textfile in SparseMatrix output
 format. 
 
-@section arguments Input Arguments
+@section Solver_cpp_arguments Input Arguments
 
 The first argument is a constant reference to the solution matrix and the
 second argument is the name of the file which the matrix will be output to.
 To this file name, the global runtime of the model and the extension '.text' 
 will be appended.  
 
-@section implementation Implementation 
+@section Solver_cpp_implementation_2 Implementation 
 
 Out() calls the Meschach function sp_foutput(). 
 
-@section application Application 
+@section Solver_cpp_application_2 Application 
 
 To independently test the solution matrix or to transfer it to another
 solver. 
 
-@section messages Messages 
+@section Solver_cpp_messages_2 Messages 
 
 A successful write will be reported. 
 */
@@ -243,24 +243,24 @@ void  Solver::Out( const SparseMatrix& mat, const char* fname ) const
 Outputs the Meschach++ vector 'vec' to a textfile in Meschach++ output
 format. 
 
-@section arguments Input Arguments
+@section Solver_cpp_arguments_2 Input Arguments
 
 The first argument is a constant reference to the Meschach vector and the
 second argument is the name of the file which the vector will be output to.
 To this file name, the global runtime of the model and the extension '.text' 
 will be appended.  
 
-@section implementation Implementation 
+@section Solver_cpp_implementation_3 Implementation 
 
 Out() calls the Meschach function v_foutput() on a standard C filestream.
  
 
-@section application Application 
+@section Solver_cpp_application_3 Application 
 
 To independently examine a solution or righthand vector or to transfer it 
 to another solver. 
 
-@section messages Messages 
+@section Solver_cpp_messages_3 Messages 
 
 A failure to open the output file or a successful write will be reported. 
 */
@@ -295,12 +295,12 @@ void  Solver::Out( const vector<double>& vec, const char* fname ) const
 Calculates the size of the residual error by comparing the product A*x with
 the righthand vector b.  
 
-@section arguments Input Arguments
+@section Solver_cpp_arguments_3 Input Arguments
 
 The global solution matrix, the righthand vector, and the solution vector. 
  
 
-@section application Application 
+@section Solver_cpp_application_4 Application 
 
 To calculate the residual of a solution to see whether the solver reached 
 some convergence and how good the solution actually is.  

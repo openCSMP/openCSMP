@@ -93,7 +93,7 @@ FV_IntegrationPointsAndWeights<dim>::~FV_IntegrationPointsAndWeights()
 @param n_spts number of facet integration points
 @param n_vpts number of volume integration points
 
-@section application Application
+@section FV_IntegrationPointsAndWeights_cpp_application Application
 
 The method is used in FiniteVolumeStencil class to resize the internal arrays 
 of the FV_IntegrationPointsAndWeights class.

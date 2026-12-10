@@ -70,7 +70,7 @@ void  HydroFractureVisitor<dim>::HydroFracturedElements( vector<uint32_t>& elmts
     
 /**
 
-@section implementation Implementation
+@section HydroFractureVisitor_cpp_implementation Implementation
 
 1. test whether at least one element node is overpressured. 
 

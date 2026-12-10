@@ -5,7 +5,7 @@
 #include "PropertyStorageSpeed_Test.h"
 #include "ANSYS_Model3D.h"
 #include "Region.h"
-#include "BE_Time.h"
+#include <ctime>
 
 using namespace std;
 
@@ -37,11 +37,8 @@ void PropertyStorageSpeed_Test::run()
    map<string,csmp::Index>  properties;
    model.Database().ListVariables( properties );
    
-   BE_Time  stop_watch;
-   // random numbers
-   // cout <<"\nmain: Enter seed for random number: ";
-   unsigned int seed(stop_watch.Second());
-   // cin >> seed;
+   // random numbers, seeded with the current time
+   const unsigned int seed( static_cast<unsigned int>( std::time( nullptr ) ) );
    srand(seed);
    double              va;
    ScalarVariable      sc;

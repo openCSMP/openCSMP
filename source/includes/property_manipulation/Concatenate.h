@@ -45,12 +45,12 @@ is free to define an arbitrary binary function.
 same placement.
 
  
-@section applicability Applicability
+@section Concatenate_h_applicability Applicability
  
 Use this interrelation when you need to combine different variables.   
 
  
-@section implementation Implementation
+@section Concatenate_h_implementation Implementation
 
 The implementation makes use of the STL binary function classes
 and the Operand class. Therefore, combining element and nodal variables

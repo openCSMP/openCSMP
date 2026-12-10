@@ -28,7 +28,7 @@ namespace csmp {
 @author Stephen G. Roberts
 @author (refactored, extended) 2024
 
-@section motivation Motivation
+@section PropertyHandle_h_motivation Motivation
 
 Extends PropertyHandle2 to support all CSMP variable placements,
 including those on Boundary (Face-based) and SplitBoundary
@@ -165,7 +165,7 @@ All other cross-subdomain combinations are rejected:
   - Assigning from a sub-domain into the whole model is always
     rejected because it would only partially overwrite the model.
 
-@section angles Angles
+@section PropertyHandle_h_angles Angles
 
 All trigonometric methods (Sin, Cos, Tan, Acos, Asin, Atan) expect
 and produce values in degrees.
@@ -187,7 +187,7 @@ A copy-constructed handle never owns the variable; the original
 retains ownership. Move construction and move assignment are
 deleted because the class holds references that cannot be rebound.
 
-@section thread_safety Thread safety
+@section PropertyHandle_h_thread_safety Thread safety
 
 The iteration helpers are single-threaded. Parallelisation, if
 required, should be added at the call site.

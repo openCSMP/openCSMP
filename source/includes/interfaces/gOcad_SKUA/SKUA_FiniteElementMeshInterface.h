@@ -28,13 +28,13 @@ CSMP requirements.
 @author Thomas Jerome
 @date 2020
  
-@section participants Participants
+@section SKUA_FiniteElementMeshInterface_h_participants Participants
 
 Part of  the file format of this interface is modelled on the SKUA interface using the classes VSet, FEM_Primitive and 
 ModelTopology to store the information retrieved from file. 
  
  
-@section implementation Implementation
+@section SKUA_FiniteElementMeshInterface_h_implementation Implementation
 
 Two files: one human readable text (.asc = ASCII) file and a binary (.dat) file
 that can be transferred across platforms (Windows OSX, linux etc/).
@@ -207,7 +207,7 @@ property values (double)
 
 Since the names can contain whitespace, they are placed in quotation marks.
 
-@section examples Application Examples
+@section SKUA_FiniteElementMeshInterface_h_examples Application Examples
  
 Human readable geometry descrition file (*.asc): 
 
@@ -347,6 +347,7 @@ class SKUA_FiniteElementMeshInterface {
     // storage for geometric objects and their element types
     //  objectname  elmttype  identifier (volumes, surfaces, curves in file) 
     std::string                                      file_header_;
+    std::string                                      dat_file_;   ///< the binary mesh file being read, named in error messages
     std::string                                      boundary_tag_;
     typedef CSMP_ElementSpecifications               csmp_elmt_specs;
     //          region name   type of elements

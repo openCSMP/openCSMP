@@ -32,7 +32,7 @@ class ComputeSecondPhaseSaturation : public Interrelation<dim> {
 @date 2001
 
  
-@section motivation Motivation
+@section ComputeSecondPhaseSaturation_h_motivation Motivation
  
 Since only one phase is propagated in the FiniteVolumeFluidPhaseVisitor,
 the saturation of the second phase must be computed afterwards, which
@@ -49,7 +49,7 @@ the FiniteVolumeFluidPhaseVisitor, which is, however, computationally
 more expensive than applying this interrelation.
 
  
-@section implementation Implementation
+@section ComputeSecondPhaseSaturation_h_implementation Implementation
  
 The user must provide the character strings of the reference saturation
 (first character string in the constructor) and the saturation to be 
@@ -66,7 +66,7 @@ base class and their derived classes and the FiniteVolumeFluidPhaseVisitor
 documentation for details on the different member functions.
 
  
-@section examples Application Examples
+@section ComputeSecondPhaseSaturation_h_examples Application Examples
 
 @code
 // oil is propagated, computing the water saturation <br>

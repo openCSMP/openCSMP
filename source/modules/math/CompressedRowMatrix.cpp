@@ -488,7 +488,7 @@ from the given csmp::SparseMatrix.
 
 @param A The fully accumulated global solution matrix.
 
-@section implementation Implementation
+@section CompressedRowMatrix_cpp_implementation Implementation
 
 If nnu denotes the number of rows (variables), the non-zero entries 
 of the i-th row (1 ≤ i ≤ nnu) are stored in a(j) where
@@ -509,11 +509,11 @@ we have ja(ia(i))=i.
 While, in the compressed row format, all diagonal entries must be 
 stored, off-diagonal entries are only stored if they are non-zero.  
 
-@section application Application
+@section CompressedRowMatrix_cpp_application Application
 
 Transfer of the global solution matrix to conventional solvers.  
 
-@section messages Messages
+@section CompressedRowMatrix_cpp_messages Messages
 
 Reports if the solution matrix contains zero diagonal entries.
 

@@ -315,7 +315,7 @@ void  IsoparametricLinearLineElement::EdgeLengths( vector<double>& vec )
 Description:
 
 
-@section arguments Input Arguments
+@section IsoparametricLinearLineElement_cpp_arguments Input Arguments
 
 The finite element which supplies the nodal coordinates from which
 the area is computed.
@@ -387,7 +387,7 @@ Note, that the use of global interpolation functions implies that the method
 only gives highly accurate results if the element boundaries are
 not curved.
 
-@section arguments Input Arguments
+@section IsoparametricLinearLineElement_cpp_arguments_2 Input Arguments
 
 The parent Element, the vector which will hold the interpolation function
 values, and the coordinate vector 'xyz' in the global coordinate system.
@@ -398,14 +398,14 @@ will no longer add to one and the interpolation will then be erroneous.
 The second method argument, the vector FN, will be filled with the interpolation function
 values as computed at the point 'xyz'.
 
-@section implementation Implementation
+@section IsoparametricLinearLineElement_cpp_implementation Implementation
 
 The inverse of the Jacobian matrix is found for the global point 'xyz'.
 Then 'xyz' transposed is pre-multiplied with the Jacobian to find the
 local coordinate pair 'rs' corresponding to 'xyz'. Using these local
 coordinates the interpolation function values are found.
 
-@section application Application
+@section IsoparametricLinearLineElement_cpp_application Application
 
 To interpolate a property value withing the quadratic triangular
 element.
@@ -463,7 +463,7 @@ respect to the global coordinate system.
 
 It is assumed that the element is a straight line in space.
 
-@section arguments Input Arguments
+@section IsoparametricLinearLineElement_cpp_arguments_3 Input Arguments
 
 The element is used to obtain the global interpolation of the bar and the
 interpolation function derivatives at each node are returned into the
@@ -581,7 +581,7 @@ point.
 the global interpolation function derivative matrix at the
 point i (i=0...i=gauss points-1).
 
-@section arguments Input Arguments
+@section IsoparametricLinearLineElement_cpp_arguments_4 Input Arguments
 
 The first argument is a reference to the parent Element object,
 the second argument is the result matrix, the third argument indicates

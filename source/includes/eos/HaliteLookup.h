@@ -100,21 +100,21 @@ namespace csmp
      @class HaliteLookup HaliteLookup.h "eos/h2o_nacl/HaliteLookup.h"
                                                                                   
      @author Thomas Driesner, ETH Zuerich
-     @section contact Contact
+     @section HaliteLookup_h_contact Contact
      thomas.driesner@erdw.ethz.ch
 
      @changes changes Latest Changes
      Jan 28, 2013: ported to CSMP++, changed all pressure units to Pa.
      Sep 10, 2014: adapted to CSMP++ coding style, updated doxygen comments
 
-     @section motivation Motivation
+     @section HaliteLookup_h_motivation Motivation
      "HaliteLookup" stores various properties of the mineral halite (solid crystalline salt, NaCl) in lookup tables, as a function of temperature-pressure-composition [Celsius, Pa, mole fraction NaCl] according to the papers
 
      Driesner T. and Heinrich C.A. (2007): The system H2O-NaCl. Part I: Correlation formulae for phase relations in temperature-pressure-composition space from 0 to 1000oC, 0 to 5000 bar, and 0 to 1 XNaCl. Geochimica et Cosmochimica Acta 71, 4880-4901.
 
      Driesner T. (2007): The system H2O-NaCl. Part II: Correlations for molar volume, enthalpy, and isobaric heat capacity from 0 to 1000oC, 1 to 5000 bar, and 0 to 1 XNaCl. Geochimica et Cosmochimica Acta 71, 4902-4919.
                                
-     @section usage Usage                                                                                             
+     @section HaliteLookup_h_usage Usage                                                                                             
      Construct an instance of "HaliteLookup" with temperature (in C) and pressure (in Pa) as they exist in the code that is supposed to use "HaliteLookup" as constructor variables. "HaliteLookup" has an internal mechanism to make sure that it always uses the current values of temperature and pressure . Public member names should be self-explanatory, I hope.
 
      Upon construction, HaliteLookup will check if the lookup tables do already exist. If not, they will be re-computed and written. The respective files are "HalitePropertiesLookupTable.bin" and "HaliteStateLookupTable.bin".
@@ -129,15 +129,15 @@ namespace csmp
      cout << haliteLookup.Density() << endl; // will return density at the new t and p conditions
      @endcode                                                                                                         
                                                                                                                       
-     @section dependencies Dependencies                                                                               
+     @section HaliteLookup_h_dependencies Dependencies                                                                               
      requires "ConvertConcentrationUnitsNaCl.h" to ensure consistent unit conversions   
 
-     @section issues Known issues
+     @section HaliteLookup_h_issues Known issues
      Composition() is in mole fraction NaCl, to convert to other units, the functions in "ConvertConcentrationUnitsNaCl.h" may be useful.
 
      To do: interpolation near the halite melting curve has not been coded optimally. Hence at extreme conditions (t > 800.7 C and salinities very close to 100%) tiny mismatches in fluid properties may appear and cause problems. 
 
-     @section testing Testing
+     @section HaliteLookup_h_testing Testing
   */                                                                                                                  
 
 

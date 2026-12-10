@@ -28,9 +28,9 @@ Description:
 
 Constructor. This function initializes the objects which will be used during the test.
 
-@section arguments Input Arguments 
+@section FiniteVolumeStencil_Test_cpp_arguments Input Arguments 
 None.
-@section application Application
+@section FiniteVolumeStencil_Test_cpp_application Application
 
 The idea of this function is to specify the characteristics of the objects to be tested. 
 
@@ -132,7 +132,7 @@ void FiniteVolumeStencil_Test::run() // runs all the tests for the class (regist
     Description: 
     This test function displays the reference coordinates of each type of element.
 
-    @section application Application
+    @section FiniteVolumeStencil_Test_cpp_application_2 Application
 
     The idea of this function is to provide insight of how elements are being constructed.
      
@@ -162,10 +162,10 @@ void FiniteVolumeStencil_Test::facetAndSectorNumbersTest()
 
 Description: 
 Tests for each finite element type supported if the basic query functionality of the class is correct.
-@section arguments Input Arguments 
+@section FiniteVolumeStencil_Test_cpp_arguments_2 Input Arguments 
 
 
-@section application Application
+@section FiniteVolumeStencil_Test_cpp_application_3 Application
 The idea is to test the following member functions:
   	size_t  Facets() const;
     size_t  Sectors() const;
@@ -265,14 +265,14 @@ void FiniteVolumeStencil_Test::facetAndSectorNumbersTest() // are they right for
  
 /**  void FiniteVolumeStencil_Test::sectorFacetConnectivityTest()
  
-@section Description:
+@section FiniteVolumeStencil_Test_cpp_Description:
 
 This test checks for each element type, that for each sector the corresponding surrounding facets are correct. 
 It checks that the facets surrounding a sector correspond to the segments surrounding the node 
-@section arguments Input Arguments 
+@section FiniteVolumeStencil_Test_cpp_arguments_3 Input Arguments 
 
 
-@section application Application
+@section FiniteVolumeStencil_Test_cpp_application_4 Application
 
 The idea is to test the following member functions:
 
@@ -463,9 +463,9 @@ void FiniteVolumeStencil_Test::sectorFacetConnectivityTest() // facets that deli
 Description: 
 
 This test checks for each element type, that the corresponding normal vector is in fact normalized.
-@section arguments Input Arguments 
+@section FiniteVolumeStencil_Test_cpp_arguments_4 Input Arguments 
 
-@section application Application
+@section FiniteVolumeStencil_Test_cpp_application_5 Application
 The idea is to test the following member functions:
 
 	void   UnitParametricNormalTo( size_t facet, vector<fT>& nrml ) const;
@@ -575,9 +575,9 @@ void FiniteVolumeStencil_Test::orientationAndLengthOfNormalsTest()
      This test checks for each facet normal transformation, and ensures that
      it matches the computed facet normal.
 
-     @section arguments Input Arguments
+     @section FiniteVolumeStencil_Test_cpp_arguments_5 Input Arguments
      
-     @section application Application
+     @section FiniteVolumeStencil_Test_cpp_application_6 Application
      The idea is to test the following member functions:
      
      wp   FacetNormalTransformationNodeWeights( size_t facet, size_t node ) const;
@@ -792,12 +792,12 @@ void FiniteVolumeStencil_Test::orientationAndLengthOfNormalsTest()
 
 /**  void FiniteVolumeStencil_Test::weightsAndFacetIntegrationPointsTest()
  
-@section Description
+@section FiniteVolumeStencil_Test_cpp_Description_2
 
 Check if the area of the facet corresponds to the weight of the integration point. These should match.
 Check if the centroid of the facet corresponds to the integration point.
 
-@section application Application
+@section FiniteVolumeStencil_Test_cpp_application_7 Application
 
 The idea is to test the following member functions:
 	fT         FacetIntegrationWeight( size_t facet, size_t ip ) const; // = facet area
@@ -929,7 +929,7 @@ void FiniteVolumeStencil_Test::weightsAndFacetIntegrationPointsTest()
 
 Verifies if the sum of weights corresponds to the volume of the finite element.
 
-@section application Application
+@section FiniteVolumeStencil_Test_cpp_application_8 Application
 
 The idea is to test the following member functions:
 
@@ -1115,7 +1115,7 @@ vector< Point<dim> > FiniteVolumeStencil_Test::GetPointsOfFacet(const uint32_t& 
 
 Tests if the shape functions sum to one at the integration points.
 
-@section application Application
+@section FiniteVolumeStencil_Test_cpp_application_9 Application
 Runs the test for all Isoparametric Quadratic elements, for any dimensions.
  
 */
@@ -1172,7 +1172,7 @@ void IsoparametricQuadraticElements_Test<dim>::shapeFunctionDerivativesTest()
  
 Tests if the shape functions sum to zero at the integration points.
 
-@section application Application
+@section FiniteVolumeStencil_Test_cpp_application_10 Application
 Runs the test for all Isoparametric Quadratic elements, for any dimensions.
  
 */

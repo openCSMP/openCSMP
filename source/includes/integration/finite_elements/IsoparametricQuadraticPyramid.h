@@ -22,7 +22,7 @@ namespace csmp {
  @date   1998
  @author (refactored) 2026
 
- @section geometry Geometry
+ @section IsoparametricQuadraticPyramid_h_geometry Geometry
 
  Node numbering:
 
@@ -61,7 +61,7 @@ namespace csmp {
  Corner node reference coordinates are identical to those of
  IsoparametricLinearPyramid.
 
- @section faces Faces
+ @section IsoparametricQuadraticPyramid_h_faces Faces
 
  @code
    Face 0: {0,1,4,  5,10, 9}   triangular
@@ -71,14 +71,14 @@ namespace csmp {
    Face 4: {0,3,2,1, 8, 7, 6, 5}  quadrilateral (base)
  @endcode
 
- @section shapefunctions Shape Functions
+ @section IsoparametricQuadraticPyramid_h_shapefunctions Shape Functions
 
  Bedrosian/Zganski rational formulation, corrected by Matthaei & Pichler
  (2006). Second-order complete on the pyramid domain. The rational term
  rs/(1-t) is singular at the apex (t=1); all methods guard against this
  with an explicit t==1 branch.
 
- @section integration Integration
+ @section IsoparametricQuadraticPyramid_h_integration Integration
 
  8-point conical product rule (same as IsoparametricLinearPyramid).
  Weight sum = 4/3 (volume of the reference pyramid).

@@ -47,7 +47,7 @@ element types in CSMP++.
 @date 2003
 
  
-@section motivation Motivation
+@section ANSYS_ElementSpecifications_h_motivation Motivation
  
 Relates the ANSYS finite element types to the generic finite element 
 names that are used inside of CSP. Also additional diagnostics are 
@@ -57,7 +57,7 @@ Furthermore the element can be queried for the number of neighbors
 and its minimum spatial dimension.
  
 
-@section implementation Implementation
+@section ANSYS_ElementSpecifications_h_implementation Implementation
 
 ANSYS definitions of element types and their identification
 numbers are the following. They are only partially mapped to

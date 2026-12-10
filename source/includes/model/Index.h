@@ -31,7 +31,7 @@ class IndexTracker;
   @author S. Geiger
   @author Stephen G. Roberts
 
-  @section motivation Motivation
+  @section Index_h_motivation Motivation
 
   Class encapsulates the three values that are required to retrieve a
   CSP variable from a model based on an unstructured mesh: The Type()
@@ -47,13 +47,13 @@ class IndexTracker;
   map of variables of the same type and placement, in the same model.
 
 
-  @section design Design Intent
+  @section Index_h_design Design Intent
 
   Create a universal accessor for discretized physical variables in a
   model.
 
 
-  @section applicability Applicability
+  @section Index_h_applicability Applicability
 
   Typically, a csmp::Index or Index object is initialized only once
   before it is used as an accessor to variables in a model. The
@@ -65,7 +65,7 @@ class IndexTracker;
   are constructed.
 
 
-  @section collaborations Collaborations
+  @section Index_h_collaborations Collaborations
 
   Index is known to the PropertyDatabase and all variable accessor
   and mutator functions. It is used by PropertyHandle and Operand objects,
@@ -73,12 +73,12 @@ class IndexTracker;
   currently used variables.
 
 
-  @section implementation Implementation
+  @section Index_h_implementation Implementation
 
   Both as struct csmp::Index and this class.
 
 
-  @section examples Application Examples
+  @section Index_h_examples Application Examples
 
   To get an Index for a variable of interest in order to perform
   a computation, do the following:

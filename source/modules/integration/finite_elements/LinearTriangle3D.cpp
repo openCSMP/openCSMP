@@ -166,13 +166,13 @@ CSMP_FEM_TYPE LinearTriangle3D::ElementTypeOfFace( uint32_t ) const
 The aspect ratio of the triangle is computed as the ratio of the lengths
 of the longest and shortest boundary segments of the triangle.  
 
-@section arguments Input Arguments 
+@section LinearTriangle3D_cpp_arguments Input Arguments 
 
 The node coordinates are retrieved from the parent element.  
 
 @return The method returns the computed aspect ratio as a double value.  
 
-@section application Application
+@section LinearTriangle3D_cpp_application Application
 
 The aspect ratio is a useful measure for determining whether an element
 is too skewed in shape for the interpolation functions to give realistic
@@ -204,18 +204,18 @@ double  LinearTriangle3D::AspectRatio()
 Method computes the radius of a circle which just fits into the inside
 of the triangular element.  
 
-@section arguments Input Arguments 
+@section LinearTriangle3D_cpp_arguments_2 Input Arguments 
 
 The method retrieves the node coordinates from the parent element.  
 
 @return The method returns the radius of the inscribed circle of the triangle.  
 
-@section implementation Implementation
+@section LinearTriangle3D_cpp_implementation Implementation
 
 The method computes the inner circle using the lengths of the segments 
 bounding the triangle.  
 
-@section application Application
+@section LinearTriangle3D_cpp_application_2 Application
 
 The inner circle is a useful measure for defining the coarseness of grids
 onto which finite element data are mapped and vice versa.  
@@ -242,7 +242,7 @@ The triangles planar area in 3D is computed as the length of the
 cross-product of the vectors which define the edges 12 and 13 of the 
 triangle.  
 
-@section arguments Input Arguments 
+@section LinearTriangle3D_cpp_arguments_3 Input Arguments 
 
 The parent 'Element' object is queried for the node coordinates.  
 
@@ -299,7 +299,7 @@ vector<double> LinearTriangle3D::UnitNormal() const
 /** Computes the basis functions for this linear triangle element in 3D space
 at the point 'xyz' within the plane of the triangle.  
 
-@section arguments Input Arguments 
+@section LinearTriangle3D_cpp_arguments_4 Input Arguments 
 
 The method uses the data of the 'Element' to retrieve nodal coordinates,
 and the point location supplied as third method argument.  
@@ -308,7 +308,7 @@ and the point location supplied as third method argument.
 returned into the second method argument which is a Meschpp double 
 vector.  
 
-@section implementation Implementation
+@section LinearTriangle3D_cpp_implementation_2 Implementation
 
 The interpolation functions are calculated using an approach by Adrian
 Umpleby (Imperial College) which is based on normals to planes through
@@ -393,7 +393,7 @@ Reports the derivatives of the 3 linear element interpolation functions.
 These are stored into a matrix with m=rows=dimensions and n=cols=nodes
 of the triangle.  
 
-@section arguments Input Arguments 
+@section LinearTriangle3D_cpp_arguments_5 Input Arguments 
 
 The method uses the Element to get the nodal coordinates.  
 
@@ -401,7 +401,7 @@ The method uses the Element to get the nodal coordinates.
 stored in the supplied matrix, where each node corresponds to a column
 of x, y, and z partial derivatives.  
 
-@section implementation Implementation
+@section LinearTriangle3D_cpp_implementation_3 Implementation
 
 Method uses an unconventional approach designed by Adrian Umpleby at 
 Imperial College. The derivatives are found using normals, n, to planes 
@@ -589,7 +589,7 @@ Computes the 'mass' matrix for the element for the case where the factor
 which is used to multiply the matrix with is constant on the element and
 can therefore be put in front of the integral.  
 
-@section arguments Input Arguments 
+@section LinearTriangle3D_cpp_arguments_6 Input Arguments 
 
 The coordinates of the Element are retrieved in order to calculate
 its area.  
@@ -598,14 +598,14 @@ its area.
 of the method. This is a Meschach++ matrix which will be automatically
 resized if it has not got the correct dimensions.  
 
-@section implementation Implementation
+@section LinearTriangle3D_cpp_implementation_4 Implementation
 
 The mass matrix = Integral Ni Nj dx dy dz is explained in many FE text 
 books. For instance in 'Groundwater Modeling by the Finite Element Method"
 AGU Monograph 13 by Jonathan Istok. The resulting matrix is output
 in its consistent form.  
 
-@section application Application
+@section LinearTriangle3D_cpp_application_3 Application
 
 For example, to compute the element 'capacitance' matrix for transient
 fluid flow.  
@@ -631,19 +631,19 @@ void LinearTriangle3D::IntegralNN( DenseMatrix<DM_MIN>& CE )
 /** Outputs nodal values of a triangle into user-specified output file.
 
 
-@section arguments Input Arguments 
+@section LinearTriangle3D_cpp_arguments_7 Input Arguments 
 
 The parent element, the output file name to which the extension ".vtk"
 will be appended automatically, the name of the variable,
 a data matrix which will contain n-colums=nodes and n-rows = dimensions
 of data (n-rows=1 = scalar data, n-rows=3 = vector data etc.). 
 
-@section application Application
+@section LinearTriangle3D_cpp_application_4 Application
 
 Single elements are output to VTK as polygons in order to test the 
 quality of interpolation and the computed properties directly.  
 
-@section messages Messages 
+@section LinearTriangle3D_cpp_messages Messages 
 
 The method will indicate if there is a problem in opening the output
 file.  
@@ -741,12 +741,12 @@ called 'sum_N' sums the values of the interpolation functions at the
 nodes, and the vector variable 'derivative_N' reports the shape function 
 derivatives at each node as vectors.
 
-@section arguments Input Arguments 
+@section LinearTriangle3D_cpp_arguments_8 Input Arguments 
 
 The parent 'Element' and the name of the file to which the triangle
 shall be output.  
 
-@section application Application
+@section LinearTriangle3D_cpp_application_5 Application
 
 Use this together with a tcl script newElementViewer.tcl if this is
 available.  

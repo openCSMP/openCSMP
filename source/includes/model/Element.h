@@ -28,7 +28,7 @@ FiniteElement class.
 @author Stephen G. Roberts
 @date 1999
 
-@section motivation Motivation
+@section Element_h_motivation Motivation
 
 The finite-element method uses areal/volumetric elements as smallest computational
 units. Each element has 2 functions: (1) to store material properties and
@@ -38,7 +38,7 @@ of the dependent spatially-distributed variable which typically is stored
 on the nodes.
 
 
-@section design Design Intent
+@section Element_h_design Design Intent
 
 The Element class is a structural object that forms part of a Bridge design
 pattern (pattern 151, Gamma et al. 1995). The bridge pattern is used to
@@ -52,14 +52,14 @@ A class diagram of the Element-FiniteElement bridge pattern is shown in
 the CSP3D User Guide in the developers section.
 
 
-@section Applicability
+@section Element_h_Applicability
 
 The Element class should be applicable in any type of finite-element
 computation. Higher-order elements will make use of the ability to store
 retrieve integration point data.
 
 
-@section structure Structure
+@section Element_h_structure Structure
 
 The structure of the Element - FiniteElement bridge pattern is described
 in Gamma et al. 1995 (p. 151). The element interface is broken down into
@@ -84,7 +84,7 @@ The Element uses DenseMatrix<DM_MIN>, and STL vector objects to receive
 and tranfer data.
 
 
-@section collaborations Collaborations
+@section Element_h_collaborations Collaborations
 
 Elements can collaborate with
 Visitor objects through their Accept() interface. This combines the
@@ -96,7 +96,7 @@ vector. The new Algorithm class queries Elements through  virtual methods
 of the MathOperator base classes.
 
 
-@section consequences Consequences
+@section Element_h_consequences Consequences
 
 Elements are "finite-element-independent" mesh-building blocks. Because
 variables are only accessed through the Elements but not stored there, the
@@ -105,7 +105,7 @@ with it, while encapsulation is maintained and the access hierarchy is
 preserved.
 
 
-@section implementation Implementation
+@section Element_h_implementation Implementation
 
 The bridge between the Element and the FiniteElement is implemented as
 a reference. It is initialized either through the default constructor
@@ -122,7 +122,7 @@ you can also get STL vectors
 of scalar, vector, and tensor properties.
 
 
-@section application Application Examples
+@section Element_h_application Application Examples
 
 The Visit(Element* e) method in "TransportVisitor.h" illustrates nicely
 the functionality of the Element class. In this method element and node

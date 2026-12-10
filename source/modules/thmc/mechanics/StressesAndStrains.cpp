@@ -176,7 +176,7 @@ strain				tensor		node
 on or off. Clearly, these variables must be present in the variable 
 database file for the method to work.  
 
-@section arguments Input Arguments 
+@section StressesAndStrains_cpp_arguments Input Arguments 
 
 The boolean variable which specifies whether one wants the additional
 computations or not. The default is 'true'.  
@@ -197,12 +197,12 @@ for further processing by the ComputeContribution() method.
 Then Youngs modulus and the Poisson's ratio are read and the stiffness
 matrix is build   
 
-@section arguments Input Arguments 
+@section StressesAndStrains_cpp_arguments_2 Input Arguments 
 
 The element from which accumulation into the global matrix takes place
 and the time-increment over which the force will be applied.  
 
-@section implementation Implementation
+@section StressesAndStrains_cpp_implementation Implementation
 
 Since the forces are nodal properties the GetOperands method of the 
 base class MathOperatorRHS must be overloaded, such that the nodal Operand
@@ -283,7 +283,7 @@ void StressesAndStrains<3U>::GetOperands( const Element<3U>& e )
    in a second application cycle of this postprocessing 
    mathoperator.  
 
-@section arguments Input Arguments 
+@section StressesAndStrains_cpp_arguments_3 Input Arguments 
 
 A reference to the Element for which the post-processing is done. 
 
@@ -436,7 +436,7 @@ of each variable using the ranges associated with each of the Operands.
 If principal stresses and strains were requested this method also does 
 the necessary computations before outputting these variables.  
 
-@section arguments Input Arguments 
+@section StressesAndStrains_cpp_arguments_4 Input Arguments 
 
 A reference to the property memory manager and the Element for which the 
 variables are output.  

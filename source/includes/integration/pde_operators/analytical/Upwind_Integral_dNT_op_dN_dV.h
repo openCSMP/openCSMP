@@ -49,7 +49,7 @@ class Upwind_Integral_dNT_op_dN_dV : public MathOperatorLHS<dim,CELL> {
 @author S. Roberts
 @date 1999
 
-@section motivation Motivation
+@section Upwind_Integral_dNT_op_dN_dV_h_motivation Motivation
  
 PDE operator representing the divergence squared of the dependent 
 variable.

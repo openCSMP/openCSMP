@@ -36,7 +36,7 @@ in the second and third column. These coordinates refer to the centerpoint
 (barycentre) of each element. For integration points coordinates
 are given for each point. 
 
-@section arguments Input Arguments 
+@section TextInterface_cpp_arguments Input Arguments 
 
 Outputs into a file named by the first argument string plus extension 
 ".txt" the variable identified by the second string argument. An optional 
@@ -1057,21 +1057,21 @@ text files with names corresponding to sub-regions of the model identified
 as groups. The resulting filenames are extended by a timestep integer and 
 the '.txt' extension. 
 
-@section arguments Input Arguments 
+@section TextInterface_cpp_arguments_2 Input Arguments 
 
 The name of the output property and the timestep which denotes the current
 state of the model. 
 
-@section implementation Implementation
+@section TextInterface_cpp_implementation Implementation
 
 Uses the method OutputRegionDataAsTextColumns(). 
 
-@section application Application
+@section TextInterface_cpp_application Application
 
 The output text-column format is useful for a variety of plotting programs 
 such as Texplot, Sigma Plot, SpyGlass Transform, Excel etc. 
 
-@section messages Messages 
+@section TextInterface_cpp_messages Messages 
 
 The method will report an error and return without creating any output if 
 no groups were defined. 
@@ -1105,7 +1105,7 @@ the node for which the variable value is output), and the variable value at
 specifically flagged host-object locations inside of a subregion of a
 CSMP model identified as a group object.  
 
-@section arguments Input Arguments 
+@section TextInterface_cpp_arguments_3 Input Arguments 
 
 AppendRegionToTextFileWhere() expects four arguments, the name of the 
 textfile to which the output line shall be appended to, the name of the
@@ -1113,17 +1113,17 @@ subregion of the model, the name of the property which shall be output
 to file, and the group-internal flag of the host-object for which the 
 variable shall be output (either PLAIN or BOUNDARY). 
 
-@section implementation Implementation
+@section TextInterface_cpp_implementation_2 Implementation
 
 Calls the Region class interface AppendToTextFileWhere().  
 
-@section application Application
+@section TextInterface_cpp_application_2 Application
 
 AppendRegionToTextFileWhere() allows the user to monitor property values 
 in small subregions of a model over time. The resulting data can be 
 visualized directly with Spyglass Plot, Excel or other programs.  
 
-@section messages Messages 
+@section TextInterface_cpp_messages_2 Messages 
 
 The method will report an error and exit without completing its task, if 
 the target group does not exist. 

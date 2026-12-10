@@ -309,7 +309,7 @@ respect to the global coordinate system.
 
 It is assumed that the element is a straight line in space.
 
-@section arguments Input Arguments 
+@section IsoparametricQuadraticLineElement_cpp_arguments Input Arguments 
 
 The element is used to obtain the global interpolation of the tetrahedron and the 
 interpolation function derivatives at each node are returned into the 
@@ -341,7 +341,7 @@ void IsoparametricQuadraticLineElement::dN( DenseMatrix<DM_MIN>& DN )
 
 /**
  
-@section arguments Input Arguments 
+@section IsoparametricQuadraticLineElement_cpp_arguments_2 Input Arguments 
 
 The finite element which supplies the nodal coordinates from which
 the area is computed. 
@@ -479,7 +479,7 @@ point.
 the global interpolation function derivative matrix at the 
 point i (i=0...i=gauss points-1).  
 
-@section arguments Input Arguments 
+@section IsoparametricQuadraticLineElement_cpp_arguments_3 Input Arguments 
 
 The first argument is a reference to the parent Element object,
 the second argument is the result matrix, the third argument indicates

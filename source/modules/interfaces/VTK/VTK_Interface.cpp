@@ -346,7 +346,7 @@ Note that in order to display element variables in VTK, flat shading must
 be set. Otherwise the variable values are again smeared out across 
 neighboring nodes.   
 
-@section arguments Input Arguments 
+@section VTK_Interface_cpp_arguments Input Arguments 
 
 The first method argument is a reference to the Model object from 
 which the data shall be retrieved. The second and third string arguments 
@@ -358,7 +358,7 @@ update the internally stored mesh topology or whether it can use again one
 which it created at an earlier output step. The default value here tells
 the method to update the topology.   
 
-@section implementation Implementation
+@section VTK_Interface_cpp_implementation Implementation
 
 From a 'plist', a unique list of nodes is created which are renumbered
 from 0...n-1.  
@@ -412,7 +412,7 @@ template void VTK_Interface<3U>::OutputDataToVTK(const Model<3U>&,const std::str
 /** To output subregions of a model represented by Region objects to a VTK
 file in text format.  
 
-@section arguments Input Arguments 
+@section VTK_Interface_cpp_arguments_2 Input Arguments 
 
 The first method argument is a reference to the Model object 
 representing the model from which data shall be output to VTK. The following
@@ -424,7 +424,7 @@ computation and the sixth argument tells the VTK_Interface whether
 the topology has to be updated or whether it can be re-used. The default
 value leads to updates.  
 
-@section implementation Implementation
+@section VTK_Interface_cpp_implementation_2 Implementation
 
 1. Makes a first map that contains a uniquely numbered list of the node coordinates
 abd the old node IDs
@@ -437,7 +437,7 @@ existing node coordinates
 (4 subtriangles for the quadratic triangle , 6 subtriangles for the barycentric
 quadratic triangle) in a counter clockwise order 
 
-@section application Application
+@section VTK_Interface_cpp_application Application
 
 To visualize CSMP models using the Visualization Toolkit.
 */
@@ -897,12 +897,12 @@ unique set of constraint points.
 
 The constraint point properties are assigned later to each of these.  
 
-@section implementation Implementation
+@section VTK_Interface_cpp_implementation_3 Implementation
 
 The constraint points are treated like nodes which are not shared 
 among the the elements.  
 
-@section application Application
+@section VTK_Interface_cpp_application_2 Application
 
 Output of variables that are stored at IntegrationPoints. These might
 be strain, stress or similar computational variables. 
@@ -971,12 +971,12 @@ void VTK_Interface<dim>::ElmtIntegrationPointBasedTopology( const Region<dim>& s
    
    The constraint point properties are assigned later to each of these.
    
-   @section implementation Implementation
+   @section VTK_Interface_cpp_implementation_4 Implementation
    
    The constraint points are treated like nodes which are not shared
    among the the elements.
    
-   @section application Application
+   @section VTK_Interface_cpp_application_3 Application
    
    Output of variables that are stored at IntegrationPoints. These might
    be strain, stress or similar computational variables.
@@ -1115,7 +1115,7 @@ void VTK_Interface<dim>::NodeCoordinates( const Region<dim>& sgref,
 /** Method retrieves node coordinates and nodal property values from the
 Model, for the property specified by the csmp::Index.  
 
-@section arguments Input Arguments 
+@section VTK_Interface_cpp_arguments_3 Input Arguments 
 
 The first argument is a constant reference to the Model object,
 the second specifies the property which will be output into the fourth
@@ -2265,7 +2265,7 @@ can be visualized with the visualization toolkit VTK. The file is in
 text format. The ID of the parent element as well as the extension ".vtk" 
 will be appended to the output file name.  
 
-@section arguments Input Arguments 
+@section VTK_Interface_cpp_arguments_4 Input Arguments 
 
 The name of the data file and the name of the variable as it is later 
 used in VTK must be supplied as output arguments. The third argument is
@@ -2273,12 +2273,12 @@ a data matrix which will contain n-colums=nodes and n-rows = dimensions
 of data (n-rows=1 = scalar data, n-rows=3 = vector<double> data etc.) of
 nodal variable data.  
 
-@section application Application
+@section VTK_Interface_cpp_application_4 Application
 
 Single elements are output to VTK in order to test the 
 quality of interpolation and the computed properties directly.  
 
-@section messages Messages 
+@section VTK_Interface_cpp_messages Messages 
 
 The method will indicate if there is a problem in opening the output
 file.  

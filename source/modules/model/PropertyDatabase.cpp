@@ -231,7 +231,7 @@ physical variable.
 
 @return The variable placement.
 
-@section messages Messages
+@section PropertyDatabase_cpp_messages Messages
 
 If the variable is not defined, an error will be reported. 
 */
@@ -260,7 +260,7 @@ Returns the csmp::Index.index of the target physical variable.
 @return The variable index which defines the number of the corresponding property
 vector inside of the MemoryManager.  If undefined, numeric_limits<uint32_t>::max() is returned.
 
-@section messages Messages
+@section PropertyDatabase_cpp_messages_2 Messages
 
 If the variable is not defined, an error will be reported. 
 */
@@ -290,7 +290,7 @@ tensor type.
 @return The type of the physical variable.
 
 
-@section messages Messages
+@section PropertyDatabase_cpp_messages_3 Messages
 
 If the variable is not defined, an error will be reported. 
 */
@@ -323,7 +323,7 @@ FlaggedArray:   variable (as defined in the variables file)
 
 @return The number of components of a variable.
 
-@section messages Messages
+@section PropertyDatabase_cpp_messages_4 Messages
 
 If the variable is not defined, an error will be reported. 
 */
@@ -359,12 +359,12 @@ index of the target variable. If the variable cannot be found in the
 database the returned Index will be initialized using its default 
 constructor. 
 
-@section application Application
+@section PropertyDatabase_cpp_application Application
 
 StorageKey() is used inside Interrelation, Algorithm, Visitor and other
 class objects to derive Index keys for computations. 
 
-@section messages Messages
+@section PropertyDatabase_cpp_messages_5 Messages
 
 If the variable does not exist in the property database, an error will be
 reported. 
@@ -582,7 +582,7 @@ void PropertyDatabase<dim>::FlushToScreen() const
 
 @param propname name  of variable to be output
 
-@section implementation Implementation
+@section PropertyDatabase_cpp_implementation Implementation
 
 The method uses the 'Out()' interface of the Parameter class 
 to print the variable record(s). 
@@ -608,11 +608,11 @@ void PropertyDatabase<dim>::FlushToScreen( const char* propname ) const
 Counts the total number of variables which reside in the property
 database and uses the numbers to update its internal counters. 
 
-@section application Application
+@section PropertyDatabase_cpp_application_2 Application
 
 Private method of the property database. 
 
-@section messages Messages
+@section PropertyDatabase_cpp_messages_6 Messages
 
 If the property database is empty, a warning message will be reported. 
 */
@@ -644,19 +644,19 @@ successfully read from the input file, AssignVariableIndices()
 calculates CSMP indices for these which will be used by the 
 MemoryManager as it builds the property storage. 
 
-@section implementation Implementation
+@section PropertyDatabase_cpp_implementation_2 Implementation
 
 The PropertyDatabase stores the variable records in alphabetical order
 inside of a map. The method iterates through this map assigning array
 indices to each variable. These are later used as csmp::Index.index 
 variables. 
 
-@section application Application
+@section PropertyDatabase_cpp_application_3 Application
 
 Private method which is called when the property database is initialized
 from file. 
 
-@section messages Messages
+@section PropertyDatabase_cpp_messages_7 Messages
 
 If the property database is empty, a warning message will be reported. 
 */
@@ -683,10 +683,10 @@ void PropertyDatabase<dim>::AssignVariableIndices()
 
 /** Prints the Parameter records of all current physical variables to stdout.
 
-@section implementation Implementation
+@section PropertyDatabase_cpp_implementation_3 Implementation
 Method calls the Out() interface of the Parameter class. 
 
-@section application Application
+@section PropertyDatabase_cpp_application_4 Application
 To get full descriptions of the characteristics of all model variables. 
 */
 template<uint32_t dim>
@@ -723,11 +723,11 @@ by hand or exported as "tab-delimited" from an Excel spreadsheet variable
 database file. The successfully read input is translated into the 
 default PHYSVARS_BFILE file.  
 
-@section application Application
+@section PropertyDatabase_cpp_application_5 Application
 
 Private method which is used by the constructor of the property database. 
 
-@section messages Messages
+@section PropertyDatabase_cpp_messages_8 Messages
 
 The method will report an error and return without reading the file if it
 is unable to open the variable database input text file. 
@@ -868,24 +868,24 @@ of the current property storage.
 
 @warning Any runtime change in variables invalidates existing Index objects! They need to be updated.
 
-@section arguments Input Arguments
+@section PropertyDatabase_cpp_arguments Input Arguments
 
 The user will be prompted to enter the Parameter record specifications. 
 
 A csmp::Index for the new property. 
 
-@section implementation Implementation
+@section PropertyDatabase_cpp_implementation_4 Implementation
 
 The method will first prompt the user to define the characteristics of 
 the new variable. Then CountVariables() is called to update the variable
 number lists inside of the PropertyDatabase. Finally, the updated variable
 list will be written to file. 
 
-@section application Application
+@section PropertyDatabase_cpp_application_6 Application
 
 To define a new variable at runtime. 
 
-@section messages Messages
+@section PropertyDatabase_cpp_messages_9 Messages
 
 The method will report a warning and print the existing variable record
 if the new variable already exists in the property database. 
@@ -943,27 +943,27 @@ binary variable database file.
 
 @warning Any runtime change in variables invalidates existing Index objects! The need to be refreshed.
 
-@section arguments Input Arguments
+@section PropertyDatabase_cpp_arguments_2 Input Arguments
 
 The method takes four input arguments, the name of the new variable,
 the unit descriptor, the variable type and its placement in the mesh.
 This overload only accecpts SCALAR, VECTOR, TENSOR variables.
 To add an ARRAY, use the corresponding overload.
 
-@section arguments Output Arguments
+@section PropertyDatabase_cpp_arguments_3 Output Arguments
 
 A csmp::Index for the new property.
 
-@section implementation Implementation
+@section PropertyDatabase_cpp_implementation_5 Implementation
 
 The method uses the interface of the Parameter class to define the
 new record for the physical variable.
 
-@section application Application
+@section PropertyDatabase_cpp_application_7 Application
 
 The method is used in the constructor of the PropertyHandle.
 
-@section messages Messages
+@section PropertyDatabase_cpp_messages_10 Messages
 
 The method will report a warning and return without adding a new variable,
 if another variable with the same name already exists in the property
@@ -988,7 +988,7 @@ binary variable database file.
 
 @warning Any runtime change in variables invalidates existing Index objects! They need to be refreshed.
 
-@section arguments Input Arguments
+@section PropertyDatabase_cpp_arguments_4 Input Arguments
 
 The method takes five input arguments, the name of the new variable,
 the unit descriptor, the csmp::Index.index integer, the variable type and 
@@ -998,21 +998,21 @@ These methods will return the number of scalar, vector, or tensor properties,
 respectively, and the user can now use this integer number as
 index for the new variable which is defined.  
 
-@section arguments Output Arguments
+@section PropertyDatabase_cpp_arguments_5 Output Arguments
 
 A csmp::Index for the new property. 
 
-@section implementation Implementation
+@section PropertyDatabase_cpp_implementation_6 Implementation
 
 The method uses the interface of the Parameter class to define the 
 new record for the physical variable. By default, this sets the depth/components
 to 1(SCALAR), 2(VECTOR), 3(TENSOR), 4(ARRAY), 5(FLAGGEDARRAY).
 
-@section application Application
+@section PropertyDatabase_cpp_application_8 Application
 
 The method is used in the constructor of the PropertyHandle. 
 
-@section messages Messages
+@section PropertyDatabase_cpp_messages_11 Messages
 
 The method will report a warning and return without adding a new variable,
 if another variable with the same name already exists in the property
@@ -1093,7 +1093,7 @@ csmp::Index  PropertyDatabase<dim>::AddProperty( const char* name, const char* n
 
 @param s The name of the physical variable whose database entry shall be deleted.
 
-@section messages Messages
+@section PropertyDatabase_cpp_messages_12 Messages
 
 A warning will be issued, if the target variable does not exist in the
 property database.
@@ -1221,7 +1221,7 @@ the target variable.
 specifications of the physical variable. If the variable record
 cannot be found, a NULL pointer is returned. 
 
-@section messages Messages
+@section PropertyDatabase_cpp_messages_13 Messages
 
 An error is reported if the variable cannot be found in the property
 database. 
@@ -1245,7 +1245,7 @@ const char*  PropertyDatabase<dim>::Unit( const char* s ) const
 Reports conversion factors which allow the user to convert variable values
 from the SI to the CGS system or vice versa. 
 
-@section arguments Input Arguments
+@section PropertyDatabase_cpp_arguments_6 Input Arguments
 
 The method expects three string arguments, the name of the system from
 which the variable is converted (options are SI or CGS), the name of the 
@@ -1262,13 +1262,13 @@ and the available CGS (and other) units which can be converted are:
 
 @return  A floating point conversion factor.
 
-@section application Application
+@section PropertyDatabase_cpp_application_9 Application
 
 To get conversion factors which allow to output variables in non SI
 units for comparison with simulation results from non CSP simulation
 tools. 
 
-@section messages Messages
+@section PropertyDatabase_cpp_messages_14 Messages
 
 The method will report an error if it cannot identify one of its string
 arguments. 
@@ -1347,7 +1347,7 @@ file.
 @param mn The second and third method arguments will store the mininum and maximum
 permitted values of the target variable. 
 
-@section messages Messages
+@section PropertyDatabase_cpp_messages_15 Messages
 
 If the target variable has not been defined in the property database,
 an error will be reported. 
@@ -1398,12 +1398,12 @@ database file.
 which will be overwritten by the closest range bound if the target 
 variable is out of range. 
 
-@section implementation Implementation
+@section PropertyDatabase_cpp_implementation_7 Implementation
 
 Checks range of variable *s. A warning is issued if the variable is out 
 of range and the variable is set to the closest range bound. 
 
-@section messages Messages
+@section PropertyDatabase_cpp_messages_16 Messages
 
 If the target variable has not been defined in the property database,
 an error will be reported. 

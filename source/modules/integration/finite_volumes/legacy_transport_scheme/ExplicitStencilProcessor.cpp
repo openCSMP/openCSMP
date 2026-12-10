@@ -530,7 +530,7 @@ void  ExplicitStencilProcessor<dim>::AccumulateExplicitAdvectionDiffusionSolutio
 1st-order upwind-based advection scheme including gravitational
 and capillary forces, see Helmig Buch, p. 108, eqn. 3.74.  
 
-@section arguments Input Arguments 
+@section ExplicitStencilProcessor_cpp_arguments Input Arguments 
 
 See argument list of method. The base class of a two-phase 
 relative permeability model is used to compute the non-linear flow 
@@ -539,7 +539,7 @@ multipliers from Helmig's formulation.
 Entries into the results and source term vectors for the finite volumes
 that are part of the current finite-element finite-volume stencil.  
 
-@section @section implementation Implementation
+@section @section ExplicitStencilProcessor_cpp_implementation Implementation
 
 Key Issue: What saturation value is used to calculate the nonlinear fluxes 
 (see Kurganov) is crucial for the quality of the results and the mesh
@@ -549,7 +549,7 @@ If fluxes or facet integration point saturations are estimated well, the
 first-order scheme will outperform a 2nd-order one which uses linear 
 estimates of the fluxes or facet saturations.  
 
-@section @section application Application
+@section @section ExplicitStencilProcessor_cpp_application Application
 
 In IMPES formulations of transport problems.  
 
@@ -705,10 +705,10 @@ void  ExplicitStencilProcessor<dim>::AccumulateExplicitTwoPhaseSolution1_Visc(
 Second-order accurate solution with advection and source term limiting
 (Geiger, 2004).
 
-@section arguments Input Arguments
+@section ExplicitStencilProcessor_cpp_arguments_2 Input Arguments
 
 
-@section implementation Implementation
+@section ExplicitStencilProcessor_cpp_implementation_2 Implementation
 
 The following capillary flow implementation also works fine but
 needs extra source term vector<double> for accumulation:

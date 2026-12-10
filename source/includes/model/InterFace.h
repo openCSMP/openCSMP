@@ -26,7 +26,7 @@ facilitating the application of tractions, boundary fluxes etc.
 and for the representation of jump discontinuities of variables discretised on the nodes 
 and interpolated with the element interpolation functions
 
-@section conventions Conventions
+@section InterFace_h_conventions Conventions
 
 For compatibility (usage conformance) with the Face and the Element, a range of methods are retained
 which make sense only, however, if the side of the interface is specified. 

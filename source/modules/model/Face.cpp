@@ -1087,7 +1087,7 @@ before passing it to CoordinateMatrix().
 
 The node coordinates are returned into the supplied matrix.
 
-@section application Application
+@section Face_cpp_application Application
 
 Finite-element forms of differential equations require the global node
 coordinates of the element to calculate the element constribution to the
@@ -1117,12 +1117,12 @@ BaryCenter() calculates the node coordinate average for the element. This
 coordinate value is equivalent to the center of gravity of the Element
 type.
 
-@section input Input Arguments
+@section Face_cpp_input Input Arguments
 
 The barycentre is returned into a CSMP vector variable a reference to which
 is supplied as single argument.
 
-@section application Application
+@section Face_cpp_application_2 Application
 
 The element barycentre could be used for instance to output element material
 properties from the Model as point data. This is done if you use the
@@ -1165,7 +1165,7 @@ This is done by projecting each node onto the direction vector and calculating
 the difference between the largest and smallest magnitude. The distance between both
 projections will be given by the absolute value of this difference.
 
-@section application Application
+@section Face_cpp_application_3 Application
 
 The length of the element in a certain dimension is used to weigh the error of the element,
 when evaluating the quality of a certain mesh.

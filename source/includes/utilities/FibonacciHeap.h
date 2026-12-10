@@ -20,7 +20,7 @@
 #include <stdexcept>
 #include <utility>
 
-namespace ajb {
+namespace csmp {
 
 namespace detail {
 
@@ -138,7 +138,7 @@ namespace detail {
     removed or its key decreased later; this is how the discrete event simulation (DES) transport schemes
     cancel and reschedule the events of finite volumes:
     @code
-    ajb::FibonacciHeap<double,size_t>  events;                 // key: time of the event, value: index of the finite volume
+    csmp::FibonacciHeap<double,size_t>  events;                 // key: time of the event, value: index of the finite volume
     auto finger = events.insert( 12.5, 7 );                    // schedule
     events.insert( 3.0, 2 );
     double next_time = events.minimum()->getK();               // 3.0
@@ -397,7 +397,7 @@ public:
     void decrease_key(finger node, K new_key)
     {
         if (new_key > node->key_) {
-            throw std::invalid_argument("ajb::FibonacciHeap::decrease_key: the new key is greater than the present key");
+            throw std::invalid_argument("csmp::FibonacciHeap::decrease_key: the new key is greater than the present key");
         }
         node->key_ = std::move(new_key);
         node_ptr parent = node->parent_;
@@ -431,7 +431,7 @@ public:
 
 };
 
-} // ajb
+} // csmp
 
 
 #endif // FIBONACCI_HEAP_H
