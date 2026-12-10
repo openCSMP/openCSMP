@@ -156,7 +156,7 @@ do when something does not work is in [`examples/README.md`](examples/README.md)
 
 ```
 ~/CSMP-pp/examples/                 the workspace (default location)
-├── CSMP-examples                launcher written by 'setup_examples' (Windows: openCSMP-examples.cmd)
+├── CSMP-examples                launcher written by 'setup_examples' (Windows: CSMP-examples.cmd)
 ├── example_inputs/                  copied from examples/example_inputs/ by 'setup_examples'
 │   ├── input_meshes/                mesh files that can be read by the CSMP++ interfaces
 │   ├── variables_and_configuration_files/

@@ -103,7 +103,7 @@ along PORES to within ±0.5 %. The error decreases with the element size h, so a
 
 The discrete system is a saddle-point problem (the pressure has no diagonal block of its own apart from the small
 stabilisation term). Iterative solvers need special treatment for such systems, so the example uses the direct
-solver csmp::EigenSolver, which is available in every openCSMP build and solves the ≈ 100'000 unknowns of this
+solver csmp::EigenSolver, which is available in every CSMP++ build and solves the ≈ 100'000 unknowns of this
 model in a few seconds. (Earlier versions used SAMG with Uzawa smoothing; with the current SAMG settings it did not
 converge, and the velocities were only correct near the inlet.)
 

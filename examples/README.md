@@ -136,7 +136,7 @@ Put input files for your example into the workspace. Add them to
 | Symptom | Cause and remedy |
 |---------|------------------|
 | "no example inputs found in the examples workspace" | The workspace does not exist yet. Run `cmake --build build --target setup_examples`, or give the right directory with `--workspace`. |
-| "CSMP-examples was not found at ..." (from the launcher) | CSMP has not been built yet, or the build directory was moved or deleted. Build openCSMP, then run `cmake --build build --target setup_examples` again to update the launcher. |
+| "CSMP-examples was not found at ..." (from the launcher) | CSMP++ has not been built yet, or the build directory was moved or deleted. Build CSMP++, then run `cmake --build build --target setup_examples` again to update the launcher. |
 | An example cannot find a `.vset` or other model file | `Interfaces_Example` has not been run yet in this workspace. |
 | "'input_meshes/' directory is missing" | The program was started with a working directory that is not an `example_inputs/` directory. Use `--workspace`, or correct the working directory in your IDE. |
 | Results of an earlier run are gone | Each run of an example re-creates its output directory. Copy results you want to keep elsewhere. |
