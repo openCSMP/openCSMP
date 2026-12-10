@@ -23,8 +23,19 @@ After building openCSMP, from the top-level `openCSMP/` directory:
 
 ```bash
 cmake --build build --target setup_examples   # once: creates the workspace
-build/openCSMP-examples                       # shows the menu of examples
 ```
+
+Then run the examples from the workspace:
+
+```bash
+cd ~/openCSMP/examples
+./openCSMP-examples                           # shows the menu of examples
+```
+
+`./openCSMP-examples` is a launcher that `setup_examples` writes into the workspace (on
+Windows `openCSMP-examples.cmd`). It starts the examples program of your build and tells
+it to use this workspace, so it works from any directory. From the repository, you can
+also run `build/openCSMP-examples`, which uses the configured workspace (see below).
 
 **First run `Interfaces_Example`** (in the group of software interfaces). It converts
 selected input files into the openCSMP native format, which most other examples
@@ -40,6 +51,7 @@ and survive when the build directory is deleted.
 
 ```
 ~/openCSMP/examples/
+├── openCSMP-examples                the launcher (Windows: openCSMP-examples.cmd)
 ├── example_inputs/                  a copy of examples/example_inputs/
 │   ├── input_meshes/                meshes for the openCSMP interfaces
 │   ├── variables_and_configuration_files/
@@ -124,6 +136,7 @@ Put input files for your example into the workspace. Add them to
 | Symptom | Cause and remedy |
 |---------|------------------|
 | "no example inputs found in the examples workspace" | The workspace does not exist yet. Run `cmake --build build --target setup_examples`, or give the right directory with `--workspace`. |
+| "openCSMP-examples was not found at ..." (from the launcher) | openCSMP has not been built yet, or the build directory was moved or deleted. Build openCSMP, then run `cmake --build build --target setup_examples` again to update the launcher. |
 | An example cannot find a `.vset` or other model file | `Interfaces_Example` has not been run yet in this workspace. |
 | "'input_meshes/' directory is missing" | The program was started with a working directory that is not an `example_inputs/` directory. Use `--workspace`, or correct the working directory in your IDE. |
 | Results of an earlier run are gone | Each run of an example re-creates its output directory. Copy results you want to keep elsewhere. |

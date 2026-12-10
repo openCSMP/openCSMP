@@ -1093,6 +1093,8 @@ list(APPEND CSMP_CONSUMER_INCLUDE_DIRS ${CSMP_EIGEN_INCLUDE_DIR})
 #
 #   Create / update it with (never overwrites files that already exist there):
 #     cmake --build <build dir> --target setup_examples
+#   This also writes the launcher <workspace>/openCSMP-examples (openCSMP-examples.cmd on
+#   Windows), which starts the openCSMP-examples of this build in the workspace.
 #
 #   Default location: ~/openCSMP/examples; change with -DCSMP_EXAMPLES_WORKSPACE=/some/dir
 #   At run time the executable uses, in this order: the option --workspace <dir>, the
@@ -1112,11 +1114,17 @@ unset(_csmp_home)
 message(STATUS "Examples workspace: ${CSMP_EXAMPLES_WORKSPACE}")
 
 if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/examples/example_inputs")
+    # the workspace gets a launcher that starts this build's openCSMP-examples in it
+    set(_csmp_examples_executable "")
+    if(BUILD_EXAMPLES)
+        set(_csmp_examples_executable "-DCSMP_EXAMPLES_EXECUTABLE=$<TARGET_FILE:openCSMP-examples>")
+    endif()
     add_custom_target(setup_examples
             COMMAND ${CMAKE_COMMAND}
             "-DCSMP_EXAMPLE_INPUTS=${CMAKE_CURRENT_SOURCE_DIR}/examples/example_inputs"
             "-DCSMP_EXAMPLES_WORKSPACE=${CSMP_EXAMPLES_WORKSPACE}"
             "-DCSMP_REPOSITORY=${CMAKE_CURRENT_SOURCE_DIR}"
+            ${_csmp_examples_executable}
             -P "${CMAKE_CURRENT_SOURCE_DIR}/cmake/CsmpSetupExamples.cmake"
             COMMENT "Setting up the examples workspace in ${CSMP_EXAMPLES_WORKSPACE}"
             VERBATIM

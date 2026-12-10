@@ -93,13 +93,18 @@ installation of the prerequisites in step 2.
    cmake --build build --target setup_examples
    ```
    This copies the example inputs to `~/openCSMP/examples/example_inputs/` and
-   prints the location. Files that already exist there are never overwritten. See
+   prints the location. Files that already exist there are never overwritten. It
+   also writes the launcher `~/openCSMP/examples/openCSMP-examples`, which starts
+   the examples program of your build in this workspace. See
    [Running the Examples](#running-the-examples) to use a different directory.
 
 6. **Explore openCSMP via the examples:**
    ```bash
-   build/openCSMP-examples
+   cd ~/openCSMP/examples
+   ./openCSMP-examples
    ```
+   (or `build/openCSMP-examples` from the repository; on Windows the launcher is
+   `openCSMP-examples.cmd`)
    The program reports where it reads inputs and writes results, and then shows a
    menu of examples:
 
@@ -151,6 +156,7 @@ do when something does not work is in [`examples/README.md`](examples/README.md)
 
 ```
 ~/openCSMP/examples/                 the workspace (default location)
+├── openCSMP-examples                launcher written by 'setup_examples' (Windows: openCSMP-examples.cmd)
 ├── example_inputs/                  copied from examples/example_inputs/ by 'setup_examples'
 │   ├── input_meshes/                mesh files that can be read by the openCSMP interfaces
 │   ├── variables_and_configuration_files/
@@ -184,8 +190,13 @@ keep everything in `~/csmp/sandbox`:
 ```bash
 cmake -S . -B build -DCSMP_EXAMPLES_WORKSPACE=~/csmp/sandbox
 cmake --build build --target setup_examples
-build/openCSMP-examples
+~/csmp/sandbox/openCSMP-examples
 ```
+
+The launcher `<workspace>/openCSMP-examples` passes `--workspace <workspace>` to the
+examples program of the build directory that wrote it, so it can be started from any
+directory. `setup_examples` re-writes it every time; run it again after moving or
+re-creating the build directory.
 
 The workspace must be located outside of the repository; `setup_examples` refuses
 a directory inside of it.
