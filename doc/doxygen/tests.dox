@@ -1,0 +1,78 @@
+@defgroup openCSMP_tests Tests
+
+openCSMP is checked by several hundred tests. They are also a collection of short, working code samples: to see how a
+class is used, look for its test (for most classes `<Class>_Test`).
+
+# Running the tests {#tests_running}
+
+The tests are built with the library (step 4 of the @ref readme_quick_start "Quick Start"). Run them with ctest from the
+top-level directory of the repository:
+
+```bash
+ctest --test-dir build --output-on-failure      # all suites
+ctest --test-dir build -R Suite_Fundamentals    # one suite
+```
+
+ctest runs the program `openCSMP-tests` once per suite, in this order, as later suites build on the earlier ones:
+
+| ctest name            | `openCSMP-tests` option     | Content |
+|-----------------------|-----------------------------|---------|
+| Suite_Refactoring     | `--suite refactored`        | tests of code that is being refactored |
+| Suite_Fundamentals    | `--suite fundamentals`      | variables, containers, the model and its subdomains |
+| Suite_Interdependent1 | `--suite interdependent1`   | finite elements, finite-volume stencils and PDE operators |
+| Suite_Interdependent2 | `--suite interdependent2`   | the model, boundaries and split boundaries |
+| Suite_Interfaces      | `--suite interfaces`        | reading and writing models |
+| Suite_Composite       | `--suite composite`         | tests that combine many parts of the library, including the integration tests |
+
+A single suite can also be run directly. The tests read their input files from `build/tests_runtime`, so run them
+there:
+
+```bash
+cd build/tests_runtime
+../openCSMP-tests --suite interfaces
+```
+
+The CVFEM benchmarks are only built when openCSMP is configured with `-DBUILD_CVFEM_TESTS=ON`.
+
+# Writing a test {#tests_writing}
+
+A test is a class derived from csmp::Test (see @ref tests_framework) whose `run()` checks results with `_test()`,
+`_equal()` and `_fail()`. Add the header to `tests/unit_CTests_main.cpp`, under the heading that fits, and register the
+test in its suite with `addTest()`. Contributions to openCSMP need passing tests.
+
+@defgroup tests_unit Unit
+@ingroup openCSMP_tests
+
+Unit tests check a single class or function. They are in `tests/unit`, and the headings below are the sections of
+`tests/unit_CTests_main.cpp`.
+
+@unit_test_groups
+
+@defgroup tests_integration Integration
+@ingroup openCSMP_tests
+
+Integration tests check how many parts of the library work together, typically by solving a problem with a known
+solution (verification) or comparing with measurements or other simulators (validation).
+
+@defgroup tests_integration_ctest Integration tests run by ctest
+@ingroup tests_integration
+
+The integration tests that ctest runs, in the suite `composite`.
+
+@defgroup tests_integration_vv Verification and validation cases
+@ingroup tests_integration
+
+Further verification and validation cases (`*_VVCase`) in `tests/integration`: single- and two-phase flow, mechanics
+(borehole stability, elasticity) and geothermal systems. Not all of them are run by ctest.
+
+@defgroup tests_integration_cvfem CVFEM benchmarks
+@ingroup tests_integration
+
+1D and 2D benchmarks of the control-volume finite-element method (CVFEM) used for hydrothermal systems
+(`tests/CVFEM`, with their data in `tests/data-tests_CVFEM`). Build them with `-DBUILD_CVFEM_TESTS=ON`; ctest then runs
+them as CVFEM_1D_VVCase and CVFEM_2D_VVCase.
+
+@defgroup tests_framework Test framework
+@ingroup openCSMP_tests
+
+The base class csmp::Test, the test suites (csmp::TestSuite) that run them, and helper functions for tests.

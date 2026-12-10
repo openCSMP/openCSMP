@@ -43,6 +43,9 @@ namespace csmp {
                     Boundary objects and binary files read back, Include/Crop, negative permeability, a twisted thin
                     cell split into 2 prisms, and the NPD5 baseline (88938 cell elements, 100498 nodes, 1173 fault
                     throw faces, porosity and permeability ranges). Variants of the deck are written at run time.
+    8. Reference  : the stored fingerprints (tests/dataset/EclipseImport_Test-reference.txt) of the meshes compared in 5.
+                    (counts and hashes of elements, node flags, regions and boundaries; coordinate, volume and property
+                    sums); 5. checks that the old path gives them, so they replace it as the reference in step 7
 
     The existing path is tested separately by EclipseInterface_Test.
 */
@@ -69,6 +72,7 @@ class EclipseImport_Test : public Test
     void TestNegativePermeability();
     void TestTwistedThinCell();
     void TestNPD5Regression();
+    void TestReferenceMesh();
     void CompareWithOldPath( const std::string& deck, int inactive_mode, bool compare_properties );
 };
 

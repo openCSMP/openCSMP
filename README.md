@@ -545,6 +545,13 @@ cmake --build build --target doc      # or: cd build && make doc
 - The settings are in `doc/Doxyfile`. All its paths are relative to the
   repository root, so you can also run `doxygen doc/Doxyfile` from there. Please
   keep machine-specific paths out of that file.
+- The structure of the documentation is defined in `doc/doxygen/`: the guides,
+  and the descriptions of the sections Library, Examples and Tests, are Markdown
+  files there. A new source directory, example or test appears in its section
+  automatically: the sections follow the directories of `source/`, the menu in
+  `examples/source/ExamplesMain.cpp` and the sections of
+  `tests/unit_CTests_main.cpp`. This needs Python 3 (`make doc` runs
+  `doc/doxygen/doxygen_filter.py` and `doc/doxygen/hoist_navtree.py`).
 
 ### More on the Complex Systems Modelling Platform
 

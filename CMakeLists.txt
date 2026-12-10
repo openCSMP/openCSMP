@@ -1478,11 +1478,15 @@ endif()
 # ===============================================================================================
 # Documentation:  make doc
 # Runs Doxygen with doc/Doxyfile from the source root; output goes to <source>/doxygen_doc.
+# Python 3 is needed by the input filter (doc/doxygen/doxygen_filter.py), which arranges the documentation by
+# directory, examples and tests, and by doc/doxygen/hoist_navtree.py, which makes these top-level headings.
 # ===============================================================================================
 find_package(Doxygen QUIET OPTIONAL_COMPONENTS dot)
-if(DOXYGEN_FOUND)
+find_package(Python3 QUIET COMPONENTS Interpreter)
+if(DOXYGEN_FOUND AND Python3_Interpreter_FOUND)
     add_custom_target(doc
         COMMAND Doxygen::doxygen ${CMAKE_SOURCE_DIR}/doc/Doxyfile
+        COMMAND Python3::Interpreter ${CMAKE_SOURCE_DIR}/doc/doxygen/hoist_navtree.py ${CMAKE_SOURCE_DIR}/doxygen_doc/html
         WORKING_DIRECTORY ${CMAKE_SOURCE_DIR}
         COMMENT "Generating API documentation in ${CMAKE_SOURCE_DIR}/doxygen_doc/html"
         VERBATIM
@@ -1492,7 +1496,7 @@ if(DOXYGEN_FOUND)
     endif()
 else()
     add_custom_target(doc
-        COMMAND ${CMAKE_COMMAND} -E echo "Doxygen not found: install doxygen and graphviz, then re-run cmake"
+        COMMAND ${CMAKE_COMMAND} -E echo "Doxygen or Python 3 not found: install doxygen, graphviz and python3, then re-run cmake"
         COMMAND ${CMAKE_COMMAND} -E false
         VERBATIM
     )

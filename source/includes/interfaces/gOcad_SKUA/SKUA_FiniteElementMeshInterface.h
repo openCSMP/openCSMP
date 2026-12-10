@@ -347,6 +347,7 @@ class SKUA_FiniteElementMeshInterface {
     // storage for geometric objects and their element types
     //  objectname  elmttype  identifier (volumes, surfaces, curves in file) 
     std::string                                      file_header_;
+    std::string                                      dat_file_;   ///< the binary mesh file being read, named in error messages
     std::string                                      boundary_tag_;
     typedef CSMP_ElementSpecifications               csmp_elmt_specs;
     //          region name   type of elements

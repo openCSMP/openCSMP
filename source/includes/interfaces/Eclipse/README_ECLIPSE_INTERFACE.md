@@ -514,6 +514,7 @@ Both tests are in the `interfaces` suite (`openCSMP-tests --suite interfaces`).
 | `EclipseImport_Test` (redesign) | `tests/dataset/EclipseImport_Test.grdecl` (+ `_PORO.inc`): the same grid with fault `F1`, wells `W1` (two COMPDAT records) and `W2` (SHUT), INCLUDE, NOECHO, MAPUNITS, comments at line ends | parsing, NNC rejection, validation, geometry, elements and cell map, well and fault regions, model and properties; cpg indices: off by default, values per element (0 for fault faces), grid dimensions and activity (Exclude, Include), binary file set read back and `CellMap::FromModel()` giving the same map, error if the variables file does not declare the variable | passes |
 | | `EclipseInterface_Test.grdecl` (inactive cells excluded, included, cropped) and NPD5, built with both paths | same nodes (coordinates, box and TOPOTYPE flags), elements (types, nodes), regions, Boundary objects, porosity and permeability (not for NPD5, see clamping above), conversion report | passes: identical |
 | | ported from `EclipseInterface_Test`, on `EclipseImport_Test.grdecl` and variants written at run time | det J > 0 and well geometry (1000–1020 m on the NW pillar edge); layer index below an inactive cell (properties, well); SATNUM/FACIES regions (volume elements only, ZONES skipped); node box and TOPOTYPE flags; Boundary objects and a binary file set read back with the same elements, regions, boundaries and flags; Include (fill properties, `INACTIVE_CELLS`) and Crop (extent, well cropped away); negative permeability (error naming the cell, ignored in an inactive cell); a 1 m thick dart-shaped cell → 2 prisms, volume 600,000 m³ | passes |
+| | stored reference meshes (`TestReferenceMesh`, `EclipseImport_Test-reference.txt`) | the 4 meshes of `TestSameMeshAsOldPath` (3 inactive-cell modes, NPD5): counts and hashes of elements, node flags, regions and boundaries exact; coordinate, volume and property sums within 1e-12; the old path matches the stored values too | passes |
 | | NPD5 with the default settings (`TestNPD5Regression`) | 88938 volume elements, 100498 nodes, det J > 0, porosity in (0,1], permeability > 0; 1177 fault face elements in 5 fault regions; 1173 fault throw faces, 2 removed elements, no twisted cells | passes |
 
 The NPD5 numbers are the regression baseline for the new importer. To keep the 13.7 MB file out of `tests/dataset`,
@@ -542,12 +543,19 @@ the test binary gets `CSMP_SOURCE_DIR` from `CMakeLists.txt`.
 
 - [ ] Port `read_and_configure_ECLIPSE_model()` in the application repository to `EclipseImporter` (it still uses
       `EclipseModel`; removing the old classes would break that build).
-- [ ] `TestSameMeshAsOldPath` uses the old path as its reference: store the NPD5 mesh (or a checksum of nodes, elements
-      and node flags) as reference data and compare with that instead.
+- [x] Reference data instead of the old path (done in December 2026): `tests/dataset/EclipseImport_Test-reference.txt`
+      holds fingerprints of the four meshes `TestSameMeshAsOldPath` compares (`EclipseInterface_Test.grdecl` with
+      inactive cells excluded, included and cropped, and NPD5). Counts and 64-bit hashes of the elements (type, nodes),
+      the node box and TOPOTYPE flags, the regions and the boundaries compare exactly; weighted sums of the coordinates,
+      the volume and the properties (not for NPD5, whose permeabilities the old path clamps) with a relative tolerance
+      of 1e-12. `TestReferenceMesh` compares the new importer with them, and `CompareWithOldPath` checks that the old
+      path gives them too, so they carry its guarantee after step 7, when `TestSameMeshAsOldPath` is removed. After an
+      intended change of the mesh, run the tests with `CSMP_WRITE_ECLIPSE_REFERENCE=<file>` (the test then fails on
+      purpose, as it writes instead of comparing) and copy the file to `tests/dataset`.
 - [x] Port the requirements of `EclipseInterface_Test` that `EclipseImport_Test` did not cover (done in December 2026,
       section 7 of `EclipseImport_Test`); `EclipseInterface_Test` can be removed with the old path. The NPD5 baseline
       counts are now checked on the new importer alone (`TestNPD5Regression`); a full reference of the NPD5 mesh for
-      `TestSameMeshAsOldPath` is the item above.
+      `TestSameMeshAsOldPath` is `TestReferenceMesh` (item above).
 - [ ] `EclipseTextFileInterface` stays: `StraightLineMeshInterface` uses it as a general text reader. Decide whether to
       move and rename it to a generic reader.
 - [x] Cell index access in the style of Eclipse (the intent of the unfinished, unused `GridIJK.h`): done in December

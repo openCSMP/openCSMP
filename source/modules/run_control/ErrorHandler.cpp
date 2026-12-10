@@ -2,14 +2,40 @@
 //
 // SPDX-License-Identifier: LGPL-3.0-only
 
+#include <chrono>
+#include <ctime>
+#include <iomanip>
 #include <iostream>
 #include <fstream>
+#include <sstream>
 #include "ErrorHandler.h"
 #include "Standard_IO_Handler.h"
 
 using namespace std;
 
 namespace csmp {
+
+namespace {
+
+/// the current local time with milliseconds, e.g. '2026-12-10 10:42:16.123', for the chronological record of messages
+string timeStamp()
+{
+    const auto        now  = chrono::system_clock::now();
+    const time_t      secs = chrono::system_clock::to_time_t( now );
+    const auto        ms   = chrono::duration_cast<chrono::milliseconds>( now.time_since_epoch() ).count() % 1000;
+    ostringstream     out;
+    out << put_time( localtime( &secs ), "%Y-%m-%d %H:%M:%S" ) <<'.'<< setw(3) << setfill('0') << ms;
+    return out.str();
+}
+
+/// the origin of a message without trailing colons or blanks, which some callers append
+string originOf( const string& source )
+{
+    const size_t end = source.find_last_not_of( ": " );
+    return end == string::npos ? source : source.substr( 0, end + 1 );
+}
+
+} // anonymous namespace
 
 /**
 
@@ -32,15 +58,16 @@ ErrorHandler::ErrorHandler()
 /**
 
 The destructor of the ErrorHandler has a special role in that it dumps
-all the recorded messages in sequential order into the text file
-'ErrorHandler.log' for examination of the conditions which caused a 
-fatal error or which occurred until the normal termination of the run. 
+all the recorded messages in chronological order into the text file
+'Runtime.log' in the working directory, for examination of the conditions
+which caused an error or which occurred until the normal termination of the run. 
 
 @section application Application
 
 Destructors are called automatically when a C++ program exits normally.
-If the Terminate() method ends the run it prompts the generation of
-the same logfile. 
+If a run is ended by a FATAL_ERROR, an EXCEPTION or by too many errors,
+WriteErrorsToFile() writes the messages up to that point to 'ErrorHandler.log',
+because the destructor is not called if the exception is not caught. 
 
  */
 ErrorHandler::~ErrorHandler()
@@ -61,8 +88,8 @@ ErrorHandler::~ErrorHandler()
            }
          ofs << "ErrorHandler (Destructor): logfile: Runtime messages in chronological sequence " << endl;
          ofs <<"(if this starts with an info or a warning, there were no errors):"<< endl;
-         for ( auto err_it=error_sequence_.begin(); err_it!=error_sequence_.end(); err_it++ )
-           ofs << (*err_it).first <<": "<< (*err_it).second << endl;
+         for ( const auto& [time, message] : error_sequence_ )
+           ofs << time <<"  "<< message << endl;
           
          if ( !merrors_.empty() ) {
              ofs << "\nErrorHandler (Destructor): logfile: CSMP ERROR messages in sequence of occurrence:" << endl;
@@ -93,14 +120,14 @@ ErrorHandler::~ErrorHandler()
 
 /**
 
-OS-specific program termination prompted by an error classification
-as FATAL_ERROR. Before program terminates, this method writes all the 
-messages which occurred until then to the text file 'ErrorHandler.log'.
-This is similar to calling the destructor of the error handler.  
+Writes all the messages which occurred until now, in chronological order,
+to a text file, by default 'ErrorHandler.log'. Note() calls it before a run
+is ended by a FATAL_ERROR, an EXCEPTION or by too many errors. This is
+similar to what the destructor of the error handler does with 'Runtime.log'.
 
 @section messages Messages
 
-Terminate() will report if it cannot open the output file and prompt the
+WriteErrorsToFile() will report if it cannot open the output file and prompt the
 user for a new file name such that the event sequence until the error
 occurred can still be recorded. 
 */
@@ -110,7 +137,6 @@ void ErrorHandler::WriteErrorsToFile( const char* err_file )
     // ----------------------------------------
     // create output file (overwrite earlier file)
     // log messages
-    map<string,string>::const_iterator  err_it;
     ofstream   ofs;
     char       ofile[50];
     
@@ -125,10 +151,10 @@ void ErrorHandler::WriteErrorsToFile( const char* err_file )
               ofs.open ( ofile, ios::out|ios::trunc );
               return;
            }
-         ofs <<"ErrorHandler::Terminate: Logfile created before abnormal program termination."<< endl;
+         ofs <<"ErrorHandler::WriteErrorsToFile: Logfile created before abnormal program termination."<< endl;
          ofs <<"CSMP messages in chronological sequence:" << endl;
-         for ( err_it=error_sequence_.begin(); err_it!=error_sequence_.end(); err_it++ )
-           ofs << (*err_it).first <<": "<< (*err_it).second << endl;
+         for ( const auto& [time, message] : error_sequence_ )
+           ofs << time <<"  "<< message << endl;
          ofs.close();
       }
     
@@ -188,7 +214,7 @@ CSMP_OUTPUT_LEVEL ErrorHandler::ReportingLevel() const
  
 /**
 
-Various versions of the notice() method are provided such that CSMP objects
+Two versions of the Note() method are provided such that CSMP objects
 can report their messages to the ErrorHandler. These are distinguished
 by the number and type of arguments. 
 
@@ -215,12 +241,15 @@ string class before the string is supplied as a method argument.
 
 @section return Return Arguments
 
-The input arguments are used by notice() to compose the message that is
-either sent to the 'cout', or 'cout' streams or output in a message box. 
+The input arguments are used by Note() to compose the message that is sent
+to 'cout' and recorded with the time at which it arose:
+@code
+WARNING: Class::Method: message
+@endcode 
 
 @section implementation Implementation
 
-notice() counts the messages of the different types and stores them in the
+Note() counts the messages of the different types and stores them in the
 respective maps for later output. 
 
 @section application Application
@@ -231,48 +260,43 @@ protocol of a simulation run.
 void ErrorHandler::Note( CSMP_MESSAGE err_type,
                          const string& source, const string& msg )
  {
-    string message(source);
-   
-   // 1. logging the message
+   // 1. logging the message by type
     switch( err_type )
       {
          case INFO:        minfos_.insert( make_pair(source,msg) );
-                           message += " Info: ";
            break;
          case WARNING:     mwarnings_.insert( make_pair(source,msg) );
-                           message += " Warning: ";
                            warnings_++;
            break;
-         case ERROR:       merrors_.insert( make_pair(source,msg) );
-                           message += " Error: ";
-                           errors_++;
-           break;
-         case EXCEPTION:   merrors_.insert( make_pair(source,msg) );
-                           message += " Exception: ";
-                           errors_++;
-                           WriteErrorsToFile();
-                           throw Exception( err_type, source.c_str(), msg );
-           break;
+         case ERROR:
+         case EXCEPTION:
          case FATAL_ERROR: merrors_.insert( make_pair(source,msg) );
-                           message += " Fatal Error: ";
-                           cout <<"Fatal Error: "<< source <<" "<< msg << endl;
-                           cout.flush();
                            errors_++;
-                           throw Exception( err_type, source.c_str(), msg );
            break;
-         default: cerr <<"\nErrorHandler::notice: error of unknown type was detected."<< endl;
+         default: cerr <<"\nErrorHandler::Note: error of unknown type was detected."<< endl;
                   terminate();
       }
-   message += msg;
    total_++;
-   
-   // 2. recording the messages in chronological order 
-   error_sequence_[ timer_.ascii() ] = message;
-   
-   // reporting the error
+
+   // 2. recording the message in chronological order: type, origin (Class::Method) and text
+   const string message = parseMessage( err_type ) + ": " + originOf( source ) + ": " + msg;
+   error_sequence_.emplace_back( timeStamp(), message );
+
+   // 3. ending the run: the log is written first, because the destructor is not called if the exception is not caught
+   if ( err_type == EXCEPTION ) {
+        WriteErrorsToFile();
+        throw Exception( err_type, source.c_str(), msg );
+     }
+   if ( err_type == FATAL_ERROR ) {
+        cout <<"\n"<< message << endl;
+        cout.flush();
+        WriteErrorsToFile();
+        throw Exception( err_type, source.c_str(), msg );
+     }
+
+   // 4. reporting the message
    if ( verbose_ ) {
-        if ( err_type == INFO ) cout <<"\n"<< message << endl;
-        else cout <<"\n"<< message << endl; 
+        cout <<"\n"<< message << endl;
         cout.flush();
 #ifdef CSMP_MANUAL_TESTING 
         if ( err_type != WARNING && err_type != INFO ) {
@@ -361,9 +385,8 @@ void ErrorHandler::Out() const
     cerr <<"\nErrorHandler::Out:"<< endl;
     cerr <<"errors: "<< errors_ <<", warnings: "<< warnings_ <<", infos: "<< minfos_.size() << endl;
      
-    for ( map<string,string>::const_iterator
-          it=error_sequence_.begin(); it!=error_sequence_.end(); it++ )
-      cerr << (*it).first << endl << (*it).second << endl << endl;
+    for ( const auto& [time, message] : error_sequence_ )
+      cerr << time <<"  "<< message << endl;
  }
 
 
