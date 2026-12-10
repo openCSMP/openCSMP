@@ -84,18 +84,20 @@ The stabilisation parameter of each element is computed by StabilizationParamete
 
       τ_s = α h² / (12 μ),
 
-where h is the shortest edge of the element and α the stabilisation coefficient. The stabilisation term is not
+where h is the shortest edge of the element and α = 0.1 the stabilisation coefficient. The stabilisation term is not
 consistent with the Stokes equations: it adds an artificial, Darcy-like flux ∇·(τ_s∇p) whose size grows with α, so α
 is a compromise. For this model:
 
       α       flow rate Q [m²/s]   variation of Q along PORES   pressure range [Pa]
       0.005   1.90e-7              ±0.4 %                       −22 … 213   (pressure oscillates)
-      0.1     2.40e-7              ±0.5 %                       −0.6 … 200.6
+      0.05    2.32e-7              ±0.4 %                       −1.3 … 202
+      0.1     2.40e-7              ±0.5 %                       −0.6 … 200.6   (used here)
       2       3.07e-7              ±4 %                         −0.09 … 200.3
       20      5.30e-7              ±15 %                        0 … 200.3
 
 Too small an α lets the pressure oscillate; too large an α overestimates the flow rate and violates mass
-conservation. The error decreases with the element size h, so a finer mesh reduces it for any α.
+conservation. α = 0.1 keeps the pressure overshoot below 0.3 % of the applied 200 Pa and the flow rate constant
+along PORES to within ±0.5 %. The error decreases with the element size h, so a finer mesh reduces it for any α.
 
 @section t4_solver Linear solver
 
@@ -191,7 +193,7 @@ void Tutorial4_Example::Run()
 
   // visitor for calculation of the stabilization parameter τ_s = α h² / (12 μ), which is needed to compute
   // Stokes flow using FEs which have the same basis functions for velocity and pressure
-  const double stabilization_coefficient{ 2.0 }; // α
+  const double stabilization_coefficient{ 0.1 }; // α: see the documentation of Run() for this choice
   StabilizationParameterVisitor<2U> stabpar_visitor( model, viscosity, stabilization_coefficient, "stabilization parameter" );
   model.Accept( stabpar_visitor );
   printRangeOfVariable( model, "stabilization parameter" );
