@@ -18,13 +18,13 @@ class ReservoirWaterPropertyCalculatorInterface;
    @class BO_LookupVisitor BOLookupVisitor.h
    
    @author L.J. Mosser
-   @section motivation Motivation
+   @section BO_LookupVisitor_h_motivation Motivation
    
    This Visitor populates Nodes of a given csmp mesh
    with temperature and pressure dependent oil and 
    reservoir brine properties.
    
-   @section design Design Intent
+   @section BO_LookupVisitor_h_design Design Intent
    Modular design takes as an input to its constructor
    a pointer to an object implementing the BOPropertyCalculatorInterface
    as well as an object pointer implementing the ReservoirWaterPropertyCalculator.

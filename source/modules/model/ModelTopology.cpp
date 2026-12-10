@@ -361,7 +361,7 @@ For line elements this is 1, for surfaces 2, and for volumes 3.
 If the region cannot be found, the spatial dimension of the model will
 be returned in stead.  
 
-@section messages Messages
+@section ModelTopology_cpp_messages Messages
 
 When the region cannot be found, the method will report an error.  
 */
@@ -434,11 +434,11 @@ the current finite-element model.
 as an unsigned integer (1=linear, 2=quadratic, 3=cubic). If the order
 varies 0 is returned.
 
-@section implementation Implementation
+@section ModelTopology_cpp_implementation Implementation
 
 Cubic interpolation is currently not tested for.
 
-@section messages Messages
+@section ModelTopology_cpp_messages_2 Messages
 
 The method tests whether elements of different order appear in the mesh
 (a no-no) and report this as an error.
@@ -545,7 +545,7 @@ size_t  ModelTopology::FiniteElementTypes( set<CSMP_FEM_TYPE>& etypes ) const
 /** Cheanges the element type from CSMP_Type as specified in CSMP_ElementSpecifications
     to user defined type.
 
-@section arguments Input Arguments
+@section ModelTopology_cpp_arguments Input Arguments
 
 Use, for example, to convert linear tetrahedra into quadratic tetrahedra. AP.  
 */
@@ -591,7 +591,7 @@ are left untouched.
 @param etype A character string that matches the element type that is to be removed.
 
 
-@section messages Messages
+@section ModelTopology_cpp_messages_3 Messages
 
 The method reports back which regions are being eliminated.
 */
@@ -628,7 +628,7 @@ correspond to the enlisted types.
 @param etypes The method takes a list of strings as argument which define the ANSYS
 element types.
 
-@section application Application .
+@section ModelTopology_cpp_application Application .
 
 Use with utmost care !
 
@@ -664,7 +664,7 @@ void  ModelTopology::EliminateCellTypes( const list<string>& etypes )
 
 /** Removes all line elements from the current model.
 
-@section application Application .
+@section ModelTopology_cpp_application_2 Application .
 
 Use carefully ! - while the nodes of line elements are typically shared
 with surface or volume elements, if single line wells are present in a
@@ -692,7 +692,7 @@ void  ModelTopology::EliminateLineCells()
 
 /** Removes all surface elements from the current topology.
 
-@section application Application .
+@section ModelTopology_cpp_application_3 Application .
 
 It may be desirable to get rid of internal or external surfaces in a
 model since their accumulation will add extra terms to the solution
@@ -722,7 +722,7 @@ void  ModelTopology::EliminateSurfaceCells()
 
 /** Method eliminates all volume elements from the current model topology.
 
-@section application Application .
+@section ModelTopology_cpp_application_4 Application .
 
 This operation typically greatly upsets a current model, but it gives
 the option to do, for instance, a  fracture only model of a volumetric
@@ -829,7 +829,7 @@ via a constant iterator.
 latter could be found. Otherwise an iterator to the end of the first
 element list stored by the topology class is returned.
 
-@section messages Messages
+@section ModelTopology_cpp_messages_4 Messages
 
 An ERROR is raised if the target region cannot be found.
 
@@ -861,7 +861,7 @@ via a constant iterator.
 latter could be found. Otherwise an iterator to the end of the first
 element list stored by the topology class is returned.
 
-@section messages Messages
+@section ModelTopology_cpp_messages_5 Messages
 
 A ERROR is raised if the target region cannot be found.
 */
@@ -963,18 +963,18 @@ in each line, arbitrary comments can be placed but will be ignored)
 appended.  
 
 
-@section implementation Implementation
+@section ModelTopology_cpp_implementation_2 Implementation
 
 This method does not recognize the standard comments yet.
 Thus, if you put # in front of an item the method will still read the
 line and try to interpret the following input.  
 
-@section application Application .
+@section ModelTopology_cpp_application_5 Application .
 
 In conjunction with input of mesh topologies such as ANSYS or FRED derived
 meshes.  
 
-@section messages Messages
+@section ModelTopology_cpp_messages_6 Messages
 
 The method reports if the input file cannot be opened or if one of the 
 target regions is not contained in the model topology. In the latter case
@@ -1035,7 +1035,7 @@ into the second method argument.
 
 @param regions The list of the regions that shall be copied.
 
-@section messages Messages
+@section ModelTopology_cpp_messages_7 Messages
 
 If the target object is not empty, this will be reported. A ERROR
 is raised if one of the selected regions does not exist in the
@@ -1077,7 +1077,7 @@ The method takes a list as an argument into which the region names
 are inserted. If the list is not empty, its contents will be deleted
 before the new names are inserted.
 
-@section messages Messages
+@section ModelTopology_cpp_messages_8 Messages
 
 If the current model does not contain a topology a message is printed.
 */
@@ -1163,7 +1163,7 @@ a certain region identified by the supplied name.
 @return The methods returns 'true' if the region can-, and 'false' if the region
 cannot be found in the current model topology.
 
-@section messages Messages
+@section ModelTopology_cpp_messages_9 Messages
 
 A CSMP error is printed if the region was found but is empty, i.e.
 contains no elements.
@@ -1194,7 +1194,7 @@ Consequently all the information about the current model is lost.
 The name of the model topology is set to 'erased' to signify that
 all data are gone.
 
-@section application Application .
+@section ModelTopology_cpp_application_6 Application .
 
 Use Erase() to free up memory once the construction of a model has been
 completed, i.e. a Model object has been formed.
@@ -1210,7 +1210,7 @@ void  ModelTopology::Erase()
 
 @param region The name of the region that shall be removed.
 
-@section messages Messages
+@section ModelTopology_cpp_messages_10 Messages
 
 If the region could not be found in the current topology a warning
 message is printed to stdout.
@@ -1297,7 +1297,7 @@ void  ModelTopology::ReduceToDomains( const set<string>& desired_regions )
 
 /** Adds a new region of finite-elements to the current model topology.
 
-@section arguments Input Arguments
+@section ModelTopology_cpp_arguments_2 Input Arguments
 
 The region must be defined by a unique name, a set of unique finite
 element types that make up the region and the list of elements that
@@ -1410,7 +1410,7 @@ argument is set to false. This largely reflects ANSYS's approach to
 families and materials (used to assign properties to volumes). ANSYS
 requires materials to belong to families with unique names.
 
-@section arguments Input Arguments
+@section ModelTopology_cpp_arguments_3 Input Arguments
 
 The method requires a handle to the ANSYS finite element specifications
 (1st argument), and the aforementioned boolean variable that determines
@@ -1420,12 +1420,12 @@ that CSMP can form groups from them which must have unique names.
 @return The method produces a ma map of unique regions, their element types,
 and IDs of the elements that make up these regions.
 
-@section application Application
+@section ModelTopology_cpp_application_7 Application
 
 The method is used to prepare the internally stored region information
 for output to CSMP.
 
-@section messages Messages
+@section ModelTopology_cpp_messages_11 Messages
 
 The method will report the names and element types of regions that were
 excluded from the merged regions map.
@@ -1661,7 +1661,7 @@ Read material properties from '*-regions.txt' file and associate them with
 the regions storage. The property values are going to be constant throughout
 the regions to which they are assigned.
 
-@section arguments Input Arguments
+@section ModelTopology_cpp_arguments_4 Input Arguments
 
 The method expects that the file name has the appendage and extension
 '-regions.txt'.
@@ -1680,12 +1680,12 @@ The method expects that the file name has the appendage and extension
     @param properties    Output list of property names read from line 2.
     @param props         Output map of region name -> list of property values.
 
-    @section thread_safety Thread Safety
+    @section ModelTopology_cpp_thread_safety Thread Safety
 
     This method is thread-safe. All parsing uses std::istringstream
     rather than strtok, which relies on a global static buffer.
 
-    @section messages Messages
+    @section ModelTopology_cpp_messages_12 Messages
 
     Throws FATAL_ERROR if the file cannot be opened.
     Throws ERROR if an unrecognised region name is encountered.
@@ -1858,11 +1858,11 @@ piecewise constant material properties.
 
 The method adds the property data to the argument VSet.
 
-@section arguments Input Arguments
+@section ModelTopology_cpp_arguments_5 Input Arguments
 
 The methods takes a const reference to the model topology object.
 
-@section messages Messages
+@section ModelTopology_cpp_messages_13 Messages
 
 The user is prompted for region and property names.
 
@@ -1948,7 +1948,7 @@ template void ModelTopology::AssignMaterialProperties( VSet<3U>&,const multimap<
 
     @return true if all checks pass, false if any check fails.
 
-    @section messages Messages
+    @section ModelTopology_cpp_messages_14 Messages
 
     The method reports the specific failure reason via the ErrorHandler.
 */
@@ -2154,7 +2154,7 @@ is consecutive, starts with 0 and there are no duplicates.
 
 @param eid_mapping Map with ID correspondance between old and new IDs.
 
-@section messages Messages
+@section ModelTopology_cpp_messages_15 Messages
 
 The method throws CSMP Exceptions.  
 */
@@ -2870,7 +2870,7 @@ bool ModelTopology::FlagNodesUsingBoundaryDomains( VSet<2U>& vset ) const
  are assigned to the input VSet in addition of the ones for the nodes
  at the model surface.
 
- @section arguments Input Arguments
+ @section ModelTopology_cpp_arguments_6 Input Arguments
 
  The method needs a reference to the model topology and the
  corresponding VSet.
@@ -2879,7 +2879,7 @@ bool ModelTopology::FlagNodesUsingBoundaryDomains( VSet<2U>& vset ) const
  if the model is genuinely box-shaped and the correct surface family
  names have been assigned.
 
- @section implementation Implementation
+ @section ModelTopology_cpp_implementation_3 Implementation
 
  Since the method intersects the bounding surfaces of the box-shaped model
  it gets confused if these have not been labeled according to CSMP

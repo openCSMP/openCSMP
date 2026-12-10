@@ -591,7 +591,7 @@ void GenericNodePropertyGradient<1U>::CalculateGenericLeastSquareSums()
 
 /** GenericNodePropertyGradient<dim>::CalculateNodalGradient()
 
-@section Description
+@section GenericNodePropertyGradient_cpp_Description
 
 Computes the gradient of a property (concentration, saturation, etc.),
 by summing up the difference in the property value in a single finite
@@ -602,7 +602,7 @@ and are stored in STL vectors.
 Note: For both the case where just one gradient is needed as for the one where 
 several ones are needed: The user has to set the Property Key to the respective value!
 
-@section Implementation
+@section GenericNodePropertyGradient_cpp_Implementation
 
 The method is implemented from the various FiniteVolume<fT, dim>Visitors and the STL
 vectors that store the x and y components of the gradients can be accessed
@@ -842,7 +842,7 @@ void GenericNodePropertyGradient<2U>::CalculateGenericNodalGradient()
 
 void GenericNodePropertyGradient<dim>::CalculateLeastSquareSums()
 
-@section Description
+@section GenericNodePropertyGradient_cpp_Description_2
 
 A private method that computes the least squares sums, i.e., the sum of the distances between
 the center of mass of a finite volume to the centers of mass of all
@@ -851,7 +851,7 @@ volume computations and are stored in STL vectors.
 
 If the mesh doesn't change, this only needs to be calculated once for this class.
 
-@section Implementation:
+@section GenericNodePropertyGradient_cpp_Implementation_2:
 
 This computation is done automatically during the construction of the object.
 

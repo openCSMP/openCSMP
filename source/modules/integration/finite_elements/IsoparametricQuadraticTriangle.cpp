@@ -170,7 +170,7 @@ and the shortest boundary segment. This rule differs from that presented
 for the straight-sided triangle which is is discussed in the
 LinearTriangle subclass.
 
-@section arguments Input Arguments
+@section IsoparametricQuadraticTriangle_cpp_arguments Input Arguments
 
 The Element is consulted for its global coordinates.
 */
@@ -203,7 +203,7 @@ the area of the triangle.
 The procedure is empirically based giving a good match if the triangles
 are relatively even-sided and have straight edges.
 
-@section arguments Input Arguments
+@section IsoparametricQuadraticTriangle_cpp_arguments_2 Input Arguments
 
 The parent element is queried for its node coordinates.
 */
@@ -232,12 +232,12 @@ corner node 2 and so forth.
 @param len The lengths of the segments will be returned into the vector which is
 the second method argument.
 
-@section implementation Implementation
+@section IsoparametricQuadraticTriangle_cpp_implementation Implementation
 
 The segment lengths are computed as the sum of the straight line
 segments which make up the element face.
 
-@section application Application
+@section IsoparametricQuadraticTriangle_cpp_application Application
 
 For example, when stresses are to be applied at the element side, the
 (area=length at unit thickness) must be taken into account.
@@ -285,7 +285,7 @@ gives a meaningful area if the element boundaries are curved. For a
 description of numerical integration  of isoparametric quadratic
 triangular elements, refer to Cook et al. (1989) 3rd Ed., p. 183.
 
-@section arguments Input Arguments
+@section IsoparametricQuadraticTriangle_cpp_arguments_3 Input Arguments
 
 The finite element which supplies the nodal coordinates from which
 the area is computed.
@@ -332,7 +332,7 @@ Description:
 Returns the value of the element interpolation functions at the point 'rs'
 in local coordinates.
 
-@section arguments Input Arguments
+@section IsoparametricQuadraticTriangle_cpp_arguments_4 Input Arguments
 
 The floating point coordinates 'r' and 's' of the point at which the
 interpolation shall be carried out.
@@ -340,11 +340,11 @@ interpolation shall be carried out.
 @param nrst The third method argument is the vector into which the values of the
 n=nodes interpolation functions at the point 'rs' will be returned.
 
-@section implementation Implementation
+@section IsoparametricQuadraticTriangle_cpp_implementation_2 Implementation
 
 See in source code header file.
 
-@section application Application
+@section IsoparametricQuadraticTriangle_cpp_application_2 Application
 
 Method is used to compute property values at the integration points of
 the element.
@@ -382,7 +382,7 @@ Description:
 Computes the interpolation function values at the specified integration
 point 'ip'.
 
-@section arguments Input Arguments
+@section IsoparametricQuadraticTriangle_cpp_arguments_5 Input Arguments
 
 A reference to the parent Element, the number of the integration point.
 
@@ -407,7 +407,7 @@ void IsoparametricQuadraticTriangle::N_AtIntegrationPoint( uint32_t ip, std::vec
 This method and the complementary method dNs() compute the shape function
 derivates with respect to the local coordinate axis 'r', and 's'.
 
-@section arguments Input Arguments
+@section IsoparametricQuadraticTriangle_cpp_arguments_6 Input Arguments
 
 The method takes the local coordinates of the point at which the
 shape function derivatives shall be evaluated as third argument.
@@ -416,11 +416,11 @@ shape function derivatives shall be evaluated as third argument.
 argument which is a Meschpp floating point vector of the size n=nodes
 per element.
 
-@section implementation Implementation
+@section IsoparametricQuadraticTriangle_cpp_implementation_3 Implementation
 
 see inlined source code in the header file.
 
-@section application Application
+@section IsoparametricQuadraticTriangle_cpp_application_3 Application
 
 The shape function derivatives are needed in most integration
 procedures for elements.
@@ -470,13 +470,13 @@ requested face of the element (possible numbers 0, 1, 2).
 For this element, the faces are numbered such that face 0 lies opposite of
 node 0, face 1 node 1 etc.
 
-@section arguments Input Arguments
+@section IsoparametricQuadraticTriangle_cpp_arguments_7 Input Arguments
 
 The number of the desired face (0, 1, or 2).
 
 @param fnids The local node numbers are returned into the integer vector 'fnids'.
 
-@section application Application
+@section IsoparametricQuadraticTriangle_cpp_application_4 Application
 
 When boundary conditions shall be applied it is necessary to determine
 the properties associated with the nodes of that element face.
@@ -697,7 +697,7 @@ Compute derivatives of interpolation functions at corresponding nodes with
 respect to the global coordinate system. If a transformation from 2D local
 to 3D global space is applied, the function Jacobi is called.
 
-@section arguments Input Arguments
+@section IsoparametricQuadraticTriangle_cpp_arguments_8 Input Arguments
 
 The element is used to obtain the global interpolation of the triangle and the
 interpolation function derivatives at each node are returned into the
@@ -764,7 +764,7 @@ void IsoparametricQuadraticTriangle::dN( DenseMatrix<DM_MIN>& DN6 )
 /** Computes derivatives of interpolation functions at a point XY given in global coordinates
 within the element (also given in global coordinates).
 
-@section arguments Input Arguments
+@section IsoparametricQuadraticTriangle_cpp_arguments_9 Input Arguments
 
 The element is used to obtain the global interpolation of the triangle and the
 interpolation function derivatives at the point XY are returned into the
@@ -839,7 +839,7 @@ the values of the interpolation functions and interpolation function derivatives
 that were calculated on a 2D reference element in local coordinates to the
 surface element that is located in the 3D space in global coordinates
 
-@section arguments Input Arguments
+@section IsoparametricQuadraticTriangle_cpp_arguments_10 Input Arguments
 
 A reference to the parent element and a vector containing the local coordinates
 at which the Jacobian shall be evaluated are the input function arguments. The
@@ -1216,7 +1216,7 @@ Note, that the use of global interpolation functions implies that the method
 only gives highly accurate results if the element boundaries are
 not curved.
 
-@section arguments Input Arguments
+@section IsoparametricQuadraticTriangle_cpp_arguments_11 Input Arguments
 
 The parent Element, the vector which will hold the interpolation function
 values, and the coordinate vector 'xy' in the global coordinate system.
@@ -1227,14 +1227,14 @@ will no longer add to one and the interpolation will then be erroneous.
 @param N The method argument, the vector FN, will hold the interpolation function
 values as computed at the point 'xy'.
 
-@section implementation Implementation
+@section IsoparametricQuadraticTriangle_cpp_implementation_4 Implementation
 
 The inverse of the Jacobian matrix is found for the global point 'xy'.
 Then 'xy' transposed is pre-multiplied with the Jacobian to find the
 local coordinate pair 'rs' corresponding to 'xy'. Using these local
 coordinates the interpolation function values are found.
 
-@section application Application
+@section IsoparametricQuadraticTriangle_cpp_application_5 Application
 
 To interpolate a property value withing the quadratic triangular
 element.
@@ -1263,7 +1263,7 @@ the global interpolation function derivative matrix at the gauss
 point i (i=0...i=gauss points-1). If a transformation from 2D local
 to 3D global space is applied, the function Jacobi is called.
 
-@section arguments Input Arguments
+@section IsoparametricQuadraticTriangle_cpp_arguments_12 Input Arguments
 
 The first argument is a reference to the parent Element object,
 the second argument is the result matrix, the third argument indicates
@@ -1345,7 +1345,7 @@ the global interpolation function derivative matrix at the
 point i (i=0...i=gauss points-1). If a transformation from 2D local
 to 3D global space is applied, the function Jacobi is called.
 
-@section arguments Input Arguments
+@section IsoparametricQuadraticTriangle_cpp_arguments_13 Input Arguments
 
 The first argument is a reference to the parent Element object,
 the second argument is the result matrix, the third argument indicates
@@ -1474,7 +1474,7 @@ ordered local node numbers of the side of the element which lies at the
 indicated model boundary. If the element is not on the model boundary an
 error is reported and the vector is initialized to unspecified.
 
-@section arguments Input Arguments
+@section IsoparametricQuadraticTriangle_cpp_arguments_14 Input Arguments
 
 The parent Element, the target boundary of the the Model of elements,
 and a Meschach vector which will hold the the local indices of the identified
@@ -1482,12 +1482,12 @@ nodes (0...5).
 
 @param fnids The resulting local node id's are returned into the third method argument.
 
-@section implementation Implementation
+@section IsoparametricQuadraticTriangle_cpp_implementation_5 Implementation
 
 While only the element knows which nodes are located at the mode boundary,
 the FiniteElement knows in which order these appear.
 
-@section application Application
+@section IsoparametricQuadraticTriangle_cpp_application_6 Application
 
 To assign Neumann boundary conditions with a PDE operator for surface
 integrals.
@@ -1537,19 +1537,19 @@ void  IsoparametricQuadraticTriangle::ConsecutiveNodesAtBoundary( const vector<u
 /** Outputs nodal values of a triangle into user-specified output file.
 
 
-@section arguments Input Arguments
+@section IsoparametricQuadraticTriangle_cpp_arguments_15 Input Arguments
 
 The parent element, the output file name to which the extension ".vtk"
 will be appended automatically, the name of the variable,
 a data matrix which will contain n-colums=nodes and n-rows = dimensions
 of data (n-rows=1 = scalar data, n-rows=3 = vector data etc.).
 
-@section application Application
+@section IsoparametricQuadraticTriangle_cpp_application_7 Application
 
 Single elements are output to VTK as polygons in order to test the
 quality of interpolation and the computed properties directly.
 
-@section messages Messages
+@section IsoparametricQuadraticTriangle_cpp_messages Messages
 
 The method will indicate if there is a problem in opening the output
 file.
@@ -1807,7 +1807,7 @@ double  IsoparametricQuadraticTriangle::JacobianInverse()
 is perfectly planar.
 
 
-@section implementation Implementation
+@section IsoparametricQuadraticTriangle_cpp_implementation_6 Implementation
 
 Method assumes that the triangle is planar. For the case that the
 triangle is warped, normals must be calculated for each integration

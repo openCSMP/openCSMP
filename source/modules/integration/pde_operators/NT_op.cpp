@@ -47,7 +47,7 @@ Accumulates nodal vector forces from nodes which are flagged Neumann with
 regard to the target variable. The Operand is therefore a node
 variable.  
 
-@section arguments Input Arguments 
+@section NT_op_cpp_arguments Input Arguments 
 
 The element from which accumulation into the global matrix takes place
 and the time-increment over which the force will be applied.  
@@ -55,7 +55,7 @@ and the time-increment over which the force will be applied.
 The result is returned into the MathOperator vector.
 
 
-@section application Application
+@section NT_op_cpp_application Application
 
 To compute nodal forces acting on the boundary of a model.  
  

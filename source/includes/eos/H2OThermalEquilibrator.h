@@ -186,28 +186,28 @@ namespace csmp
      @class H2OThermalEquilibrator H2OThermalEquilibrator.h 
 
      @author Thomas Driesner, ETH Zuerich
-     @section contact Contact
+     @section H2OThermalEquilibrator_h_contact Contact
      thomas.driesner@erdw.ethz.ch
      
-     @section motivation Motivation
+     @section H2OThermalEquilibrator_h_motivation Motivation
      H2OThermalEquilibrator finds the temperature at which rock and a pure H2O fluid are in thermal equilibrium at a given pressure. This is done by an isobaric bisection iteration through the water phase diagram, which compares the total enthalpy at a test temperature t_eq (H_test = mass_rock*enthalpy_rock(t_eq) + mass_fluid*enthalpy_fluid(t_eq) ) with the enthalpy value H_current_eq that was provided by the transport code (specifically: H2OPropertiesVisitor). 
  
      Currently (as of January 28, 2011) iteration starts from an upper temperature limt tmax at 1000C and a lower one at 5C and follows true bisection. The actual computation of fluid properties as well as determination of fluid phase state is done by an H2OFluidProperties object. 
      
-     @section usage Usage
+     @section H2OThermalEquilibrator_h_usage Usage
      Instantiate H2OThermalEquilibrator with references to various properties seen as constructor arguments. It is YOUR responsibility to make sure they are properly up to date when H2OThermalEquilibrator ist called.
 
      The main calls are Liquid(), Vapor(), and Bulk(). Calling one of them triggers a full equilibration (except if the values of those properties referenced in the constructor havn't changed, then the last equilibration results are assumed to be correct). It returns fluid property values as Fluidproperties objects (see documentation there for full property set). These fluidproperties refer to the phase indicate by the name of the function call.
 
      Another set of calls - ReportLiquidProperties(const double& t, const double& p, const double& h), ReportVaporProperties(const double& t, const double& p, const double& h), ReportBulkProperties(const double& t, const double& p, const double& h) - lets you query the properties for a desired combination of temperature, pressure and specific fluid enthalpy. Use with care because getting the logic for this right in a simulation context is non-trivial.
-     @section dependencies Dependencies
+     @section H2OThermalEquilibrator_h_dependencies Dependencies
      requires "H2OFluidProperties.h", "Fluidproperties.h", "States.h"
      
-     @section issues Known issues 
+     @section H2OThermalEquilibrator_h_issues Known issues 
      Pressure() still returns values in bars, a legacy from the SoWat development.
      Composition() is in mole fraction NaCl, to convert to other units, the functions in "ConvertConcentrationUnitsNaCl.h" may be useful
      
-     @section testing Testing
+     @section H2OThermalEquilibrator_h_testing Testing
      Testing is in progress. Besides general functionality, the following aspects need to be tested:
 
      - Convergence is assumed once the difference (H_test-H_current_eq) divided by the fluid mass is less than 10^-4 of the fluid's specific enthalpy. Wether a tighter criterion is necessary (and can successfully be fulfilled by this method) remains subject to further testing.

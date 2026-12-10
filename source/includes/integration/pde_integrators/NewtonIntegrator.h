@@ -20,7 +20,7 @@ template<uint32_t> class Element;
 
 Based on the IterativeAlgorithm base class.
 
-@section collaboration Collaboration
+@section NewtonIntegrator_h_collaboration Collaboration
 
 Models, Visitors and Interrelations. Calculations on single Region
 objects is not supported.  

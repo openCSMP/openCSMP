@@ -1256,7 +1256,7 @@ void BoundaryInterface<dim,BOUNDARY_COMPLEX>::InputBoundariesFromBinary( const c
     @note Where the boundary just intersects a layer (same material on either side), the layer name appears
     only once. The second instance is replaced by INTERSECTION.
     
-    @section implementation Implementation
+    @section BoundaryInterface_cpp_implementation Implementation
 
     Attempts to create a lower-dimensional region between higher dimensional ones.
     This is done in the following steps:

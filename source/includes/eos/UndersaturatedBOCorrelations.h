@@ -13,13 +13,13 @@ namespace csmp {
  @struct BO_InputProperties UndersaturatedBOCorrelations.h
  
  @author L.J. Mosser
- @section motivation Motivation
+ @section UndersaturatedBOCorrelations_h_motivation Motivation
  
  Struct handles all properties required for current implementation of 
  Black Oil input fluid properties for undersaturated oil reservoirs.
  Properties are in field units as specified in the member descriptions.
  
- @section design Design Intent
+ @section UndersaturatedBOCorrelations_h_design Design Intent
  Wraps all required data for use with current implementation of 
  Black Oil fluid propery correlation calculations.
  */
@@ -42,14 +42,14 @@ struct BO_InputProperties
  @struct BO_DynamicProperties UndersaturatedBOCorrelations.h
  
  @author L.J. Mosser
- @section motivation Motivation
+ @section UndersaturatedBOCorrelations_h_motivation_2 Motivation
  
  Struct handles all properties calculated from current implementation of
  Black Oil input fluid properties for undersaturated oil reservoirs.
  Properties are in field units as specified in the member descriptions.
  Simulation relevant properties are stored in SI units accordingly.
  
- @section design Design Intent
+ @section UndersaturatedBOCorrelations_h_design_2 Design Intent
  Wraps all provided data from current implementation of
  Black Oil fluid property correlation calculations.
  */
@@ -70,13 +70,13 @@ struct BO_DynamicProperties
  @class CorrelationInterface UndersaturatedBOCorrelations.h
  
  @author L.J. Mosser
- @section motivation Motivation
+ @section UndersaturatedBOCorrelations_h_motivation_3 Motivation
  
 Interface describing the basic methods required by all correlations
 type classes. Correlation classes should inherit and implement the CorrelationInterface
 class to allow interoperability with preexisting code.
  
- @section design Design Intent
+ @section UndersaturatedBOCorrelations_h_design_3 Design Intent
 Allows interoperability with future implementations of correlations.
 Exposes a minimal interface to allow implementation of interoperable code
 without exposing existing implementation information.
@@ -90,14 +90,14 @@ public:
 
 
 /**
- @class StandingRSCorrelation UndersaturatedBOCorrelations.h
+ @class csmp::StandingRS_Correlation UndersaturatedBOCorrelations.h
  
  @author L.J. Mosser
- @section motivation Motivation
+ @section UndersaturatedBOCorrelations_h_motivation_4 Motivation
  
 Implementation of Solution gas oil ratio based on a correlation published by Standing et. al.
  
- @section design Design Intent
+ @section UndersaturatedBOCorrelations_h_design_4 Design Intent
 Inherits from CorrelationInterface to allow interoperability.
 Converts input SI units for pressure temperature.
 Precomputes values in the constructor save computational cost.
@@ -118,13 +118,13 @@ private:
 @class StandingOilDensityCorrelation UndersaturatedBOCorrelations.h
 
 @author L.J. Mosser
-@section motivation Motivation
+@section UndersaturatedBOCorrelations_h_motivation_5 Motivation
 
 Implementation of pressure and temperature dependent oil density
 based on a correlation published by Standing et. al.
 Valid for undersaturated regimes P > Pb.
 
-@section design Design Intent
+@section UndersaturatedBOCorrelations_h_design_5 Design Intent
 Inherits from CorrelationInterface to allow interoperability.
 Converts input SI units for pressure temperature.
 Precomputes values in the constructor save computational cost.
@@ -145,13 +145,13 @@ private:
  @class VasquezBeggsOilCompressibilityCorrelation UndersaturatedBOCorrelations.h
  
  @author L.J. Mosser
- @section motivation Motivation
+ @section UndersaturatedBOCorrelations_h_motivation_6 Motivation
  
  Implementation of pressure and temperature dependent oil compressibility
  based on a correlation published by Vasquey and Beggs.
  Valid for undersaturated regimes P > Pb.
  
- @section design Design Intent
+ @section UndersaturatedBOCorrelations_h_design_6 Design Intent
  Inherits from CorrelationInterface to allow interoperability.
  Converts input SI units for pressure temperature.
  Precomputes values in the constructor save computational cost.
@@ -172,13 +172,13 @@ private:
  @class AbdulMajeedOilViscosityCorrelation UndersaturatedBOCorrelations.h
  
  @author L.J. Mosser
- @section motivation Motivation
+ @section UndersaturatedBOCorrelations_h_motivation_7 Motivation
  
  Implementation of pressure and temperature dependent oil viscosity
  based on a correlation published by Abdul and Majeed.
  Only valid for undersaturated regime.
  
- @section design Design Intent
+ @section UndersaturatedBOCorrelations_h_design_7 Design Intent
  Inherits from CorrelationInterface to allow interoperability.
  Converts input SI units for pressure temperature.
  Precomputes values in the constructor save computational cost.
@@ -199,7 +199,7 @@ private:
  @class PropertyCalculatorInterface UndersaturatedBOCorrelations.h
  
  @author L.J. Mosser
- @section motivation Motivation
+ @section UndersaturatedBOCorrelations_h_motivation_8 Motivation
  
  Interface describing the basic methods required by all PropertyCalculators.
  PropertyCalculator classes should inherit and implement the PropertyCalculatorInterface
@@ -207,7 +207,7 @@ private:
  Allows for at runtime exchange of different black oil property calculators
  implementing a different set of correlations.
  
- @section design Design Intent
+ @section UndersaturatedBOCorrelations_h_design_8 Design Intent
  Allows interoperability with future implementations of PropertyCalculators.
  Exposes a minimal interface to allow implementation of interoperable code
  without exposing existing implementation information.
@@ -225,7 +225,7 @@ public:
  @class ReservoirWaterPropertyCalculatorInterface UndersaturatedBOCorrelations.h
  
  @author L.J. Mosser
- @section motivation Motivation
+ @section UndersaturatedBOCorrelations_h_motivation_9 Motivation
  
  Interface describing the basic methods required by all ReservoirWaterProperty calculators.
  Correlation classes should inherit and implement the PropertyCalculatorInterface
@@ -233,7 +233,7 @@ public:
  Allows for at runtime exchange of different black oil property calculators
  implementing a different set of correlations.
  
- @section design Design Intent
+ @section UndersaturatedBOCorrelations_h_design_9 Design Intent
  Allows interoperability with future implementations of ReservoirWaterPropertyCalculatorInterface.
  Exposes a minimal interface to allow implementation of interoperable code
  without exposing existing implementation information.
@@ -254,7 +254,7 @@ public:
  @class BO_PropertyCalculatorInterface UndersaturatedBOCorrelations.h
  
  @author L.J. Mosser
- @section motivation Motivation
+ @section UndersaturatedBOCorrelations_h_motivation_10 Motivation
  
  Interface describing the basic methods required by all BOProperty calculators.
  Correlation classes should inherit and implement the CorrelationInterface
@@ -262,7 +262,7 @@ public:
  Allows for at runtime exchange of different black oil property calculators
  implementing a different set of correlations.
  
- @section design Design Intent
+ @section UndersaturatedBOCorrelations_h_design_10 Design Intent
  
  Allows interoperability with future implementations of BOPropertyCalculatorImplementations.
  Exposes a minimal interface to allow implementation of interoperable code
@@ -281,10 +281,10 @@ public:
 
 
 /**
- @class BOPropertyCalculator UndersaturatedBOCorrelations.h
+ @class csmp::BO_PropertyCalculator UndersaturatedBOCorrelations.h
  
  @author L.J. Mosser
- @section motivation Motivation
+ @section UndersaturatedBOCorrelations_h_motivation_11 Motivation
  
  Basic implementation of BOPropertyCalculatorInterface for use with temperature and pressure
  dependent formulation of black oil properties. Provides oil properties to 
@@ -297,14 +297,14 @@ public:
  Current implementation allows for 1e7 update calls per second
  on Core i7 2.4 Ghz with 8 Gb ram (Macbook Pro 2012).
  
- @section design Design Intent
+ @section UndersaturatedBOCorrelations_h_design_11 Design Intent
  Inherits from BOPropertyCalculatorInterface to allow interoperability.
  Implements update function from the PropertyCalculatorInterface to calculate properties at new P-T
  conditions.
  Implements getter functions defined in the BOPropertyCalculatorInterface
  to allow access to oil fluid properties required in an extended non-isothermal black oil formulation.
  
- @section examples Application Examples
+ @section UndersaturatedBOCorrelations_h_examples Application Examples
  
  Example usage looks as following:
  
@@ -358,7 +358,7 @@ private:
  
  @author L.J. Mosser
  
- @section motivation Motivation
+ @section UndersaturatedBOCorrelations_h_motivation_12 Motivation
  
  Basic implementation of ReservoirWaterPropertyCalculatorInterface for use with temperature and pressure
  dependent formulation of black oil properties. Provides constant water properties to
@@ -366,14 +366,14 @@ private:
  All values are assumed to be constant and P-T independent.
  
  
- @section design Design Intent
+ @section UndersaturatedBOCorrelations_h_design_12 Design Intent
  
  Inherits from ReservoirWaterPropertyCalculatorInterface to allow interoperability.
  Implements update function from the PropertyCalculatorInterface to calculate properties at new P-T
  conditions. Implements getter functions defined in the ReservoirWaterPropertyCalculatorInterface
  to allow access to water properties required in an extended non-isothermal black oil formulation.
  
- @section examples Application Examples
+ @section UndersaturatedBOCorrelations_h_examples_2 Application Examples
  
  Example usage looks as following:
  

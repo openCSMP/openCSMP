@@ -52,7 +52,7 @@ void StokesDiscrepancyMeasureQuadratic_Example::Specifications()
            quadratic finite-element (QFEM) approximation of Stokes flow
            in pore space.
 
-    @section background Background
+    @section StokesDiscrepancyMeasureQuadratic_Example_cpp_background Background
 
     This example is the quadratic-element counterpart of
     StokesDiscrepancyMeasure_Example.  It is intended for isoparametric quadratic
@@ -92,7 +92,7 @@ void StokesDiscrepancyMeasureQuadratic_Example::Specifications()
     with the integration-point parabolic function as the permeability operator.
     In term2, ψ is evaluated at the element barycentre (where ∇(∇²p) lives).
 
-    @section algorithm Algorithm
+    @section StokesDiscrepancyMeasureQuadratic_Example_cpp_algorithm Algorithm
 
     1. Solve ∇²ψ = −1 with ψ = 0 on pore walls (all perimeter nodes except the
        interior nodes of FRONT and BACK) to obtain the nodal parabolic function.
@@ -111,7 +111,7 @@ void StokesDiscrepancyMeasureQuadratic_Example::Specifications()
     hessian1.vtk, laplacian-pressure1.vtk, grad-laplacian-pressure1.vtk,
     Stokes-discrepancy-vector1.vtk, Stokes-discrepancy-measure1.vtk.
 
-    @section requirements Requirements
+    @section StokesDiscrepancyMeasureQuadratic_Example_cpp_requirements Requirements
 
     - one_sphere_0.45_tetra  (CSMP native format files + one_sphere_0.45_tetra-configuration.txt)
     - pore_flow_quadratic-variables.txt  (variable definition file)

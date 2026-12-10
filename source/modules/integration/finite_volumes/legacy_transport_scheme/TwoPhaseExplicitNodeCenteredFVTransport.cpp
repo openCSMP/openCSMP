@@ -47,7 +47,7 @@ integration points using the finite element basis functions.
 The transported variable must be nodal since this explicit transport scheme 
 is based on node-centered finite volumes.  
 
-@section implementation Implementation 
+@section TwoPhaseExplicitNodeCenteredFVTransport_cpp_implementation Implementation 
 
 This constructor creates a minor storage array for repetitively used
 variables like the finite (pore) volumes, the flux balance for each
@@ -57,7 +57,7 @@ always updated before the first advection step, when the CFL criterion
 is computed. This vector will become redundant when the generic FV scheme
 has been optimized for speed.  
 
-@section application  Application 
+@section TwoPhaseExplicitNodeCenteredFVTransport_cpp_application  Application 
 
 Use TwoPhaseExplicitNodeCenteredFVTransport as constructed with this particular
 constructor for two-phase flow in a rapidly evolving
@@ -175,7 +175,7 @@ total velocity. This may lead to a too tight constraint but is safe
 for the case where CFL is computed only once at the onset of series
 of advection steps with an explicit scheme.
 
-@section arguments Input Arguments
+@section TwoPhaseExplicitNodeCenteredFVTransport_cpp_arguments Input Arguments
 
 First, a const reference to the current model, a reference to the
 TwoPhaseModel used (this will be a subclass), and, third, the maximum
@@ -183,18 +183,18 @@ time-increment imposed by external constraints.
 
 @return  The CFL criterion.
 
-@section implementation Implementation
+@section TwoPhaseExplicitNodeCenteredFVTransport_cpp_implementation_2 Implementation
 
 The criterion is computed sector by sector for all the finite
 elements in the entire model.
 
-@section application Application
+@section TwoPhaseExplicitNodeCenteredFVTransport_cpp_application_2 Application
 
 Method has been designed primarily to give stability to an explicit
 transport scheme but it also serves as a guide for the timestepping
 using an implicit approach.
 
-@section messages Messages
+@section TwoPhaseExplicitNodeCenteredFVTransport_cpp_messages Messages
 
 The method alerts the user to the case where CFL is larger than the
 input max_time_increment which may be the case if there is no flow at all
@@ -591,7 +591,7 @@ the advection step needs to be specified in order to compose the
 solution. This time increment must satisfy the CFL condition because 
 this is an explicit transport scheme.  
 
-@section application  Application 
+@section TwoPhaseExplicitNodeCenteredFVTransport_cpp_application_3  Application 
 
 This method is used by the higher order-in space accurate transport scheme.  
  */
@@ -963,7 +963,7 @@ obeyed.
 
 @param time_increment  The input time-increment must satisfy the CFL condition.
 
-@section implementation  Implementation
+@section TwoPhaseExplicitNodeCenteredFVTransport_cpp_implementation_3  Implementation
 
 The divergence of the flow field as a consequence of advecting the
 non-wetting phase only, is treated as a source - sink term that is
@@ -1038,7 +1038,7 @@ are also considered.
 @param time_increment  the input time-increment must satisfy the
 CFL condition.
 
-@section application Application
+@section TwoPhaseExplicitNodeCenteredFVTransport_cpp_application_4 Application
 
 Use this scheme in models that are not critically dependent on CFL and
 when the velocity field needs to be updated in very short time-intervals

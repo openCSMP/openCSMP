@@ -31,7 +31,7 @@ CSMP requirements.
 @author S.G. Roberts
 @date 2001
  
-@section design Design Intent
+@section ANSYS_Interface_h_design Design Intent
  
 File reading has been broken up into modules such that with possible 
 changes only small bits of code must be recreated. Also files have been
@@ -40,20 +40,20 @@ is readily accessible in textformat while the bulk of the data reside
 in an efficiently readable binary file.
  
 
-@section applicability Applicability
+@section ANSYS_Interface_h_applicability Applicability
 
 To files which have been written with a specific output module created
 specifically for CSP by ANSYS technologies (Ulrike Wolf, Berlin).
  
  
-@section participants Participants
+@section ANSYS_Interface_h_participants Participants
 
 The ANSYS interface uses the classes VSet, FEM_Primitive and 
 ModelTopology to store the information in which has been retrieved 
 from file. 
  
  
-@section implementation Implementation
+@section ANSYS_Interface_h_implementation Implementation
 
 Two files: one human readable text (.asc = ASCII) file and a binary (.dat) file
 that can be transferred across platforms (Windows OSX, linux etc/).
@@ -204,7 +204,7 @@ material flag from the '*.asc' file such that properties can be assigned.
 
 Comments: leading hash key (# everything thereafter is ignored) 
  
-@section examples Application Examples
+@section ANSYS_Interface_h_examples Application Examples
  
 Human readable geometry descrition file (*.asc): 
 

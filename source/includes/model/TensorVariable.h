@@ -20,14 +20,14 @@ namespace csmp {
 @date 2001
 @author (refactored) 2024
 
-@section motivation Motivation
+@section TensorVariable_h_motivation Motivation
 
 Template specialisation implementing optimised 3×3 tensors in CSMP.
 Each diagonal element is associated with a VARIABLE_FLAG which can
 indicate to finite-element computations that the corresponding degree
 of freedom is enabled or restricted.
 
-@section squaring Squaring operations
+@section TensorVariable_h_squaring Squaring operations
 
 Three distinct squaring operations are provided to avoid ambiguity:
 
@@ -35,7 +35,7 @@ Three distinct squaring operations are provided to avoid ambiguity:
   MatrixSquared() — matrix product: result_ij = sum_k T_ik * T_kj
   DoubleContraction() — scalar T:T = sum_ij T_ij^2 (Frobenius norm squared)
 
-@section implementation Implementation
+@section TensorVariable_h_implementation Implementation
 
 Using the template specialisation mechanism of C++. Specialisations
 exist for the 1D, 2D, and 3D cases. All performance-critical methods

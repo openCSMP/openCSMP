@@ -35,13 +35,13 @@ class StochasticPermeabilityFieldInterface  StochasticPermeabilityFieldInterface
 @date 2003
 
  
-@section motivation Motivation
+@section StochasticPermeabilityFieldInterface_h_motivation Motivation
 
 To map HYDROGEN (Bellin & Rubin, 1996) generated 2D stochastic permeability 
 fields to CSMP for structured and unstructured finite element meshes.
 
 
-@section participants Participants
+@section StochasticPermeabilityFieldInterface_h_participants Participants
 
 Employs the FiniteDifferenceGrid and FEMToGridVisitor to map the permeability
 values to the finite element mesh. PropertyHandles are used to create new variables
@@ -50,12 +50,12 @@ values to the finite element mesh. PropertyHandles are used to create new variab
 stochastic permeability field.
  
 
-@section collaboration Collaboration
+@section StochasticPermeabilityFieldInterface_h_collaboration Collaboration
 
 Object interacts with the Model. 
 
 
-@section examples Application Examples
+@section StochasticPermeabilityFieldInterface_h_examples Application Examples
  
 The object should be used from the main() file before the comptuation of the
 fluid pressure but potentially after creating new Regions, as the initial permeability

@@ -12,7 +12,7 @@ This default constructor set the element specifications to a linear
 triangular element which uses global coordinates and has linear 
 shape functions.  
 
-@section application Application 
+@section FiniteElement_cpp_application Application 
 
 This constructor is used to construct the FiniteElement baseclass, thus
 it is lazy in that it leaves it to the FiniteElement subclass to initialize

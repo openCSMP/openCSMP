@@ -166,7 +166,7 @@ void NumIntegral_dNT_rhsop_dN_dV<dim,CELL>::GetOperands( const CELL<dim>& e )
 
 /**
  
-@section arguments Input Arguments 
+@section NumIntegral_dNT_rhsop_dN_dV_cpp_arguments Input Arguments 
 
 A reference to the finite-element from which the contribution is 
 computed.  

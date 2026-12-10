@@ -33,7 +33,7 @@ Diffusion is only taken into account if second-order is chosen, because
 the first-order scheme already is so diffusive that adding an extra
 diffusion term makes little sense.   
 
-@section arguments Input Arguments 
+@section TwoPhaseImplicitNodeCenteredFVTransport_cpp_arguments Input Arguments 
 
 The TwoPhaseImplicitNodeCenteredFVTransport gains access via reference to the 
 model to which it is applied to. The user needs to specify the piecewise
@@ -46,7 +46,7 @@ integration points using the finite element basis functions.
 The transported variable must be nodal since this explicit transport scheme 
 is based on node-centered finite volumes.  
 
-@section implementation Implementation
+@section TwoPhaseImplicitNodeCenteredFVTransport_cpp_implementation Implementation
 
 This constructor creates a minor storage array for repetitively used
 variables like the finite (pore) volumes, the flux balance for each
@@ -56,7 +56,7 @@ always updated before the first advection step, when the CFL criterion
 is computed. This vector<double> will become redundant when the generic FV scheme
 has been optimized for speed.  
 
-@section application Application
+@section TwoPhaseImplicitNodeCenteredFVTransport_cpp_application Application
 
 Use TwoPhaseImplicitNodeCenteredFVTransport as constructed with this particular
 constructor for two-phase flow in a rapidly evolving
@@ -65,7 +65,7 @@ flow field that necessitates frequent updates of the velocity fields.
 For a weak coupling between phase saturations and total mobility, use 
 the implicit transport module FiniteVolumeTransport.  
 
-@section messages Messages 
+@section TwoPhaseImplicitNodeCenteredFVTransport_cpp_messages Messages 
 
 The memory that is consumed during the construction process is reported.
 
@@ -193,7 +193,7 @@ Diffusion is only taken into account if second-order is chosen, because
 the first-order scheme already is so diffusive that adding an extra
 diffusion term makes little sense.
 
-@section arguments Input Arguments
+@section TwoPhaseImplicitNodeCenteredFVTransport_cpp_arguments_2 Input Arguments
 
 The TwoPhaseImplicitNodeCenteredFVTransport gains access via reference to the
 model to which it is applied to. The user needs to specify the piecewise
@@ -206,7 +206,7 @@ integration points using the finite element basis functions.
 The transported variable must be nodal since this explicit transport scheme
 is based on node-centered finite volumes.
 
-@section implementation Implementation
+@section TwoPhaseImplicitNodeCenteredFVTransport_cpp_implementation_2 Implementation
 
 This constructor creates a minor storage array for repetitively used
 variables like the finite (pore) volumes, the flux balance for each
@@ -216,7 +216,7 @@ always updated before the first advection step, when the CFL criterion
 is computed. This vector<double> will become redundant when the generic FV scheme
 has been optimized for speed.
 
-@section application Application
+@section TwoPhaseImplicitNodeCenteredFVTransport_cpp_application_2 Application
 
 Use TwoPhaseImplicitNodeCenteredFVTransport as constructed with this particular
 constructor for two-phase flow in a rapidly evolving
@@ -225,7 +225,7 @@ flow field that necessitates frequent updates of the velocity fields.
 For a weak coupling between phase saturations and total mobility, use
 the implicit transport module FiniteVolumeTransport.
 
-@section messages Messages
+@section TwoPhaseImplicitNodeCenteredFVTransport_cpp_messages_2 Messages
 
 The memory that is consumed during the construction process is reported.
 */
@@ -487,7 +487,7 @@ total velocity. This may lead to a too tight constraint but is safe
 for the case where CFL is computed only once at the onset of series
 of advection steps with an explicit scheme.   
 
-@section arguments Input Arguments 
+@section TwoPhaseImplicitNodeCenteredFVTransport_cpp_arguments_3 Input Arguments 
 
 First, a const reference to the current model, a reference to the 
 TwoPhaseModel used (this will be a subclass), and, third, the maximum
@@ -495,18 +495,18 @@ time-increment imposed by external constraints.
 
 @return  The CFL criterion.
 
-@section implementation Implementation
+@section TwoPhaseImplicitNodeCenteredFVTransport_cpp_implementation_3 Implementation
 
 The criterion is computed sector by sector for all the finite
 elements in the entire model.  
 
-@section application Application
+@section TwoPhaseImplicitNodeCenteredFVTransport_cpp_application_3 Application
 
 Method has been designed primarily to give stability to an explicit
 transport scheme but it also serves as a guide for the timestepping
 using an implicit approach.
 
-@section messages Messages 
+@section TwoPhaseImplicitNodeCenteredFVTransport_cpp_messages_3 Messages 
 
 The method alerts the user to the case where CFL is larger than the
 input max_time_increment which may be the case if there is no flow at all
@@ -624,7 +624,7 @@ Checks whether the key variables used in the transport calculations have
 the correct placement, i.e. node or element. If not, FATAL_ERRORs are 
 raised to stop the user from proceeding.  
 
-@section arguments Input Arguments 
+@section TwoPhaseImplicitNodeCenteredFVTransport_cpp_arguments_4 Input Arguments 
 
 The method checks either the basic variables that the user specified 
 to denote the element variables porosity, diffusivity, transport velocity
@@ -632,7 +632,7 @@ and transported variable, or it also checks the whether fluid densities
 and viscosities for the two phases have been specified correctly
 (two_phase_flow=true).   
 
-@section messages Messages 
+@section TwoPhaseImplicitNodeCenteredFVTransport_cpp_messages_4 Messages 
 
 Falsely specified variables are reported and need to be fixed in the 
 specific CSP_variables.txt file used for the simulation.  
@@ -660,7 +660,7 @@ The method is the equivalent to AdvectVariable() for 2-phase flow. Thus,
 it advects the transport variable for the user-specified time interval
 and writes the results back to the current Model object.  
 
-@section arguments Input Arguments 
+@section TwoPhaseImplicitNodeCenteredFVTransport_cpp_arguments_5 Input Arguments 
 
 The method takes a reference to the Model object which contains 
 the transport variable field that shall be advected. The relative 
@@ -674,7 +674,7 @@ transport variable shall be advected.
 The method returns the CFL condition that it determined before the 
 onset of the advection.
  
-@section implementation Implementation
+@section TwoPhaseImplicitNodeCenteredFVTransport_cpp_implementation_4 Implementation
 
 The CFL_FACTOR is a multiplier that represents the maximum factor by
 which the diameter of the idealized spherical FV can be multiplied
@@ -928,7 +928,7 @@ facet integration point. Thus, there is a dependency of mesh refinement
 for the position of the saturation front, i.e. the scheme is more
 diffusive where the mesh is coarser.
 
-@section arguments Input Arguments
+@section TwoPhaseImplicitNodeCenteredFVTransport_cpp_arguments_6 Input Arguments
 
 The method needs access via reference to the current simulation model,
 the ExplicitFiniteVolumeAlgorithm that manages the result vector, and the
@@ -937,14 +937,14 @@ AdvectionDiffusionTwoPhaseModel.
 
 The input time-increment must satisfy the CFL condition.
 
-@section implementation Implementation
+@section TwoPhaseImplicitNodeCenteredFVTransport_cpp_implementation_5 Implementation
 
 The divergence of the flow field as a consequence of advecting the
 non-wetting phase only, is treated as a source - sink term that is
 compensated for in each FV. Transient flow -related sources and sinks
 are also considered.
 
-@section application Application
+@section TwoPhaseImplicitNodeCenteredFVTransport_cpp_application_4 Application
 
 Use the second-order accurate scheme wherever you can since it takes
 almost the same effor to compute in contrast to the conservative case,

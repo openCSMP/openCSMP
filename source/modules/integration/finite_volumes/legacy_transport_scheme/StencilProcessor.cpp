@@ -303,11 +303,11 @@ Like 'Initialize()' but without the calculation of the facet
 fluxes. Depending on whether bijective mapping is used or not either 
 variable is interpolated to the facet integration points.  
 
-@section arguments Input Arguments 
+@section StencilProcessor_cpp_arguments Input Arguments 
 
 The FACETFLUXES at time-level t+dt are used to find the upstream 
 saturation values.
-@section application Application
+@section StencilProcessor_cpp_application Application
 
 This method is used in the non-linear iteration loops to avoid 
 unnecessary floating point operations.  
@@ -346,17 +346,17 @@ void StencilProcessor<dim>::InitializeAdvectedVariableValues( const Element<dim>
 /** Limiting the value of the interpolated variable using the NVD approach
 (see Matthai et al. 2009, TIPM).
 
-@section arguments Input Arguments
+@section StencilProcessor_cpp_arguments_2 Input Arguments
 
 SMINMAX stores the min/max values of the transport variable in the v
 vicinity of and including the upstream node.
 
-@section implementation Implementation
+@section StencilProcessor_cpp_implementation Implementation
 
 If the facet is located at the model boundary the limiter automatically
 sets the flux to first order.
 
-@section application Application
+@section StencilProcessor_cpp_application_2 Application
 
 To avoid numerical oscillations in higher-order transport schemes.
 */
@@ -427,7 +427,7 @@ void  StencilProcessor<dim>::ApplyLeastSquareMethodToLimitTransportProperties( c
 Limits advected variable values averaged onto the current facet so that
 it can be used to compute a non-oscillatory source term.
 
-@section arguments Input Arguments
+@section StencilProcessor_cpp_arguments_3 Input Arguments
 
 Methods expects the StencilProcessor to be initialized.
 It needs the private variables:
@@ -438,7 +438,7 @@ the facet normal and negative if flow is into the facet.
 @return The method returns the limited value of the variable at the facet
 integration point.
 
-@section application Application
+@section StencilProcessor_cpp_application_3 Application
 
 Limiting of source terms for explicit (for instance as in IMPES)
 calculations.
@@ -527,7 +527,7 @@ dfds vt - d lambda_overbar / ds k (rho1 - rho2) g
 This requires the analytically found derivative of the lambda overbar 
 function.  
 
-@section implementation Implementation
+@section StencilProcessor_cpp_implementation_2 Implementation
 
 All flow properties are computed at the element barycenter.  
 

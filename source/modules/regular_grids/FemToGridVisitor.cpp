@@ -251,7 +251,7 @@ onto the FiniteDifferenceGrid object.
 
 @param n A pointer to the Element in which the values shall be interpolated.
 
-@section application Application 
+@section FemToGridVisitor_cpp_application Application 
 
 To output model results to JPEG images or other gridded data.  
 */

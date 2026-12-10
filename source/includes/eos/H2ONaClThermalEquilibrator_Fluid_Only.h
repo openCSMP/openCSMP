@@ -131,16 +131,16 @@ protected:
      @class H2ONaClThermalEquilibrator_Fluid_Only.h "eos/h2o_nacl/H2ONaClThermalEquilibrator_Fluid_Only.h" (preliminary)
 
      @author Thomas Driesner, ETH Zuerich
-     @section contact Contact
+     @section H2ONaClThermalEquilibrator_Fluid_Only_h_contact Contact
      thomas.driesner@erdw.ethz.ch
 
-     @section motivation Motivation
+     @section H2ONaClThermalEquilibrator_Fluid_Only_h_motivation Motivation
      H2ONaClThermalEquilibrator_Fluid_Only performs an isobaric thermal equilibration between a mass of rock and a mass of fluid (from the system H2O-NaCl) given a total enthalpy for this system.
 
-     @section assumptions Assumptions
+     @section H2ONaClThermalEquilibrator_Fluid_Only_h_assumptions Assumptions
      Currently, we assume that we can consistently treat treat the rock's enthalpy as h_rock = cp_rock*t . As only differences are used, this principally wrong formula [rather, it'd be h0+integral(cp_rock(t) dt)], should work here.  It does, however, fail in the case of a t-dependent heat capacity.
 
-     @section usage Usage
+     @section H2ONaClThermalEquilibrator_Fluid_Only_h_usage Usage
      Construct an instance of H2ONaClThermalEquilibrator_Fluid_Only with references to the following properties (units are given in square brackets) as constructor arguments:
      - const double& external_mass_rock  [kg]    : the mass of rock that shall be equilibrated with the fluid
      - const double& external_cp_rock    [J/kg/K]: the rock's isobaric heat capacity (assumed to be independent of temperature)
@@ -161,15 +161,15 @@ protected:
      @code
      @endcode
 
-     @section dependencies Dependencies
+     @section H2ONaClThermalEquilibrator_Fluid_Only_h_dependencies Dependencies
 
-     @section issues Known issues
+     @section H2ONaClThermalEquilibrator_Fluid_Only_h_issues Known issues
 
-     @section todo To do list
+     @section H2ONaClThermalEquilibrator_Fluid_Only_h_todo To do list
      - Constitutive relation for rock enthalpies
      - make t_diff as default in non-equilibration case an option
 
-     @section testing Testing
+     @section H2ONaClThermalEquilibrator_Fluid_Only_h_testing Testing
   */
 
 

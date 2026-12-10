@@ -21,7 +21,7 @@ namespace csmp {
 
 /** Constructs the data input manager.
 
-@section messages Messages
+@section InputDataManager_cpp_messages Messages
 
 The method reports on the requirements that the input must meet
 to be parsed correctly.
@@ -60,7 +60,7 @@ assigment of material properties with that of boundary conditions and
 computational settings such as the run duration, time-stepping strategy,
 and output times.
 
-@section arguments Input Arguments
+@section InputDataManager_cpp_arguments Input Arguments
 
 The method takes a reference to the model that will be configured and
 the name of the input file to which the extension '-FRED-input.txt' will
@@ -71,7 +71,7 @@ of lines representing wells with fracture surfaces. The last method
 argument is the object into which the computational settings will be
 stored.
 
-@section application Application
+@section InputDataManager_cpp_application Application
 
 A typical FRED input file may look as follows:
 
@@ -113,7 +113,7 @@ output time		10000.
 output time		43200.
 @endcode
 
-@section messages Messages
+@section InputDataManager_cpp_messages_2 Messages
 
 The assignment process is verbose. The progress of the reading process
 is echoed to screen so that the last line which appears before a problem
@@ -181,7 +181,7 @@ ANSYS_Interface object.
 
 Reading is restricted to blocks 2 to 4.
 
-@section arguments Input Arguments
+@section InputDataManager_cpp_arguments_2 Input Arguments
 
 The method takes a reference to the model which shall be initialized
 with the input data and the name of the file from which the data
@@ -190,7 +190,7 @@ The model will automatically append '-configuration.txt' to it.
 
 @return The data will be assigned to the input Model object.
 
-@section implementation Implementation
+@section InputDataManager_cpp_implementation Implementation
 
 Boundary conditions can only be assigned to scalar and vector variables,
 see the documentation of ReadPropertyValue() to learn how CSMP variable
@@ -210,12 +210,12 @@ read are as follows:
     bool computational_settings     ( false );  // computational settings
 @endcode
 
-@section application Application
+@section InputDataManager_cpp_application_2 Application
 
 Use this method to configure models for which the meshes were created
 with the ANSYS suite of simulation tools.
 
-@section messages Messages
+@section InputDataManager_cpp_messages_3 Messages
 
 The reading process is verbose. The method keeps the user informed
 about the progress and assigned property values are echoed to screen.
@@ -277,7 +277,7 @@ ANSYS_Interface object.
 
 Reading is restricted to blocks 2 to 4.
 
-@section arguments Input Arguments
+@section InputDataManager_cpp_arguments_3 Input Arguments
 
 The method takes a reference to the model which shall be initialized
 with the input data and the name of the file from which the data
@@ -286,7 +286,7 @@ The model will automatically append '-configuration.txt' to it.
 
 @return The data will be assigned to the input Model object.
 
-@section implementation Implementation
+@section InputDataManager_cpp_implementation_2 Implementation
 
 The method is essentially the same as the previous one but for freeform
 ANSYS models for which boundary conditions can be assigned only to regions.
@@ -296,12 +296,12 @@ Boundary conditions can only be assigned to scalar and vector variables,
 see the documentation of ReadPropertyValue() to learn how CSMP variable
 values are specified in the input.
 
-@section application Application
+@section InputDataManager_cpp_application_3 Application
 
 Use this method to configure models for which the meshes were created
 with the ANSYS suite of simulation tools.
 
-@section messages Messages
+@section InputDataManager_cpp_messages_4 Messages
 
 The reading process is verbose. The method keeps the user informed
 about the progress and assigned property values are echoed to screen.
@@ -362,7 +362,7 @@ assigning material property values and initial conditions to the
 set of regions specified in the file. The names of these are inserted
 into a supplied set container class.
 
-@section arguments Input Arguments
+@section InputDataManager_cpp_arguments_4 Input Arguments
 
 The method takes a reference to the model to which the region properties
 shall be applied, an empty set that will contain the region names and
@@ -371,7 +371,7 @@ automatically before the file is opened.
 
 @return The method returns true if the assigment process was successful.
 
-@section messages Messages
+@section InputDataManager_cpp_messages_5 Messages
 
 The reading process is verbose, potential errors are reported to screen.
 */
@@ -431,7 +431,7 @@ user specified '*-configuaration.txt' input file. The method gives the
 user the possibility to generate regions of elements with certain variable
 data range and to assign values and essential conditions to them.
 
-@section arguments Input Arguments
+@section InputDataManager_cpp_arguments_5 Input Arguments
 
 The method takes a reference to the model which shall be initialized
 with the input data and the name of the file from which the data
@@ -440,13 +440,13 @@ The model will automatically append '-configuration.txt' to it.
 
 @return The data will be assigned to the input Model object.
 
-@section implementation Implementation
+@section InputDataManager_cpp_implementation_3 Implementation
 
 Boundary conditions can only be assigned to scalar and vector variables,
 see the documentation of ReadPropertyValue() to learn how CSP variable
 values are specified in the input.
 
-@section application Application
+@section InputDataManager_cpp_application_4 Application
 
 Because the method attempts to assign essential conditions
 to model boundaries identified by the enumeration BOX_BOUNDARY, it
@@ -455,7 +455,7 @@ contain boundaries that are flagged as IRREGULAR as well. This is the
 case for box-shaped models with a top surface that represents a
 topography.
 
-@section messages Messages
+@section InputDataManager_cpp_messages_6 Messages
 
 The reading process is verbose. The title of the input file and
 potential parsing errors are reported.
@@ -510,7 +510,7 @@ bool InputDataManager<dim>::ConfigureFromFile( Model<dim>& model, const char* fn
 
 /** Allows for configuration of CSMP models.
 
-@section arguments Input Arguments
+@section InputDataManager_cpp_arguments_6 Input Arguments
 
 The method takes a reference to model which shall be initialized with
 the property values from the input file and the name of the file
@@ -534,7 +534,7 @@ block6 - properties / conditions assigned to CSMP Boundary objects
 @return The property values and flags are assigned to the model specified by the
 first method argument.
 
-@section messages Messages
+@section InputDataManager_cpp_messages_7 Messages
 
 The method is verbose. Errors and monitors on the reading process are
 reported to stdout.
@@ -594,7 +594,7 @@ bool InputDataManager<dim>::ConfigureFromFile(
 
 /** Allows for the costumized configuration of CSMP models including csmp::Boundary
 
-@section arguments Input Arguments
+@section InputDataManager_cpp_arguments_7 Input Arguments
 
 The method takes a reference to model which shall be initialized with
 the property values from the input file and the name of the file
@@ -622,7 +622,7 @@ The methood also initializes a ComputationalSettings object which allows
 the user to specify the duration of the run, the time stepping strategy,
 and the output times.
 
-@section messages Messages
+@section InputDataManager_cpp_messages_8 Messages
 
 The method is verbose. Errors and monitors on the reading process are
 reported to stdout.

@@ -53,7 +53,7 @@ class Jacobian_Integral_dNT_op_dN_dV : public MathOperatorLHS<dim,CELL> {
 @author S. Roberts
 @date 1999
  
-@section motivation Motivation
+@section Jacobian_Integral_dNT_op_dN_dV_h_motivation Motivation
  
 PDE operator for the tangent stiffness matrix, using an upwind formulation.
 It differs from the usual Upwind_Integral_dNT_op_dN_dV in the test-function,

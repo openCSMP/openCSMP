@@ -24,13 +24,13 @@ template<uint32_t> class PropertyDatabase;
 @date 2013
 @author (refactored) 2024
 
-@section motivation Motivation
+@section FlaggedArrayVariable_h_motivation Motivation
 
 Extends ArrayVariable by giving each element its own VARIABLE_FLAG.
 This models chemical systems where some species concentrations are
 fixed (e.g. DIRICH) and others are free (ANY).
 
-@section usage Usage
+@section FlaggedArrayVariable_h_usage Usage
 
 @code
 FlaggedArrayVariable fav;                   // 0 entries
@@ -38,7 +38,7 @@ FlaggedArrayVariable fav( 4, 10., DIRICH ); // 4 entries = 10, all DIRICH
 FlaggedArrayVariable fav( "element array", model.Database() );
 @endcode
 
-@section flags Flag semantics
+@section FlaggedArrayVariable_h_flags Flag semantics
 
 Each element has its own VARIABLE_FLAG. Operations in PropertyHandle3
 that respect OutputCondition() only modify elements whose flag matches

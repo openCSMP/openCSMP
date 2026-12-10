@@ -12,17 +12,17 @@ namespace csmp {
   
   /** Calculates the dot product between two vectors.
    
-   @section arguments Input Arguments
+   @section AP_algebraUtilities_h_arguments Input Arguments
    
    The two vectors to be computed.
    
    @return The result value of the dot product.
    
-   @section implementation Implementation
+   @section AP_algebraUtilities_h_implementation Implementation
    
    The std::inner_product between the two vectors is returned.
    
-   @section application Application
+   @section AP_algebraUtilities_h_application Application
    
    This may be used to calculate the projection of one vector onto another, as
    well as one of the step in the calculation of the vector norm.
@@ -67,18 +67,18 @@ namespace csmp {
   
   /** Calculates the norm of a given vector.
    
-   @section arguments Input Arguments
+   @section AP_algebraUtilities_h_arguments_2 Input Arguments
    
    The vector to be normed.
    
    @return The normed vector. However, the normed vector is returned in the same input
    variable, which is passed by reference.
    
-   @section implementation Implementation
+   @section AP_algebraUtilities_h_implementation_2 Implementation
    
    Calculates the square root of the dot product of the vector by itself.
    
-   @section application Application
+   @section AP_algebraUtilities_h_application_2 Application
    
    The main objective is to calculate the length / norm of a given vector in
    order to evaluate its magnitude.
@@ -95,16 +95,16 @@ namespace csmp {
    Normalizes the vector using a Euclidean norm, thus dividing each term of
    the vector by the total length of the vector.
    
-   @section arguments Input Arguments
+   @section AP_algebraUtilities_h_arguments_3 Input Arguments
    
    @param vectorToNormalize The vector to be normalized.
    
-   @section implementation Implementation
+   @section AP_algebraUtilities_h_implementation_3 Implementation
    
    At first the norm of the vector is calculated, then each component of the
    vector is divided by this quantity.
    
-   @section application Application
+   @section AP_algebraUtilities_h_application_3 Application
    
    This method is used to make the input vector a unitary vector, thus to make
    its length equal to one, preserving its original direction and orientation.
@@ -126,11 +126,11 @@ namespace csmp {
    
    This set: -10, 9, 5, -4, 1
    
-   @section implementation Implementation
+   @section AP_algebraUtilities_h_implementation_4 Implementation
    This is just an operator that takes two input parameters: x and y, and returns
    true if the absolute value of x is greater than the absolute value of y.
    
-   @section application Application
+   @section AP_algebraUtilities_h_application_4 Application
    An example of usage is the following:
    
    @code
@@ -157,18 +157,18 @@ namespace csmp {
    Calculates the center of equal masses at the vertices of a planar, closed,
    convex surface defined by vecPoints.
    
-   @section arguments Input Arguments
+   @section AP_algebraUtilities_h_arguments_4 Input Arguments
    
    @param vecPoints The points representing the vertices.
    
    @param vecCentroid the centroid of the point cloud.
    
-   @section implementation Implementation
+   @section AP_algebraUtilities_h_implementation_5 Implementation
    
    At first all the points are summed, and then each of these summed components
    is divided by the total number of vertices.
    
-   @section application Application
+   @section AP_algebraUtilities_h_application_5 Application
    
    The main idea is to calculate the center of mass delimited by the given
    vertices, supposing that the body is of constant density.
@@ -190,16 +190,16 @@ namespace csmp {
    Calculates the center of equal masses at the vertices of a planar, closed,
    convex surface defined by three points.
    
-   @section arguments Input Arguments
+   @section AP_algebraUtilities_h_arguments_5 Input Arguments
    
    @param vecCentroid The points representing the vertices.
    
-   @section implementation Implementation
+   @section AP_algebraUtilities_h_implementation_6 Implementation
    
    At first all the points are summed, and then each of these summed components
    is divided by the total number of vertices.
    
-   @section application Application
+   @section AP_algebraUtilities_h_application_6 Application
    
    The main idea is to calculate the center of mass delimited by the three given
    vertices, supposing that the body is of constant density.

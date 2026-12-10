@@ -13,7 +13,7 @@ namespace csmp {
 /**
 @brief Comprehensive unit test for FlaggedArrayVariable.
 
-@section coverage Coverage
+@section FlaggedArrayVariable_Test_h_coverage Coverage
 
   Construction:
     Default, size+value+flag, Index, PropertyDatabase, copy, move.

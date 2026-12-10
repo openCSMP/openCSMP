@@ -4866,14 +4866,14 @@ void DES2PhaseSlightlyCompressibleTransport<dim,FLOW_FUNCTIONS>::CalculateMinMax
 Calculates the isotropic limiter value using the MINMOD scheme
 for a slope limiter xi with default value 2.
 
-@section arguments Input Arguments
+@section DES2PhaseSlightlyCompressibleTransport_cpp_arguments Input Arguments
 
 SMINMAX stores min and max values of the advected property in the
 neighborhood of the upstream node, including its own value.
 
 @return U_tilde_f at segment.
 
-@section application Application
+@section DES2PhaseSlightlyCompressibleTransport_cpp_application Application
 
 In the second-order transport methods of the DES2PhaseSlightlyCompressibleTransport class
 
@@ -4918,7 +4918,7 @@ U_c.
 
 @return U_tilde_f at segment.
 
-@section application Application
+@section DES2PhaseSlightlyCompressibleTransport_cpp_application_2 Application
 
 In the method which calculates the isotropic limiter values.
 */

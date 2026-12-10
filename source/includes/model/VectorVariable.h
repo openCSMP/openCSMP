@@ -29,14 +29,14 @@ namespace csmp {
 @date 2001
 @author (refactored) 2024
 
-@section motivation Motivation
+@section VectorVariable_h_motivation Motivation
 
 A plain STL vector cannot be used to implement this datatype since
 each vector entry must carry a VARIABLE_FLAG for finite element
 treatment (e.g. Dirichlet boundary conditions). All loops are
 unrolled for performance.
 
-@section operators Special operators
+@section VectorVariable_h_operators Special operators
 
   operator&  — dot product (scalar product)
   operator%  — cross product

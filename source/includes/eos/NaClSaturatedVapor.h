@@ -90,7 +90,7 @@ namespace csmp
 
      @author Thomas Driesner, ETH Zuerich, thomas.driesner@erdw.ethz.ch
 
-     @section motivation Motivation
+     @section NaClSaturatedVapor_h_motivation Motivation
 
      "NaClSaturatedVapor" is legacy code from Thomas Driesner's developments for the H2O-NaCl system, and computes the composition of halite-saturated vapor as a function of temperature and pressure. It can be used standalone if only this information is needed. Otherwise, it is only used in the CSMP++ context for building accurate lookup tables for the H2O-NaCl system, which are significantly faster if the full system properties are needed. 
 
@@ -98,7 +98,7 @@ namespace csmp
 
      Driesner T. and Heinrich C.A. (2007): The system H2O-NaCl. Part I: Correlation formulae for phase relations in temperature-pressure-molefraction space from 0 to 1000oC, 0 to 5000 bar, and 0 to 1 XNaCl. Geochimica et Cosmochimica Acta 71, 4880-4901.
                                                            
-     @section usage Usage
+     @section NaClSaturatedVapor_h_usage Usage
      Construct an instance of "NaClSaturatedVapor" with the temperature (in C) and pressure (in Pa) as constructor arguments. "NaClSaturatedVapor" has an internal mechanism to make sure that it always uses the current value of that temperature and pressure as they exist in your code. Public member names should be self-explanatory, I hope.
 
      The NaCl concentration can be retrieved in units of mass fraction. If you want to convert these or need values for molar masses of NaCl and H2O, please use ConvertConcentrationUnitsNaCl.h to stay consistent.
@@ -115,7 +115,7 @@ namespace csmp
 
      @endcode
 
-     @section testing Testing
+     @section NaClSaturatedVapor_h_testing Testing
      Manual testing against CSP version - OK
 
      @attention No range check for temperature and pressure is being performed; these check are considered the responsibility of the user if using this class directly

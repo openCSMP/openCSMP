@@ -39,12 +39,12 @@ mapping the stochastic permeability field to the Model. A variable 'nodal
 logarithmic permeability' is created such that the log values of the 
 permeability at the nodes can be visualized from the main() file.  
 
-@section arguments Input Arguments 
+@section StochasticPermeabilityFieldInterface_cpp_arguments Input Arguments 
 
 A reference to the Model and the name of the HYDROGEN file that stores 
 the permeability field.
 
-@section application Application
+@section StochasticPermeabilityFieldInterface_cpp_application Application
 
 Call the function from your main() file to assing the stochastic permeability
 values to the Model.  

@@ -96,17 +96,17 @@ namespace csmp
      @class CriticalCurve CriticalCurve.h "eos/h2o_nacl/CriticalCurve.h"                                              
                                                                                                                       
      @author Thomas Driesner, ETH Zuerich                                                                             
-     @section contact Contact                                                                                         
+     @section CriticalCurve_h_contact Contact                                                                                         
      thomas.driesner@erdw.ethz.ch                                                                                     
     
-     @section motivation Motivation                                                                                   
+     @section CriticalCurve_h_motivation Motivation                                                                                   
      Although "CriticalCurve" is legacy code from Thomas Driesner's developments for the H2O-NaCl system, it is REQUIRED in the CSMP++ context. There, it is essential to build accurate lookup tables for the H2O-NaCl system, which are then actually used by CSMP++. As long as we don't distribute the lookup tables per se for the various platforms, the "CriticalCurve" legacy will remain in CSMP++.                                                                                    
     
      "CriticalCurve" computes the temperature-pressure-molefraction [Celsius, Pa, mole fraction NaCl] coordinates of the critical curve of the system H2O-NaCl, according to the paper                                                     
                                                                                                                       
      Driesner T. and Heinrich C.A. (2007): The system H2O-NaCl. Part I: Correlation formulae for phase relations in temperature-pressure-molefraction space from 0 to 1000oC, 0 to 5000 bar, and 0 to 1 XNaCl. Geochimica et Cosmochimica Acta 71, 4880-4901.
                                                            
-     @section usage Usage                                                                                             
+     @section CriticalCurve_h_usage Usage                                                                                             
      Construct an instance of "CriticalCurve" with the temperature (in C) as constructor variable. "CriticalCurve" has an internal mechanism to make sure that it always uses the current value of that temperature. Public member names should be self-explanatory, I hope.
 
      @code                                                                                                            
@@ -114,13 +114,13 @@ namespace csmp
      CriticalCurve critcurve(t);                                                                                      
      @endcode                                                                                                         
                                                                                                                       
-     @section dependencies Dependencies                                                                               
+     @section CriticalCurve_h_dependencies Dependencies                                                                               
      requires "CriticalPointH2O.h"   
 
-     @section issues Known issues                                                                                     
+     @section CriticalCurve_h_issues Known issues                                                                                     
      Molefraction() is in mole fraction NaCl, to convert to other units, the functions in "ConvertConcentrationUnitsNaCl.h" may be useful                                                                                                   
                                                                                                                       
-     @section testing Testing                                                                                         
+     @section CriticalCurve_h_testing Testing                                                                                         
      testing was done in the period before publication in 2007, prior to writing this documentation, no details are available anymore                                                                                                      
   */                                                                                                                  
        

@@ -314,7 +314,7 @@ contiguous model region is returned.
 
 The method depends on correct neighbor information.
 
-@section arguments Input Arguments
+@section meshManagementUtilities_cpp_arguments Input Arguments
 
 Input element range iterator: In this region it proceeds to identify
 a contiguous domain.
@@ -323,7 +323,7 @@ a contiguous domain.
 those elements forming the first contiguous domain that
 it was able to reach from the supplied iterator.
 
-@section application Application
+@section meshManagementUtilities_cpp_application Application
 
 To break regions into contiguous subdomains.
 
@@ -1151,7 +1151,7 @@ contiguous model region is returned.
 
 The method depends on correct neighbor information.
 
-@section arguments Input Arguments
+@section meshManagementUtilities_cpp_arguments_2 Input Arguments
 
 Input element range iterator: In this region it proceeds to identify
 a contiguous domain.
@@ -1160,7 +1160,7 @@ a contiguous domain.
 those elements forming the first contiguous domain that
 it was able to reach from the supplied iterator.
 
-@section application Application
+@section meshManagementUtilities_cpp_application_2 Application
 
 To break regions into contiguous subdomains.
 
@@ -2091,7 +2091,7 @@ size_t parentElementsSharingMultipleEdgeNodes( const vector<Node<3U>*>&  edge_no
 Returns the ID (0..n-1) of any node which is located within the tolerance of the
 target coordinates. If the node cannot be found it returns max() of index type.
 
-@section arguments Input Arguments
+@section meshManagementUtilities_cpp_arguments_3 Input Arguments
 
 The current model that shall be searched for the node, the node
 coordinates, and the tolerance which shall be applied in comparing the
@@ -2101,7 +2101,7 @@ supplied coordinates with those of the actual node points.
 (if this node does not exist) will
 be returned.
 
-@section application Application
+@section meshManagementUtilities_cpp_application_3 Application
 
 The method is used to retrieve point locations from the mesh in order to
 identify points that cannot be grouped into individual families using

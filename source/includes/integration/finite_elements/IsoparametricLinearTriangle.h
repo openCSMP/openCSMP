@@ -108,7 +108,7 @@ class IsoparametricLinearTriangle final : public FiniteElement {
 
 @class  IsoparametricLinearTriangle IsoparametricLinearTriangle "finite_elements/IsoparametricLinearTriangle.h"
 
-@section motivation Motivation
+@section IsoparametricLinearTriangle_h_motivation Motivation
 
 
 Linear Triangle finite-element with local interpolation function
@@ -125,7 +125,7 @@ and Jacobian transformation capability. Element numbering:
  1          2
 
 
-@section implementation Implementation
+@section IsoparametricLinearTriangle_h_implementation Implementation
 
 Since the linear triangle uses local shape functions, the integration
 procedure is as follows.

@@ -46,7 +46,7 @@ void StokesDiscrepancyMeasure_Example::Specifications()
     @brief Estimates the Taylor-series truncation error arising from the
            finite-element approximation of Stokes flow in pore space.
 
-    @section background Background
+    @section StokesDiscrepancyMeasure_Example_cpp_background Background
 
     In pore-scale flow modelling, the Darcy velocity field can be approximated
     by solving a Poisson equation with a parabolic (Poiseuille-like) scalar
@@ -75,7 +75,7 @@ void StokesDiscrepancyMeasure_Example::Specifications()
               Darcy approximation relative to the full Stokes operator.
       - E = 0 everywhere would mean the Darcy approximation is exact.
 
-    @section algorithm Algorithm
+    @section StokesDiscrepancyMeasure_Example_cpp_algorithm Algorithm
 
     1. Solve ∇²ψ = −1 with ψ = 0 on pore walls (all perimeter nodes except the
        interior nodes of FRONT and BACK) to obtain the parabolic function.
@@ -94,7 +94,7 @@ void StokesDiscrepancyMeasure_Example::Specifications()
     hessian1.vtk, laplacian-pressure1.vtk, grad-laplacian-pressure1.vtk,
     Stokes-discrepancy-vector1.vtk, Stokes-discrepancy-measure1.vtk.
 
-    @section requirements Requirements
+    @section StokesDiscrepancyMeasure_Example_cpp_requirements Requirements
 
     - one_sphere_0.45_tetra  (CSMP native format files + one_sphere_0.45_tetra-configuration.txt)
     - example25.txt          (variable definition file)

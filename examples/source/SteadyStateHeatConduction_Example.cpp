@@ -62,14 +62,14 @@ void SteadyStateHeatConduction_Example::Specifications()
 
     @brief CSMP for Beginners -- Example 4: Your First PDE Solve
 
-    @section purpose Purpose
+    @section SteadyStateHeatConduction_Example_cpp_purpose Purpose
 
     This interactive example introduces the complete workflow for solving
     a partial differential equation with CSMP. The physics is kept simple
     -- steady-state heat conduction -- so that the focus is entirely on
     the CSMP mechanics.
 
-    @section physics Physics
+    @section SteadyStateHeatConduction_Example_cpp_physics Physics
 
     We solve the steady-state heat equation:
 
@@ -96,7 +96,7 @@ void SteadyStateHeatConduction_Example::Specifications()
     is done without it. Output: temperature1.vtk, thermal-conductivity1.vtk,
     temperature-gradient1.vtk, heat-flux-magnitude1.vtk.
 
-    @section operators PDE Operators Used
+    @section SteadyStateHeatConduction_Example_cpp_operators PDE Operators Used
 
         NumIntegral_dNT_lhsop_dN_dV -- conductance matrix [L] (LHS)
                                        ∫ (∇N)ᵀ λ ∇N dV
@@ -105,7 +105,7 @@ void SteadyStateHeatConduction_Example::Specifications()
         NumIntegral_NT_op_N_dS    -- boundary flux (RHS, on Boundary faces)
                                      ∫ Nᵀ q_n dS
 
-    @section requirements Requirements
+    @section SteadyStateHeatConduction_Example_cpp_requirements Requirements
 
     - fault_boundary_test  (CSMP native format files; the copied -configuration.txt is not read)
     - SteadyStateHeatConduction_Example-variables.txt  (variable definition file)

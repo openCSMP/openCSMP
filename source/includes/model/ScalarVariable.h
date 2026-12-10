@@ -29,7 +29,7 @@ of different precision. The default use is with 'double' variables
 defined as 8-byte doubles.
 
 
-@section motivation Motivation
+@section ScalarVariable_h_motivation Motivation
 
 For the purpose of multiphysics computations, variable flags must be
 combined with variable values and not with nodes, faces, or elements,
@@ -38,13 +38,13 @@ flags may differ. Also range checking against the property database
 needs to be possible for physical variables.
 
 
-@section applicability Applicability
+@section ScalarVariable_h_applicability Applicability
 
 Scalar- are used together with Vector- and TensorVariables to implement
 CSP property computations.
 
 
-@section implementation Implementation
+@section ScalarVariable_h_implementation Implementation
 
 The types of Scalar- are used together with Vector- and TensorVariables
 are linked with the enum VARIABLE_TYPE (SCALAR,VECTOR,TENSOR) for
@@ -54,7 +54,7 @@ for the flag is 1-byte. Thus, the total storage required for a double
 scalar is 9 bytes (8 for the floating-point value and 1 for the flag).
 
 
-@section examples Application Examples
+@section ScalarVariable_h_examples Application Examples
 
 This constructs a double ScalarVariable flagged to represent a NEUMANN
 boundary condition with a value of 20. This value is then divided

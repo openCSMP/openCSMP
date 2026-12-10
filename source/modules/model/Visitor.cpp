@@ -48,7 +48,7 @@ continue to migrate down the hierarchy of objects, but not upwards.
 This method sets, and or (without argument) returns the application
 level of the visitor on which it is called.  
 
-@section arguments Input Arguments
+@section Visitor_cpp_arguments Input Arguments
 
 The class of object that the visitor shall be applied to.
 
@@ -75,7 +75,7 @@ it will be applied to, i.e. Node, IntegrationPoint, Element or Face.
 If no argument is specified, the method will return the current setting
 of target.
 
-@section messages Messages 
+@section Visitor_cpp_messages Messages 
 
 If the argument supplied is not applicable, the method reports an error.  
 */

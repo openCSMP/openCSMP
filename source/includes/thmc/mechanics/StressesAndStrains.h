@@ -86,7 +86,7 @@ namespace csmp{
 @author S.K. Matthaei
 @date 2000
  
-@section motivation Motivation
+@section StressesAndStrains_h_motivation Motivation
 
 Post-Processing: Use this operator to compute strains and stresses from nodal 
 displacements using the matrix equation:
@@ -142,7 +142,7 @@ on material boundaries are somewhat unrealistic mixes.
 
  
  
-@section implementation Implementation
+@section StressesAndStrains_h_implementation Implementation
 
 Procedure: In several post-processing application cycles of this class 
 object the following is performed: 

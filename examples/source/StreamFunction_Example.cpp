@@ -367,7 +367,7 @@ outflux, negative ones as influx.
 
 @return total throughput through the model, (Σ influx + Σ outflux)/2.
 
-@section application Application
+@section StreamFunction_Example_cpp_application Application
 
 This method is used to calculate the effective hydraulic conductivity
 of the model domain.

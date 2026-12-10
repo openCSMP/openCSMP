@@ -23,7 +23,7 @@ namespace csmp {
  @author M. Dubnytska
  @date 2026
  
- @section overview Overview
+ @section PETSc_Settings_h_overview Overview
  
  Recommended PETSc linear solver (KSP) and preconditioner (PC) combinations:
  

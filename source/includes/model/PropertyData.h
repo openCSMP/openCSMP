@@ -55,18 +55,18 @@ inline uint32_t valueOffset( VARIABLE_TYPE type,
   @author S.K. Matthai
   @date   8/4/2016
 
-  @section motivation Motivation
+  @section PropertyData_h_motivation Motivation
 
   Efficient data transfer object with a compact binary interface for storing
   variables to disk.
 
-  @section design Design Intent
+  @section PropertyData_h_design Design Intent
 
   A more disk-storage-efficient alternative to FEM_Data in VSet, designed to
   streamline variable exchange and storage to disk and to allow variables to be
   read selectively from file.
 
-  @section examples Application Examples
+  @section PropertyData_h_examples Application Examples
 
   Create a container for 1000 arrays, initialise it and write it to disk:
 

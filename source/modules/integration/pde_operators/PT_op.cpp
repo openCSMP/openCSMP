@@ -47,14 +47,14 @@ Accumulates nodal vector forces from nodes which are flagged Dirichlet with
 regard to the target variable. The Operand is therefore a node
 variable.  
 
-@section arguments Input Arguments 
+@section PT_op_cpp_arguments Input Arguments 
 
 The element from which accumulation into the global matrix takes place
 and the time-increment over which the force will be applied.  
 
 The result gets stored into the MathOperator right-hand vector.
 
-@section application Application
+@section PT_op_cpp_application Application
 
 To compute nodal forces acting on the boundary of a model.
  

@@ -23,12 +23,12 @@ Solver base class in strategy pattern.
 @author Stephen G. Roberts
 @date 1999
 
-@section design Design Intent
+@section Solver_h_design Design Intent
 
 To encapsulate numerical algebraic methods in an object which services
 the PDE_Integrator and other class objects.
 
-@section applicability Applicability
+@section Solver_h_applicability Applicability
 
 Currently the solver offers an algebraic multigrid method (AMG), a
 conjugate gradient method (CG), and a Gaussian elimination method (GE)
@@ -45,20 +45,20 @@ storage. Above a size of 50 x 50, AMG becomes much faster than the
 other methods.
 
 
-@section participants Participants
+@section Solver_h_participants Participants
 
 Each inversion involves a sparse global solution matrix of type SpMat,
 a righthand, and a solution vector of type vector<double>.
 
 
-@section implementation Implementation
+@section Solver_h_implementation Implementation
 
 The Solver uses the Meschach++ and the AMG libraries to carry out the
 matrix operations. The user sets the private variable solution method,
 whose default is algebraic multigrid.
 
 
-@section examples Application Examples
+@section Solver_h_examples Application Examples
 
 The Solver is called by the Algorithm and Algorithm objects, when
 they are submitted to the Model through its Apply() interfaces.

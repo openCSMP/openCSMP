@@ -14,7 +14,7 @@ namespace csmp {
 
 @brief Burlisch-Stoer solver for a stiff systemof ordinary differential equations.
   
-@section motivation Motivation
+@section ODE_StiffSolver_h_motivation Motivation
 
 A great variety of physical processes are best described by non-linear
 systems of ordinary differential equations (ODEs) which describe the 
@@ -55,7 +55,7 @@ to redine them. This capability is useful, for instance, if activities
 or surface area changes in an equilibration calculation.  
  
  
-@section Applicability
+@section ODE_StiffSolver_h_Applicability
  
 
 The class ODE_StiffSolver is useful only for relatively small systems
@@ -68,7 +68,7 @@ The solution speed also limits the applicability of the stiff ODE
 integration algorithm in serial application in a finite-element model.
  
  
-@section Implementation
+@section ODE_StiffSolver_h_Implementation
  
 
 The implementation of the ODE solver stems from the second edition of
@@ -106,7 +106,7 @@ object-oriented implementation of an decoupled incremental transport followed
 by reaction scheme for reactive transport calculations with CSP.
  
  
-@section Application Examples
+@section ODE_StiffSolver_h_Application Examples
  
 
 The ODE_StiffSolver can be applied using its Solve() method inside of

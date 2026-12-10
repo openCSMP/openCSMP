@@ -228,15 +228,15 @@ inline bool                      H2ONaClFluidProperties::Fatal(){ return fatal; 
      @class H2ONaClFluidProperties H2ONaClFluidProperties.h
 
      @author Thomas Driesner, ETH Zuerich
-     @section contact Contact
+     @section H2ONaClFluidProperties_h_contact Contact
      thomas.driesner@erdw.ethz.ch
      
-     @section motivation Motivation
+     @section H2ONaClFluidProperties_h_motivation Motivation
      H2ONaClFluidProperties is an single interface to H2O single-, two-, and three-phase properties in a porous medium via an equation of state. This information might also be obtained from the individual LookupTables for the H2O_naCl system but would require a detailed knowledge of the phase relations and thermodynamics involved and would be incomplete because some properties vary with the exact properties of the rock matrix (e.g., the compressibility of a twophase liquid+vapor mixture is a function of the rock's heat capacity and porosity, see Grant&Sorey (1979), The Compressibility and Hydraulic Diffusivity of a Water-Steam Flow, Water Resources Research, 15, 3, 684-686).
 
      H2ONaClFluidProperties eliminates the need of such a detailed implementation in terms of the interface of the various H2O-NaCl lookup tables (the list of which is apparent from the #include statements in this file) by the user.
      
-     @section usage Usage
+     @section H2ONaClFluidProperties_h_usage Usage
      A H2ONaClFluidProperties is instantiated with seven constrcutor arguments. These are temperature in Celsius, pressure in bar, NaCl content in mole fraction, specific fluid enthalpy (in J/kg), the rock's heat capacity in J/kg/K, the rock's density in kg/m3, and the porosity (dimensionless). These are passed as const references to the respective existing objects in the user's code. H2ONaClFluidProperties has an internal mechanism that makes sure that whenever it is queried (except for the Report... functions, see below) it checks and updates its internal placeholders to the current values of these variables, i.e., the user does NOT have to trigger an update. Although H2ONaClFluidProperties can be used standalone, it is most often applied as a member of NaClH2OPropertiesVisitor.
 
      For accurate computation in the pure H2O limit, H2ONaClFluidProperties has an instance of H2OFluidProperties as a member.
@@ -249,17 +249,17 @@ inline bool                      H2ONaClFluidProperties::Fatal(){ return fatal; 
 
      (2) ReportLiquidProperties(), ReportVaporProperties(), ReportSaltProperties(), ReportBulkProperties(). These should be used with care. These functions bypass the internal automatic update of temperature etc. and will hence return the fluid properties as they were computed after the last internal update. This is likely to disagree with the current values of temperature, pressure etc. in the user's code. However, if one of the above LiquidProperties(), VaporProperties(), SaltProperties(), or BulkProperties() functions has been called, properties for the other two calls have already been computed and might equally well be extracted via the respective Report... functions (e.g.: if you called BulkProperties(), you can safely extract vapor, liquid, and salt properties by immediately afterwards calling ReportVaporProperties(), ReportLiquidProperties(), and ReportSaltProperties().
 
-     @section dependencies Dependencies
+     @section H2ONaClFluidProperties_h_dependencies Dependencies
 
-     @section issues Known issues and to do list
+     @section H2ONaClFluidProperties_h_issues Known issues and to do list
      - Rather than cp_rock etc. provide reference to a rock class or struct or function to allow for simple handling of t-dependent heat capacity etc.?
      - implement a true FromHP formulation once requests emerge
      - avoid re-computation in FromTHP and FromTP functions
 
-     @section testing Testing
+     @section H2ONaClFluidProperties_h_testing Testing
      Testing is in progress.
 
-     @section changes Changes
+     @section H2ONaClFluidProperties_h_changes Changes
      H2ONaClFluidProperties is an essentially completely changed and re-written version of what used to be FluidLookup.
      Thomas Driesner, Jan-Feb 2011
   */

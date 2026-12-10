@@ -131,7 +131,7 @@ class DES2PhaseTransport {
     /// @return true if the built-in stage timers are switched on, see EnableStageTimers()
     bool StageTimersEnabled() const noexcept { return stage_timers_; }
    
-    typedef ajb::detail::FibonacciHeap_Node<double,size_t> Heap_Node;
+    typedef csmp::detail::FibonacciHeap_Node<double,size_t> Heap_Node;
 
 
   protected:
@@ -155,7 +155,7 @@ class DES2PhaseTransport {
     std::vector<Event<dim>> FullList;
     std::vector<Event<dim>*> PEPList;
     //std::vector<Heap_Node*> HeapNodeFullList;
-    ajb::FibonacciHeap<double,size_t> EventHeap;
+    csmp::FibonacciHeap<double,size_t> EventHeap;
     size_t	rate_count_;
     size_t	update_count_;
     double T_RateOfChange_, T_Schedule_, T_InsertToHeap_, T_Update_, T_Synchronize_, T_RemoveFromHeap_, T_AdvectVariable_; //time recordings

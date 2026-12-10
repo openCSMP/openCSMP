@@ -105,7 +105,7 @@ class DESAdvectionDiffusion {
     /// of change the node is being integrated with. Use it for output and balances.
     double SynchronizedConcentration( const Node<dim>* nd, double model_time ) const;
     
-    typedef ajb::detail::FibonacciHeap_Node<double,size_t> Heap_Node;
+    typedef csmp::detail::FibonacciHeap_Node<double,size_t> Heap_Node;
 
   private:
     void InitializeVariablsAndKeys();
@@ -139,7 +139,7 @@ class DESAdvectionDiffusion {
     //HeapNodeFullList contains pointers to all heap nodes
     //std::vector<Heap_Node*> HeapNodeFullList;
     //EventHeap only contains the heap nodes that coactive events
-    ajb::FibonacciHeap<double,size_t> EventHeap;
+    csmp::FibonacciHeap<double,size_t> EventHeap;
     size_t	rate_count_;
     size_t	update_count_;
     double T_RateOfChange_, T_Schedule_, T_InsertToHeap_, T_Update_, T_Synchronize_, T_RemoveFromHeap_, T_AdvectVariable_; //time recordings

@@ -20,7 +20,7 @@ namespace csmp {
 
 /** Constructs the SKUA_FiniteElementMeshInterface interface object.
 
-@section arguments Input Arguments 
+@section SKUA_FiniteElementMeshInterface_cpp_arguments Input Arguments 
 
 The default argument of the constructor (false) means that it will
 try to output finite elements using a global interpolation coordinate
@@ -88,7 +88,7 @@ the method will attempt to set flags that will later be used
 to assign boundary counditions in CSMP (see method documentation for
 Model::AssignBoundaryValues3D() ).  
 
-@section arguments Input Arguments 
+@section SKUA_FiniteElementMeshInterface_cpp_arguments_2 Input Arguments 
 
 The method needs the filename (without extension) of the '*.asc',
 '*.dat' file pair that is output by the Input utility in the
@@ -99,7 +99,7 @@ the user supplied vset and model topology objects, respectively.
 
 @param mesh_topology  the elements that make up the different model regions
 
-@section implementation Implementation
+@section SKUA_FiniteElementMeshInterface_cpp_implementation Implementation
 
 Reads output which is expected to have the following number type formats.
 
@@ -144,12 +144,12 @@ fwrite(pmtrl, sizeof(int), lelem, fdat);
 
 NB: Element IDs in the SKUA dataset are expected to be numbered 0..n-1 by default. 
 
-@section application Application
+@section SKUA_FiniteElementMeshInterface_cpp_application Application
 
 Creates an interface the SKUA suite of meshing tools. This interface
 can also be used for mixed (poly-element type meshes).  
 
-@section messages Messages 
+@section SKUA_FiniteElementMeshInterface_cpp_messages Messages 
 
 To protect the
 user against the erratic reading of transferred binary files a 
@@ -281,18 +281,18 @@ conditions to irregular shaped models one can use the outer surfaces
 if they are named appropriately. This must be done using the CAD
 and SKUA tools.
 
-@section arguments Input Arguments
+@section SKUA_FiniteElementMeshInterface_cpp_arguments_3 Input Arguments
 
 The method needs the model name which it will automatically expand into
 the names of the '*.asc' and '*.dat' files.
 
-@section application Application
+@section SKUA_FiniteElementMeshInterface_cpp_application_2 Application
 
 To read the ASCII file '*dat' specifications that make sense for small
 box-shaped models for which the mesh data are to be transferred between
 different platforms so that binary files cannot be used.
 
-@section messages Messages
+@section SKUA_FiniteElementMeshInterface_cpp_messages_2 Messages
 
 The output is rather verbose, alerting the user to all potential errors
 that may have occurred in the reading and processing phase of the
@@ -494,7 +494,7 @@ void SKUA_FiniteElementMeshInterface::AdvancePastCommentLine( ifstream& ifs ) co
 
 /** Reads the title line of the '*.asc' file and echoes it to screen.
 
-@section arguments Input Arguments 
+@section SKUA_FiniteElementMeshInterface_cpp_arguments_4 Input Arguments 
 
 A reference to the initialized ASCII input file stream.  
 
@@ -526,19 +526,19 @@ bool SKUA_FiniteElementMeshInterface::ReadTitleASCII( ifstream& ifs, string& tit
 /** Reads regions indiscriminately of their element types that they contain
 and stores all the information in corresponding multimaps.
 
-@section arguments Input Arguments 
+@section SKUA_FiniteElementMeshInterface_cpp_arguments_5 Input Arguments 
 
 A reference to the initialized ASCII input file stream.  
 
 @return If the ascii file was read correctly, the method returns true, else 
 false.  
 
-@section implementation Implementation
+@section SKUA_FiniteElementMeshInterface_cpp_implementation_2 Implementation
 
 This method is based on the assumption that object names never start 
 with a digit. 
 
-@section application Application
+@section SKUA_FiniteElementMeshInterface_cpp_application_3 Application
 
 Used by the public interfaces of the class.  
 */
@@ -693,7 +693,7 @@ bool SKUA_FiniteElementMeshInterface::ReadRegionsAndElementTypesASCII( ifstream&
 /** The method reads the node coordinate block from the supplied file
 stream.  
 
-@section arguments Input Arguments 
+@section SKUA_FiniteElementMeshInterface_cpp_arguments_6 Input Arguments 
 
 A reference to the initialized ASCII input file stream.  
 
@@ -757,7 +757,7 @@ The method reads the boundary condition and flag records from the
 input stream and stores them in the pbound and pbcond records
 in the VSet.  
 
-@section arguments Input Arguments 
+@section SKUA_FiniteElementMeshInterface_cpp_arguments_7 Input Arguments 
 
 A reference to the initialized ASCII input file stream.  
 
@@ -821,7 +821,7 @@ Reads element-type integer-based identifiers for each element which are
 later parsed to determine the number of nodes per element and neighbors
 per element for the reading process.
 
-@section arguments Input Arguments
+@section SKUA_FiniteElementMeshInterface_cpp_arguments_8 Input Arguments
 
 A reference to the initialized ASCII input file stream.
  */
@@ -955,7 +955,7 @@ The method reads the 'plist' record from the supplied ASCII file. The
 plist contains the nodel id's of the consecutive finite elements that 
 make up the mesh. These are output to the VSet.  
 
-@section arguments Input Arguments 
+@section SKUA_FiniteElementMeshInterface_cpp_arguments_9 Input Arguments 
 
 A reference to the initialized ASCII file stream that points to the 
 beginning of the plist data block.  
@@ -1041,7 +1041,7 @@ opposite to the faces of the current finite element. If the face is
 located at the model boundary a negative boundary flag is stored in
 stead of the neighbor ID.  
 
-@section arguments Input Arguments 
+@section SKUA_FiniteElementMeshInterface_cpp_arguments_10 Input Arguments 
 
 A reference to the initialized ASCII input file stream.  
 
@@ -1122,7 +1122,7 @@ for ( size_t i{0U}; i<file_records.size(); ++i ) {
 Method reads the material ID record from the file stream and assigns 
 the data to the argument VSet.  
 
-@section arguments Input Arguments 
+@section SKUA_FiniteElementMeshInterface_cpp_arguments_11 Input Arguments 
 
 A reference to the initialized ASCII input file stream.  
 
@@ -1195,7 +1195,7 @@ for variable placement and type, upper case or lower case spellings are accepted
 
 @attention At this point, no range check is performed on the values read, but parsing errors related to variable placement, type and flags are reported.
 
-@section arguments Input Arguments 
+@section SKUA_FiniteElementMeshInterface_cpp_arguments_12 Input Arguments 
 
 A reference to the initialized ASCII input file stream.  
 

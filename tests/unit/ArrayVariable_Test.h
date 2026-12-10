@@ -13,7 +13,7 @@ namespace csmp {
 /**
 @brief Comprehensive unit test for ArrayVariable.
 
-@section coverage Coverage
+@section ArrayVariable_Test_h_coverage Coverage
 
   Construction:
     Default, size+value+flag, Index, PropertyDatabase, initializer_list,

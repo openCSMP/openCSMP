@@ -484,18 +484,18 @@ numbering (e.g., node numbers which are larger than the actual number of
 nodes etc.), no zero segment lengths of elements, no NAN coordinates etc.
 The method will not report duplicate Node or IntegrationPoint coordinates. 
 
-@section implementation Implementation
+@section MeshDiagnostics_cpp_implementation Implementation
 
 Thus far, scrutinizeMesh() assumes a fixed maximum dimension of 40'000km.
 
-@section application Application
+@section MeshDiagnostics_cpp_application Application
 
 scrutinizeMesh() is recommended if meshes from external tools are
 used in CSMP computations. Its performance is fast, and while it does not
 guarantee for the detection of all possible errors many very obvious 
 errors are reported. 
 
-@section messages Messages 
+@section MeshDiagnostics_cpp_messages Messages 
 
 At the end of the test the method will write a few mesh
 diagnostics to stdout: 

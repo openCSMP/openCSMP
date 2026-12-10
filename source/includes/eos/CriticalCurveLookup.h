@@ -73,10 +73,10 @@ namespace csmp
      @class CriticalCurveLookup CriticalCurveLookup.h "eos/h2o_nacl/CriticalCurveLookup.h"
 
      @author Thomas Driesner, ETH Zuerich
-     @section contact Contact 
+     @section CriticalCurveLookup_h_contact Contact 
      thomas.driesner@erdw.ethz.ch
 
-     @section motivation Motivation
+     @section CriticalCurveLookup_h_motivation Motivation
      CriticalCurveLookup generates and queries a lookup table that stores the temperature-pressure-composition [Celsius, bar, mole fraction NaCl] coordinates of the critical curve of the system H2O-NaCl, according to the paper
 
      Driesner T. and Heinrich C.A. (2007): The system H2O-NaCl. Part I: Correlation formulae for phase relations in temperature-pressure-composition space from 0 to 1000oC, 0 to 5000 bar, and 0 to 1 XNaCl. Geochimica et Cosmochimica Acta 71, 4880-4901.
@@ -89,7 +89,7 @@ namespace csmp
 
      The lookup table "CriticalCurveLookupTable.bin" is written as a binary file, and stores the properties listed above in a single, 1-dimensional std::vector<double>, named storage_vector. storage_vector comprises subsequent blocks in each of which the values for the one property are stored in sequence of ascending temperature from the critical temperature of water (see file CriticalPointH2O.cpp) to 1000.0e0 degrees Celsius. Each block is of size t_dim (the number of entries, the first thing that is computed in the constructor), the sequence is defined in the file "LookupPropertyIndex.h". The temperature spacing is variable (see member GetTemperatureIndex for details), being densest near the critical temperature of water and largest at the highest temperatures.
    
-     @section testing Testing
+     @section CriticalCurveLookup_h_testing Testing
      =======
      The lookup version was tested against the original non-lookup code (May 26, 2008). Max deviations are:
 

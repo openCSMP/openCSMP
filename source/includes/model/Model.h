@@ -39,7 +39,7 @@ template<uint32_t> class FiniteVolumeStencilManager;
 @author Stephen G. Roberts
 @date 1999
 
-@section motivation Motivation
+@section Model_h_motivation Motivation
 
 Finite-element models typically are characterized by arrays
 of data that need to be accessed via complex indexing operations and whose
@@ -51,7 +51,7 @@ user such that he/she can focus their undivided attention on the geological
 complexity of the problem at hand.
 
 
-@section design Design Intent
+@section Model_h_design Design Intent
 
 The design intent was to have an object representation
 of the mass and space occupancy of a real world system of interest.
@@ -59,7 +59,7 @@ One should be able to work with and observe this system through the interfaces
 of the Model object.
 
 
-@section applicability Applicability
+@section Model_h_applicability Applicability
 
 A Model representation can be built for any geometrical model which
 represents a finite-element discretization of a real-world system.
@@ -75,7 +75,7 @@ derived algorithm or interrelation can also be restricted to Regions of
 Elements inside the Model.
 
 
-@section structure Structure
+@section Model_h_structure Structure
 
 The Model is an agglomerate of objects representing the finite-element mesh,
 implemented as a connectivity scheme and a storage scheme for physical
@@ -91,7 +91,7 @@ variables of a computation. The PropertyDatabase object keeps track of the
 existing properties, their storage locations and specifications.
 
 
-@section participants Participants
+@section Model_h_participants Participants
 
 The Model functionality is instrumentalized through instances of Node,
 IntegrationPoint, and Element classes managed by the MeshManager;
@@ -99,7 +99,7 @@ basic CSMP variables managed by the MemoryManager;
 a PropertyDatabase, and a map of Regions.
 
 
-@section collaborations Collaborations
+@section Model_h_collaborations Collaborations
 
 In a typical CSMP simulation, the Model collaborates with Algorithm,
 Interrelation, and Visitor objects via its Apply() and Accept() interfaces,
@@ -107,7 +107,7 @@ respectively. For data transfer, the Model can also exchange properties
 with a FiniteDifferenceGrid object using the Element interpolation functions.
 
 
-@section consequences Consequences
+@section Model_h_consequences Consequences
 
 A Model encapsulates the discretization of a geological object with
 associated properties. It thereby creates an interface to this object which
@@ -119,7 +119,7 @@ is done, most of the Model interface can also be used for
 individual Regions.
 
 
-@section implementation Implementation
+@section Model_h_implementation Implementation
 
 The public interfaces of the Model invoke a data-access process for
 the discretized real-world model. The key steps in this process are:
@@ -148,7 +148,7 @@ for this variable. The addresses of other variables remain valid in
 this process. Thus, you can efficiently create new variables at runtime.
 
 
-@section examples Application Examples
+@section Model_h_examples Application Examples
 
 In the following example, the element type LinearTriangle is set as
 default finite-element. A Triangulator mesh generator object is used by

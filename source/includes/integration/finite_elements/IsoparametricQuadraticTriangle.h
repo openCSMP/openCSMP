@@ -18,7 +18,7 @@ namespace csmp {
 
 
 
-     @section motivation Motivation
+     @section IsoparametricQuadraticTriangle_h_motivation Motivation
 
 
 Quadratic triangular finite-element with local interpolation function
@@ -46,7 +46,7 @@ nodes have the following local coordinates:
 N1 = 0,0, N2 = 1,0, N3 = 0,1, N4 = 0.5,0, N5 = 0.5,0.5, N6 = 0, 0.5
 
 
-@section implementation Implementation
+@section IsoparametricQuadraticTriangle_h_implementation Implementation
 
 Since the quadratic triangle uses local shape functions, the integration
 procedure is as follows.

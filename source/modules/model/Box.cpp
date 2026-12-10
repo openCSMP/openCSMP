@@ -2114,7 +2114,7 @@ Since interpolateXY() carries out an interpolation on a planar surface
 in 3D space, it also needs the integer indices which give the axis
 in the reference coordinate system.
 
-@section arguments Input Arguments
+@section Box_cpp_arguments Input Arguments
 
 The first two arguments of interpolateXY() specify the coordinate axis
 indices of the following Point<dim> arguments which shall be used in
@@ -2132,11 +2132,11 @@ right and upper left corners, respectively).
 
 @return The result of the interpolation is returned into a double type variable.
 
-@section application Application
+@section Box_cpp_application Application
 
 Function is used by AssignBoundaryValues().
 
-@section messages Messages
+@section Box_cpp_messages Messages
 
 The function will report an error and return the average value of the
 four cornerpoints if their coordinates are identical.
@@ -2180,7 +2180,7 @@ Since interpolateXY() carries out an interpolation on a planar surface
 in 3D space, it also needs the integer indices which give the axis
 in the reference coordinate system.
 
-@section arguments Input Arguments
+@section Box_cpp_arguments_2 Input Arguments
 
 The first two arguments of interpolateXY() specify the coordinate axis
 indices of the following VectorVariable<dim> arguments which shall be used in
@@ -2198,11 +2198,11 @@ right and upper left corners, respectively).
 
 @return The result of the interpolation is returned into a double type variable.
 
-@section application Application
+@section Box_cpp_application_2 Application
 
 Function is used by AssignBoundaryValues().
 
-@section messages Messages
+@section Box_cpp_messages_2 Messages
 
 The function will report an error and return the average value of the
 four cornerpoints if their coordinates are identical.

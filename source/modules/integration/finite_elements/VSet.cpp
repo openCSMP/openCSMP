@@ -25,7 +25,7 @@ VSet<dim>::VSet()
 Allocates storage for mono-element mesh from finite element blue-print
 and the number of nodes and elements.
 
-@section implementation Implementation
+@section VSet_cpp_implementation Implementation
 
 Element types gets a size of 1 in this case which is just enough to
 store the type of the single element of which the mesh consists.
@@ -452,7 +452,7 @@ data. This output is ordered in the following way:
 2. Mesh connectivity: px, py, pz, plist, pfverts, bflags, bvals.
 3. Property data: scalars, vectors, tensors.
 
-@section implementation Implementation
+@section VSet_cpp_implementation_2 Implementation
 
 The binary writing is done with the templatized set of functions declared
 in 'binaryReadWrite.h'. These can read and write all CSMP type of datasets.
@@ -650,7 +650,7 @@ data. This output is ordered in the following way:
 2. Mesh connectivity: px, py, pz, plist, pfverts, bflags, bvals.
 3. Property data: scalars, vectors, tensors.
 
-@section implementation Implementation
+@section VSet_cpp_implementation_3 Implementation
 
 The binary writing is done with the templatized set of functions declared
 in 'binaryReadWrite.h'. These can read and write all CSMP type of datasets.
@@ -1034,7 +1034,7 @@ vector<size_t> VSet<dim>::Refine()
 
 /** Frees up all the storage in the VSet<dim>; all contained data are deleted.
 
-@section application Application
+@section VSet_cpp_application Application
 
 Use method to economize on memory usage in computations.
 */

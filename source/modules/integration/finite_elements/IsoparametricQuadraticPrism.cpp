@@ -509,7 +509,7 @@ IsoparametricQuadraticPrism::OutputNodeDataToVTK( const char* file_name,
  /** Returns the value of the element interpolation functions at the point 'rst'
 in local coordinates.
 
-@section arguments Input Arguments
+@section IsoparametricQuadraticPrism_cpp_arguments Input Arguments
 
 The floating point coordinates 'r', 's' and 't' of the point at which the
 interpolation shall be carried out.
@@ -517,11 +517,11 @@ interpolation shall be carried out.
 @param N The fourth method argument is the vector into which the values of the
 n=nodes interpolation functions at the point 'rst' will be returned.
 
-@section implementation Implementation
+@section IsoparametricQuadraticPrism_cpp_implementation Implementation
 
 See in source code header file.
 
-@section application Application
+@section IsoparametricQuadraticPrism_cpp_application Application
 
 Method is used to compute property values at the integration points of
 the element.
@@ -593,7 +593,7 @@ void IsoparametricQuadraticPrism::Nrst(
 This method and the complementary method dNs() compute the shape function
 derivates with respect to the local coordinate axis 'r', and 's'.
 
-@section arguments Input Arguments
+@section IsoparametricQuadraticPrism_cpp_arguments_2 Input Arguments
 
 The method takes the local coordinates of the point at which the
 shape function derivatives shall be evaluated as third argument.
@@ -602,11 +602,11 @@ shape function derivatives shall be evaluated as third argument.
 argument which is a floating point vector of the size n=nodes
 per element.
 
-@section implementation Implementation
+@section IsoparametricQuadraticPrism_cpp_implementation_2 Implementation
 
 see inlined source code in the header file.
 
-@section application Application
+@section IsoparametricQuadraticPrism_cpp_application_2 Application
 
 The shape function derivatives are needed in most integration
 procedures for elements.
@@ -722,7 +722,7 @@ void IsoparametricQuadraticPrism::dNt(
 /** Compute derivatives of shape functions at corresponding nodes with
 respect to the global coordinate system.
 
-@section arguments Input Arguments
+@section IsoparametricQuadraticPrism_cpp_arguments_3 Input Arguments
 
 The element is used to obtain the global shape of the triangle and the
 interpolation function derivatives at each node are returned into the
@@ -783,7 +783,7 @@ IsoparametricQuadraticPrism::dN( DenseMatrix<DM_MIN>& DN18 )
 /** Computes derivatives of shape functions at a point XY given in global coordinates
 within the element (also given in global coordinates).
 
-@section arguments Input Arguments
+@section IsoparametricQuadraticPrism_cpp_arguments_4 Input Arguments
 
 The element is used to obtain the global shape of the triangle and the
 interpolation function derivatives at the point XY are returned into the
@@ -856,7 +856,7 @@ point.
 the global interpolation function derivative matrix at the
 point i (i=0...i=gauss points-1).
 
-@section arguments Input Arguments
+@section IsoparametricQuadraticPrism_cpp_arguments_5 Input Arguments
 
 The first argument is a reference to the parent Element object,
 the second argument is the result matrix, the third argument indicates
@@ -1130,7 +1130,7 @@ IsoparametricQuadraticPrism::PhysicalToParametric(
  /** Computes the element aspect ratio as the ratio between the longest
 and the shortest boundary segment.
 
-@section arguments Input Arguments
+@section IsoparametricQuadraticPrism_cpp_arguments_6 Input Arguments
 
 The Element is consulted for its global coordinates.
 */
@@ -1156,7 +1156,7 @@ double  IsoparametricQuadraticPrism::AspectRatio()
 @param len The lengths of the 12 segments will be returned into the vector which is
 the second method argument.
 
-@section implementation Implementation
+@section IsoparametricQuadraticPrism_cpp_implementation_3 Implementation
 
 The segment lengths are computed as simple Euclidian distance between corner
 vertices of the edge.
@@ -1222,7 +1222,7 @@ gives a meaningful area if the element boundaries are curved. For a
 description of numerical integration  of isoparametric quadratic
 triangular elements, refer to Cook et al. (1989) 3rd Ed., p. 183.
 
-@section arguments Input Arguments
+@section IsoparametricQuadraticPrism_cpp_arguments_7 Input Arguments
 
 The finite element which supplies the nodal coordinates from which
 the area is computed.
@@ -1357,7 +1357,7 @@ gives a meaningful area if the element boundaries are curved.
 For a  description of numerical integration  of isoparametric quadratic
 triangular elements, refer to Cook et al. (1989) 3rd Ed., p. 183.
 
-@section arguments Input Arguments
+@section IsoparametricQuadraticPrism_cpp_arguments_8 Input Arguments
 
 The finite element which supplies the nodal coordinates from which
 the area is computed.
@@ -1394,7 +1394,7 @@ IsoparametricQuadraticPrism::Volume()
 /** Computes the interpolation function values at the specified integration
 point 'ip'.
 
-@section arguments Input Arguments
+@section IsoparametricQuadraticPrism_cpp_arguments_9 Input Arguments
 
 A reference to the parent Element, the number of the integration point.
 
@@ -1420,7 +1420,7 @@ node coordinates to obtain the Jacobian matrix, J.
 the global interpolation function derivative matrix at the gauss
 point i (i=0...i=gauss points-1).
 
-@section arguments Input Arguments
+@section IsoparametricQuadraticPrism_cpp_arguments_10 Input Arguments
 
 The first argument is a reference to the parent Element object,
 the second argument is the result matrix, the third argument indicates
@@ -1487,7 +1487,7 @@ ordered local node numbers of the side of the element which lies at the
 indicated model boundary. If the element is not on the model boundary an
 error is reported and the vector is initialized to unspecified.
 
-@section arguments Input Arguments
+@section IsoparametricQuadraticPrism_cpp_arguments_11 Input Arguments
 
 The parent Element, the target boundary of the the Model of elements,
 and a  vector which will hold the the local indices of the identified
@@ -1495,12 +1495,12 @@ nodes (0...8).
 
 @param fnids The resulting local node id's are returned into the third method argument.
 
-@section implementation Implementation
+@section IsoparametricQuadraticPrism_cpp_implementation_4 Implementation
 
 While only the element knows which nodes are located at the mode boundary,
 the FiniteElement knows in which order these appear.
 
-@section application Application
+@section IsoparametricQuadraticPrism_cpp_application_3 Application
 
 To assign Neumann boundary conditions with a PDE operator for surface
 integrals.
@@ -1554,7 +1554,7 @@ the area of the quad.
 The procedure is empirically based giving a good match if the quadss
 are relatively even-sided and have straight edges.
 
-@section arguments Input Arguments
+@section IsoparametricQuadraticPrism_cpp_arguments_12 Input Arguments
 
 The parent element is queried for its node coordinates.
 */
@@ -1625,7 +1625,7 @@ functions are linear and the distance between the integration points and
 the nodes (in the local coordinate system which is used) is small, the
 extrapolation is exact to numerical precision.
 
-@section arguments Input Arguments
+@section IsoparametricQuadraticPrism_cpp_arguments_13 Input Arguments
 
 The first argument specifies how many variable values are supplied by
 the IVAR vector for each integration point. This allows, for instance,
@@ -1638,7 +1638,7 @@ extrapolated values for each node. Thus, its size should be
 @param NVAR The extrapolated values for each node of the element are returned into
 the third method argument NVAR.
 
-@section application Application
+@section IsoparametricQuadraticPrism_cpp_application_4 Application
 
 Sometimes, property values calculated at integration points are more
 exact than if one calculates them at the nodes. In this case the method

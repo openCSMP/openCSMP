@@ -98,7 +98,7 @@ void Integral_dNT_op_dN_NT_v_dN_dV<dim,CELL>::GetOperands( const CELL<dim>& e )
 
 /**
  
-@section arguments Input Arguments 
+@section Integral_dNT_op_dN_NT_v_dN_dV_cpp_arguments Input Arguments 
 
 A reference to element, the contribution of which is to be aquired and
 the time-increment over which the deformation shall occur. 
@@ -106,7 +106,7 @@ the time-increment over which the deformation shall occur.
 The result of the computation is returned into the base class protected
 member matrix [C].   
 
-@section application Application
+@section Integral_dNT_op_dN_NT_v_dN_dV_cpp_application Application
 
 In linear elasticity computations.  
 */

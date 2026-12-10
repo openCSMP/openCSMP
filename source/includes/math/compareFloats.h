@@ -20,7 +20,7 @@ namespace csmp
  @author Thomas Driesner, ETH Zürich (original)
  @author openCSMP project (revised)
 
- @section motivation Motivation
+ @section compareFloats_h_motivation Motivation
  Direct equality comparison of floating-point values is unreliable due to
  rounding errors accumulated during computation. This header provides a
  selection of inline comparison functions that account for numerical precision,
@@ -31,7 +31,7 @@ namespace csmp
  and discussed at:
    https://stackoverflow.com/questions/17333/most-effective-way-for-float-and-double-comparison
 
- @section conventions Conventions
+ @section compareFloats_h_conventions Conventions
 
  All relative-tolerance functions scale by the larger of the two magnitudes
  unless otherwise noted. This means:

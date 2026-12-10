@@ -22,7 +22,7 @@ missing neighbor elements and corresponding model boundary identifiers.
 @author Stephen G. Roberts
 @date 1999
 
-@section motivation Motivation
+@section Quadrilaterator_h_motivation Motivation
  
 Have a simple procedure to go from a geometry drawn with a pixel-type
 tool or defined by a processed image, to go to a simple triangular

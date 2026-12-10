@@ -17,13 +17,13 @@ namespace csmp {
 
 /** @brief Transient oil flow with pressure-dependent black-oil properties from a PVT table or from correlations
 
-@section purpose Purpose
+@section PressureDependentBlackOilProperties_Example_h_purpose Purpose
 
 Shows how pressure-dependent oil properties (density, viscosity, compressibility) from a laboratory PVT analysis
 enter a reservoir flow simulation in CSMP++, and how the black-oil correlations of CSMP++ can be initialised from
 such a PVT table. Users can apply the same steps to the PVT table of their own reservoir fluid.
 
-@section physics Physics and numerical method
+@section PressureDependentBlackOilProperties_Example_h_physics Physics and numerical method
 
 The example solves transient, isothermal, single-phase flow of undersaturated oil (Darcy flow) on a 2D model:
 
@@ -105,7 +105,7 @@ In the simulation (25 to 35 MPa) the oil density ranges from about 583 to 603 kg
 0.093 to 0.109 mPa·s and the compressibility from about 2.2·10⁻⁹ to 3.8·10⁻⁹ Pa⁻¹, depending on the choice above.
 The run takes several hundred time steps (414 with the correlations, 546 with the table).
 
-@section limitations Limitations
+@section PressureDependentBlackOilProperties_Example_h_limitations Limitations
 
 - Isothermal: the PVT table is for one temperature only (a compositional model is needed for non-isothermal conditions).
 - Undersaturated oil only (pressure above Pb everywhere); single-phase oil flow. The water properties of

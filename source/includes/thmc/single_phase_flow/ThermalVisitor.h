@@ -19,7 +19,7 @@ template<uint32_t> class Model;
 @brief Computes PT-dependent fluid properties for flow simulations. 
 
 @author Thomas Driesner, ETH Zuerich
-@section contact Contact
+@section ThermalVisitor_h_contact Contact
 thomas.driesner@erdw.ethz.ch
 
 */

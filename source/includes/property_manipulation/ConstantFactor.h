@@ -26,12 +26,12 @@ summation) of the STL base library will be used, but in principle one
 is free to define an arbitrary binary function.
 
  
-@section applicability Applicability
+@section ConstantFactor_h_applicability Applicability
 
 Use this interrelation when you need to combine different variables.
  
  
-@section implementation Implementation
+@section ConstantFactor_h_implementation Implementation
  
 The implementation makes use of the STL binary function classes
 and the Operand class. Therefore, combining element and nodal variables

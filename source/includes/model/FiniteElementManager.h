@@ -21,7 +21,7 @@ enum { ELEMENT_POLYTYPES=7 }; // maximum number of types connected in any one mo
 @author S. Geiger
 @date 2001
 
-@section motivation Motivation
+@section FiniteElementManager_h_motivation Motivation
 
 @todo SKM: currently all the existing element types are hardwired into this class
 and must always be present. Make this dynamic, loading elements only on demand.

@@ -45,7 +45,7 @@ If the option AdaptToQuadraticTriangle() is set, the forces
 are distributed only on the midside nodes as this proves to
 be the best procedure available (see Cook et al.).  
 
-@section arguments Input Arguments 
+@section NumIntegral_PT_op_dV_cpp_arguments Input Arguments 
 
 A reference to the variable storage inside of the Model<dim>  and a 
 reference to the Element from which the Operand shall be read.  
@@ -110,7 +110,7 @@ QuadraticTriangle, the force vector has the form:
 
 {F} = F * (volume/midside-nodes) { 0 0 0 1 1 1 } 
 
-@section arguments Input Arguments 
+@section NumIntegral_PT_op_dV_cpp_arguments_2 Input Arguments 
 
 A reference to element, the contribution of which is to be aquired and
 the time-increment over which the deformation shall occur. 
@@ -118,7 +118,7 @@ the time-increment over which the deformation shall occur.
 The result of the computation is returned into the base class protected
 member vector {V}.   
 
-@section application Application
+@section NumIntegral_PT_op_dV_cpp_application Application
 
 In linear elasticity computations.  
 */

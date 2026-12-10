@@ -41,7 +41,7 @@ class Integral_NT_rhsop_N_dV : public MathOperatorRHS<dim,CELL> {
 PDE-operator for off-diagonal terms on the right hand side of a matrix
 equation.
  
-@section motivation Motivation
+@section Integral_NT_rhsop_N_dV_h_motivation Motivation
  
 In transient coupled problems, the following matrix formulation is seen
 often:
@@ -60,7 +60,7 @@ vector! Since Integral_NT_op_N_dV cannot deal with that, I wrote this
 animal here...
  
 
-@section applicability Applicability
+@section Integral_NT_rhsop_N_dV_h_applicability Applicability
  
 Only in transient problems (actually the problem with Integral_NT_op_N_dV
 only arises there...), using the late accumulate option. The late
@@ -68,7 +68,7 @@ accumulate is switched on automatically and you'll be damned if you
 switch it off again.
  
  
-@section structure Structure
+@section Integral_NT_rhsop_N_dV_h_structure Structure
  
 Additional variable "basic" compared to other classes derived from
 MathOperatorRHS. Corresponds to the u1 variable mentioned in the example

@@ -35,7 +35,7 @@ name, notation, SI-unit, placement, type etc.
 @author P. Lang
 @date 1994-2012
 
-@section motivation Motivation
+@section PropertyDatabase_h_motivation Motivation
  
 To manage access to physical variables in the numerical simulation.
 Depending on their purpose such variables have a different type
@@ -54,7 +54,7 @@ in order to retrueve it in a
 computationally efficient way. 
  
  
-@section design Design Intent
+@section PropertyDatabase_h_design Design Intent
 
 The design intent of the PropertyDatabase is to have 
 a single object in the CSMP code which manages the physical 
@@ -78,7 +78,7 @@ The creation or deletion of variables at runtime is a further task
 of the PropertyDatabase.
  
  
-@section structure Structure
+@section PropertyDatabase_h_structure Structure
 
 The PropertyDatabase represents a binary tree of fixed-size
 physical-variable records which are accessed via name strings. 
@@ -88,14 +88,14 @@ has a linear time complexity. Due to the typically small number of
 physical variables in a model, this is not important. 
  
  
-@section participants Participants
+@section PropertyDatabase_h_participants Participants
  
 The PropertyDatabase uses Parameter class objects as variable records.
 These are accessed by the variable names which are stored in std::string
 objects. 
  
  
-@section collaborations Collaborations
+@section PropertyDatabase_h_collaborations Collaborations
 
 The PropertyDatabase is a data member of the Model object
 and collaborates with Index and Parameter records.
@@ -105,7 +105,7 @@ These are stored in the LocalVariableStorage associated
 with the basic tree objects: Node, Element, etc.
 
  
-@section consequences Consequences
+@section PropertyDatabase_h_consequences Consequences
 
 As is described in the CSMP User's Guide, properties of a physical 
 variable and csmp::Index structures can be obtained from the 
@@ -114,7 +114,7 @@ can be used for unit conversions and to add or delete physical
 variables at runtime.
  
  
-@section implementation Implementation 
+@section PropertyDatabase_h_implementation Implementation 
 
 The PropertyDatabase contains an STL map of variable names serving
 as keys to Parameter objects which hold the variable specifications. 
@@ -125,7 +125,7 @@ counted and csmp::Index.index integers are issued. These indices are used
 to access the right LocalVariableStorage object. 
  
  
-@section examples Application Examples
+@section PropertyDatabase_h_examples Application Examples
 
 An example of a variable entry in the text input file which is read by
 the constructor to initialize the PropertyDatabase, is shown below: 

@@ -24,7 +24,7 @@ can be used together in computations; currently used only by Interrelation; outd
 @author Stephen G. Roberts
 @date 1999
  
-@section motivation Motivation
+@section Operand_h_motivation Motivation
 
 Forget for a moment all about the rest of the CSMP code except for the basic 
 variables ScalarVariable, VectorVariable and TensorVariable and think of 
@@ -41,7 +41,7 @@ complementary to the Operand and Interrelation mechanism, because they
 do not encapsulate the calculations which Interrelations do. 
 
  
-@section design Design Intent
+@section Operand_h_design Design Intent
 
 Apart from being able to write mathematical expressions which are applied to
 the whole Model or sub-Regions thereof (as is facilitated through
@@ -59,13 +59,13 @@ when it comes to checking where in a chain of expressions, a physically
 meaningless value was produced.
  
  
-@section applicability Applicability
+@section Operand_h_applicability Applicability
 
 Operands are used in Interrelations, Algorithms, Algorithms, and
 Visitor objects.
  
  
-@section structure Structure
+@section Operand_h_structure Structure
 
 The Operand is a simple class object with a String containing its
 name, a csmp::Index describing the represented variable, and 
@@ -74,19 +74,19 @@ flag which specifies the VARIABLE_FLAG of the property locations which
 the variable is permitted to overwrite if the calculation yielded a 
 result which is within the permitted range.
  
-@section participants Participants
+@section Operand_h_participants Participants
  
 A csmp::Index, a String, an output VARIABLE_FLAG and CSP basic variables
 (ScalarVariable, VectorVariable, and TensorVariable).
  
  
-@section collaborations Collaborations
+@section Operand_h_collaborations Collaborations
 
 Operands collaborate with CSP basic variables and the
 enumerations which are defined in CSMP_definitions.h (e.g., VARIABLE_FLAG...).
  
  
-@section consequences Consequences
+@section Operand_h_consequences Consequences
  
 
 The operators \f$+, -, *, /, +=, -=, *=, /= \f$ are overloaded for Operands such
@@ -122,7 +122,7 @@ Any comparisons with not initialized Operands or Operands that
 store NAN values in the variables will evaluate as false. 
  
  
-@section implementation Implementation
+@section Operand_h_implementation Implementation
 
 By default, Operands have storage for a single variable value of type 
 ScalarVariable, VectorVariable, or TensorVariable, but only if this variable 
@@ -161,7 +161,7 @@ involving the Operand variable, when coupled systems of equations
 are solved. 
 
  
-@section application Application Examples
+@section Operand_h_application Application Examples
  
 
 Operands are typically used in Algorithms and Interrelations. When you

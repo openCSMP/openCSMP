@@ -448,7 +448,7 @@ def main():
     elif path.endswith( ".dox" ):
         text = filter_dox( path, text )
     else:
-        # README.md is the start page; an @mainpage block in the sources (CSMP_definitions.h) would replace it
+        # README.md is the start page; an @mainpage block in a source file would replace it
         text = re.sub( r"/\*\*(\s*[@\\]mainpage\b)", r"/*\1", text )
         group = group_of( path )
         if group:

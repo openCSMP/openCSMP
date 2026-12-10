@@ -102,13 +102,13 @@ class IAPWS_H2OPropertiesVisitor : public Visitor<dim> {
 @author Stephan K. Matthaei
 @date 1999
 
-@section motivation Motivation
+@section IAPWS_H2OPropertiesVisitor_h_motivation Motivation
  
 Calculates the PVT properties of pure H2O at the Nodes of a mesh, because this
 is also where the dependent variables P,T are located.
  
  
-@section applicability Applicability
+@section IAPWS_H2OPropertiesVisitor_h_applicability Applicability
 
 The visitor calculates the physical variables "nodal fluid density" [kg m-3], 
 "nodal relative fluid density" [kg m-3] for a reference pressure, 

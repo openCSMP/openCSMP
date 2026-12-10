@@ -107,7 +107,7 @@ void GaussJordan_Solver::GaussJordan( SparseMatrix& A, vector<double>& b )
 
 function to swap elements of a csmp::SparseMatrix
 
-@section motivation Motivation
+@section GaussJordan_Solver_cpp_motivation Motivation
 
 Helper class to the GaussJordan Solver
 

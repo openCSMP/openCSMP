@@ -14,7 +14,7 @@
 namespace csmp {
 
   /**
-      Tests of ajb::FibonacciHeap, the priority queue of the discrete event simulation (DES) transport schemes.
+      Tests of csmp::FibonacciHeap, the priority queue of the discrete event simulation (DES) transport schemes.
   */
   class FibonacciHeap_Test : public Test {
     public:

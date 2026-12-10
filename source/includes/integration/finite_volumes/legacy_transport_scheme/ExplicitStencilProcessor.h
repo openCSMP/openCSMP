@@ -197,7 +197,7 @@ struct ExplicitStencilProcessor {
 @date 2004
 
  
-@section motivation Motivation
+@section ExplicitStencilProcessor_h_motivation Motivation
 
 When visiting the edges of each finite element, this object deals with
 the accumulation of the fluxes, saturations etc. for the transport

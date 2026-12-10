@@ -7,7 +7,7 @@
 
     @brief CSMP for Beginners -- Example 2: Building and Querying a CSMP Model
 
-    @section purpose Purpose
+    @section BuildingACSMPModel_Example_cpp_purpose Purpose
 
     This interactive example introduces the Model<dim> class -- the central
     object in every CSMP simulation. You will learn how to:
@@ -22,7 +22,7 @@
       8.  Iterate over nodes and elements
       9.  Output results to VTK
 
-    @section model The Example Model
+    @section BuildingACSMPModel_Example_cpp_model The Example Model
 
     The example uses 'one_sphere_0.45_tetra' (default; another model name
     can be entered) -- a 3D pore-space mesh of 77011 tetrahedral elements
@@ -42,7 +42,7 @@
     - x-coordinate1.vtk  (legacy VTK file with the nodal x coordinate,
                           written in Step 9)
 
-    @section requirements Requirements
+    @section BuildingACSMPModel_Example_cpp_requirements Requirements
 
     - one_sphere_0.45_tetra  (CSMP binary files + -configuration.txt,
                               the latter only copied, not used)

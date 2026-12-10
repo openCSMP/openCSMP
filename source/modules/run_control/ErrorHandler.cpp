@@ -43,7 +43,7 @@ Default constructor initializes message counters to zero, sets the maximum
 error limit to a gratuitous 100 such that you can stumble quite far into a 
 first draft of a simulation, and sets the message reporting mode to verbose.
  
-@section application Application
+@section ErrorHandler_cpp_application Application
 
 The default constructor is the only constructor for the error handler and 
 it is called before the simulation enters main(). 
@@ -62,7 +62,7 @@ all the recorded messages in chronological order into the text file
 'Runtime.log' in the working directory, for examination of the conditions
 which caused an error or which occurred until the normal termination of the run. 
 
-@section application Application
+@section ErrorHandler_cpp_application_2 Application
 
 Destructors are called automatically when a C++ program exits normally.
 If a run is ended by a FATAL_ERROR, an EXCEPTION or by too many errors,
@@ -125,7 +125,7 @@ to a text file, by default 'ErrorHandler.log'. Note() calls it before a run
 is ended by a FATAL_ERROR, an EXCEPTION or by too many errors. This is
 similar to what the destructor of the error handler does with 'Runtime.log'.
 
-@section messages Messages
+@section ErrorHandler_cpp_messages Messages
 
 WriteErrorsToFile() will report if it cannot open the output file and prompt the
 user for a new file name such that the event sequence until the error
@@ -218,7 +218,7 @@ Two versions of the Note() method are provided such that CSMP objects
 can report their messages to the ErrorHandler. These are distinguished
 by the number and type of arguments. 
 
-@section arguments Input Arguments
+@section ErrorHandler_cpp_arguments Input Arguments
 
 The first argument is an enumeration named csmp_error with four optional
 values INFO, WARNING, ERROR, and FATAL_ERROR. The last value will prompt
@@ -247,12 +247,12 @@ to 'cout' and recorded with the time at which it arose:
 WARNING: Class::Method: message
 @endcode 
 
-@section implementation Implementation
+@section ErrorHandler_cpp_implementation Implementation
 
 Note() counts the messages of the different types and stores them in the
 respective maps for later output. 
 
-@section application Application
+@section ErrorHandler_cpp_application_3 Application
 
 Especially, to direct messages to a target output device and to create a
 protocol of a simulation run. 

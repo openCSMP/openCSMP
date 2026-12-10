@@ -179,7 +179,7 @@ class DES2PhaseSlightlyCompressibleTransport : public DES2PhaseTransport<dim,FLO
     /// scheme uses; optionally also the throughflow, half the sum of the absolute facet fluxes
     double ComputeFluxBalance( Node<dim>* nd, double* throughflow = nullptr ) const;
     
-    typedef ajb::detail::FibonacciHeap_Node<double,size_t> Heap_Node;
+    typedef csmp::detail::FibonacciHeap_Node<double,size_t> Heap_Node;
 
 
 

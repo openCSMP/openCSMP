@@ -16,7 +16,7 @@ using namespace std;
  *
  * The first full beta version is now on Bitbucket. A few notes:
  *
- * @section design Design Decision: EOS Members Are Not Public
+ * @section PVTX_Calculator_H2O_CO2_NaCl_cpp_design Design Decision: EOS Members Are Not Public
  *
  * I decided against making the equation-of-state (EOS) members public.
  * Because they repeatedly require specific values such as `mNaCl`, it makes
@@ -27,7 +27,7 @@ using namespace std;
  * @attention In your PVTX_Calculator, you can now simply call
  * phasestate_.X_h2o() (and similar accessors) directly.
  *
- * @section testing Testing Status
+ * @section PVTX_Calculator_H2O_CO2_NaCl_cpp_testing Testing Status
  *
  * The implementation has only been tested in a rudimentary fashion due to
  * time constraints.

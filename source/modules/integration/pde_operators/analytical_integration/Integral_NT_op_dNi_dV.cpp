@@ -105,7 +105,7 @@ void Integral_NT_op_dNi_dV<dim,CELL>::GetOperands( const CELL<dim>& e )
 /** Computes the volume (area) integral over the testfunction products
 multiplied with the Operand.  
 
-@section implementation Implementation
+@section Integral_NT_op_dNi_dV_cpp_implementation Implementation
 
 gravity is negative since it acts in the opposite direction of the 
 coordinate axis.

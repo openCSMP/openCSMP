@@ -7,7 +7,6 @@
 
 #include "GenericSingleton.h"
 #include "Exception.h"
-#include "BE_Time.h"
 #include <string>
 #include <map>
 #include <utility>
@@ -33,7 +32,7 @@ error arose.
 @author Stephen G. Roberts
 @date 1999
 
-@section messages Messages 
+@section ErrorHandler_h_messages Messages 
 
 The ErrorHandler classifies (by the enumeration CSMP_MESSAGE in Exception.h),
 the different messages that are sent to it as INFOs, WARNINGs, ERRORs, and
@@ -54,7 +53,7 @@ messages so far to 'ErrorHandler.log' and throws a csmp::Exception, which ends
 the run unless it is caught. The same happens when the number of ERRORs reaches
 MaximumNumberOfErrors().
  
-@section design Design Intent
+@section ErrorHandler_h_design Design Intent
 
 The ErrorHandler prints messages to 'cout' and records them; at the end of the
 program its destructor writes them to the log file 'Runtime.log' in the working
@@ -84,7 +83,7 @@ state at a later time, when the error condition has been properly
 diagnosed.
  
  
-@section applicability Applicability
+@section ErrorHandler_h_applicability Applicability
 
 The ErrorHandler is used inside high-level CSMP objects like the
 Model etc.. Only those which carry enough information so that it makes sense
@@ -93,25 +92,25 @@ Atomic generic classes report errors directly to the
 'cerr' stream.
  
 
-@section structure Structure
+@section ErrorHandler_h_structure Structure
 
 ErrorHandler is a base-level class using STL maps to store the
 different types of error messages.
  
  
-@section participants Participants
+@section ErrorHandler_h_participants Participants
 
 A singleton instance(static) is created upon loading the csmp core library.
  
  
-@section collaborations Collaborations
+@section ErrorHandler_h_collaborations Collaborations
 
 ErrorHandler uses the functionality of STL maps and the std::string class.
 The Standard_IO_Handler is used in dialogs with a console user.
 Each message is recorded with the local time at which it occurred.
  
  
-@section consequences Consequences
+@section ErrorHandler_h_consequences Consequences
 
 The consequent usage of the ErrorHandler turns it into an 'Observer'
 object the functionality of which may be widely extended in future
@@ -120,7 +119,7 @@ and the screen output to obtain a detailed progress report for his/her
 CSMP run. Interaction with the run, however, is still very limited.
  
  
-@section implementation Implementation
+@section ErrorHandler_h_implementation Implementation
 
 The ErrorHandler stores the message strings in 3 maps corresponding
 to the message types: INFO, WARNING, ERROR. Since only a single FATAL_ERROR
@@ -133,7 +132,7 @@ the destructor of a global object is called last, this assures that all
 messages that arise in the destruction process are logged as well. 
  
  
-@section application Application Examples
+@section ErrorHandler_h_application Application Examples
 
 The ErrorHandler is implemented as a Singleton pattern (GoF).
 

@@ -16,13 +16,13 @@ namespace csmp {
   @author P. Lang
   @date 2010
 
-  @section implementation Implementation
+  @section ExampleSuite_h_implementation Implementation
 
   Contains a map which holds one entry for each example category (Example.h --> category_)
   This map entry holds a pointer to a vector which in turn contains pointers to all
   examples registered to the suite of the respective category.
 
-  @section examples Application Examples
+  @section ExampleSuite_h_examples Application Examples
 
   @code
   ...

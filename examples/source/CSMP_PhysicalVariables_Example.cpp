@@ -7,12 +7,12 @@
 
     @brief CSMP for Beginners -- Example 3: Physical Variables
 
-    @section purpose Purpose
+    @section CSMP_PhysicalVariables_Example_cpp_purpose Purpose
 
     This interactive example introduces the five CSMP variable types
     and explains how they are used in simulation code.
 
-    @section concepts Concepts Covered
+    @section CSMP_PhysicalVariables_Example_cpp_concepts Concepts Covered
 
       1.  Why variables have flags
       2.  ScalarVariable -- value + flag
@@ -25,7 +25,7 @@
       9.  Extrapolation -- element to node, integration point to node
      10.  Assignment to DenseMatrix
 
-    @section requirements Requirements
+    @section CSMP_PhysicalVariables_Example_cpp_requirements Requirements
 
     - one_sphere_0.45_tetra  (CSMP binary files + -configuration.txt;
                               the configuration file is only copied,

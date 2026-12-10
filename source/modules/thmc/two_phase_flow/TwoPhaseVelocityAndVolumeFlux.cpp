@@ -18,14 +18,14 @@ namespace csmp {
 
 /** Constructs the post-processing math operator for velocity/ flux calculations.
 
-@section arguments Input Arguments 
+@section TwoPhaseVelocityAndVolumeFlux_cpp_arguments Input Arguments 
 
 Three character strings for the input variables of the calculation
 'conductivity', 'porosity', and 'fluid pressure', a boolean
 variable to toggle node averaging on in which case the velocities and
 fluxes are extrapolated to the nodes.  
 
-@section messages Messages 
+@section TwoPhaseVelocityAndVolumeFlux_cpp_messages Messages 
 
 The names of the output variables are hard-wired in this operator. Thus,
 checks are performed whether these variables actually exist in the
@@ -226,7 +226,7 @@ Database, the output variables are tested for the correctness. Note that this
 method assumes that the interstital velocity "pore velocity" should be
 in the same range as the Darcy velocity.
 
-@section messages Messages
+@section TwoPhaseVelocityAndVolumeFlux_cpp_messages_2 Messages
 
 If the range constraint is violated, a message is printed to 'cout'.
 */
@@ -302,7 +302,7 @@ checking the range of each variable using the ranges associated with each
 of the Operands.
 
 
-@section arguments Input Arguments
+@section TwoPhaseVelocityAndVolumeFlux_cpp_arguments_2 Input Arguments
 
 A reference to the property memory manager and the Element for which the
 variables are output.
@@ -487,7 +487,7 @@ void TwoPhaseVelocityAndVolumeFlux<dim,CELL>::GetOperands( const CELL<dim>& e )
 
 /**
 
-@section arguments Input Arguments 
+@section TwoPhaseVelocityAndVolumeFlux_cpp_arguments_3 Input Arguments 
 
 @param e A reference to the Element for which the post-processing is done.
 */

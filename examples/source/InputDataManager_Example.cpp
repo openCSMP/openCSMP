@@ -187,13 +187,13 @@ string WriteConfigurationFile( const string& model_name )
 
     @brief CSMP for Beginners -- Example 5: Model Configuration
 
-    @section purpose Purpose
+    @section InputDataManager_Example_cpp_purpose Purpose
 
     This interactive example introduces the InputDataManager -- the
     standard way to configure CSMP models from plain text files without
     recompiling the simulation code.
 
-    @section concepts Concepts Covered
+    @section InputDataManager_Example_cpp_concepts Concepts Covered
 
       1.  Why configuration files exist
       2.  The variable definition file (*-variables.txt)
@@ -211,7 +211,7 @@ string WriteConfigurationFile( const string& model_name )
      14.  Calling ConfigureFromFile()
      15.  Verifying the configuration
 
-    @section model The Example Model
+    @section InputDataManager_Example_cpp_model The Example Model
 
     We use 'fault_boundary_test' -- the same layered geological model
     as in Example 4. We write a configuration file for it step by step,
@@ -225,7 +225,7 @@ string WriteConfigurationFile( const string& model_name )
 
     Output (VTK): temperature1.vtk, thermal-conductivity1.vtk.
 
-    @section requirements Requirements
+    @section InputDataManager_Example_cpp_requirements Requirements
 
     - fault_boundary_test  (CSMP native binary files; fault_boundary_test-configuration.txt is
       copied but overwritten by the file this example writes)

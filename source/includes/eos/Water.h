@@ -221,7 +221,7 @@ namespace csmp
      latest modifications: 
      - 
      
-     @section motivation Motivation
+     @section Water_h_motivation Motivation
      Water provides convenient interface to the "PROST4" library (as seen from the "steam4.h", showing that PROST is rather non-straightforward to use for non-experts). 
 
      Water is legacy code coming from Thomas Driesner's developments for the H2O-NaCl system. It is REQUIRED to build accurate lookup tables for the H2O-NaCl system as it is being used by the Brine class. 
@@ -231,7 +231,7 @@ namespace csmp
 
      "Water" makes use of the "PROST4" library (as seen from the "steam4.h"). PROST is distributed under GPL (which version, please re-check) and, hence, PROST4 is distributed as stand-alone external support library.
 
-     @section usage Usage:
+     @section Water_h_usage Usage:
      Construct an instance of "Water" with the temperature (in C) and pressure (in Pa) as constructor variables. "Water" has an internal mechanism to make sure that it always uses the current value of that temperature and pressure. Default construction has therefore been disabled. Public member names should be self-explanatory, I hope.
      
      @code
@@ -247,12 +247,12 @@ namespace csmp
      cout << water.Density() << endl;        // would now return the density [kg m-3] at 1250C and 50MPa; T and P were updated automatically
      @endcode
 
-     @section requirements Requirements:
+     @section Water_h_requirements Requirements:
      The PROST4 library is needed, i.e., the compiled library and the header "steam4.h" are required.
    
      @test Tested manually, OK
 
-     @section issues Known Issues
+     @section Water_h_issues Known Issues
      - In the internal computations, pressure still in bars, a legacy from the SoWat development. This should, however, not affect API users or anybody not modifying the source code.
      @todo Implement float comparisons etc. from compareFloats.h
   */

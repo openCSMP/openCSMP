@@ -101,7 +101,7 @@ bool TwoPhaseImplicitNodeCenteredFVTransProfile<dim>::AdjustSolverSettings() {
 
   /// Renounce coarsening
   /**
-  @section arguments Input Arguments
+  @section TwoPhaseImplicitNodeCenteredFVTransProfile_cpp_arguments Input Arguments
 
   Gauss-Seidel preconditioned BI-CGstab without coarsening is permitted only for
   nealy diagonal matrices
@@ -125,7 +125,7 @@ bool TwoPhaseImplicitNodeCenteredFVTransProfile<dim>::AdjustSolverSettings() {
 
 /** Reconfiguration of SAMG solver settings after first call
 
-@section arguments Input Arguments
+@section TwoPhaseImplicitNodeCenteredFVTransProfile_cpp_arguments_2 Input Arguments
 
 Under provision of a separate SAMG instance (SAMG_MULTIPLE_INSTANCES) or applicaton of the IMPES solution
 scheme the below defined SAMG input parameters are re-adjusted to gain additional solver performance.

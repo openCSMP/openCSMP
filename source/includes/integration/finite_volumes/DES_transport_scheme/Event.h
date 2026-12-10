@@ -32,7 +32,7 @@ class Event {
     std::vector<double> facetAreaCollection;
     std::vector<Point<dim>> facetNormalCollection;
 
-    typedef ajb::detail::FibonacciHeap_Node<double,size_t> Heap_Node;
+    typedef csmp::detail::FibonacciHeap_Node<double,size_t> Heap_Node;
     void setHeapNode(Heap_Node* heap_node) {heap_node_ = heap_node;}
     Heap_Node* getHeapNode() {return heap_node_;}
 

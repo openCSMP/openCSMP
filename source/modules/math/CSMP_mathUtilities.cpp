@@ -80,13 +80,13 @@ B = |   0   dN0dy   0    ...   0   dN(nodes)dy |
     | dN0dy dN0dx dN1dy  ... dN5dy dN(nodes)dx |
   
  
-@section arguments Input Arguments 
+@section CSMP_mathUtilities_cpp_arguments Input Arguments 
 
 The shape function derivative matrix DN for 1 degree of freedom per node. 
 
 The expanded matrix is returned into the input matrix.
 
-@section application Application
+@section CSMP_mathUtilities_cpp_application Application
 
 Converts (global) interpolation function derivative matrix into form where it
 can be multiplied, for instance, with a 2DOF material property matrix or

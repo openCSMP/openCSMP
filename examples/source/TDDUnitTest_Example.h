@@ -79,7 +79,7 @@ How it's done:
 -# Implement your code
 -# Make the test pass
 
-@section implementation Implementation
+@section TDDUnitTest_Example_h_implementation Implementation
 
 Basic Unit Test and TDD with CSMP's csmp::Test and csmp::TestSuite class.
 Available Macros:

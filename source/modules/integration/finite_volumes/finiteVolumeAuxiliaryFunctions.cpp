@@ -23,7 +23,7 @@ U_c.
 
 @return U_tilde_f at segment.
 
-@section application Application
+@section finiteVolumeAuxiliaryFunctions_cpp_application Application
 
 In the method which calculates the isotropic limiter values.
 */
@@ -41,7 +41,7 @@ double NVD_Function( double xi, double U_f, double U_c )
 When looping over the faces, this function computes temporal limiter values
 at each face(=segment) in this formulation).
 
-@section arguments Input Arguments
+@section finiteVolumeAuxiliaryFunctions_cpp_arguments Input Arguments
 
 Input are values of the advected property psi at
  u=upwind, c=current, d=downwind FV cells. Notation:
@@ -89,7 +89,7 @@ double thetaLimiter( double hf_t0, double hf_t1,
 Computes limiter values in the case when diffusive fluxes are incorporated
 into the higher order transport scheme.
 
-@section arguments Input Arguments
+@section finiteVolumeAuxiliaryFunctions_cpp_arguments_2 Input Arguments
 
 The calculation utilizes the first-order and higher-order gradients of
 in the projected variable as projected on the current facet normal in
@@ -98,12 +98,12 @@ order to find the limiter value.
 @return The method returns the value of the diffusion limiter for the current
 face.
 
-@section implementation Implementation
+@section finiteVolumeAuxiliaryFunctions_cpp_implementation Implementation
 
 See Pain et al. "Num. transp. meth. for radiation and multi-phase fluid
 flow modelling", p. 14-15, eqn. 29 ff.
 
-@section application Application
+@section finiteVolumeAuxiliaryFunctions_cpp_application_2 Application
 
 To avoid oscillations that may arise if diffusive fluxes are not limited
 in the higher-order transport scheme.
@@ -124,14 +124,14 @@ double diffusionLimiter( double grad_psi_O1, double grad_psi_O2 )
 Calculates the isotropic limiter value using the MINMOD scheme
 for a slope limiter xi with default value 2.
 
-@section arguments Input Arguments
+@section finiteVolumeAuxiliaryFunctions_cpp_arguments_3 Input Arguments
 
 SMINMAX stores min and max values of the advected property in the
 neighborhood of the upstream node, including its own value.
 
 @return U_tilde_f at segment.
 
-@section application Application
+@section finiteVolumeAuxiliaryFunctions_cpp_application_3 Application
 
 In the second-order transport methods of the ExplicitStencilProcessor classes
 
@@ -465,7 +465,7 @@ For skewed elements this method may fail, but it should give a rather
 conservative estimate for the case where the element is elongated in
 the direction of the flow.
 
-@section arguments Input Arguments
+@section finiteVolumeAuxiliaryFunctions_cpp_arguments_4 Input Arguments
 
 The method needs the volume of the current FV cell as input.
 
@@ -492,7 +492,7 @@ Member function to balance LHS and RHS contributions to the system of equations.
 Ascertains that when source term, src, gets negative, the return value omega
 goes to zero.
 
-@section arguments Input Arguments
+@section finiteVolumeAuxiliaryFunctions_cpp_arguments_5 Input Arguments
 
 Third argument is the source term that shall be distributed between
 left and right.

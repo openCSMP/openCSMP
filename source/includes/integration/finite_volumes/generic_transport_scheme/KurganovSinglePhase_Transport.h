@@ -148,7 +148,7 @@ template<uint32_t> class Model;
     The fluid sources are expected to be the ones that the velocity field was computed with; the scheme does not
     check this. The storage and flux coefficients are evaluated in SetCoefficients() only; call it again if they change.
 
-    @section limitations Limitations
+    @section KurganovSinglePhase_Transport_h_limitations Limitations
 
     - The target region must be the complete model (no halo stencils).
     - MINMOD and PIECEWISE_QUADRATIC are restricted to 1D, and their formal order of accuracy has only been verified

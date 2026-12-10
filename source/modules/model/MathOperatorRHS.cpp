@@ -957,7 +957,7 @@ void  MathOperatorRHS<dim,CELL>::AssignToGlobal(const CELL<dim>& e, vector<doubl
   nodes x dim x dim for TENSOR,
   nodes x ArrayLength for ARRAY and FLAGGEDARRAY
 
-  @section implementation Implementation
+  @section MathOperatorRHS_cpp_implementation Implementation
 
   If the output variable is a vector property a mapping is applied such that
   the number of entries that were read are expanded out into
@@ -965,7 +965,7 @@ void  MathOperatorRHS<dim,CELL>::AssignToGlobal(const CELL<dim>& e, vector<doubl
   looping backwards such that no temporary storage for the variables is
   needed.
 
-  @section application Application
+  @section MathOperatorRHS_cpp_application Application
 
   Used in the assembly of global solution matrices where the dependent variable
   is a vector or tensor property.

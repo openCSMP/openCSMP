@@ -646,13 +646,13 @@ Resize() deletes all the contents of the curren VData and reinitializes
 the connectivity storage for the single element type specified as 
 argument. 
 
-@section arguments Input Arguments
+@section VData_cpp_arguments Input Arguments
 
 A reference to the FiniteElement type for which connectivity storage shall
 be created and the quantities of nodes, constraint points, and elements
 in the mesh that shall be stored. 
 
-@section application Application 
+@section VData_cpp_application Application 
 
 Resize() allows a VSet to be re-used in a computation. 
 
@@ -697,7 +697,7 @@ Resize() deletes all the contents of the curren VData and reinitializes
 the connectivity storage for a mixed element mesh with coordination 
 information as stored in the argument vectors.  
 
-@section arguments Input Arguments
+@section VData_cpp_arguments_2 Input Arguments
 
 Resize() uses its deque arguments to determine how many nodes and
 neighbor elements will be connected to each element.
@@ -709,7 +709,7 @@ that shall be stored in the mesh are input as last three arguments.
 must already contain the correct number of neighbors for the 
 faces (=nbors+2 higher-dim elements) and interfaces (nbors*2 + 2)!
 
-@section application Application 
+@section VData_cpp_application_2 Application 
 
 Resize() allows a VSet to be re-used in a computation.
 
@@ -768,17 +768,17 @@ the nodes to the indicated size.
 
 @param nodes The new number of node coordinates stored in the Vdata.
 
-@section implementation Implementation 
+@section VData_cpp_implementation Implementation 
 
 Calls Resize() on its container class. Thus, all previously stored 
 coordinate numbers are lost. 
 
-@section application Application 
+@section VData_cpp_application_3 Application 
 
 To change the order of the elements in parent VSets. For instance, to 
 turn a linear triangle mesh in a quadratic triangle mesh. 
 
-@section messages Messages 
+@section VData_cpp_messages Messages 
 
 The method tests whether the new node numbers are compatible with the
 node indentification numbers in the 'plist' array. If not, a warning 
@@ -1077,13 +1077,13 @@ array are replaced by the REGION_BOUNDARY (-28) flag.
 
 @return If no violations are detected the method returns true, else false.
 
-@section application Application 
+@section VData_cpp_application_4 Application 
 
 VSets and the contained VData represent the interface to external 
 programs. Thus, before erratic data are used to build Model objects
 it is useful to check the input data.  
 
-@section messages Messages 
+@section VData_cpp_messages_2 Messages 
 
 Check() tries to be as specific as possible in reporting where and what 
 kind of error occurred. Warnings are issued when datasets that are not
@@ -2081,7 +2081,7 @@ px/py/pz vectors is larger than in the node set created from the Plist,
 the extra nodes are deleted. This step is optional.
    
 
-@section application Application 
+@section VData_cpp_application_5 Application 
 
 Test the Vdata for internal consistency.  
 */
@@ -2213,14 +2213,14 @@ node arrays.
 @param o_n_elmt_ids represents the element  idx mapping (0..n-1) from old (key) to new (value) pairs (input)
 @param o_n_node_ids old->new node idx mapping (0..n-1) but only for the nodes that are kept (output)
 
-@section arguments Input Arguments
+@section VData_cpp_arguments_3 Input Arguments
 
 The supplied map must contain the new element IDs (0..n) accessible via
 the old element IDs (x..y) depending on which regions were chopped 
 away or selected from the entire model. In the original design, the map 
 is output from the ModelTopology class.  
 
-@section application Application 
+@section VData_cpp_application_6 Application 
 
 Used to make region selections from the supplied input meshes.  
 */

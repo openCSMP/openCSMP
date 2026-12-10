@@ -154,15 +154,15 @@ namespace csmp
      @class H2OFluidProperties H2OFluidProperties.h 
 
      @author Thomas Driesner, ETH Zuerich
-     @section contact Contact
+     @section H2OFluidProperties_h_contact Contact
      thomas.driesner@erdw.ethz.ch
      
-     @section motivation Motivation
+     @section H2OFluidProperties_h_motivation Motivation
      H2OFluidProperties is an single interface to pure water single- and twophase properties in a porous medium via an equation of state. Information about pure water properties might also be obtained from H2OLookup but would require a reasonable knowledge of the thermodynamics involved (e.g., how to compute liquid-vapor saturations in the case of a twophase fluid) and would be incomplete because some properties vary with the exact properties of the rock matrix (e.g., the compressibility of a twophase liquid+vapor mixture is a function of the rock's heat capacity and porosity, see Grant&Sorey (1979), The Compressibility and Hydraulic Diffusivity of a Water-Steam Flow, Water Resources Research, 15, 3, 684-686).
 
      H2OFluidProperties eliminates the need of such a detailed implementation in terms of the interface of H2OLookup by the user. 
      
-     @section usage Usage
+     @section H2OFluidProperties_h_usage Usage
      A H2OFluidProperties is instantiated with six constrcutor arguments. These are temperature in Celsius, pressure in bar, specific fluid enthalpy (in J/kg), the rock's heat capacity in J/kg/K, the rock's density in kg/m3, and the porosity (dimensionless). These are passed as const references to the respective existing objects in the user's code. H2OFluidProperties has an internal mechanism that makes sure that whenever it is queried (except for the Report... functions, see below) it checks and updates its internal placeholders to the current values of these variables, i.e., the user does NOT have to trigger an update. Although H2OFluidProperties can be used standalone, it is most often applied as a member of H2OPropertiesVisitor.
 
      The most important interfaces return objects of type Fluidproperties. These are:
@@ -174,10 +174,10 @@ namespace csmp
      (3) ReportLiquidProperties(), ReportVaporProperties(), ReportBulkProperties(). These should be used with care. These functions bypass the internal automatic update of temperature etc. and will hence return the fluid properties as they were computed after the last internal update. This is likely to disagree with the current values of temperature, pressure etc. in the user's code. However, if one of the above ...FreomTHP() or ...FromTP() functons has been called, properties for the other two calls have already been computed and might equally well be extracted via the respective Report... functions (e.g.: if you called BulkPropertiesFromTHP(), you can safely extract vapor and liquid properties by immediately afterwards calling ReportVaporProperties() and ReportLiquidProperties().
     
      (*) This has changed from previous versions: the ...FromTHP and ...FromTP() functions used to have an internal check that avoided re-computation in case that t,p,h,cp_rock,rho_rock and phi didn't change. This has currently been disabled and may be re-activated after intense testing of this new version has been done.
-     @section dependencies Dependencies
+     @section H2OFluidProperties_h_dependencies Dependencies
    
      
-     @section issues Known issues and to do list
+     @section H2OFluidProperties_h_issues Known issues and to do list
      - Rather than cp_rock etc. provide reference to a rock class or struct or function to allow for simple handling of t-dependent heat capacity etc.?
      - Have slightly improved the latter in TwoPhaseCompressibility but it needs re-check
      - maybe do two constructors with/without rock?
@@ -185,10 +185,10 @@ namespace csmp
      - implement a true FromHP formulation once requests emerge
      - avoid re-computation in FromTHP and FromTP functions
 
-     @section testing Testing
+     @section H2OFluidProperties_h_testing Testing
      Testing is in progress.
 
-     @section changes Changes
+     @section H2OFluidProperties_h_changes Changes
      H2OFluidProperties is an essentially completely changed and re-written version of what used to be FluidLookupWater.
      Thomas Driesner, Jan-Feb 2011
 

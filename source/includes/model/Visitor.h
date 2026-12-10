@@ -38,13 +38,13 @@ sequential node-by-node, element-by-element calculations.
 @author S. Geiger
 @date 2001
 
-@section motivation Motivation
+@section Visitor_h_motivation Motivation
 
 To make the classical Visitor design pattern available to CSMP users
 (for documentation of pattern, refer to Gamma et al. 1996, Addison
 and Wesley, p. 331). 
  
-@section applicability Applicability
+@section Visitor_h_applicability Applicability
 
 Visitors in CSMP are designed to allow visitations of the Model
 hierarchy of objects: Model > Region > Element > > Node, 
@@ -53,7 +53,7 @@ in order to perform different operations on any of the objects
 encountered during a visitation.  
  
  
-@section examples Application Examples
+@section Visitor_h_examples Application Examples
 
 Have a look at the AlterationVisitor of the equation of state visitors
 in order to understand this design pattern.

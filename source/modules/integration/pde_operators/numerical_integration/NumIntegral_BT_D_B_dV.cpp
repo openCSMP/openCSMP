@@ -62,12 +62,12 @@ two-dimensional models. Clearly, this method only has an effect in 2D
 calculations and the chosen computation must match the preceding
 Algorithm.  
 
-@section arguments Input Arguments 
+@section NumIntegral_BT_D_B_dV_cpp_arguments Input Arguments 
 
 A boolean variable specifying whether the material property matrix
 used shall be initialized for plane strain or plane stress.   
 
-@section messages Messages 
+@section NumIntegral_BT_D_B_dV_cpp_messages Messages 
 
 If the method is called in a 3D calculation, the user is warned that
 it will have no effect.  
@@ -144,7 +144,7 @@ as the elements lefthand contribution to the global stiffness matrix.
 The integration is performed numerically using a 3 Gauss-Point scheme
 in the case of the quadratic triangular finite element.  
 
-@section arguments Input Arguments 
+@section NumIntegral_BT_D_B_dV_cpp_arguments_2 Input Arguments 
 
 A reference to element, the contribution of which is to be aquired and
 the time-increment over which the deformation shall occur. 
@@ -152,7 +152,7 @@ the time-increment over which the deformation shall occur.
 The result of the computation is returned into the base class protected
 member matrix [C].   
 
-@section application Application
+@section NumIntegral_BT_D_B_dV_cpp_application Application
 
 In linear elasticity computations.  
 */

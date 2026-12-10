@@ -44,7 +44,7 @@ to the Element class, thus giving the possibility to tie up Finite Volume and
 Finite Element parts of the stencil implementation.  
 
  
-@section functionality Functionality
+@section FiniteVolumePolicy_h_functionality Functionality
  
 Provides a set of functionality to perform operations, used in the CVCELL 
 transport method, implemented in CSMP. This includes calculation of volumes 
@@ -53,7 +53,7 @@ element, definition of projections of the velocity at the facet integration
 point on the normal to the facet, required for flux calculation, etc. 
   
  
-@section motivation Motivation
+@section FiniteVolumePolicy_h_motivation Motivation
 
 Part of a consistent framework for generation of the Finite Element/Finite 
 Volume method in CSP. Uses the concept of the TRAITS design pattern for 
@@ -62,7 +62,7 @@ elegant coupling and access to Finite Element and Finite Volume frameworks
 inside CSMP.
  
  
-@section implementation Implementation
+@section FiniteVolumePolicy_h_implementation Implementation
 
 Uses the traints desigh pattern. Currently the class is supporting linear
 iso-parametric family of Finite Elements with reduced polynomial interpolation
@@ -70,7 +70,7 @@ basis. Distinctive feature of the FiniteVolumePolicy class is the
 possibility to access 
  
  
-@section examples Application Examples
+@section FiniteVolumePolicy_h_examples Application Examples
 
 No specific application examples are required, as the method is multiply  
 called the great code CSP, within the implementation of the classes 

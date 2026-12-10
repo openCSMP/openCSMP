@@ -30,19 +30,19 @@ namespace csmp
      @class CriticalPointH2O CriticalPointH2O.h "eos/h2o_nacl/CriticalPointH2O.h"                                              
                                                                                                                       
      @author Thomas Driesner, ETH Zuerich                                                                             
-     @section contact Contact                                                                                         
+     @section CriticalPointH2O_h_contact Contact                                                                                         
      thomas.driesner@erdw.ethz.ch                                                                                     
     
      @changes changes Latest Changes                                                                                  
      Oct. 6, 2012: ported to CSMP++, changed Pressure() to Pa.               
     
-     @section motivation Motivation                                                                                   
+     @section CriticalPointH2O_h_motivation Motivation                                                                                   
      CriticalPointH2O contains the critical parameters (temperature, pressure, composition, density, molar volume, and specific enthalpy) of pure H2O according the 1984 IAPS or Haar-Gallagher-Kell equation of state (check www.iapws.org for more information).
 
-     @section dependencies Dependencies                                                                               
+     @section CriticalPointH2O_h_dependencies Dependencies                                                                               
      requires "ConvertConcentrationUnitsNaCl.h"
 
-     @section testing Testing                                                                                         
+     @section CriticalPointH2O_h_testing Testing                                                                                         
      testing was done in the period before publication in 2007, prior to writing this documentation, no details are a\
      vailable anymore                                                                                                      
   */                                                                                                                  

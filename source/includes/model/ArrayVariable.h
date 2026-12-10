@@ -23,7 +23,7 @@ template<uint32_t> class PropertyDatabase;
 
   In order to support arbitrary sized variables to be discretized in CSMP.
 
-  @section usage Usage
+  @section ArrayVariable_h_usage Usage
   If used to read/store arrays from/on entities featuring a VariableStorage, the size of
   the ArrayVariable has to equal that specified in the variables file, since in the current
   version (9/4/2012) runtime changes regarding the PropertyDatabase and ArrayVariables are 

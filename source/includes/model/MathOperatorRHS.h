@@ -35,7 +35,7 @@ Therefore, the columns are determined by the Basic Operand and do not appear in 
 @author Stephen G. Roberts
 @date 1999
 
-@section motivation Motivation
+@section MathOperatorRHS_h_motivation Motivation
 
 To be able to write PDE equations in finite element form, using the
 CSMP Algorithm class.

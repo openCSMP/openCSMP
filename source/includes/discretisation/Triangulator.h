@@ -22,7 +22,7 @@ how the pixels are split such that a smooth boundary is created.
 @author Stephen G. Roberts
 @date 1999
 
-@section motivation Motivation
+@section Triangulator_h_motivation Motivation
  
 Have a simple procedure to go from a geometry drawn with a pixel-type
 tool or defined by a processed image, to go to a simple triangular
