@@ -479,7 +479,7 @@ void CVFEM_TopographyAir_Example::Run()
     //---------------------------------------------------------
 
 
-    model.InstantiateFiniteVolumes(); // New in open-csmp!
+    model.InstantiateFiniteVolumes();
     model.CopyRegion("Model", "FLOW REGION");//the whole model is a flow region
 
 

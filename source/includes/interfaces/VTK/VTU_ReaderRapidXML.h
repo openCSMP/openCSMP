@@ -5,8 +5,6 @@
 //
 //  read_VTU_File() function.
 //
-//  Open-CSMP
-//
 //  Created by Stephan Matthai on 26/1/2024.
 //
 
