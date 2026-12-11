@@ -13,6 +13,14 @@ namespace csmp {
     @class LinearCuboid
     @author Hani Akbari (Jan. 2017)
     This class implements linear cuboid element, so each element has 8 nodes.
+
+    The interpolation functions are trilinear in the coordinates along the three edges that meet at node 3,
+    and all element integrals are evaluated in closed form. The cuboid may have any orientation in space:
+    the three edge directions at node 3 (towards nodes 2, 7 and 0) are its local axes.
+
+    @attention The eight nodes must be the corners of a cuboid (a right-angled box), in the node order given
+    in LinearCuboid.cpp. Every method that uses the geometry checks this and throws std::invalid_argument
+    for a sheared, tapered, degenerate or inverted element; use IsoparametricLinearHexahedron for those.
 */
 class LinearCuboid final : public FiniteElement {
   public:
@@ -37,20 +45,34 @@ class LinearCuboid final : public FiniteElement {
     void       IntegralNN(DenseMatrix<DM_MIN>& N) override final;
     void       IntegraldNdN(DenseMatrix<DM_MIN>& DN) const override final;
     double     dN_At(DenseMatrix<DM_MIN>& B, const std::vector<double>& xyz) override final;
+    /// derivatives of the interpolation functions in global coordinates (3 x 8) at the barycentre; returns the volume
+    double  dN_AtBarycenter( DenseMatrix<DM_MIN>& B ) override final;
+    /// derivatives of the interpolation functions in global coordinates (3 x 8) at a node; returns the volume
+    double  dN_AtNode( DenseMatrix<DM_MIN>& B, uint32_t node ) override final;
+    /// closed-form integral of dN^T K dN for a constant, full 3 x 3 tensor K given in global coordinates
+    void    Integral_dNT_K_dN( DenseMatrix<DM_MIN>& M, const DenseMatrix<DM3>& K ) override final;
 
     CSMP_FEM_TYPE  ElementTypeOfSegment( uint32_t) const noexcept override final { return LINEAR_BAR; };
     CSMP_FEM_TYPE  ElementTypeOfFace( uint32_t) const noexcept override final { return LINEAR_RECTANGLE; };
     // void TestElementIntegrals(DenseMatrix<DM_MIN>& XY);
     
   private:
-    double ConstVolume() const;
-    void dN_Partial_At( double vol, std::vector<double>& V, const std::vector<double>& xyz, uint32_t partial) const;
-    
+    /// local axes of the cuboid: origin at node 3, unit vectors along its three edges, and the edge lengths
+    struct Frame {
+        double origin[3];
+        double axis[3][3];
+        double length[3];
+    };
+    /// computes the local axes from XY; throws std::invalid_argument if the nodes are not the corners of a cuboid
+    Frame   LocalFrame() const;
+    /// coordinates of a global point along the local axes, each divided by the edge length (0 to 1 inside)
+    static void  LocalCoordinates( const Frame& f, const double* xyz, double xi[3] ) noexcept;
+    /// derivatives in global coordinates at a point given in local coordinates
+    static void  GlobalDerivatives( const Frame& f, const double xi[3], DenseMatrix<DM_MIN>& B );
+
     void MidSideNodes(std::vector<uint32_t>& ids) const;
     void CenterOfFacePoints(DenseMatrix<DM_MIN>& XF) const;
     void MidSegmentPoints(DenseMatrix<DM_MIN>& XS) const;
-    mutable DenseMatrix<DM_MIN> M1_, M2_, M3_; // Auxiliary Dense Matrix
-    mutable std::vector<double> V_; // Auxiliary vector
 };
 
 } // end csmp

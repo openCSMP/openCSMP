@@ -78,7 +78,6 @@ public:
     void        OutputNodeDataToVTK( const char* file_name, const char* var_name,
                                              DenseMatrix<DM_MIN>& DATA ) const override final;
 
-	void	   Integral_dNT_K_dN(DenseMatrix<DM_MIN>& M, DenseMatrix<DM_MIN>& K);
 
   private:
 

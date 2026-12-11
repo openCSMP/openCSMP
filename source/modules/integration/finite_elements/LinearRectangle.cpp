@@ -9,6 +9,9 @@
 */
 
 #include "LinearRectangle.h"
+#include <algorithm>
+#include <cmath>
+#include <stdexcept>
 
 using namespace std;
 
@@ -41,10 +44,10 @@ LinearRectangle::LinearRectangle( uint32_t dims) : FiniteElement(LINEAR_RECTANGL
 void LinearRectangle::IntegralNN( DenseMatrix<DM_MIN>& M )
 	{
 		double vol = Volume();
-		V_ = { vol / 9.,  -vol / 18.,  vol / 36., -vol / 18.,
-			    -vol / 18.,  vol / 9.,  -vol / 18.,  vol / 36.,
-			     vol / 36., -vol / 18.,  vol / 9.,  -vol / 18.,
-			    -vol / 18.,  vol / 36., -vol / 18.,  vol / 9. };
+		V_ = { vol / 9.,   vol / 18.,  vol / 36.,  vol / 18.,
+			     vol / 18.,  vol / 9.,   vol / 18.,  vol / 36.,
+			     vol / 36.,  vol / 18.,  vol / 9.,   vol / 18.,
+			     vol / 18.,  vol / 36.,  vol / 18.,  vol / 9. };
 		uint32_t k(0);
 		for ( uint32_t i = 0; i < 4; ++i)
 			for ( uint32_t j = 0; j < 4; ++j)
@@ -161,30 +164,57 @@ vector<uint32_t>  LinearRectangle::NodesConnectedTo( uint32_t node_id ) const no
 
 
 
-void LinearRectangle::Integral_dNT_K_dN(DenseMatrix<DM_MIN>& M, DenseMatrix<DM3>& K) const noexcept
+/**
+Integral of grad N_i . K grad N_j over the rectangle for a constant tensor K in global coordinates.
+The local axes are the edges from node 0 to node 1 and from node 0 to node 3. K is transformed to these axes,
+so that rectangles of any size and orientation (in 2D, or in a plane in 3D) and tensors with off-diagonal terms
+are integrated exactly.
+*/
+void LinearRectangle::Integral_dNT_K_dN(DenseMatrix<DM_MIN>& M, const DenseMatrix<DM3>& K)
 	{
-		uint32_t r = 0, s = 1; // Nodes on xy-plane
-		if (dim == 3) {
-			if ((XY(0, 0) == XY(1, 0)) && (XY(1, 0) == XY(2, 0))) { r = 1; s = 2; } // nodes on yz-plane
-			else if ((XY(0, 1) == XY(1, 1)) && (XY(1, 1) == XY(2, 1))) { r = 1; s = 2; } // nodes on xz-plane
+		constexpr uint32_t corner[4][2] = { {0,0}, {1,0}, {1,1}, {0,1} };
+		if ( K.Rows() < dim || K.Cols() < dim )
+			throw std::invalid_argument("LinearRectangle::Integral_dNT_K_dN: the material tensor is smaller than the dimension of the element");
+
+		double axis[2][3] = {}, length[2];
+		for ( uint32_t c = 0; c < dim; ++c ) {
+			axis[0][c] = XY(1, c) - XY(0, c);
+			axis[1][c] = XY(3, c) - XY(0, c);
 		}
+		for ( uint32_t d = 0; d < 2; ++d )
+			length[d] = std::sqrt( axis[d][0]*axis[d][0] + axis[d][1]*axis[d][1] + axis[d][2]*axis[d][2] );
+		const double tolerance = 1e-8 * std::max( length[0], length[1] );
+		if ( !( length[0] > tolerance ) || !( length[1] > tolerance ) )
+			throw std::invalid_argument("LinearRectangle::Integral_dNT_K_dN: degenerate element, an edge has no length");
+		for ( uint32_t d = 0; d < 2; ++d )
+			for ( uint32_t c = 0; c < 3; ++c ) axis[d][c] /= length[d];
+		if ( std::fabs( axis[0][0]*axis[1][0] + axis[0][1]*axis[1][1] + axis[0][2]*axis[1][2] ) > 1e-8 )
+			throw std::invalid_argument("LinearRectangle::Integral_dNT_K_dN: the edges of the element are not at right angles; use IsoparametricLinearQuadrilateral");
+		for ( uint32_t c = 0; c < dim; ++c )
+			if ( std::fabs( XY(0, c) + length[0]*axis[0][c] + length[1]*axis[1][c] - XY(2, c) ) > tolerance )
+				throw std::invalid_argument("LinearRectangle::Integral_dNT_K_dN: the nodes are not the corners of a rectangle; use IsoparametricLinearQuadrilateral");
 
-		double KsLr2 = 0.5*K(s, s)*(XY(1, r) - XY(0, r))*(XY(1, r) - XY(0, r)), 
-			     KrLs2 = 0.5*K(r, r)*(XY(3, s) - XY(0, s))*(XY(3, s) - XY(0, s)), 
-			       vol = (XY(1, r) - XY(0, r))*(XY(3, s) - XY(0, s)), 
-			         C = (KrLs2 + KsLr2)/vol/1.5;
+		// tensor along the local axes
+		double KL[2][2];
+		for ( uint32_t d = 0; d < 2; ++d )
+			for ( uint32_t e = 0; e < 2; ++e ) {
+				KL[d][e] = 0.;
+				for ( uint32_t a = 0; a < dim; ++a )
+					for ( uint32_t b = 0; b < dim; ++b ) KL[d][e] += axis[d][a] * K(a, b) * axis[e][b];
+			}
 
-		V_.resize(16);
-		V_ = {  C,	             -C + KsLr2,	     (1 - 1.5*vol)*C,  -C + KrLs2,
-			   -C + KsLr2,	      C,	            -C + KrLs2,	        (1 - 1.5*vol)*C,
-			   (1 - 1.5*vol)*C,	 -C + KrLs2,	     C,	               -C + KsLr2,
-			   -C + KrLs2,	      (1 - 1.5*vol)*C,	-C + KsLr2,		  	C};
+		// 1D integrals of the linear interpolation functions over an edge of length l
+		const auto mass      = []( uint32_t a, uint32_t b, double l ) { return a == b ? l/3. : l/6.; };
+		const auto stiffness = []( uint32_t a, uint32_t b, double l ) { return a == b ? 1./l : -1./l; };
+		const auto mixed     = []( uint32_t a ) { return a == 1u ? 0.5 : -0.5; };
 
-		uint32_t vind = 0;
 		M.Resize(4, 4);
 		for ( uint32_t i = 0; i < 4; ++i)
 			for ( uint32_t j = 0; j < 4; ++j)
-				M(i, j) = V_[vind++];
+				M(i, j) = KL[0][0] * stiffness( corner[i][0], corner[j][0], length[0] ) * mass( corner[i][1], corner[j][1], length[1] )
+				        + KL[1][1] * stiffness( corner[i][1], corner[j][1], length[1] ) * mass( corner[i][0], corner[j][0], length[0] )
+				        + KL[0][1] * mixed( corner[i][0] ) * mixed( corner[j][1] )
+				        + KL[1][0] * mixed( corner[i][1] ) * mixed( corner[j][0] );
 	}
 
 

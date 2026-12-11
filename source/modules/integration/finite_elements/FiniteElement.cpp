@@ -390,13 +390,36 @@ void   FiniteElement::N_AtBaryCenter( vector<double>& N )
     throw invalid_argument("FiniteElement::N_AtBaryCenter");
  }
 
-void FiniteElement::Integral_dNT_K_dN(DenseMatrix<DM_MIN>& DM, DenseMatrix<DM3>& )  const
+void FiniteElement::Integral_dNT_K_dN( DenseMatrix<DM_MIN>& M, const DenseMatrix<DM3>& K )
 {
-	InstructUser("FiniteElement::Integral_dNT_K_dN");
-	cout << "\nThis method is not defined for the FE element type which you are using" << endl;
-	cout << "\nMethod arguments for single-element mesh output, input (DenseMatrix<DM_MIN> M):" << endl;
-	DM.Out();
-	throw invalid_argument("FiniteElement::dN");
+    if ( !UsesLocalCoordinates() || gpe == 0u ) {
+         InstructUser("FiniteElement::Integral_dNT_K_dN");
+         throw invalid_argument("FiniteElement::Integral_dNT_K_dN: element type has neither a closed-form integral nor integration points");
+      }
+    M.Resize( npe, npe );
+    M.Zero();
+    DenseMatrix<DM_MIN> B;
+    double KB[3][DM_MIN];
+    for ( uint32_t ip{0u}; ip<gpe; ++ip ) {
+         // derivatives in global coordinates, rows x npe, and the determinant of the Jacobian
+         const double detJ   = dN_AtIntegrationPoint( B, ip );
+         const double weight = WeightAtIntegrationPoint(ip) * detJ;
+         const uint32_t rows = B.Rows();
+         if ( rows > 3u || K.Rows() < rows || K.Cols() < rows )
+           throw invalid_argument("FiniteElement::Integral_dNT_K_dN: material tensor is smaller than the dimension of the derivatives");
+         for ( uint32_t a{0u}; a<rows; ++a )
+           for ( uint32_t j{0u}; j<npe; ++j ) {
+                double sum{0.};
+                for ( uint32_t b{0u}; b<rows; ++b ) sum += K(a,b) * B(b,j);
+                KB[a][j] = sum;
+             }
+         for ( uint32_t i{0u}; i<npe; ++i )
+           for ( uint32_t j{0u}; j<npe; ++j ) {
+                double sum{0.};
+                for ( uint32_t a{0u}; a<rows; ++a ) sum += B(a,i) * KB[a][j];
+                M(i,j) += weight * sum;
+             }
+      }
 }
 
 

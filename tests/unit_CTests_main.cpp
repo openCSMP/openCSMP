@@ -269,7 +269,7 @@ int main( int argc, char* argv[] )
         TestSuite refactored("CSMP-refactored code unit-test suite", &cout );
 
 // TODO: put your new or refactored test here!
-refactored.addTest( new PDE_Integrator_BoundaryIntegral_Test() );
+refactored.addTest( new FiniteElementPolicy_Test() );
 
        // actually running the test
         refactored.run();

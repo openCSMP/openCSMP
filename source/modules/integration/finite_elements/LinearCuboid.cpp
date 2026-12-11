@@ -14,12 +14,16 @@ Nodes 4,5,6,7 are above nodes 0,1,2,3 respectively. (change y > 0).
 NodesOfSegment() and NodesOfFace() determine order of segments and faces respectively.
 */
 #include "LinearCuboid.h"
+#include <algorithm>
+#include <cassert>
+#include <cmath>
+#include <stdexcept>
 
 using namespace std;
 
 namespace csmp {
 
-LinearCuboid::LinearCuboid() : FiniteElement(LINEAR_CUBOID,false,false,1U), V_(8)
+LinearCuboid::LinearCuboid() : FiniteElement(LINEAR_CUBOID,false,false,1U)
 	{
 		dim = 3;       /**< spatial dimension of element */
 		itp = 1;       /**< degree of interpolation */
@@ -36,207 +40,242 @@ LinearCuboid::LinearCuboid() : FiniteElement(LINEAR_CUBOID,false,false,1U), V_(8
 		Isoparametric(false);
 	}
 
-   double LinearCuboid::Volume()
-   {
-     return (XY(5, 0) - XY(3, 0))*(XY(5, 1) - XY(3, 1))*(XY(5, 2) - XY(3, 2));
-   }
-	 double LinearCuboid::ConstVolume() const
-	 {
-		 return (XY(5, 0) - XY(3, 0))*(XY(5, 1) - XY(3, 1))*(XY(5, 2) - XY(3, 2));
-	 }
+namespace {
 
-	 double LinearCuboid::AspectRatio()
-	 {
-		 double dx = XY(5, 0) - XY(3, 0);
-		 double dy = XY(5, 1) - XY(3, 1);
-		 double dz = XY(5, 2) - XY(3, 2);
-		 return max({dx,dy,dz}) / min({dx,dy,dz}) / 2.0;
-	 }
+/// position of each node along the local axes: 0 at the end of node 3, 1 at the other end
+constexpr uint32_t corner[8][3] = { {0,0,1}, {1,0,1}, {1,0,0}, {0,0,0}, {0,1,1}, {1,1,1}, {1,1,0}, {0,1,0} };
 
-	 /** In cuboid diameter of the biggest inside sphere is the minimum edge length */
-	 double LinearCuboid::InnerRadius()
-	 {
-		 double dx = XY(5, 0) - XY(3, 0);
-		 double dy = XY(5, 1) - XY(3, 1);
-		 double dz = XY(5, 2) - XY(3, 2);
-		 return min({ dx,dy,dz }) / 2.0;
-	 }
+/// 1D integrals of the linear interpolation functions over an edge of length l
+inline double mass( uint32_t a, uint32_t b, double l ) noexcept      { return a == b ? l/3. : l/6.; }   ///< phi_a phi_b
+inline double stiffness( uint32_t a, uint32_t b, double l ) noexcept { return a == b ? 1./l : -1./l; }  ///< phi_a' phi_b'
+inline double mixed( uint32_t a ) noexcept                           { return a == 1u ? 0.5 : -0.5; }   ///< phi_a' phi_b
 
-	 /** To integrate multiplication of shape functions over element.
-	     We use the values of shape functions at nodes, mid-sigments, face center and barycenter.
-	 */
-	void LinearCuboid::IntegralNN(DenseMatrix<DM_MIN>& V) {
-		DenseMatrix<DM_MIN>& X = M1_, VS = M2_, VF = M3_;
-
-		MidSegmentPoints(X); // mide-sigments
-		// VS : Values of Shapes at mid-sigments (X)
-		VS.Resize(12, 8);
-		for (uint32_t i = 0; i < 12; ++i) {
-			N(V_, { X(i,0),X(i,1),X(i,2) });
-			for (uint32_t j = 0; j < 8; ++j) VS(i, j) = V_[j];
-		}
-
-		CenterOfFacePoints(X); // center of each face 
-		// VF : Values of Shapes at center of faces
-		VF.Resize(6, 8);
-		for (uint32_t i = 0; i < 6; ++i) {
-			N(V_, { X(i,0),X(i,1),X(i,2) });
-			for (uint32_t j = 0; j < 8; ++j) VF(i, j) = V_[j];
-		}
-
-		// M : Values of Shapes at center of element
-		vector<double>& M = V_;
-		N(M, { 0.5*(XY(3,0) + XY(5, 0)), 0.5*(XY(3,1) + XY(5, 1)), 0.5*(XY(3,2) + XY(5, 2)) });
-	
-		//--- Computing integral N_i*N_j
-		double vol = Volume();
-		V.Resize(8, 8);
-		for (uint32_t i = 0; i < 8 ; ++i)
-			for (uint32_t j = i; j < 8; ++j) {
-				double sum = 64*M[i]*M[j]; // for center
-				// if (i == j) sum += 1; // for nodes ! We add a for loop instead of this if
-				for (uint32_t k = 0; k < 12; ++k) sum += 4 * VS(k, i)*VS(k, j); // for mid-segment
-				for (uint32_t k = 0; k < 6; ++k) sum += 16 * VF(k, i)*VF(k, j); // for center of face
-				V(i, j) = sum*vol/216;
-				V(j, i) = V(i,j);
-			}
-		for (uint32_t i = 0; i < 8; ++i) V(i, i) += vol/216; // if(i==j)
-    
-	} // end
+} // end anonymous namespace
 
 
+LinearCuboid::Frame LinearCuboid::LocalFrame() const
+ {
+    constexpr uint32_t neighbour[3] = { 2u, 7u, 0u }; // nodes at the far end of the edges from node 3
+    Frame f;
+    double longest{0.};
+    for ( uint32_t c{0u}; c<3u; ++c ) f.origin[c] = XY(3,c);
+    for ( uint32_t d{0u}; d<3u; ++d ) {
+         double l2{0.};
+         for ( uint32_t c{0u}; c<3u; ++c ) {
+              f.axis[d][c] = XY(neighbour[d],c) - XY(3,c);
+              l2 += f.axis[d][c] * f.axis[d][c];
+           }
+         f.length[d] = sqrt(l2);
+         longest = max( longest, f.length[d] );
+      }
+    const double tolerance = 1e-8 * longest;
+    for ( uint32_t d{0u}; d<3u; ++d ) {
+         if ( !( f.length[d] > tolerance ) )
+           throw invalid_argument("LinearCuboid: degenerate element, an edge has no length");
+         for ( uint32_t c{0u}; c<3u; ++c ) f.axis[d][c] /= f.length[d];
+      }
+    // right angles between the edges
+    for ( uint32_t d{0u}; d<3u; ++d ) {
+         const uint32_t e = (d+1u) % 3u;
+         const double cosine = f.axis[d][0]*f.axis[e][0] + f.axis[d][1]*f.axis[e][1] + f.axis[d][2]*f.axis[e][2];
+         if ( fabs(cosine) > 1e-8 )
+           throw invalid_argument("LinearCuboid: the edges of the element are not at right angles; use IsoparametricLinearHexahedron");
+      }
+    // node order: the axes towards nodes 2, 7 and 0 form a right-handed system
+    const double triple = f.axis[0][0] * ( f.axis[1][1]*f.axis[2][2] - f.axis[1][2]*f.axis[2][1] )
+                        + f.axis[0][1] * ( f.axis[1][2]*f.axis[2][0] - f.axis[1][0]*f.axis[2][2] )
+                        + f.axis[0][2] * ( f.axis[1][0]*f.axis[2][1] - f.axis[1][1]*f.axis[2][0] );
+    if ( triple < 0. )
+      throw invalid_argument("LinearCuboid: inverted element, the node order does not follow the convention of the class");
+    // all eight nodes at the corners of the box
+    for ( uint32_t i{0u}; i<8u; ++i )
+      for ( uint32_t c{0u}; c<3u; ++c ) {
+           double x = f.origin[c];
+           for ( uint32_t d{0u}; d<3u; ++d ) x += corner[i][d] * f.length[d] * f.axis[d][c];
+           if ( fabs( x - XY(i,c) ) > tolerance )
+             throw invalid_argument("LinearCuboid: the nodes are not the corners of a cuboid; use IsoparametricLinearHexahedron");
+        }
+    return f;
+ }
 
 
-	void LinearCuboid::IntegraldNdN(DenseMatrix<DM_MIN>& V) const
-	{
-    double vol = ConstVolume();
-		for (uint32_t partial=0; partial < 3; ++partial)
-		{
-			DenseMatrix<DM_MIN>& X = M1_, DS = M2_, DF = M3_;
-		
-			MidSegmentPoints(X); // mide-sigments.
-			// DS = Values of Partial Shapes at mid-sigments
-			DS.Resize(12, 8);
-			for (uint32_t i = 0; i < 12; ++i) {
-				dN_Partial_At( vol, V_, { X(i,0),X(i,1),X(i,2) }, partial);
-				for (uint32_t j = 0; j < 8; ++j) DS(i, j) = V_[j];
-			}
+void LinearCuboid::LocalCoordinates( const Frame& f, const double* xyz, double xi[3] ) noexcept
+ {
+    for ( uint32_t d{0u}; d<3u; ++d ) {
+         xi[d] = 0.;
+         for ( uint32_t c{0u}; c<3u; ++c ) xi[d] += ( xyz[c] - f.origin[c] ) * f.axis[d][c];
+         xi[d] /= f.length[d];
+      }
+ }
 
-			CenterOfFacePoints(X); // center of each face 
-			// DF = Values of Partial Shapes at center of faces
-			DF.Resize(6, 8);
-			for (uint32_t i = 0; i < 6; ++i) {
-				dN_Partial_At(vol, V_, { X(i,0), X(i,1), X(i,2) }, partial);
-				for (uint32_t j = 0; j < 8; ++j) DF(i, j) = V_[j];
-			}
 
-			// DN = Values of Partial Shapes at Nodes
-			DenseMatrix<DM_MIN>& DN = M1_;
-			DN.Resize(8, 8);
-			for (uint32_t i = 0; i < 8; ++i) {
-				dN_Partial_At( vol, V_ , { XY(i,0), XY(i,1), XY(i,2) }, partial);
-				for (uint32_t j = 0; j < 8; ++j) DN(i, j) = V_[j];
-			}		
+void LinearCuboid::GlobalDerivatives( const Frame& f, const double xi[3], DenseMatrix<DM_MIN>& B )
+ {
+    B.Resize(3, 8);
+    for ( uint32_t k{0u}; k<8u; ++k ) {
+         double phi[3], dphi[3];
+         for ( uint32_t d{0u}; d<3u; ++d ) {
+              phi[d]  = corner[k][d] ? xi[d] : 1. - xi[d];
+              dphi[d] = ( corner[k][d] ? 1. : -1. ) / f.length[d];
+           }
+         const double local[3] = { dphi[0]*phi[1]*phi[2], phi[0]*dphi[1]*phi[2], phi[0]*phi[1]*dphi[2] };
+         for ( uint32_t c{0u}; c<3u; ++c )
+           B(c,k) = local[0]*f.axis[0][c] + local[1]*f.axis[1][c] + local[2]*f.axis[2][c];
+      }
+ }
 
-			// M = Values of Partial Shapes at center of element
-			auto& M = V_;
-			dN_Partial_At( vol, M, { 0.5*(XY(3,0) + XY(5, 0)), 0.5*(XY(3,1) + XY(5, 1)), 0.5*(XY(3,2) + XY(5, 2)) }, partial);
 
-			//--- Computing integral grad N_i dot grad N_j
-			V.Resize(8, 8);
-			V.Zero();
-			for (uint32_t i = 0; i < 8; ++i)
-				for (uint32_t j = i; j < 8; ++j) {
-					double sum = 64 * M[i] * M[j]; // for center
-					for (uint32_t k = 0; k < 8; ++k) sum += DN(k, i)*DN(k, j); // for nodes
-					for (uint32_t k = 0; k < 12; ++k) sum += 4 * DS(k, i)*DS(k, j); // for mid-segment
-					for (uint32_t k = 0; k < 6; ++k) sum += 16 * DF(k, i)*DF(k, j); // for center of face
-					V(i, j) += sum*vol/216;
-					V(j, i) = V(i,j);
-				}
-		}
-	}
+double LinearCuboid::Volume()
+ {
+    const Frame f = LocalFrame();
+    return f.length[0] * f.length[1] * f.length[2];
+ }
 
-	/** 
-	To calculate each shape function corresponding to a node, we use the symmetric point (with
-	respect to barycenter) and care about sign of it. Dividing by volume() gives one at that node.
-	*/
-	void LinearCuboid::N(std::vector<double>& N, const std::vector<double>& xyz) 
-	{
-		double vol = Volume();
-		for(uint32_t i = 0; i < 8; ++i)
-			V_[i] = (xyz[0] - XY(i, 0))*(xyz[1] - XY(i, 1))*(xyz[2] - XY(i, 2)) / vol;
-		// 0->6 1->(-7) 2->4 3->(-5)
-		N[0] =  V_[6]; N[6] = -V_[0];
-		N[1] = -V_[7]; N[7] =  V_[1];
-		N[2] =  V_[4]; N[4] = -V_[2];
-		N[3] = -V_[5]; N[5] =  V_[3];
-	}
 
-	void LinearCuboid::N_AtGlobalPoint(std::vector<double>& M, const std::vector<double>& xyz)
-	{
-		return N(M, xyz);
-	}
+double LinearCuboid::AspectRatio()
+ {
+    const Frame f = LocalFrame();
+    return max({f.length[0],f.length[1],f.length[2]}) / min({f.length[0],f.length[1],f.length[2]}) / 2.0;
+ }
 
-	void LinearCuboid::N_AtBaryCenter(std::vector<double>& N)
-	{
-		// xyz Center of cuboid or center of gravity
-		double xyz[] = { 0.5*(XY(3, 0) + XY(5, 0)), 0.5*(XY(3, 1) + XY(5, 1)), 0.5*(XY(3, 2) + XY(5, 2)) };
-		double vol = Volume();
-		for (uint32_t i = 0; i<8; ++i)
-			V_[i] = (xyz[0] - XY(i, 0))*(xyz[1] - XY(i, 1))*(xyz[2] - XY(i, 2)) / vol;
-		N.resize(8);
-		// 0->6 1->(-7) 2->4 3->(-5)
-		N[0] = V_[6]; N[6] = -V_[0];
-		N[1] = -V_[7]; N[7] = V_[1];
-		N[2] = V_[4]; N[4] = -V_[2];
-		N[3] = -V_[5]; N[5] = V_[3];
-	}
 
-	/** Outputs shape function derivative matrix of the form:
-		dN0dx ... dN7dx
-	DN = dN0dy ... dN7dy
-		dN0dz ... dN7dz
-	*/
-	double LinearCuboid::dN_At(DenseMatrix<DM_MIN>& DN, const vector<double>& xyz) 
-	{
-		// 0->6 1->(-7) 2->4 3->(-5) for N0 use node6 ....
-		DN.Resize(3, 8); //DN_size = dim x npe
-		const double vol = Volume(), sgn[] = {1.,-1.,-1.,1.,1.,-1.,-1.,1.};
-		uint32_t ind[] = {6,7,4,5,2,3,0,1};
-		for (uint32_t k = 0; k < 8; ++k) {
-			DN(0, k) = sgn[k]*(xyz[1] - XY(ind[k], 1))*(xyz[2] - XY(ind[k], 2)) / vol;
-			DN(1, k) = sgn[k]*(xyz[0] - XY(ind[k], 0))*(xyz[2] - XY(ind[k], 2)) / vol;
-			DN(2, k) = sgn[k]*(xyz[0] - XY(ind[k], 0))*(xyz[1] - XY(ind[k], 1)) / vol;
-		}
-		return 0.0; // To satisfy base function and compiler!
-	}
+/** In cuboid diameter of the biggest inside sphere is the minimum edge length */
+double LinearCuboid::InnerRadius()
+ {
+    const Frame f = LocalFrame();
+    return min({f.length[0],f.length[1],f.length[2]}) / 2.0;
+ }
 
-	// Standard ordering is un-counter clockwise
- /*
-	void LinearCuboid::CounterClockwiseNodes(std::vector<uint32_t>& ids) const
-	{
-		ids.resize(8);
-		ids[0] = 0; ids[1] = 3; ids[2] = 2; ids[3] = 1;
-		ids[4] = 4; ids[5] = 7; ids[6] = 6; ids[7] = 5;
-	}
+
+/** Integral of N_i N_j over the element: the product of the 1D integrals along the three edges. */
+void LinearCuboid::IntegralNN( DenseMatrix<DM_MIN>& V )
+ {
+    const Frame f = LocalFrame();
+    V.Resize(8, 8);
+    for ( uint32_t i{0u}; i<8u; ++i )
+      for ( uint32_t j{0u}; j<8u; ++j )
+        V(i,j) = mass( corner[i][0], corner[j][0], f.length[0] )
+               * mass( corner[i][1], corner[j][1], f.length[1] )
+               * mass( corner[i][2], corner[j][2], f.length[2] );
+ }
+
+
+/** Integral of grad N_i . grad N_j over the element. */
+void LinearCuboid::IntegraldNdN( DenseMatrix<DM_MIN>& V ) const
+ {
+    const Frame f = LocalFrame();
+    V.Resize(8, 8);
+    for ( uint32_t i{0u}; i<8u; ++i )
+      for ( uint32_t j{0u}; j<8u; ++j ) {
+           double sum{0.};
+           for ( uint32_t d{0u}; d<3u; ++d ) {
+                const uint32_t e = (d+1u) % 3u, g = (d+2u) % 3u;
+                sum += stiffness( corner[i][d], corner[j][d], f.length[d] )
+                     * mass( corner[i][e], corner[j][e], f.length[e] ) * mass( corner[i][g], corner[j][g], f.length[g] );
+             }
+           V(i,j) = sum;
+        }
+ }
+
+
+/**
+Integral of grad N_i . K grad N_j over the element for a constant tensor K in global coordinates.
+K is transformed to the local axes of the cuboid, K'(d,e) = axis_d . K axis_e, so that rotated cuboids and
+tensors with off-diagonal terms are integrated exactly. Each term is a product of 1D integrals.
 */
+void LinearCuboid::Integral_dNT_K_dN( DenseMatrix<DM_MIN>& M, const DenseMatrix<DM3>& K )
+ {
+    if ( K.Rows() != 3u || K.Cols() != 3u )
+      throw invalid_argument("LinearCuboid::Integral_dNT_K_dN: the material tensor must be 3 x 3");
+    const Frame f = LocalFrame();
+    double KL[3][3];
+    for ( uint32_t d{0u}; d<3u; ++d )
+      for ( uint32_t e{0u}; e<3u; ++e ) {
+           KL[d][e] = 0.;
+           for ( uint32_t a{0u}; a<3u; ++a )
+             for ( uint32_t b{0u}; b<3u; ++b ) KL[d][e] += f.axis[d][a] * K(a,b) * f.axis[e][b];
+        }
+    M.Resize(8, 8);
+    for ( uint32_t i{0u}; i<8u; ++i )
+      for ( uint32_t j{0u}; j<8u; ++j ) {
+           double sum{0.};
+           for ( uint32_t d{0u}; d<3u; ++d )
+             for ( uint32_t e{0u}; e<3u; ++e ) {
+                  double term;
+                  if ( d == e ) {
+                       const uint32_t g = (d+1u) % 3u, h = (d+2u) % 3u;
+                       term = stiffness( corner[i][d], corner[j][d], f.length[d] )
+                            * mass( corner[i][g], corner[j][g], f.length[g] ) * mass( corner[i][h], corner[j][h], f.length[h] );
+                    }
+                  else {
+                       const uint32_t g = 3u - d - e;
+                       // derivative of N_i along d, of N_j along e
+                       term = mixed( corner[i][d] ) * mixed( corner[j][e] ) * mass( corner[i][g], corner[j][g], f.length[g] );
+                    }
+                  sum += KL[d][e] * term;
+               }
+           M(i,j) = sum;
+        }
+ }
 
 
-void LinearCuboid::dN_Partial_At( double vol, vector<double>& DN, const vector<double>& xyz, uint32_t partial ) const
-	{
-    constexpr double sgn[] = { 1.,-1.,-1.,1.,1.,-1.,-1.,1. };
-		constexpr uint32_t ind[] = { 6,7,4,5,2,3,0,1 };
-		switch (partial) {
-			case 0:	for (uint32_t k = 0; k < 8; ++k)
-						DN[k] = sgn[k] * (xyz[1] - XY(ind[k], 1))*(xyz[2] - XY(ind[k], 2)) / vol;
-			case 1: for (uint32_t k = 0; k < 8; ++k)
-						DN[k] = sgn[k] * (xyz[0] - XY(ind[k], 0))*(xyz[2] - XY(ind[k], 2)) / vol;
-			case 2: for (uint32_t k = 0; k < 8; ++k)
-						DN[k] = sgn[k] * (xyz[0] - XY(ind[k], 0))*(xyz[1] - XY(ind[k], 1)) / vol;
-		}	
-	}
+/** Interpolation functions at a point given in global coordinates. */
+void LinearCuboid::N( std::vector<double>& N, const std::vector<double>& xyz )
+ {
+    const Frame f = LocalFrame();
+    double xi[3];
+    LocalCoordinates( f, xyz.data(), xi );
+    N.resize(8);
+    for ( uint32_t k{0u}; k<8u; ++k )
+      N[k] = ( corner[k][0] ? xi[0] : 1. - xi[0] ) * ( corner[k][1] ? xi[1] : 1. - xi[1] ) * ( corner[k][2] ? xi[2] : 1. - xi[2] );
+ }
 
+
+void LinearCuboid::N_AtGlobalPoint( std::vector<double>& M, const std::vector<double>& xyz )
+ {
+    return N(M, xyz);
+ }
+
+
+void LinearCuboid::N_AtBaryCenter( std::vector<double>& N )
+ {
+    LocalFrame(); // checks the geometry
+    N.assign(8, 0.125);
+ }
+
+
+/** Outputs shape function derivative matrix of the form:
+        dN0dx ... dN7dx
+   DN = dN0dy ... dN7dy
+        dN0dz ... dN7dz
+*/
+double LinearCuboid::dN_At( DenseMatrix<DM_MIN>& DN, const vector<double>& xyz )
+ {
+    const Frame f = LocalFrame();
+    double xi[3];
+    LocalCoordinates( f, xyz.data(), xi );
+    GlobalDerivatives( f, xi, DN );
+    return 0.0; // To satisfy base function and compiler!
+ }
+
+
+double LinearCuboid::dN_AtBarycenter( DenseMatrix<DM_MIN>& B )
+ {
+    const Frame f = LocalFrame();
+    const double xi[3] = { 0.5, 0.5, 0.5 };
+    GlobalDerivatives( f, xi, B );
+    return f.length[0] * f.length[1] * f.length[2];
+ }
+
+
+double LinearCuboid::dN_AtNode( DenseMatrix<DM_MIN>& B, uint32_t node )
+ {
+    assert( node < 8u );
+    const Frame f = LocalFrame();
+    const double xi[3] = { static_cast<double>(corner[node][0]), static_cast<double>(corner[node][1]), static_cast<double>(corner[node][2]) };
+    GlobalDerivatives( f, xi, B );
+    return f.length[0] * f.length[1] * f.length[2];
+ }
 
 
 void LinearCuboid::MidSideNodes(std::vector<uint32_t>& ids) const
@@ -285,9 +324,8 @@ void LinearCuboid::CenterOfFacePoints(DenseMatrix<DM_MIN>& XF) const
 	/** for cuboid and with standard ordering */
 void LinearCuboid::EdgeLengths( std::vector<double>& v )
 	{
-		const double dx = XY(5, 0) - XY(3, 0);
-		const double dy = XY(5, 1) - XY(3, 1);
-		const double dz = XY(5, 2) - XY(3, 2);
+		const Frame f = LocalFrame();
+		const double dx = f.length[0], dy = f.length[1], dz = f.length[2];
 		v = {dx,dz,dx,dz,dy,dy,dy,dy,dx,dz,dx,dz};
 	}
 
@@ -376,15 +414,13 @@ vector<uint32_t>  LinearCuboid::CornerNodesOfFace( uint32_t face_id ) const
 
 void LinearCuboid::UnitNormalToFace( uint32_t face, std::vector<double>& unrml ) const
 	{
+		// outward normals along the local axes: faces 0 and 5 across the second axis, 1 and 3 across the third, 2 and 4 across the first
+		constexpr uint32_t axis[6] = { 1u, 2u, 0u, 2u, 0u, 1u };
+		constexpr double   sign[6] = { -1., 1., 1., -1., -1., 1. };
+		assert( face < 6u );
+		const Frame f = LocalFrame();
 		unrml.resize(3);
-		switch (face) {
-		case 0: unrml = {0, -1, 0}; break;
-		case 1: unrml = {0,  0, 1}; break;
-		case 2: unrml = {1,  0, 0}; break;
-		case 3: unrml = {0,  0, -1}; break;
-		case 4: unrml = {-1, 0, 0}; break;
-		case 5: unrml = {0, 1, 0}; break;
-		}
+		for ( uint32_t c{0u}; c<3u; ++c ) unrml[c] = sign[face] * f.axis[axis[face]][c];
 	}
 
 

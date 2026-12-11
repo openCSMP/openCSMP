@@ -346,8 +346,14 @@ class FiniteElement {
     /// initialises interpolation function derivatives product matrix DN^T x DN for element where derivatives are constant
     virtual   void    IntegraldNdN( DenseMatrix<DM_MIN>& ) const;
     
-    // Hani Akbari: for analytic integration
-    virtual   void    Integral_dNT_K_dN( DenseMatrix<DM_MIN>& M, DenseMatrix<DM3>& K_material_property_matrix ) const;
+    /** @brief Element matrix M = integral of dN^T K dN over the element, for a constant material tensor K.
+
+    K is the dim x dim (at most 3 x 3) tensor in global coordinates; it may be full and need not be symmetric.
+    This default implementation integrates numerically over the integration points of the element. Only LinearCuboid
+    and LinearRectangle, for which the integral has a closed form, override it. Elements without integration points
+    that do not override it throw std::invalid_argument.
+    Expects the XY matrix to be initialised with the node coordinates. Not const because the Jacobian is updated. */
+    virtual   void    Integral_dNT_K_dN( DenseMatrix<DM_MIN>& M, const DenseMatrix<DM3>& K_material_property_matrix );
   
     /// 1D element interpolation functions N(r)
     virtual void  Nr(  double r, std::vector<double>& NRST ) const;

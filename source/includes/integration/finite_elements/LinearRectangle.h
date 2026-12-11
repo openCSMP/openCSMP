@@ -23,7 +23,9 @@ class LinearRectangle final : public FiniteElement {
     std::vector<uint32_t>  NodesOfFace( uint32_t face_id ) const noexcept override final;
     std::vector<uint32_t>  CornerNodesOfFace( uint32_t face_id ) const noexcept override final;
     std::vector<uint32_t>  NodesConnectedTo( uint32_t node_id ) const noexcept override final;
-		void Integral_dNT_K_dN(DenseMatrix<DM_MIN>& M, DenseMatrix<DM3>& K) const noexcept override final;
+		/// closed-form integral of dN^T K dN for a constant tensor K in global coordinates (dim x dim, may be full);
+		/// the rectangle may have any orientation; throws std::invalid_argument if the nodes are not the corners of a rectangle
+		void Integral_dNT_K_dN(DenseMatrix<DM_MIN>& M, const DenseMatrix<DM3>& K) override final;
 		void N(std::vector<double>& N, const std::vector<double>& xyz) override final;
 		void dN(DenseMatrix<DM_MIN>& DN) override final;
 		void N_AtBaryCenter(std::vector<double>& N) override final;
