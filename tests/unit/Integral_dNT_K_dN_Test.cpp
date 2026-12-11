@@ -118,6 +118,7 @@ void Integral_dNT_K_dN_Test::run()
     RectangleAgainstQuadrilateral();
     RectangleMisuse();
     RectangleMassMatrix();
+    RectangleOtherIntegrals();
     ElementsWithoutIntegral();
  }
 
@@ -467,6 +468,17 @@ void Integral_dNT_K_dN_Test::RectangleMisuse()
     _test( refused( sheared ) );
     _test( refused( trapezium ) );
     _test( refused( collapsed ) );
+    // numbered clockwise
+    const double clockwise[4][2] = { {0.,0.}, {0.,1.}, {2.,1.}, {2.,0.} };
+    _test( refused( clockwise ) );
+    // the other methods refuse the same elements
+    bool thrown{false};
+    try { rectangle.Volume(); } catch ( const invalid_argument& ) { thrown = true; }
+    _test( thrown );
+    vector<double> N;
+    thrown = false;
+    try { rectangle.N( N, {0.5,0.5} ); } catch ( const invalid_argument& ) { thrown = true; }
+    _test( thrown );
  }
 
 
@@ -489,6 +501,102 @@ void Integral_dNT_K_dN_Test::RectangleMassMatrix()
     _equal( M(0,0), area/9., 1e-14 );
     _equal( M(0,1), area/18., 1e-14 );
     _equal( M(0,2), area/36., 1e-14 );
+ }
+
+
+void Integral_dNT_K_dN_Test::RectangleOtherIntegrals()
+ {
+    const double size[2] = { 2., 0.5 }, area{1.};
+    const double local[4][2] = { {0.,0.}, {size[0],0.}, {size[0],size[1]}, {0.,size[1]} };
+    const Mat R = rotation(1.2);
+    // the same rectangle rotated in 2D, and tilted in 3D
+    for ( const uint32_t dim : { 2u, 3u } ) {
+         LinearRectangle rectangle( dim );
+         const Vec shift{ 4., -2., 1. };
+         array<Vec,4> X{};
+         const Vec e0 = dim == 2u ? Vec{ cos(0.6), sin(0.6), 0. } : apply( R, {1.,0.,0.} );
+         const Vec e1 = dim == 2u ? Vec{ -sin(0.6), cos(0.6), 0. } : apply( R, {0.,1.,0.} );
+         for ( uint32_t i{0u}; i<4u; ++i )
+           for ( uint32_t c{0u}; c<dim; ++c ) {
+                X[i][c] = shift[c] + local[i][0]*e0[c] + local[i][1]*e1[c];
+                rectangle.XYZ( i, c, X[i][c] );
+             }
+         _equal( rectangle.Volume(), area, 1e-13 );
+         vector<double> lengths;
+         rectangle.EdgeLengths( lengths );
+         _test( lengths.size() == 4u );
+         _equal( lengths[0], size[0], 1e-13 ); _equal( lengths[1], size[1], 1e-13 );
+         _equal( lengths[2], size[0], 1e-13 ); _equal( lengths[3], size[1], 1e-13 );
+
+         // interpolation functions
+         vector<double> N;
+         for ( uint32_t i{0u}; i<4u; ++i ) {
+              rectangle.N( N, vector<double>( X[i].begin(), X[i].begin()+dim ) );
+              for ( uint32_t j{0u}; j<4u; ++j ) _equal( N[j], ( i == j ? 1. : 0. ), 1e-12 );
+           }
+         vector<double> point(dim);
+         for ( uint32_t c{0u}; c<dim; ++c ) point[c] = shift[c] + 0.3*size[0]*e0[c] + 0.8*size[1]*e1[c];
+         rectangle.N( N, point );
+         double sum{0.};
+         Vec interpolated{};
+         for ( uint32_t j{0u}; j<4u; ++j ) {
+              sum += N[j];
+              for ( uint32_t c{0u}; c<dim; ++c ) interpolated[c] += N[j] * X[j][c];
+           }
+         _equal( sum, 1., 1e-12 );
+         for ( uint32_t c{0u}; c<dim; ++c ) _equal( interpolated[c], point[c], 1e-12 );
+         rectangle.N_AtBaryCenter( N );
+         for ( uint32_t j{0u}; j<4u; ++j ) _equal( N[j], 0.25, 1e-14 );
+
+         // derivatives: along the two edges against central differences, none across the plane
+         DenseMatrix<DM_MIN> B, C;
+         _equal( rectangle.dN_At( B, point ), area, 1e-13 );
+         _test( B.Rows() == dim && B.Cols() == 4u );
+         const double h{1e-5};
+         vector<double> Np, Nm;
+         for ( const Vec& e : { e0, e1 } ) {
+              vector<double> xp = point, xm = point;
+              for ( uint32_t c{0u}; c<dim; ++c ) { xp[c] += h*e[c]; xm[c] -= h*e[c]; }
+              rectangle.N( Np, xp );
+              rectangle.N( Nm, xm );
+              for ( uint32_t j{0u}; j<4u; ++j ) {
+                   double directional{0.};
+                   for ( uint32_t c{0u}; c<dim; ++c ) directional += B(c,j) * e[c];
+                   _equal( directional, ( Np[j] - Nm[j] ) / ( 2.*h ), 1e-8 );
+                }
+           }
+         if ( dim == 3u ) {
+              const Vec n = apply( R, {0.,0.,1.} );
+              for ( uint32_t j{0u}; j<4u; ++j ) _equal( B(0,j)*n[0] + B(1,j)*n[1] + B(2,j)*n[2], 0., 1e-12 );
+           }
+         // dN() and dN_AtBarycenter() are the derivatives at the barycentre
+         vector<double> centre(dim);
+         for ( uint32_t c{0u}; c<dim; ++c ) centre[c] = shift[c] + 0.5*size[0]*e0[c] + 0.5*size[1]*e1[c];
+         rectangle.dN_At( B, centre );
+         _equal( rectangle.dN_AtBarycenter( C ), area, 1e-13 );
+         for ( uint32_t c{0u}; c<dim; ++c )
+           for ( uint32_t j{0u}; j<4u; ++j ) _equal( C(c,j), B(c,j), 1e-12 );
+         rectangle.dN( C );
+         for ( uint32_t c{0u}; c<dim; ++c )
+           for ( uint32_t j{0u}; j<4u; ++j ) _equal( C(c,j), B(c,j), 1e-12 );
+         rectangle.dN_At( B, vector<double>( X[2].begin(), X[2].begin()+dim ) );
+         _equal( rectangle.dN_AtNode( C, 2u ), area, 1e-13 );
+         for ( uint32_t c{0u}; c<dim; ++c )
+           for ( uint32_t j{0u}; j<4u; ++j ) _equal( C(c,j), B(c,j), 1e-12 );
+
+         // mass matrix of the rotated element, and the integral of grad N . grad N
+         DenseMatrix<DM_MIN> M, S;
+         rectangle.IntegralNN( M );
+         sum = 0.;
+         for ( uint32_t i{0u}; i<4u; ++i )
+           for ( uint32_t j{0u}; j<4u; ++j ) sum += M(i,j);
+         _equal( sum, area, 1e-13 );
+         _equal( M(0,0), area/9., 1e-14 ); _equal( M(0,1), area/18., 1e-14 ); _equal( M(0,2), area/36., 1e-14 );
+         rectangle.IntegraldNdN( S );
+         rectangle.Integral_dNT_K_dN( M, tensor( identity, dim ) );
+         for ( uint32_t i{0u}; i<4u; ++i )
+           for ( uint32_t j{0u}; j<4u; ++j ) _equal( S(i,j), M(i,j), 1e-12 );
+      }
  }
 
 

@@ -10,6 +10,7 @@
 
 #include "LinearRectangle.h"
 #include <algorithm>
+#include <cassert>
 #include <cmath>
 #include <stdexcept>
 
@@ -41,53 +42,132 @@ LinearRectangle::LinearRectangle( uint32_t dims) : FiniteElement(LINEAR_RECTANGL
 
 
 
+namespace {
+
+/// position of each node along the two local axes
+constexpr uint32_t corner[4][2] = { {0,0}, {1,0}, {1,1}, {0,1} };
+
+/// 1D integrals of the linear interpolation functions over an edge of length l
+inline double mass( uint32_t a, uint32_t b, double l ) noexcept      { return a == b ? l/3. : l/6.; }   ///< phi_a phi_b
+inline double stiffness( uint32_t a, uint32_t b, double l ) noexcept { return a == b ? 1./l : -1./l; }  ///< phi_a' phi_b'
+inline double mixed( uint32_t a ) noexcept                           { return a == 1u ? 0.5 : -0.5; }   ///< phi_a' phi_b
+
+} // end anonymous namespace
+
+
+LinearRectangle::Frame LinearRectangle::LocalFrame() const
+	{
+		Frame f{};
+		for ( uint32_t c = 0; c < dim; ++c ) {
+			f.origin[c]  = XY(0, c);
+			f.axis[0][c] = XY(1, c) - XY(0, c);
+			f.axis[1][c] = XY(3, c) - XY(0, c);
+		}
+		for ( uint32_t d = 0; d < 2; ++d )
+			f.length[d] = std::sqrt( f.axis[d][0]*f.axis[d][0] + f.axis[d][1]*f.axis[d][1] + f.axis[d][2]*f.axis[d][2] );
+		const double tolerance = 1e-8 * std::max( f.length[0], f.length[1] );
+		if ( !( f.length[0] > tolerance ) || !( f.length[1] > tolerance ) )
+			throw std::invalid_argument("LinearRectangle: degenerate element, an edge has no length");
+		for ( uint32_t d = 0; d < 2; ++d )
+			for ( uint32_t c = 0; c < 3; ++c ) f.axis[d][c] /= f.length[d];
+		if ( std::fabs( f.axis[0][0]*f.axis[1][0] + f.axis[0][1]*f.axis[1][1] + f.axis[0][2]*f.axis[1][2] ) > 1e-8 )
+			throw std::invalid_argument("LinearRectangle: the edges of the element are not at right angles; use IsoparametricLinearQuadrilateral");
+		if ( dim == 2 && f.axis[0][0]*f.axis[1][1] - f.axis[0][1]*f.axis[1][0] < 0. )
+			throw std::invalid_argument("LinearRectangle: inverted element, the nodes are not numbered counter-clockwise");
+		for ( uint32_t c = 0; c < dim; ++c )
+			if ( std::fabs( f.origin[c] + f.length[0]*f.axis[0][c] + f.length[1]*f.axis[1][c] - XY(2, c) ) > tolerance )
+				throw std::invalid_argument("LinearRectangle: the nodes are not the corners of a rectangle; use IsoparametricLinearQuadrilateral");
+		return f;
+	}
+
+
+void LinearRectangle::GlobalDerivatives( const Frame& f, const double xi[2], DenseMatrix<DM_MIN>& DN ) const
+	{
+		DN.Resize(dim, npe);
+		for ( uint32_t k = 0; k < 4; ++k ) {
+			const double phi[2]   = { corner[k][0] ? xi[0] : 1. - xi[0], corner[k][1] ? xi[1] : 1. - xi[1] };
+			const double dphi[2]  = { ( corner[k][0] ? 1. : -1. ) / f.length[0], ( corner[k][1] ? 1. : -1. ) / f.length[1] };
+			const double local[2] = { dphi[0]*phi[1], phi[0]*dphi[1] };
+			for ( uint32_t c = 0; c < dim; ++c )
+				DN(c, k) = local[0]*f.axis[0][c] + local[1]*f.axis[1][c];
+		}
+	}
+
+
+/** Integral of N_i N_j over the element: the product of the 1D integrals along the two edges. */
 void LinearRectangle::IntegralNN( DenseMatrix<DM_MIN>& M )
 	{
-		double vol = Volume();
-		V_ = { vol / 9.,   vol / 18.,  vol / 36.,  vol / 18.,
-			     vol / 18.,  vol / 9.,   vol / 18.,  vol / 36.,
-			     vol / 36.,  vol / 18.,  vol / 9.,   vol / 18.,
-			     vol / 18.,  vol / 36.,  vol / 18.,  vol / 9. };
-		uint32_t k(0);
+		const Frame f = LocalFrame();
+		M.Resize(4, 4);
 		for ( uint32_t i = 0; i < 4; ++i)
 			for ( uint32_t j = 0; j < 4; ++j)
-				M(i, j) = V_[k++];
+				M(i, j) = mass( corner[i][0], corner[j][0], f.length[0] ) * mass( corner[i][1], corner[j][1], f.length[1] );
 	}
 
 
-void LinearRectangle::N(std::vector<double>& M, const std::vector<double>& xyz)
+/** Integral of grad N_i . grad N_j over the element. */
+void LinearRectangle::IntegraldNdN( DenseMatrix<DM_MIN>& M ) const
 	{
-		if (dim == 2) { nrs(M, XY, xyz); return; }
-		uint32_t r = 0, s = 1; // Nodes on xy-plane
-		if ((XY(0, 0) == XY(1, 0)) && (XY(1, 0) == XY(2, 0))) { r = 1; s = 2; } // nodes on yz-plane
-		else if ((XY(0, 1) == XY(1, 1)) && (XY(1, 1) == XY(2, 1))) { r = 0; s = 2; } // nodes on xz-plane
-		M1_.Resize(npe, 2);
-		for ( uint32_t i = 0; i < npe; ++i) { M1_(i, 0) = XY(i, r); M1_(i, 1) = XY(i, s); }
-		nrs(M, M1_, { xyz[r],xyz[s] });
+		const Frame f = LocalFrame();
+		M.Resize(4, 4);
+		for ( uint32_t i = 0; i < 4; ++i)
+			for ( uint32_t j = 0; j < 4; ++j)
+				M(i, j) = stiffness( corner[i][0], corner[j][0], f.length[0] ) * mass( corner[i][1], corner[j][1], f.length[1] )
+				        + stiffness( corner[i][1], corner[j][1], f.length[1] ) * mass( corner[i][0], corner[j][0], f.length[0] );
 	}
 
-	// dN returns dN at barcy center of the element (Stephan's opinion)
-	void LinearRectangle::dN(DenseMatrix<DM_MIN>& DN) 
+
+/** Interpolation functions at a point given in global coordinates; the point is projected onto the plane of the element. */
+void LinearRectangle::N(std::vector<double>& N, const std::vector<double>& xyz)
 	{
-		uint32_t r = 0, s = 1; // Nodes on xy-plane
-		if (dim == 3){
-			if ((XY(0, 0) == XY(1, 0)) && (XY(1, 0) == XY(2, 0))) { r = 1; s = 2; } // nodes on yz-plane
-			else if ((XY(0, 1) == XY(1, 1)) && (XY(1, 1) == XY(2, 1))) { r = 1; s = 2; } // nodes on xz-plane
+		const Frame f = LocalFrame();
+		double xi[2] = { 0., 0. };
+		for ( uint32_t d = 0; d < 2; ++d ) {
+			for ( uint32_t c = 0; c < dim; ++c ) xi[d] += ( xyz[c] - f.origin[c] ) * f.axis[d][c];
+			xi[d] /= f.length[d];
 		}
+		N.resize(4);
+		for ( uint32_t k = 0; k < 4; ++k )
+			N[k] = ( corner[k][0] ? xi[0] : 1. - xi[0] ) * ( corner[k][1] ? xi[1] : 1. - xi[1] );
+	}
 
-		//double  rc = 0.5*(XY(2, r) + XY(0, r)), sc = 0.5*(XY(2, s) + XY(0, s)), // bary center
-		double  rc = XY(0, r) + (XY(2, r) - XY(0, r))/sqrt(3.), sc = XY(0, s) + (XY(2, s) - XY(0, s))/sqrt(3.), //
-				area = (XY(1, r) - XY(0, r))*(XY(3, s) - XY(0, s));
 
-		uint32_t indV = 0;
-		V_ = { (sc - XY(2,s)) / area, -(sc - XY(3,s)) / area, (sc - XY(0,s)) / area, -(sc - XY(1,s)) / area,
-			   (rc - XY(2,r)) / area, -(rc - XY(3,r)) / area, (rc - XY(0,r)) / area, -(rc - XY(1,r)) / area };
+/** Derivatives at the barycentre. They are not constant over the element, see the class description. */
+void LinearRectangle::dN(DenseMatrix<DM_MIN>& DN)
+	{
+		dN_AtBarycenter( DN );
+	}
 
-		DN.Resize(dim, npe);
-		DN.Zero();
-		for ( uint32_t  i : { r , s })
-			for ( uint32_t j = 0; j < npe; ++j)
-				DN(i, j) = V_[indV++];
+
+double LinearRectangle::dN_AtBarycenter(DenseMatrix<DM_MIN>& DN)
+	{
+		const Frame f = LocalFrame();
+		const double xi[2] = { 0.5, 0.5 };
+		GlobalDerivatives( f, xi, DN );
+		return f.length[0] * f.length[1];
+	}
+
+
+double LinearRectangle::dN_AtNode(DenseMatrix<DM_MIN>& DN, uint32_t node)
+	{
+		assert( node < 4 );
+		const Frame f = LocalFrame();
+		const double xi[2] = { static_cast<double>(corner[node][0]), static_cast<double>(corner[node][1]) };
+		GlobalDerivatives( f, xi, DN );
+		return f.length[0] * f.length[1];
+	}
+
+
+double LinearRectangle::dN_At(DenseMatrix<DM_MIN>& DN, const std::vector<double>& xyz)
+	{
+		const Frame f = LocalFrame();
+		double xi[2] = { 0., 0. };
+		for ( uint32_t d = 0; d < 2; ++d ) {
+			for ( uint32_t c = 0; c < dim; ++c ) xi[d] += ( xyz[c] - f.origin[c] ) * f.axis[d][c];
+			xi[d] /= f.length[d];
+		}
+		GlobalDerivatives( f, xi, DN );
+		return f.length[0] * f.length[1];
 	}
 
 
@@ -172,27 +252,9 @@ are integrated exactly.
 */
 void LinearRectangle::Integral_dNT_K_dN(DenseMatrix<DM_MIN>& M, const DenseMatrix<DM3>& K)
 	{
-		constexpr uint32_t corner[4][2] = { {0,0}, {1,0}, {1,1}, {0,1} };
 		if ( K.Rows() < dim || K.Cols() < dim )
 			throw std::invalid_argument("LinearRectangle::Integral_dNT_K_dN: the material tensor is smaller than the dimension of the element");
-
-		double axis[2][3] = {}, length[2];
-		for ( uint32_t c = 0; c < dim; ++c ) {
-			axis[0][c] = XY(1, c) - XY(0, c);
-			axis[1][c] = XY(3, c) - XY(0, c);
-		}
-		for ( uint32_t d = 0; d < 2; ++d )
-			length[d] = std::sqrt( axis[d][0]*axis[d][0] + axis[d][1]*axis[d][1] + axis[d][2]*axis[d][2] );
-		const double tolerance = 1e-8 * std::max( length[0], length[1] );
-		if ( !( length[0] > tolerance ) || !( length[1] > tolerance ) )
-			throw std::invalid_argument("LinearRectangle::Integral_dNT_K_dN: degenerate element, an edge has no length");
-		for ( uint32_t d = 0; d < 2; ++d )
-			for ( uint32_t c = 0; c < 3; ++c ) axis[d][c] /= length[d];
-		if ( std::fabs( axis[0][0]*axis[1][0] + axis[0][1]*axis[1][1] + axis[0][2]*axis[1][2] ) > 1e-8 )
-			throw std::invalid_argument("LinearRectangle::Integral_dNT_K_dN: the edges of the element are not at right angles; use IsoparametricLinearQuadrilateral");
-		for ( uint32_t c = 0; c < dim; ++c )
-			if ( std::fabs( XY(0, c) + length[0]*axis[0][c] + length[1]*axis[1][c] - XY(2, c) ) > tolerance )
-				throw std::invalid_argument("LinearRectangle::Integral_dNT_K_dN: the nodes are not the corners of a rectangle; use IsoparametricLinearQuadrilateral");
+		const Frame f = LocalFrame();
 
 		// tensor along the local axes
 		double KL[2][2];
@@ -200,79 +262,38 @@ void LinearRectangle::Integral_dNT_K_dN(DenseMatrix<DM_MIN>& M, const DenseMatri
 			for ( uint32_t e = 0; e < 2; ++e ) {
 				KL[d][e] = 0.;
 				for ( uint32_t a = 0; a < dim; ++a )
-					for ( uint32_t b = 0; b < dim; ++b ) KL[d][e] += axis[d][a] * K(a, b) * axis[e][b];
+					for ( uint32_t b = 0; b < dim; ++b ) KL[d][e] += f.axis[d][a] * K(a, b) * f.axis[e][b];
 			}
-
-		// 1D integrals of the linear interpolation functions over an edge of length l
-		const auto mass      = []( uint32_t a, uint32_t b, double l ) { return a == b ? l/3. : l/6.; };
-		const auto stiffness = []( uint32_t a, uint32_t b, double l ) { return a == b ? 1./l : -1./l; };
-		const auto mixed     = []( uint32_t a ) { return a == 1u ? 0.5 : -0.5; };
 
 		M.Resize(4, 4);
 		for ( uint32_t i = 0; i < 4; ++i)
 			for ( uint32_t j = 0; j < 4; ++j)
-				M(i, j) = KL[0][0] * stiffness( corner[i][0], corner[j][0], length[0] ) * mass( corner[i][1], corner[j][1], length[1] )
-				        + KL[1][1] * stiffness( corner[i][1], corner[j][1], length[1] ) * mass( corner[i][0], corner[j][0], length[0] )
+				M(i, j) = KL[0][0] * stiffness( corner[i][0], corner[j][0], f.length[0] ) * mass( corner[i][1], corner[j][1], f.length[1] )
+				        + KL[1][1] * stiffness( corner[i][1], corner[j][1], f.length[1] ) * mass( corner[i][0], corner[j][0], f.length[0] )
 				        + KL[0][1] * mixed( corner[i][0] ) * mixed( corner[j][1] )
 				        + KL[1][0] * mixed( corner[i][1] ) * mixed( corner[j][0] );
 	}
 
 
-
-	void LinearRectangle::nrs(std::vector<double>& M, DenseMatrix<DM_MIN>& RS, const std::vector<double>& rs)
+void LinearRectangle::N_AtBaryCenter(std::vector<double>& N)
 	{
-		const double vol = (RS(1, 0) - RS(0, 0))*(RS(3, 1) - RS(0, 1));
-		if (vol < 0) { cout << "\n negative vol Rectangle\n"; getchar(); }
-		M.resize(4);
-		M = { +vol*(rs[0] - RS(2, 0))*(rs[1] - RS(2, 1)),
-			    -vol*(rs[0] - RS(3, 0))*(rs[1] - RS(3, 1)),
-			    +vol*(rs[0] - RS(0, 0))*(rs[1] - RS(0, 1)),
-			    -vol*(rs[0] - RS(1, 0))*(rs[1] - RS(1, 1)) };
+		LocalFrame(); // checks the geometry
+		N.assign(4, 0.25);
 	}
-	
- 
- 
-	void LinearRectangle::N_AtBaryCenter(std::vector<double>& M)
+
+
+double LinearRectangle::Volume()
 	{
-		if (dim == 3) {
-			N(M, { 0.5*(XY(2,0) + XY(0,0)), 0.5*(XY(2,1) + XY(0,1)), 0.5*(XY(2,2) + XY(0,2)) });
-			return;
-		}
-		N(M, { 0.5*(XY(2,0) + XY(0,0)), 0.5*(XY(2,1) + XY(0,1)) });
+		const Frame f = LocalFrame();
+		return f.length[0] * f.length[1];
 	}
 
 
-
-	double LinearRectangle::Volume()
-	{ 
-		if (dim == 2) return (XY(1, 0) - XY(0, 0)) * (XY(3, 1) - XY(0, 1)); 
-
-		// Vec1 = X1 - X0; Vec2 = X3 - X0 
-		double  X1 = XY(1, 0) - XY(0, 0), // X
-			X2 = XY(3, 0) - XY(0, 0),
-			Y1 = XY(1, 1) - XY(0, 1), // Y
-			Y2 = XY(3, 1) - XY(0, 1),
-			Z1 = XY(1, 2) - XY(0, 2), // Z
-			Z2 = XY(3, 2) - XY(0, 2);
-
-		return std::sqrt((X1*X1 + Y1*Y1 + Z1*Z1)*(X2*X2 + Y2*Y2 + Z2*Z2));
-	}
-
-
-
-	void LinearRectangle::EdgeLengths(std::vector<double>& vec)
+void LinearRectangle::EdgeLengths(std::vector<double>& vec)
 	{
-		double L0 = sqrt((XY(0, 0) - XY(1, 0))*(XY(0, 0) - XY(1, 0)) 
-			             + (XY(0, 1) - XY(1, 1))*(XY(0, 1) - XY(1, 1))
-		                 + (XY(0, 2) - XY(1, 2))*(XY(0, 2) - XY(1, 2)));
-
-		double L1 = sqrt((XY(0, 0) - XY(3, 0))*(XY(0, 0) - XY(3, 0))
-					     + (XY(0, 1) - XY(3, 1))*(XY(0, 1) - XY(3, 1))
-					     + (XY(0, 2) - XY(3, 2))*(XY(0, 2) - XY(3, 2)));
-
-		vec = {L0 , L1, L0, L1};
+		const Frame f = LocalFrame();
+		vec = { f.length[0], f.length[1], f.length[0], f.length[1] };
 	}
-
 
 
 vector<double> LinearRectangle::UnitNormal() const

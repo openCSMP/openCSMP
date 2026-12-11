@@ -16,8 +16,8 @@ namespace csmp {
 The closed-form integrals of LinearCuboid and LinearRectangle are compared with the numerical integration of
 the isoparametric hexahedron and quadrilateral on the same geometry, for elements of any size and orientation
 and for full tensors. Elements that are not cuboids or rectangles must be refused by the two classes, and are
-integrated numerically by the isoparametric ones. The other closed-form methods of LinearCuboid are tested
-on a rotated element as well.
+integrated numerically by the isoparametric ones. The other closed-form methods of LinearCuboid and
+LinearRectangle are tested on rotated elements as well.
 */
 class Integral_dNT_K_dN_Test : public Test {
   public:
@@ -32,6 +32,7 @@ class Integral_dNT_K_dN_Test : public Test {
     void  RectangleAgainstQuadrilateral(); ///< in 2D and in a plane in 3D
     void  RectangleMisuse();
     void  RectangleMassMatrix();           ///< entries of the integral of N^T N are positive and add up to the area
+    void  RectangleOtherIntegrals();       ///< N, dN, IntegralNN and IntegraldNdN on a rotated rectangle in 2D and 3D
     void  ElementsWithoutIntegral();     ///< elements with neither a closed form nor integration points throw
 
   private:
