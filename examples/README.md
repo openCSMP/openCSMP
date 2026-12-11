@@ -19,7 +19,7 @@ installing and building CSMP++ see the
 
 ## Running the examples
 
-After building CSMP++, from the top-level `CSMP-pp/` directory:
+After building CSMP++, from the top-level `CSMP/` directory:
 
 ```bash
 cmake --build build --target setup_examples   # once: creates the workspace
@@ -28,7 +28,7 @@ cmake --build build --target setup_examples   # once: creates the workspace
 Then run the examples from the workspace:
 
 ```bash
-cd ~/CSMP-pp/examples
+cd ~/CSMP/examples
 ./CSMP-examples                           # shows the menu of examples
 ```
 
@@ -46,11 +46,11 @@ Then work through the "CSMP for beginners" examples from top to bottom.
 ## The workspace: where inputs are read and results are written
 
 The examples do not run inside the repository. They use a *workspace* directory,
-by default `~/CSMP-pp/examples`, so that results are not committed by accident
+by default `~/CSMP/examples`, so that results are not committed by accident
 and survive when the build directory is deleted.
 
 ```
-~/CSMP-pp/examples/
+~/CSMP/examples/
 ├── CSMP-examples                the launcher (Windows: CSMP-examples.cmd)
 ├── example_inputs/                  a copy of examples/example_inputs/
 │   ├── input_meshes/                meshes for the CSMP++ interfaces
@@ -85,7 +85,7 @@ order:
 1. `build/CSMP-examples --workspace <dir>`
 2. the environment variable `CSMP_EXAMPLES_DIR`
 3. the current working directory, if it is named `example_inputs`
-4. the default, `~/CSMP-pp/examples`, or what was set at configure time with
+4. the default, `~/CSMP/examples`, or what was set at configure time with
    `-DCSMP_EXAMPLES_WORKSPACE=<dir>` (this is also where `setup_examples` copies
    the inputs)
 

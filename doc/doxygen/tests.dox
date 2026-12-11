@@ -1,6 +1,6 @@
-@defgroup openCSMP_tests Tests
+@defgroup CSMP_tests Tests
 
-openCSMP is checked by several hundred tests. They are also a collection of short, working code samples: to see how a
+CSMP++ is checked by several hundred tests. They are also a collection of short, working code samples: to see how a
 class is used, look for its test (for most classes `<Class>_Test`).
 
 # Running the tests {#tests_running}
@@ -13,9 +13,9 @@ ctest --test-dir build --output-on-failure      # all suites
 ctest --test-dir build -R Suite_Fundamentals    # one suite
 ```
 
-ctest runs the program `openCSMP-tests` once per suite, in this order, as later suites build on the earlier ones:
+ctest runs the program `CSMP-tests` once per suite, in this order, as later suites build on the earlier ones:
 
-| ctest name            | `openCSMP-tests` option     | Content |
+| ctest name            | `CSMP-tests` option     | Content |
 |-----------------------|-----------------------------|---------|
 | Suite_Refactoring     | `--suite refactored`        | tests of code that is being refactored |
 | Suite_Fundamentals    | `--suite fundamentals`      | variables, containers, the model and its subdomains |
@@ -29,19 +29,19 @@ there:
 
 ```bash
 cd build/tests_runtime
-../openCSMP-tests --suite interfaces
+../CSMP-tests --suite interfaces
 ```
 
-The CVFEM benchmarks are only built when openCSMP is configured with `-DBUILD_CVFEM_TESTS=ON`.
+The CVFEM benchmarks are only built when CSMP++ is configured with `-DBUILD_CVFEM_TESTS=ON`.
 
 # Writing a test {#tests_writing}
 
 A test is a class derived from csmp::Test (see @ref tests_framework) whose `run()` checks results with `_test()`,
 `_equal()` and `_fail()`. Add the header to `tests/unit_CTests_main.cpp`, under the heading that fits, and register the
-test in its suite with `addTest()`. Contributions to openCSMP need passing tests.
+test in its suite with `addTest()`. Contributions to CSMP++ need passing tests.
 
 @defgroup tests_unit Unit
-@ingroup openCSMP_tests
+@ingroup CSMP_tests
 
 Unit tests check a single class or function. They are in `tests/unit`, and the headings below are the sections of
 `tests/unit_CTests_main.cpp`.
@@ -49,7 +49,7 @@ Unit tests check a single class or function. They are in `tests/unit`, and the h
 @unit_test_groups
 
 @defgroup tests_integration Integration
-@ingroup openCSMP_tests
+@ingroup CSMP_tests
 
 Integration tests check how many parts of the library work together, typically by solving a problem with a known
 solution (verification) or comparing with measurements or other simulators (validation).
@@ -73,6 +73,6 @@ Further verification and validation cases (`*_VVCase`) in `tests/integration`: s
 them as CVFEM_1D_VVCase and CVFEM_2D_VVCase.
 
 @defgroup tests_framework Test framework
-@ingroup openCSMP_tests
+@ingroup CSMP_tests
 
 The base class csmp::Test, the test suites (csmp::TestSuite) that run them, and helper functions for tests.

@@ -1,17 +1,17 @@
-@defgroup openCSMP_library Library
+@defgroup CSMP_library Library
 
-The openCSMP library, organised like its source directories. Each directory has a header part in `source/includes/<directory>`
+The CSMP++ library, organised like its source directories. Each directory has a header part in `source/includes/<directory>`
 and an implementation part in `source/modules/<directory>`; both are listed under the same heading here.
 
 **Where to start.** Most programs only need a few classes of the first section, @ref lib_model "Model": a csmp::Model
 holds the mesh of a geologic model, its csmp::Region, csmp::Boundary and csmp::SplitBoundary subdomains, and the
 variables stored on them. Equations are solved with a csmp::PDE_Integrator (section @ref lib_integration "Numerical integration"), and the material behaviour comes from @ref lib_thmc "THMC processes" and @ref lib_eos "Equations of state". Models are read and results written by the @ref lib_interfaces "Interfaces". The page @ref key_concepts explains
-how these parts work together, and the @ref openCSMP_examples show them in use.
+how these parts work together, and the @ref CSMP_examples show them in use.
 
 @defgroup lib_model Model
-@ingroup openCSMP_library
+@ingroup CSMP_library
 
-The data model of openCSMP: the geologic model, its mesh and the variables stored on it (`source/includes/model`).
+The data model of CSMP++: the geologic model, its mesh and the variables stored on it (`source/includes/model`).
 
 Start with these classes:
 - csmp::Model: the model, with its mesh, subdomains and variables; most programs create one and work through it.
@@ -29,10 +29,10 @@ Start with these classes:
 - csmp::MeshManager: creates the mesh and keeps its connectivity up to date; rarely used directly.
 
 @defgroup lib_integration Numerical integration
-@ingroup openCSMP_library
+@ingroup CSMP_library
 
 Finite elements, finite volumes, the integrals of partial differential equations, their integration in time and the
-solution of the resulting linear systems (`source/includes/integration`). openCSMP combines the finite-element method
+solution of the resulting linear systems (`source/includes/integration`). CSMP++ combines the finite-element method
 (FEM) with the node-centred finite-volume method (FVM) on the same mesh.
 
 @defgroup lib_integration_finite_elements Finite elements
@@ -100,7 +100,7 @@ DUNE-ISTL and direct solvers for small systems. They share the interface of csmp
 csmp::SolverSettings.
 
 @defgroup lib_thmc THMC processes
-@ingroup openCSMP_library
+@ingroup CSMP_library
 
 Constitutive relationships and process models for thermal, hydraulic, mechanical and chemical (THMC) processes
 (`source/includes/thmc`), mostly as visitors that compute properties on the nodes or elements of a model.
@@ -135,7 +135,7 @@ hydraulic fracturing.
 Mineral solubility and precipitation (quartz) and rock alteration.
 
 @defgroup lib_eos Equations of state
-@ingroup openCSMP_library
+@ingroup CSMP_library
 
 Fluid properties for the systems H₂O, H₂O–NaCl and H₂O–NaCl–CO₂, as equations and as lookup tables, the black-oil
 model, and properties of brine and halite (`source/includes/eos`).
@@ -161,7 +161,7 @@ Properties of the system water–sodium chloride–carbon dioxide.
 Tabulated properties of the system water–sodium chloride, for fast evaluation in simulations.
 
 @defgroup lib_property_manipulation Property manipulation
-@ingroup openCSMP_library
+@ingroup CSMP_library
 
 Assigning, mapping and transforming the variables of a model (`source/includes/property_manipulation`): access to
 variables on subdomains (csmp::PropertyHandle), materials, extracting components of vectors and tensors, averaging
@@ -173,11 +173,11 @@ and smoothing, and mapping point data onto a mesh.
 Interrelations compute one variable from others, for instance a Darcy velocity from pressure and permeability.
 
 @defgroup lib_interfaces Interfaces
-@ingroup openCSMP_library
+@ingroup CSMP_library
 
 Reading models from other software and writing results for visualisation (`source/includes/interfaces`). Most
-examples start from models in the openCSMP native (binary) format, which `Interfaces_Example` creates from the input
-meshes; see @ref openCSMP_examples. Results are usually written as VTU files for ParaView (@ref lib_interfaces_vtk "VTK").
+examples start from models in the CSMP++ native (binary) format, which `Interfaces_Example` creates from the input
+meshes; see @ref CSMP_examples. Results are usually written as VTU files for ParaView (@ref lib_interfaces_vtk "VTK").
 
 @defgroup lib_interfaces_ansys ANSYS
 @ingroup lib_interfaces
@@ -248,43 +248,43 @@ Output of models and results as VTK (`.vtu`) files, which ParaView displays, and
 Models and grids from gOcad and SKUA.
 
 @defgroup lib_analysis Analysis
-@ingroup openCSMP_library
+@ingroup CSMP_library
 
 Evaluating simulations while they run (`source/includes/analysis`): monitors of nodes and regions, statistics and mesh
 diagnostics.
 
 @defgroup lib_discretisation Mesh generation
-@ingroup openCSMP_library
+@ingroup CSMP_library
 
-Creating meshes in openCSMP itself (`source/includes/discretisation`): triangulation, quadrilateral meshes from
+Creating meshes in CSMP++ itself (`source/includes/discretisation`): triangulation, quadrilateral meshes from
 bitmaps, line elements and geometric calculations.
 
 @defgroup lib_regular_grids Regular grids
-@ingroup openCSMP_library
+@ingroup CSMP_library
 
 Regular and corner-point grids, finite-difference grids, and the mapping of properties between them and
 finite-element meshes (`source/includes/regular_grids`).
 
 @defgroup lib_math Mathematics
-@ingroup openCSMP_library
+@ingroup CSMP_library
 
 Dense and sparse matrices, vector and tensor operations, splines, an ODE solver, random fields, arrays and accurate
 summation (`source/includes/math`).
 
 @defgroup lib_run_control Run control
-@ingroup openCSMP_library
+@ingroup CSMP_library
 
 Running a simulation (`source/includes/run_control`): command-line parsing, settings, error handling with
 csmp::Exception, and the control and monitoring of simulators.
 
 @defgroup lib_utilities Utilities
-@ingroup openCSMP_library
+@ingroup CSMP_library
 
 General helpers (`source/includes/utilities`): timers, text processing, colour palettes, containers, conversion to and
 from Eigen, and comparison of models.
 
 @defgroup lib_global Global definitions
-@ingroup openCSMP_library
+@ingroup CSMP_library
 
 Enumerations, number types, constants, functions and operators of namespace `csmp` that do not belong to a class. Many
 of them are used as arguments throughout the library, for instance the flags of boundaries and the types of variables

@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
-# SPDX-FileCopyrightText: © 2026 The openCSMP project
+# SPDX-FileCopyrightText: © 2026 The CSMP++ project
 #
 # SPDX-License-Identifier: LGPL-3.0-only
 """
-Doxygen input filter of openCSMP (doc/Doxyfile: INPUT_FILTER).
+Doxygen input filter of CSMP++ (doc/Doxyfile: INPUT_FILTER).
 
 Doxygen passes every input file to this script and reads the documentation from its output. The script organises the
 API documentation without changes to the sources:
@@ -31,7 +31,7 @@ import re
 import sys
 
 ROOT = os.path.dirname( os.path.dirname( os.path.dirname( os.path.abspath( __file__ ) ) ) )
-GITHUB = "https://github.com/openCSMP/openCSMP/blob/main/"
+GITHUB = "https://github.com/openCSMP/CSMP/blob/main/"
 
 
 def read( path ):
@@ -58,7 +58,7 @@ def library_group( parts ):
         if g in groups:
             return g
         parts = parts[:-1]
-    return "openCSMP_library"
+    return "CSMP_library"
 
 
 # ---- examples: menu headings of examples/source/ExamplesMain.cpp -----------------------------------------------------
@@ -122,19 +122,19 @@ def examples_readme():
 def generated_example_groups():
     out, descr = [], example_descriptions()
     for gid, title, classes in example_menu():
-        out.append( f"@defgroup {gid} {title}\n@ingroup openCSMP_examples\n" )
+        out.append( f"@defgroup {gid} {title}\n@ingroup CSMP_examples\n" )
         what = descr.get( title.lower() ) or descr.get( title.lower().replace( "/", " / " ) )
         if what:
             out.append( what.rstrip( "." ) + ".\n" )
-        out.append( f"\nThese examples are under the heading \"{title}\" in the menu of `openCSMP-examples`, in this order:\n" )
+        out.append( f"\nThese examples are under the heading \"{title}\" in the menu of `CSMP-examples`, in this order:\n" )
         out.append( "".join( f"{i}. @ref csmp::{c} \"{c}\"\n" for i, c in enumerate( classes, 1 ) ) + "\n" )
-    out.append( "@defgroup ex_more Further examples\n@ingroup openCSMP_examples\n"
-                "Examples that are in `examples/source` but not (or no longer) in the menu of `openCSMP-examples`. "
+    out.append( "@defgroup ex_more Further examples\n@ingroup CSMP_examples\n"
+                "Examples that are in `examples/source` but not (or no longer) in the menu of `CSMP-examples`. "
                 "To run one, register it in `examples/source/ExamplesMain.cpp`.\n\n" )
-    out.append( "@defgroup ex_building_blocks Building blocks of the examples\n@ingroup openCSMP_examples\n"
+    out.append( "@defgroup ex_building_blocks Building blocks of the examples\n@ingroup CSMP_examples\n"
                 "Interrelations (`examples/source/interrelations`) and visitors (`examples/source/visitors`) written "
                 "for the examples; they show how to write your own.\n\n" )
-    out.append( "@defgroup ex_framework How the examples are run\n@ingroup openCSMP_examples\n"
+    out.append( "@defgroup ex_framework How the examples are run\n@ingroup CSMP_examples\n"
                 "The base class Example, the menu (`ExampleSuite`) and `ExamplesMain.cpp`, which registers the "
                 "examples. Read Example to see what every example inherits, for instance "
                 "`CreateWorkingDirectoryAndCopyInputModelFiles()`.\n\n" )
@@ -380,7 +380,7 @@ def filter_readme( text ):
                    text, flags=re.M )
     text = re.sub( r"\]\(#([^)]+)\)", lambda m: "](#" + readme_id( m.group( 1 ) ) + ")", text )
     text = re.sub( r"\A(#\s[^\n]*\n)", r"\1\n[TOC]\n", text, count=1 )      # the headings are not in the navigation tree
-    text = text.replace( "(examples/README.md)", "(@ref openCSMP_examples)" )
+    text = text.replace( "(examples/README.md)", "(@ref CSMP_examples)" )
     return re.sub( r"\]\((?!https?:|#|@ref)([^)\s]+)\)", lambda m: "](" + GITHUB + m.group( 1 ) + ")", text )
 
 

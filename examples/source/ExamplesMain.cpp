@@ -46,7 +46,7 @@ filesystem::path expandHome( const string& directory )
       3. the parent of the current working directory, if the latter is named 'example_inputs'
          (this is the setup in which an IDE has been given this working directory),
       4. the directory chosen when CSMP++ was configured with CMake (CSMP_EXAMPLES_WORKSPACE;
-         default: ~/CSMP-pp/examples).
+         default: ~/CSMP/examples).
 
     @return false if the workspace does not contain an 'example_inputs/' directory
 */

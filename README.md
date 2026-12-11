@@ -92,7 +92,7 @@ installation of the prerequisites in step 2.
    ```bash
    cmake --build build --target setup_examples
    ```
-   This copies the example inputs to `~/open-pp/examples/example_inputs/` and
+   This copies the example inputs to `~/CSMP-pp/examples/example_inputs/` and
    prints the location. Files that already exist there are never overwritten. It
    also writes the launcher `~/CSMP-pp/examples/CSMP-examples`, which starts
    the examples program of your build in this workspace. See
@@ -190,7 +190,7 @@ keep everything in `~/csmp/sandbox`:
 ```bash
 cmake -S . -B build -DCSMP_EXAMPLES_WORKSPACE=~/csmp/sandbox
 cmake --build build --target setup_examples
-~/csmp-pp/sandbox/CSMP-examples
+~/csmp/sandbox/CSMP-examples
 ```
 
 The launcher `<workspace>/CSMP-examples` passes `--workspace <workspace>` to the
