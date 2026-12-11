@@ -553,10 +553,10 @@ void  IsoparametricQuadraticTetrahedron::CounterClockwiseNodes( std::vector<uint
 */
 
 
-double IsoparametricQuadraticTetrahedron::WeightAtIntegrationPoint( uint32_t i ) const { return W[i]; }
+double IsoparametricQuadraticTetrahedron::WeightAtIntegrationPoint( uint32_t i ) const noexcept { return W[i]; }
 
 
-CSMP_FEM_TYPE IsoparametricQuadraticTetrahedron::ElementTypeOfFace( uint32_t ) const
+CSMP_FEM_TYPE IsoparametricQuadraticTetrahedron::ElementTypeOfFace( uint32_t ) const noexcept
  {
     return ISOPARAMETRIC_QUADRATIC_TRIANGLE;
  }
@@ -1016,7 +1016,7 @@ void IsoparametricQuadraticTetrahedron::Nrst( double L2, double L3, double L4,
 }
 
 void IsoparametricQuadraticTetrahedron::Nrst( double L2, double L3, double L4,
-                                              double* IPOL ) const
+                                              double* IPOL ) const noexcept
 {
    // note that L1 = 1 - r - s - t, L2 = r, L3 = s, L4 = t
    // see Bathe, page 256 (midside nodes) and Huyakorn and Pinder page 91 (corner nodes)

@@ -67,7 +67,7 @@ Supported integration point counts: 1, 5 (default), 8.
   3: {0,4,3}   triangular
   4: {0,3,2,1} quadrilateral (base)
 */
-class IsoparametricLinearPyramid : public FiniteElement
+class IsoparametricLinearPyramid final : public FiniteElement
 {
 public:
 

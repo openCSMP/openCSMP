@@ -375,14 +375,14 @@ vector<uint32_t>  IsoparametricLinearHexahedron::NodesConnectedTo( uint32_t node
 
 
 
-CSMP_FEM_TYPE  IsoparametricLinearHexahedron::ElementTypeOfFace( uint32_t )  const
+CSMP_FEM_TYPE  IsoparametricLinearHexahedron::ElementTypeOfFace( uint32_t )  const noexcept
  {
     return ISOPARAMETRIC_LINEAR_QUADRILATERAL;
  }
 
 
 
-double IsoparametricLinearHexahedron::WeightAtIntegrationPoint( uint32_t i ) const { return W[i]; }
+double IsoparametricLinearHexahedron::WeightAtIntegrationPoint( uint32_t i ) const noexcept { return W[i]; }
 
 
 
@@ -576,7 +576,7 @@ void IsoparametricLinearHexahedron::Nrst(
                     double r,
                     double s,
                     double t,
-                    double* N ) const
+                    double* N ) const noexcept
 {
    const double rPlus(1.0+r);
    const double sPlus(1.0+s);

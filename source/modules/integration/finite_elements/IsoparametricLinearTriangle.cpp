@@ -128,7 +128,7 @@ void
 IsoparametricLinearTriangle::Nrs(
                     double r,
                     double s,
-                    double* N ) const
+                    double* N ) const noexcept
 {
    N[0] = 1-r-s;
    N[1] = r;
@@ -361,14 +361,14 @@ void  IsoparametricLinearTriangle::CounterClockwiseNodes( std::vector<uint32_t>&
  }
 
 
-CSMP_FEM_TYPE IsoparametricLinearTriangle::ElementTypeOfFace( uint32_t )  const
+CSMP_FEM_TYPE IsoparametricLinearTriangle::ElementTypeOfFace( uint32_t )  const noexcept
  {
     return ISOPARAMETRIC_LINEAR_BAR;
  }
 
 
 double IsoparametricLinearTriangle::WeightAtIntegrationPoint( uint32_t i )
-const { return W_[i]; }
+const noexcept { return W_[i]; }
 
 
 void  IsoparametricLinearTriangle::N_AtBaryCenter( std::vector<double>& N )

@@ -21,75 +21,75 @@ class IsoparametricLinearPrism final : public FiniteElement {
   public:
     explicit IsoparametricLinearPrism( uint32_t integrationPoints = 6 /* 1 or 6*/ );
 
-    virtual double    Volume();
-    virtual double    AspectRatio();
-    virtual double    InnerRadius();
-    virtual void      EdgeLengths( std::vector<double>& vec );
-    virtual void      CornerNodes( std::vector<uint32_t>& ids ) const;
-    virtual uint32_t  CornerNodes() const  { return 6; }
-    virtual void      MidSideNodes( std::vector<uint32_t>& ids ) const;
-    virtual void      CounterClockwiseNodes( std::vector<uint32_t>& ids ) const;
-    virtual uint32_t  MidSideNodes() const { return 0; }
-    virtual uint32_t  NodesPerFace( uint32_t face ) const noexcept;
+    double    Volume() override final;
+    double    AspectRatio() override final;
+    double    InnerRadius() override final;
+    void      EdgeLengths( std::vector<double>& vec ) override final;
+    void      CornerNodes( std::vector<uint32_t>& ids ) const override final;
+    uint32_t  CornerNodes() const noexcept override final  { return 6; }
+    void      MidSideNodes( std::vector<uint32_t>& ids ) const override final;
+    void      CounterClockwiseNodes( std::vector<uint32_t>& ids ) const;
+    uint32_t  MidSideNodes() const noexcept override final { return 0; }
+    uint32_t  NodesPerFace( uint32_t face ) const noexcept override final;
 
-    virtual CSMP_FEM_TYPE  ElementTypeOfFace( uint32_t face ) const;
-    virtual CSMP_FEM_TYPE  ElementTypeOfSegment( uint32_t /* segment */ ) const { return ISOPARAMETRIC_LINEAR_BAR; };
+    CSMP_FEM_TYPE  ElementTypeOfFace( uint32_t face ) const noexcept override final;
+    CSMP_FEM_TYPE  ElementTypeOfSegment( uint32_t /* segment */ ) const noexcept override final { return ISOPARAMETRIC_LINEAR_BAR; };
 
-    virtual void        NodesOfSegment( uint32_t segm_id, std::vector<uint32_t>& snids ) const;
+    void        NodesOfSegment( uint32_t segm_id, std::vector<uint32_t>& snids ) const override final;
 
     
-    virtual std::vector<uint32_t>  NodesOfFace( uint32_t face_id ) const;
-    virtual std::vector<uint32_t>  CornerNodesOfFace( uint32_t face_id ) const;
-    virtual std::vector<uint32_t>  NodesConnectedTo( uint32_t node_id ) const;
+    std::vector<uint32_t>  NodesOfFace( uint32_t face_id ) const override final;
+    std::vector<uint32_t>  CornerNodesOfFace( uint32_t face_id ) const override final;
+    std::vector<uint32_t>  NodesConnectedTo( uint32_t node_id ) const override final;
    
-    virtual void        UnitNormalToFace( uint32_t face, std::vector<double>& unrml ) const;
+    void        UnitNormalToFace( uint32_t face, std::vector<double>& unrml ) const override final;
 
-    virtual void        N(std::vector<double>& N, const std::vector<double>& xyz );
-    virtual void        N_AtIntegrationPoint( uint32_t ip, std::vector<double>& N );
-    virtual void        N_AtBaryCenter( std::vector<double>& N );
-    virtual void        JacobianAtIntegrationPoint( uint32_t ip );
-    virtual void        JacobianAt( const std::vector<double>& rst );
+    void        N(std::vector<double>& N, const std::vector<double>& xyz ) override final;
+    void        N_AtIntegrationPoint( uint32_t ip, std::vector<double>& N ) override final;
+    void        N_AtBaryCenter( std::vector<double>& N ) override final;
+    void        JacobianAtIntegrationPoint( uint32_t ip ) override final;
+    void        JacobianAt( const std::vector<double>& rst ) override final;
 
-    virtual double      dN( DenseMatrix<DM_MIN>& dn, const std::vector<double>& xyz  );
-    virtual void        dN( DenseMatrix<DM_MIN>& DN6 );
-    virtual double      dN_AtNode( DenseMatrix<DM_MIN>& M, uint32_t node );
-    virtual double      dN_AtIntegrationPoint( DenseMatrix<DM_MIN>& M, uint32_t gauss_point );
-    virtual double      dN_AtBarycenter( DenseMatrix<DM_MIN>& M );
+    double      dN( DenseMatrix<DM_MIN>& dn, const std::vector<double>& xyz  );
+    void        dN( DenseMatrix<DM_MIN>& DN6 ) override final;
+    double      dN_AtNode( DenseMatrix<DM_MIN>& M, uint32_t node ) override final;
+    double      dN_AtIntegrationPoint( DenseMatrix<DM_MIN>& M, uint32_t gauss_point ) override final;
+    double      dN_AtBarycenter( DenseMatrix<DM_MIN>& M ) override final;
 
-    virtual double      WeightAtIntegrationPoint( uint32_t i ) const;
-    virtual void        IntegrationPoint( uint32_t i, std::vector<double>& xyz ) const;
+    double      WeightAtIntegrationPoint( uint32_t i ) const noexcept override final;
+    void        IntegrationPoint( uint32_t i, std::vector<double>& xyz ) const override final;
 
-    virtual void        ExtrapolateIntegrationPointVariableToNodes( uint32_t nvars,
+    void        ExtrapolateIntegrationPointVariableToNodes( uint32_t nvars,
                                                                     const std::vector<double>& IVAR,
-                                                                    std::vector<double>& NVAR ) const;
+                                                                    std::vector<double>& NVAR ) const override final;
 
-    virtual void        OutputNodeDataToVTK( const char* file_name,
+    void        OutputNodeDataToVTK( const char* file_name,
                                              const char* var_name,
-                                             DenseMatrix<DM_MIN>& DATA ) const;
+                                             DenseMatrix<DM_MIN>& DATA ) const override final;
 
     /// interpolation functions in parametric space
-    virtual void        Nrst(double r, double s, double t, std::vector<double>& N ) const;
-    virtual void        Nrst(double r, double s, double t, double* N ) const;
+    void        Nrst(double r, double s, double t, std::vector<double>& N ) const override final;
+    void        Nrst(double r, double s, double t, double* N ) const noexcept;
 
-    virtual void        dNr (
+    void        dNr (
                             double r,
                             double s,
                             double t,
-                            std::vector<double>& dNr ) const;
+                            std::vector<double>& dNr ) const override final;
 
-    virtual void        dNs(
+    void        dNs(
                             double r,
                             double s,
                             double t,
-                            std::vector<double>& dNs ) const;
+                            std::vector<double>& dNs ) const override final;
 
-    virtual void        dNt (
+    void        dNt (
                             double r,
                             double s,
                             double t,
-                            std::vector<double>& dNt ) const;
+                            std::vector<double>& dNt ) const override final;
 
-    virtual void        ReferenceCoordinates(DenseMatrix<DM_MIN> & matCoords) const;
+    void        ReferenceCoordinates(DenseMatrix<DM_MIN> & matCoords) const override final;
 
   private:
 
@@ -100,7 +100,7 @@ class IsoparametricLinearPrism final : public FiniteElement {
                        std::vector<double> &Vertice1XYZ,
                        std::vector<double> &Vertice2XYZ,
                        std::vector<double> &Vertice3XYZ
-                      );
+                      ) noexcept;
 
     double VolumeOfRegularPrism();
 

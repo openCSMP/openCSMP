@@ -14,37 +14,37 @@ class LinearLineElement final : public FiniteElement {
   public:
     explicit LinearLineElement( uint32_t dimensions=2 );
 
-    virtual double   Volume();
-    virtual void     CornerNodes( std::vector<uint32_t>& ids ) const;
-    virtual uint32_t CornerNodes() const { return 2U; }
+    double   Volume() override final;
+    void     CornerNodes( std::vector<uint32_t>& ids ) const override final;
+    uint32_t CornerNodes() const noexcept override final { return 2U; }
 
-    virtual void     NodesOfSegment( uint32_t segm_id, std::vector<uint32_t>& snids ) const;
+    void     NodesOfSegment( uint32_t segm_id, std::vector<uint32_t>& snids ) const override final;
 
-    virtual std::vector<uint32_t>  NodesOfFace( uint32_t face_id ) const;
-    virtual std::vector<uint32_t>  CornerNodesOfFace( uint32_t face_id ) const;
-    virtual std::vector<uint32_t>  NodesConnectedTo( uint32_t node_id ) const;
+    std::vector<uint32_t>  NodesOfFace( uint32_t face_id ) const override final;
+    std::vector<uint32_t>  CornerNodesOfFace( uint32_t face_id ) const override final;
+    std::vector<uint32_t>  NodesConnectedTo( uint32_t node_id ) const override final;
 
-    virtual CSMP_FEM_TYPE  ElementTypeOfFace( uint32_t ) const { return LINEAR_BAR; }
+    CSMP_FEM_TYPE  ElementTypeOfFace( uint32_t ) const noexcept override final { return LINEAR_BAR; }
 
-    virtual void     N( std::vector<double>& N, const std::vector<double>& xyz );
-    virtual void     dN( DenseMatrix<DM_MIN>& M );
-    virtual double   dN_At( DenseMatrix<DM_MIN>& DN2, const std::vector<double>& xyz  );
-    virtual double   dN_AtNode( DenseMatrix<DM_MIN>& M, uint32_t node );
-    virtual double   dN_AtBarycenter( DenseMatrix<DM_MIN>& M );
-	  virtual void     N_AtBaryCenter(std::vector<double>& N);
+    void     N( std::vector<double>& N, const std::vector<double>& xyz ) override final;
+    void     dN( DenseMatrix<DM_MIN>& M ) override final;
+    double   dN_At( DenseMatrix<DM_MIN>& DN2, const std::vector<double>& xyz  ) override final;
+    double   dN_AtNode( DenseMatrix<DM_MIN>& M, uint32_t node ) override final;
+    double   dN_AtBarycenter( DenseMatrix<DM_MIN>& M ) override final;
+	  void     N_AtBaryCenter(std::vector<double>& N) override final;
 
-    virtual void     IntegralN( DenseMatrix<DM_MIN>& M );
-    virtual void     IntegralNN( DenseMatrix<DM_MIN>& M );
+    void     IntegralN( DenseMatrix<DM_MIN>& M );
+    void     IntegralNN( DenseMatrix<DM_MIN>& M ) override final;
 
     /// returns the unit normal computed as the cross-product between the line and the supplied vector vc
-    virtual std::vector<double> UnitNormal() const;
+    std::vector<double> UnitNormal() const override final;
     
     /// 2 normals located on the nodes and aligned with the elements
-    virtual void     UnitNormalToFace( uint32_t face, std::vector<double>& unrml ) const;
+    void     UnitNormalToFace( uint32_t face, std::vector<double>& unrml ) const override final;
 
-    virtual void     OutputNodeDataToVTK( const char* file_name,
+    void     OutputNodeDataToVTK( const char* file_name,
                                           const char* var_name,
-                                          DenseMatrix<DM_MIN>& DATA ) const;
+                                          DenseMatrix<DM_MIN>& DATA ) const override final;
 };
 
 /**

@@ -163,7 +163,7 @@ void IsoparametricLinearPrism::Nrst(
                     double r,
                     double s,
                     double t,
-                    double* N ) const
+                    double* N ) const noexcept
 {
    const double tPlus   = 1.0+t;
    const double tMinus  = 1.0-t;
@@ -522,7 +522,7 @@ std::vector<uint32_t>  IsoparametricLinearPrism::NodesConnectedTo( uint32_t node
 
 
 
-CSMP_FEM_TYPE  IsoparametricLinearPrism::ElementTypeOfFace( uint32_t face )  const
+CSMP_FEM_TYPE  IsoparametricLinearPrism::ElementTypeOfFace( uint32_t face )  const noexcept
  {
     assert( face < fpe );
     if ( face == 0U || face == 4U ) return ISOPARAMETRIC_LINEAR_TRIANGLE;
@@ -533,7 +533,7 @@ CSMP_FEM_TYPE  IsoparametricLinearPrism::ElementTypeOfFace( uint32_t face )  con
 
 
 
-double IsoparametricLinearPrism::WeightAtIntegrationPoint( uint32_t i ) const { return W[i]; }
+double IsoparametricLinearPrism::WeightAtIntegrationPoint( uint32_t i ) const noexcept { return W[i]; }
 
 
 
@@ -583,7 +583,7 @@ IsoparametricLinearPrism::AreaOfBase(
                             std::vector<double> &V1XYZ,
                             std::vector<double> &V2XYZ,
                             std::vector<double> &V3XYZ
-                            )
+                            ) noexcept
 {
 
     double Det1=V1XYZ[1]*(V2XYZ[2]-V3XYZ[2])-V2XYZ[1]*(V1XYZ[2]-V3XYZ[2])+V3XYZ[1]*(V1XYZ[2]-V2XYZ[2]);

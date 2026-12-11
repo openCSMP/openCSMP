@@ -341,7 +341,7 @@ vector<uint32_t>  LinearTetrahedron::NodesConnectedTo( uint32_t node_id ) const
 
 
 
-CSMP_FEM_TYPE LinearTetrahedron::ElementTypeOfFace( uint32_t ) const
+CSMP_FEM_TYPE LinearTetrahedron::ElementTypeOfFace( uint32_t ) const noexcept
  {
     return LINEAR_TRIANGLE3D;
  }
@@ -349,7 +349,7 @@ CSMP_FEM_TYPE LinearTetrahedron::ElementTypeOfFace( uint32_t ) const
 
 
 /// returns rolling index that rolls over when i+a>=4
-uint32_t LinearTetrahedron::n( uint32_t i, uint32_t a )
+uint32_t LinearTetrahedron::n( uint32_t i, uint32_t a ) noexcept
   {
      if ( i+a >= 4U ) return i + a - 4U;
      return i+a;

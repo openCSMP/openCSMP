@@ -63,7 +63,7 @@ IsoparametricLinearLineElement::IsoparametricLinearLineElement( uint32_t dimensi
 }
 
 
-CSMP_FEM_TYPE  IsoparametricLinearLineElement::ElementTypeOfFace( uint32_t ) const
+CSMP_FEM_TYPE  IsoparametricLinearLineElement::ElementTypeOfFace( uint32_t ) const noexcept
  {
     return ZERO_DIMENSIONAL_FACE;
  }
@@ -76,7 +76,7 @@ void IsoparametricLinearLineElement::Nr( double r, std::vector<double>& N ) cons
    N[1] = 0.5 * (1.+r );
 }
 
-void IsoparametricLinearLineElement::Nr( double r, double* N ) const
+void IsoparametricLinearLineElement::Nr( double r, double* N ) const noexcept
 {
    N[0] = 0.5 * (1.-r );
    N[1] = 0.5 * (1.+r );
@@ -85,7 +85,7 @@ void IsoparametricLinearLineElement::Nr( double r, double* N ) const
 
 
 // tested: OK1
-void IsoparametricLinearLineElement::dNr( double, std::vector<double>& dnr ) const
+void IsoparametricLinearLineElement::dNr( double, std::vector<double>& dnr ) const noexcept
 {
    dnr[0] = -0.5;
    dnr[1] =  0.5;
@@ -136,7 +136,7 @@ double IsoparametricLinearLineElement::Jacobian3D( const std::vector<double>& DN
 
 // Next 2 methods belong together:
 // return determinant J for values of previous function
-double IsoparametricLinearLineElement::JacobianInverse() { return current_detJ; }
+double IsoparametricLinearLineElement::JacobianInverse() noexcept { return current_detJ; }
 
 void IsoparametricLinearLineElement::JacobianAtIntegrationPoint( uint32_t ipoint )
  {
@@ -205,9 +205,9 @@ void  IsoparametricLinearLineElement::CornerNodes( std::vector<uint32_t>& ids ) 
     ids[1] = 1;
  }
 
-uint32_t    IsoparametricLinearLineElement::CornerNodes() const { return 2U; }
+uint32_t    IsoparametricLinearLineElement::CornerNodes() const noexcept { return 2U; }
 
-uint32_t    IsoparametricLinearLineElement::MidSideNodes() const { return 0U; }
+uint32_t    IsoparametricLinearLineElement::MidSideNodes() const noexcept { return 0U; }
 
 
 
@@ -1059,7 +1059,7 @@ IsoparametricLinearLineElement::JacobianAt( const std::vector<double>& rst )
     }
 }
 
-double  IsoparametricLinearLineElement::JacobianDeterminant()
+double  IsoparametricLinearLineElement::JacobianDeterminant() noexcept
 {
     return current_detJ;
 }

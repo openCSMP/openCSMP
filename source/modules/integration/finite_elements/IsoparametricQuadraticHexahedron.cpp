@@ -484,12 +484,12 @@ std::vector<uint32_t>  IsoparametricQuadraticHexahedron::NodesConnectedTo( uint3
 
 
 CSMP_FEM_TYPE
-IsoparametricQuadraticHexahedron::ElementTypeOfFace( uint32_t )  const
+IsoparametricQuadraticHexahedron::ElementTypeOfFace( uint32_t )  const noexcept
  {
     return ISOPARAMETRIC_QUADRATIC_QUADRILATERAL9;
  }
 
-double IsoparametricQuadraticHexahedron::WeightAtIntegrationPoint( uint32_t i ) const { return W[i]; }
+double IsoparametricQuadraticHexahedron::WeightAtIntegrationPoint( uint32_t i ) const noexcept { return W[i]; }
 
 
 void
@@ -686,7 +686,7 @@ void IsoparametricQuadraticHexahedron::Nrst(
                     double r,
                     double s,
                     double t,
-                    double* N ) const
+                    double* N ) const noexcept
 {
    const double rPlus=1.0+r;
    const double sPlus=1.0+s;

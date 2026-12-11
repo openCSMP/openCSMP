@@ -134,7 +134,7 @@ IsoparametricLinearQuadrilateral::Nrs( double r,
 void
 IsoparametricLinearQuadrilateral::Nrs( double r,
                                        double s,
-                                       double* N ) const
+                                       double* N ) const noexcept
 {
    const double rPlus(1.0+r);
    const double sPlus(1.0+s);
@@ -401,14 +401,14 @@ void  IsoparametricLinearQuadrilateral::CounterClockwiseNodes( vector<uint32_t>&
 
 
 CSMP_FEM_TYPE
-IsoparametricLinearQuadrilateral::ElementTypeOfFace( uint32_t )  const
+IsoparametricLinearQuadrilateral::ElementTypeOfFace( uint32_t )  const noexcept
  {
     return ISOPARAMETRIC_LINEAR_BAR;
  }
 
 
 
-double IsoparametricLinearQuadrilateral::WeightAtIntegrationPoint( uint32_t i ) const { return W[i]; }
+double IsoparametricLinearQuadrilateral::WeightAtIntegrationPoint( uint32_t i ) const noexcept { return W[i]; }
 
 void  IsoparametricLinearQuadrilateral::N_AtBaryCenter( vector<double>& N )
  {

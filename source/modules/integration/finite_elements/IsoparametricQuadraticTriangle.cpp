@@ -360,7 +360,7 @@ void IsoparametricQuadraticTriangle::Nrs( double r, double s, std::vector<double
    nrst[2] = s - nrst[4]/2. - nrst[5]/2.;
 }
 
-void IsoparametricQuadraticTriangle::Nrs( double r, double s, double* nrst ) const
+void IsoparametricQuadraticTriangle::Nrs( double r, double s, double* nrst ) const noexcept
 {
    nrst[3] = 4. * r * (1. - r - s);
    nrst[4] = 4. * r * s;
@@ -635,11 +635,11 @@ void  IsoparametricQuadraticTriangle::CounterClockwiseNodes( std::vector<uint32_
 */
 
 
-double IsoparametricQuadraticTriangle::WeightAtIntegrationPoint( uint32_t i ) const { return W[i]; }
+double IsoparametricQuadraticTriangle::WeightAtIntegrationPoint( uint32_t i ) const noexcept { return W[i]; }
 
 
 
-CSMP_FEM_TYPE IsoparametricQuadraticTriangle::ElementTypeOfFace( uint32_t ) const
+CSMP_FEM_TYPE IsoparametricQuadraticTriangle::ElementTypeOfFace( uint32_t ) const noexcept
  {
     return ISOPARAMETRIC_QUADRATIC_BAR;
  }

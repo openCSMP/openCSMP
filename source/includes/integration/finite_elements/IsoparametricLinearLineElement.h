@@ -15,62 +15,62 @@ class IsoparametricLinearLineElement final : public FiniteElement {
   public:
     explicit IsoparametricLinearLineElement( uint32_t dimensions = 2, uint32_t ips = 2  );
 
-    virtual double  Volume();
-    virtual double  InnerRadius();
+    double  Volume() override final;
+    double  InnerRadius() override final;
   
     /// assuming an unscaled unit thickness, the aspect ratio of this element is equivalent to its length
-    virtual double  AspectRatio();
+    double  AspectRatio() override final;
   
-    virtual void      CornerNodes( std::vector<uint32_t>& ids ) const;
-    virtual void      MidSideNodes( std::vector<uint32_t>& ids ) const;
-    virtual void      NodesOfSegment( uint32_t segm_id, std::vector<uint32_t>& snids ) const;
-    virtual uint32_t  CornerNodes() const;
-    virtual uint32_t  MidSideNodes() const;
+    void      CornerNodes( std::vector<uint32_t>& ids ) const override final;
+    void      MidSideNodes( std::vector<uint32_t>& ids ) const override final;
+    void      NodesOfSegment( uint32_t segm_id, std::vector<uint32_t>& snids ) const override final;
+    uint32_t  CornerNodes() const noexcept override final;
+    uint32_t  MidSideNodes() const noexcept override final;
 
-    virtual std::vector<uint32_t>  NodesOfFace( uint32_t face_id ) const;
-    virtual std::vector<uint32_t>  CornerNodesOfFace( uint32_t face_id ) const;
-    virtual std::vector<uint32_t>  NodesConnectedTo( uint32_t node_id ) const;
-    virtual void      CounterClockwiseNodes( std::vector<uint32_t>& ids ) const;
-    virtual void      EdgeLengths( std::vector<double>& vec );
+    std::vector<uint32_t>  NodesOfFace( uint32_t face_id ) const override final;
+    std::vector<uint32_t>  CornerNodesOfFace( uint32_t face_id ) const override final;
+    std::vector<uint32_t>  NodesConnectedTo( uint32_t node_id ) const override final;
+    void      CounterClockwiseNodes( std::vector<uint32_t>& ids ) const;
+    void      EdgeLengths( std::vector<double>& vec ) override final;
 
-    virtual CSMP_FEM_TYPE  ElementTypeOfFace( uint32_t face ) const;
+    CSMP_FEM_TYPE  ElementTypeOfFace( uint32_t face ) const noexcept override final;
 
-    virtual void      N( std::vector<double>& FN, const std::vector<double>& xy );
-    virtual void      IntegrationPoint( uint32_t i, std::vector<double>& xyz ) const;
-    virtual double    WeightAtIntegrationPoint( uint32_t i ) const;
-    virtual void      N_AtIntegrationPoint( uint32_t IP, std::vector<double>& N );
-    virtual  void     N_AtBaryCenter( std::vector<double>& N );
-    virtual void      JacobianAtIntegrationPoint( uint32_t IP );
-    virtual void      JacobianAt( const std::vector<double>& rst );
+    void      N( std::vector<double>& FN, const std::vector<double>& xy ) override final;
+    void      IntegrationPoint( uint32_t i, std::vector<double>& xyz ) const override final;
+    double    WeightAtIntegrationPoint( uint32_t i ) const override final;
+    void      N_AtIntegrationPoint( uint32_t IP, std::vector<double>& N ) override final;
+    void     N_AtBaryCenter( std::vector<double>& N ) override final;
+    void      JacobianAtIntegrationPoint( uint32_t IP ) override final;
+    void      JacobianAt( const std::vector<double>& rst ) override final;
   
     /// inverts current JAC matrix and returns the determinant of J
-    virtual double  JacobianInverse();
-    virtual double  JacobianDeterminant();
+    double  JacobianInverse() noexcept override final;
+    double  JacobianDeterminant() noexcept override final;
 
     /// constant partial derivatives of interpolation functions on the element
-    virtual void    Nr( double r, std::vector<double>& nr ) const;
-    virtual void    Nr( double r, double* nr ) const;
-    virtual void    dNr( double r, std::vector<double>& dnr ) const;
-    virtual void    dN( DenseMatrix<DM_MIN>& M );
-    virtual double  dN_AtNode( DenseMatrix<DM_MIN>& M, uint32_t node );
-    virtual double  dN_AtIntegrationPoint( DenseMatrix<DM_MIN>& M, uint32_t IP );
-    virtual double  dN_AtBarycenter( DenseMatrix<DM_MIN>& M );
+    void    Nr( double r, std::vector<double>& nr ) const override final;
+    void    Nr( double r, double* nr ) const noexcept;
+    void    dNr( double r, std::vector<double>& dnr ) const noexcept override final;
+    void    dN( DenseMatrix<DM_MIN>& M ) override final;
+    double  dN_AtNode( DenseMatrix<DM_MIN>& M, uint32_t node ) override final;
+    double  dN_AtIntegrationPoint( DenseMatrix<DM_MIN>& M, uint32_t IP ) override final;
+    double  dN_AtBarycenter( DenseMatrix<DM_MIN>& M ) override final;
 
-    virtual void    IntegralN( DenseMatrix<DM_MIN>& M );
+    void    IntegralN( DenseMatrix<DM_MIN>& M );
 
-    virtual std::vector<double>  UnitNormal() const;
+    std::vector<double>  UnitNormal() const override final;
   
     /// 2 normals located on the nodes and aligned with the elements
-    virtual void    UnitNormalToFace( uint32_t face, std::vector<double>& unrml ) const;
+    void    UnitNormalToFace( uint32_t face, std::vector<double>& unrml ) const override final;
 
-    virtual void    ExtrapolateIntegrationPointVariableToNodes( uint32_t nvars,
+    void    ExtrapolateIntegrationPointVariableToNodes( uint32_t nvars,
                                                                 const std::vector<double>& IVAR,
-                                                                std::vector<double>& NVAR ) const;
-    virtual void    OutputNodeDataToVTK( const char* file_name,
+                                                                std::vector<double>& NVAR ) const override final;
+    void    OutputNodeDataToVTK( const char* file_name,
                                          const char* var_name,
-                                         DenseMatrix<DM_MIN>& DATA ) const;
+                                         DenseMatrix<DM_MIN>& DATA ) const override final;
 
-    virtual void ReferenceCoordinates(DenseMatrix<DM_MIN> & matCoords) const;
+    void ReferenceCoordinates(DenseMatrix<DM_MIN> & matCoords) const override final;
 
   private:
     /// Jacobians and their determinants as scale factors: dx = J * dr

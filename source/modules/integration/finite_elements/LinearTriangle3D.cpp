@@ -155,7 +155,7 @@ void LinearTriangle3D::CornerNodes( std::vector<uint32_t>& ids ) const
 
 
 
-CSMP_FEM_TYPE LinearTriangle3D::ElementTypeOfFace( uint32_t ) const
+CSMP_FEM_TYPE LinearTriangle3D::ElementTypeOfFace( uint32_t ) const noexcept
  {
     return LINEAR_BAR;
  }

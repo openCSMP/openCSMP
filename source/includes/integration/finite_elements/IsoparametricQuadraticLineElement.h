@@ -15,50 +15,50 @@ public:
 
     explicit IsoparametricQuadraticLineElement( uint32_t dimensions=2 );
 
-    virtual double      Volume();
-    virtual void        CornerNodes( std::vector<uint32_t>& ids ) const;
-    virtual uint32_t    CornerNodes() const { return 2U; }
-    virtual void        MidSideNodes( std::vector<uint32_t>& ids ) const;
-    virtual uint32_t    MidSideNodes() const { return 1U; }
-    virtual void        NodesOfSegment( uint32_t segm_id, std::vector<uint32_t>& snids ) const;
+    double      Volume() override final;
+    void        CornerNodes( std::vector<uint32_t>& ids ) const override final;
+    uint32_t    CornerNodes() const noexcept override final { return 2U; }
+    void        MidSideNodes( std::vector<uint32_t>& ids ) const override final;
+    uint32_t    MidSideNodes() const noexcept override final { return 1U; }
+    void        NodesOfSegment( uint32_t segm_id, std::vector<uint32_t>& snids ) const override final;
 
-    virtual std::vector<uint32_t>  NodesOfFace( uint32_t face_id ) const;
-    virtual std::vector<uint32_t>  CornerNodesOfFace( uint32_t face_id ) const;
-    virtual std::vector<uint32_t>  NodesConnectedTo( uint32_t node_id ) const;
-    virtual void        N_AtBaryCenter( std::vector<double>& N );
-    virtual void        CounterClockwiseNodes( std::vector<uint32_t>& ids ) const;
-    virtual void        EdgeLengths( std::vector<double>& vec );
+    std::vector<uint32_t>  NodesOfFace( uint32_t face_id ) const override final;
+    std::vector<uint32_t>  CornerNodesOfFace( uint32_t face_id ) const override final;
+    std::vector<uint32_t>  NodesConnectedTo( uint32_t node_id ) const override final;
+    void        N_AtBaryCenter( std::vector<double>& N ) override final;
+    void        CounterClockwiseNodes( std::vector<uint32_t>& ids ) const;
+    void        EdgeLengths( std::vector<double>& vec ) override final;
 
-    virtual double    WeightAtIntegrationPoint( uint32_t i ) const;
-    virtual void      N_AtIntegrationPoint( uint32_t IP, std::vector<double>& N );
+    double    WeightAtIntegrationPoint( uint32_t i ) const override final;
+    void      N_AtIntegrationPoint( uint32_t IP, std::vector<double>& N ) override final;
     
-    virtual void      JacobianAtIntegrationPoint( uint32_t IP );
-    virtual double    JacobianInverse(); // returns determinant J for values of previous function
-    virtual double    JacobianDeterminant() { return current_detJ; }
+    void      JacobianAtIntegrationPoint( uint32_t IP ) override final;
+    double    JacobianInverse() noexcept override final; // returns determinant J for values of previous function
+    double    JacobianDeterminant() noexcept override final { return current_detJ; }
     
-    virtual void      dN( DenseMatrix<DM_MIN>& M );
-    virtual double    dN_AtNode( DenseMatrix<DM_MIN>& M, uint32_t node );
-    virtual double    dN_AtIntegrationPoint( DenseMatrix<DM_MIN>& M, uint32_t IP );
-    virtual double    dN_AtBarycenter( DenseMatrix<DM_MIN>& M );
+    void      dN( DenseMatrix<DM_MIN>& M ) override final;
+    double    dN_AtNode( DenseMatrix<DM_MIN>& M, uint32_t node ) override final;
+    double    dN_AtIntegrationPoint( DenseMatrix<DM_MIN>& M, uint32_t IP ) override final;
+    double    dN_AtBarycenter( DenseMatrix<DM_MIN>& M ) override final;
 
-    virtual void      IntegralN( DenseMatrix<DM_MIN>& M );
+    void      IntegralN( DenseMatrix<DM_MIN>& M );
 
-    virtual std::vector<double>  UnitNormal() const;
-    virtual void   UnitNormalToFace( uint32_t face, std::vector<double>& unrml ) const;
+    std::vector<double>  UnitNormal() const override final;
+    void   UnitNormalToFace( uint32_t face, std::vector<double>& unrml ) const override final;
 
-    virtual void      IntegrationPoint( uint32_t i, std::vector<double>& xyz ) const;
-    virtual void      ExtrapolateIntegrationPointVariableToNodes( uint32_t nvars,
+    void      IntegrationPoint( uint32_t i, std::vector<double>& xyz ) const override final;
+    void      ExtrapolateIntegrationPointVariableToNodes( uint32_t nvars,
                                                                   const std::vector<double>& IVAR, 
-                                                                  std::vector<double>& NVAR ) const; 
-    virtual void        OutputNodeDataToVTK( const char* file_name,
+                                                                  std::vector<double>& NVAR ) const override final; 
+    void        OutputNodeDataToVTK( const char* file_name,
                                            const char* var_name, 
-                                           DenseMatrix<DM_MIN>& DATA ) const;
+                                           DenseMatrix<DM_MIN>& DATA ) const override final;
 
-    virtual void        Nr( double r, std::vector<double>& nr ) const;
-    virtual void        Nr( double r, double* nr ) const;
-    virtual void        dNr( double r, std::vector<double>& dnr ) const;
+    void        Nr( double r, std::vector<double>& nr ) const override final;
+    void        Nr( double r, double* nr ) const noexcept;
+    void        dNr( double r, std::vector<double>& dnr ) const noexcept override final;
     
-    virtual void        ReferenceCoordinates(DenseMatrix<DM_MIN> & matCoords) const;
+    void        ReferenceCoordinates(DenseMatrix<DM_MIN> & matCoords) const override final;
 	  
   private: 
 

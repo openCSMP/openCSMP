@@ -18,28 +18,28 @@ class LinearCuboid final : public FiniteElement {
   public:
     LinearCuboid();
 
-    virtual double     Volume();
-    virtual double     AspectRatio();
-    virtual double     InnerRadius();
-    virtual uint32_t   CornerNodes() const { return 8U; }
-    virtual void	     EdgeLengths( std::vector<double>& );
-    virtual void       CornerNodes(std::vector<uint32_t>& ids) const;
-    virtual void       NodesOfSegment( uint32_t segm_id, std::vector<uint32_t>& snids) const;
+    double     Volume() override final;
+    double     AspectRatio() override final;
+    double     InnerRadius() override final;
+    uint32_t   CornerNodes() const noexcept override final { return 8U; }
+    void	     EdgeLengths( std::vector<double>& ) override final;
+    void       CornerNodes(std::vector<uint32_t>& ids) const override final;
+    void       NodesOfSegment( uint32_t segm_id, std::vector<uint32_t>& snids) const override final;
 
-    virtual std::vector<uint32_t>  NodesOfFace( uint32_t face_id ) const;
-    virtual std::vector<uint32_t>  CornerNodesOfFace( uint32_t face_id ) const;
-    virtual std::vector<uint32_t>  NodesConnectedTo( uint32_t node_id ) const;
-    virtual void       UnitNormalToFace( uint32_t face, std::vector<double>& unrml) const;
-    virtual void	     OutputNodeDataToVTK(const char * file_name, const char * var_name, DenseMatrix<DM_MIN>& DATA) const;
-    virtual void       N(std::vector<double>& M, const std::vector<double>& xyz);
-    virtual void       N_AtGlobalPoint(std::vector<double>& M, const std::vector<double>& xyz);
-    virtual void       N_AtBaryCenter(std::vector<double>& M);
-    virtual void       IntegralNN(DenseMatrix<DM_MIN>& N);
-    virtual void       IntegraldNdN(DenseMatrix<DM_MIN>& DN) const;
-    virtual double     dN_At(DenseMatrix<DM_MIN>& B, const std::vector<double>& xyz);
+    std::vector<uint32_t>  NodesOfFace( uint32_t face_id ) const override final;
+    std::vector<uint32_t>  CornerNodesOfFace( uint32_t face_id ) const override final;
+    std::vector<uint32_t>  NodesConnectedTo( uint32_t node_id ) const override final;
+    void       UnitNormalToFace( uint32_t face, std::vector<double>& unrml) const override final;
+    void	     OutputNodeDataToVTK(const char * file_name, const char * var_name, DenseMatrix<DM_MIN>& DATA) const override final;
+    void       N(std::vector<double>& M, const std::vector<double>& xyz) override final;
+    void       N_AtGlobalPoint(std::vector<double>& M, const std::vector<double>& xyz);
+    void       N_AtBaryCenter(std::vector<double>& M) override final;
+    void       IntegralNN(DenseMatrix<DM_MIN>& N) override final;
+    void       IntegraldNdN(DenseMatrix<DM_MIN>& DN) const override final;
+    double     dN_At(DenseMatrix<DM_MIN>& B, const std::vector<double>& xyz) override final;
 
-    virtual CSMP_FEM_TYPE  ElementTypeOfSegment( uint32_t) const { return LINEAR_BAR; };
-    virtual CSMP_FEM_TYPE  ElementTypeOfFace( uint32_t) const { return LINEAR_RECTANGLE; };
+    CSMP_FEM_TYPE  ElementTypeOfSegment( uint32_t) const noexcept override final { return LINEAR_BAR; };
+    CSMP_FEM_TYPE  ElementTypeOfFace( uint32_t) const noexcept override final { return LINEAR_RECTANGLE; };
     // void TestElementIntegrals(DenseMatrix<DM_MIN>& XY);
     
   private:

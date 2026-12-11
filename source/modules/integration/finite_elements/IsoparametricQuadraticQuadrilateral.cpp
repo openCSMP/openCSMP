@@ -299,13 +299,13 @@ void  IsoparametricQuadraticQuadrilateral::CounterClockwiseNodes( std::vector<ui
 */
 
 
-CSMP_FEM_TYPE IsoparametricQuadraticQuadrilateral::ElementTypeOfFace( uint32_t ) const
+CSMP_FEM_TYPE IsoparametricQuadraticQuadrilateral::ElementTypeOfFace( uint32_t ) const noexcept
  {
     return ISOPARAMETRIC_QUADRATIC_BAR;
  }
 
 
-double IsoparametricQuadraticQuadrilateral::WeightAtIntegrationPoint( uint32_t i ) const { return W[i]; }
+double IsoparametricQuadraticQuadrilateral::WeightAtIntegrationPoint( uint32_t i ) const noexcept { return W[i]; }
 
 
 void  IsoparametricQuadraticQuadrilateral::JacobianAtIntegrationPoint( uint32_t gauss_point )
@@ -572,7 +572,7 @@ void
 IsoparametricQuadraticQuadrilateral::Nrs(
                     double r,
                     double s,
-                    double* N ) const
+                    double* N ) const noexcept
 {
    const double rPlus=1.0+r;
    const double sPlus=1.0+s;

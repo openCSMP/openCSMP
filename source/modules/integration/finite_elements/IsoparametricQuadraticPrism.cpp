@@ -353,12 +353,12 @@ vector<uint32_t>  IsoparametricQuadraticPrism::NodesConnectedTo( uint32_t node_i
 
 
 CSMP_FEM_TYPE
-IsoparametricQuadraticPrism::ElementTypeOfFace( uint32_t )  const
+IsoparametricQuadraticPrism::ElementTypeOfFace( uint32_t )  const noexcept
  {
     return ISOPARAMETRIC_QUADRATIC_QUADRILATERAL9;
  }
 
-double IsoparametricQuadraticPrism::WeightAtIntegrationPoint( uint32_t i ) const { return W[i]; }
+double IsoparametricQuadraticPrism::WeightAtIntegrationPoint( uint32_t i ) const noexcept { return W[i]; }
 
 
 
@@ -561,7 +561,7 @@ void IsoparametricQuadraticPrism::Nrst(
                     double r, // L2
                     double s, // L3
                     double t,
-                    double* N ) const
+                    double* N ) const noexcept
 {
    const double L1=1.-r-s;
    N[0] =  0.5*L1*(2*L1-1.)*t*(t-1.);

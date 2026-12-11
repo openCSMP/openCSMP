@@ -67,7 +67,7 @@ void IsoparametricQuadraticLineElement::Nr( double r, std::vector<double>& N ) c
    N[2] = 1. - r2;
 }
 
-void IsoparametricQuadraticLineElement::Nr( double r, double* N ) const
+void IsoparametricQuadraticLineElement::Nr( double r, double* N ) const noexcept
 {
    double r2 = r * r;
    N[0] = 0.5 * (-r + r2);
@@ -77,7 +77,7 @@ void IsoparametricQuadraticLineElement::Nr( double r, double* N ) const
 
 
 /// Cheung et al. p. 26
-void IsoparametricQuadraticLineElement::dNr( double r, std::vector<double>& dnr ) const
+void IsoparametricQuadraticLineElement::dNr( double r, std::vector<double>& dnr ) const noexcept
 {
    assert( DNR.size() == 3 );
    double rr = 2. * r;
@@ -129,7 +129,7 @@ double IsoparametricQuadraticLineElement::Jacobian3D( const std::vector<double>&
 
 // Next 2 methods belong together
 /// return determinant J for values of previous function
-double IsoparametricQuadraticLineElement::JacobianInverse() { return current_detJ; }
+double IsoparametricQuadraticLineElement::JacobianInverse() noexcept { return current_detJ; }
 
 
 void IsoparametricQuadraticLineElement::JacobianAtIntegrationPoint( uint32_t ipoint )

@@ -14,27 +14,27 @@ class LinearTetrahedron final : public FiniteElement {
 
     LinearTetrahedron();
 
-    virtual double  Volume();
-    virtual void    CounterClockwiseNodes( std::vector<uint32_t>& ids ) const;
-    virtual uint32_t  CornerNodes() const  { return 4U; }
-    virtual void    CornerNodes( std::vector<uint32_t>& ids ) const;
-    virtual void    NodesOfSegment( uint32_t segm_id, std::vector<uint32_t>& snids ) const;
+    double  Volume() override final;
+    void    CounterClockwiseNodes( std::vector<uint32_t>& ids ) const;
+    uint32_t  CornerNodes() const noexcept override final  { return 4U; }
+    void    CornerNodes( std::vector<uint32_t>& ids ) const override final;
+    void    NodesOfSegment( uint32_t segm_id, std::vector<uint32_t>& snids ) const override final;
     
-    virtual std::vector<uint32_t>  NodesOfFace( uint32_t face_id ) const;
-    virtual std::vector<uint32_t>  CornerNodesOfFace( uint32_t face_id ) const;
-    virtual std::vector<uint32_t>  NodesConnectedTo( uint32_t node_id ) const;
+    std::vector<uint32_t>  NodesOfFace( uint32_t face_id ) const override final;
+    std::vector<uint32_t>  CornerNodesOfFace( uint32_t face_id ) const override final;
+    std::vector<uint32_t>  NodesConnectedTo( uint32_t node_id ) const override final;
     
-    virtual CSMP_FEM_TYPE  ElementTypeOfFace( uint32_t face ) const;
-    virtual CSMP_FEM_TYPE  ElementTypeOfSegment( uint32_t /* segment */ ) const { return LINEAR_BAR; };
+    CSMP_FEM_TYPE  ElementTypeOfFace( uint32_t face ) const noexcept override final;
+    CSMP_FEM_TYPE  ElementTypeOfSegment( uint32_t /* segment */ ) const noexcept override final { return LINEAR_BAR; };
   
-    virtual void UnitNormalToFace( uint32_t face, std::vector<double>& unrml ) const;
+    void UnitNormalToFace( uint32_t face, std::vector<double>& unrml ) const override final;
     
-    virtual void N( std::vector<double>& N, const std::vector<double>& xyz );
-    virtual void dN( DenseMatrix<DM_MIN>& M );
-    virtual void IntegralNN( DenseMatrix<DM_MIN>& M );
+    void N( std::vector<double>& N, const std::vector<double>& xyz ) override final;
+    void dN( DenseMatrix<DM_MIN>& M ) override final;
+    void IntegralNN( DenseMatrix<DM_MIN>& M ) override final;
 
   private:
-    uint32_t n( uint32_t i, uint32_t a );
+    uint32_t n( uint32_t i, uint32_t a ) noexcept;
     void   UpdateFor();
 };
 

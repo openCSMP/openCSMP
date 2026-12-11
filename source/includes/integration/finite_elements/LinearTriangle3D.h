@@ -165,40 +165,40 @@ class LinearTriangle3D final : public FiniteElement {
   public:
     LinearTriangle3D();
 
-    virtual double       Volume();
-    virtual double       AspectRatio();
-    virtual double       InnerRadius();
-    virtual void           EdgeLengths( std::vector<double>& vec );
-    virtual void           NodesOfSegment( uint32_t segm_id, std::vector<uint32_t>& snids ) const;
+    double       Volume() override final;
+    double       AspectRatio() override final;
+    double       InnerRadius() override final;
+    void           EdgeLengths( std::vector<double>& vec ) override final;
+    void           NodesOfSegment( uint32_t segm_id, std::vector<uint32_t>& snids ) const override final;
 
-    virtual std::vector<uint32_t>  NodesOfFace( uint32_t face_id ) const;
-    virtual std::vector<uint32_t>  CornerNodesOfFace( uint32_t face_id ) const;
-    virtual std::vector<uint32_t>  NodesConnectedTo( uint32_t node_id ) const;
-    virtual uint32_t         CornerNodes() const  { return 3; }
-    virtual void           CornerNodes( std::vector<uint32_t>& ids ) const;
+    std::vector<uint32_t>  NodesOfFace( uint32_t face_id ) const override final;
+    std::vector<uint32_t>  CornerNodesOfFace( uint32_t face_id ) const override final;
+    std::vector<uint32_t>  NodesConnectedTo( uint32_t node_id ) const override final;
+    uint32_t         CornerNodes() const noexcept override final  { return 3; }
+    void           CornerNodes( std::vector<uint32_t>& ids ) const override final;
     
-    virtual std::vector<double> UnitNormal() const;
-    virtual void           UnitNormalToFace( uint32_t face, std::vector<double>& unrml ) const;
+    std::vector<double> UnitNormal() const override final;
+    void           UnitNormalToFace( uint32_t face, std::vector<double>& unrml ) const override final;
     
-    virtual CSMP_FEM_TYPE  ElementTypeOfFace( uint32_t ) const;
-    virtual CSMP_FEM_TYPE  ElementTypeOfSegment( uint32_t /* segment */ ) const { return LINEAR_BAR; };
+    CSMP_FEM_TYPE  ElementTypeOfFace( uint32_t ) const noexcept override final;
+    CSMP_FEM_TYPE  ElementTypeOfSegment( uint32_t /* segment */ ) const noexcept override final { return LINEAR_BAR; };
 
     /// element interpolation functions at the point xzy
-    virtual void           N( std::vector<double>& N, const std::vector<double>& xyz );
-    virtual void           N_AtBaryCenter( std::vector<double>& N );
+    void           N( std::vector<double>& N, const std::vector<double>& xyz ) override final;
+    void           N_AtBaryCenter( std::vector<double>& N ) override final;
 
     /// first derivatives of element interpolation functions
-    virtual void           dN( DenseMatrix<DM_MIN>& );
+    void           dN( DenseMatrix<DM_MIN>& ) override final;
     /// note that the derivative is constant so that the point location will not be considerd
-    virtual   double       dN_At( DenseMatrix<DM_MIN>&, const std::vector<double>& xyz );
-    virtual   double       dN_AtBarycenter( DenseMatrix<DM_MIN>& );
+    double       dN_At( DenseMatrix<DM_MIN>&, const std::vector<double>& xyz ) override final;
+    double       dN_AtBarycenter( DenseMatrix<DM_MIN>& ) override final;
 
     /// integral over interpolation functions
-    virtual void           IntegralNN( DenseMatrix<DM_MIN>& M );
+    void           IntegralNN( DenseMatrix<DM_MIN>& M ) override final;
     
-    virtual void           OutputNodeDataToVTK( const char* file_name,
+    void           OutputNodeDataToVTK( const char* file_name,
                                                 const char* var_name,
-                                                DenseMatrix<DM_MIN>& DATA ) const;
+                                                DenseMatrix<DM_MIN>& DATA ) const override final;
 
     void                   OutputToVTK( const char* file_name );
 };
