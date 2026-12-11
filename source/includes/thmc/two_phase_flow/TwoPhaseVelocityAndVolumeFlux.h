@@ -126,7 +126,7 @@ class TwoPhaseVelocityAndVolumeFlux : public MathOperatorLHS<dim,CELL> {
 @author S.K. Matthai
 @date 2005
 
-@section motivation Motivation
+@section TwoPhaseVelocityAndVolumeFlux_h_motivation Motivation
 
 Post-Processing: Compute flow velocities and their magnitudes from the 
 fluid pressure field, the conductivity, and the porosity of the medium.
@@ -148,7 +148,7 @@ Those with a the "nodal" prefix are used only when the option for
 output to the nodes is chosen.  
 
  
-@section implementation Implementation
+@section TwoPhaseVelocityAndVolumeFlux_h_implementation Implementation
  
 Procedure: In 2 post-processing application cycles of this class 
 object the following is performed: 

@@ -21,7 +21,7 @@ namespace csmp {
 @date 1998
 @author (refactored) 2024
 
-@section geometry Geometry
+@section IsoparametricLinearPyramid_h_geometry Geometry
 
 Node numbering:
 
@@ -40,7 +40,7 @@ Reference coordinates:
   Node 3: r=-1, s=+1, t=0
   Node 4: r= 0, s= 0, t=1  (apex)
 
-@section shapefunctions Shape Functions
+@section IsoparametricLinearPyramid_h_shapefunctions Shape Functions
 
 Rational Bedrosian/Zganski formulation — exact for the pyramid domain:
 
@@ -51,7 +51,7 @@ These are the correct shape functions for the pyramid parametric domain
 |r| <= 1-t, |s| <= 1-t, 0 <= t <= 1.
 Reference: Zganski et al. 1996; Bedrosian 1992.
 
-@section integration Integration
+@section IsoparametricLinearPyramid_h_integration Integration
 
 Supported integration point counts: 1, 5 (default), 8.
 
@@ -59,7 +59,7 @@ Supported integration point counts: 1, 5 (default), 8.
   5-point: Stroud conical product rule, equal weights 4/15 each.
   8-point: full bi-linear rule via GenerateIntegrationPoints.
 
-@section faces Faces
+@section IsoparametricLinearPyramid_h_faces Faces
 
   0: {0,1,4}   triangular
   1: {1,2,4}   triangular
@@ -193,7 +193,7 @@ public:
 
 private:
 
-    double VolumeOfTetra( uint32_t verticeIndex1, uint32_t verticeIndex2, uint32_t verticeIndex3, uint32_t verticeIndex4 );
+//    double VolumeOfTetra( uint32_t verticeIndex1, uint32_t verticeIndex2, uint32_t verticeIndex3, uint32_t verticeIndex4 );
 
     // -----------------------------------------------------------------------
     // Coordinate mapping

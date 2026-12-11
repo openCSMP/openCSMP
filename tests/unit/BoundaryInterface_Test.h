@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: © 2026 The openCSMP project
+//
+// SPDX-License-Identifier: LGPL-3.0-only
+
 //
 //  BoundaryInterface_Test.h
 //
@@ -26,6 +30,12 @@ class BoundaryInterface_Test : public Test {
   
     /// can Box-shaped model creation be accomplished and how fast
     void TestBoxShapedModel();
+
+    /// BOX_BOUNDARY flags of the nodes of models that are not box-shaped: outside boundaries, their junctions and the interior
+    void TestBoundaryFlagsOfIrregularModels();
+
+    /// BOX_BOUNDARY flags of the nodes when an internal boundary is created and removed again
+    void TestBoundaryFlagsWithInternalBoundary();
   
   private:
     /// checks whether the contact surface of 2 contacting regions is recovered correctly

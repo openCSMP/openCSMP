@@ -47,18 +47,18 @@ template <typename T>
 inline std::string numberToString( const T& value, bool verbose=false ) {
   if constexpr( std::is_same<T,double>::value ) {
       // int snprintf ( char * s, size_t n, const char * format, ... );
-      //                sign + digit +  dp +       digits          + e + sign + expo + \0 (15 significant digits)
+      //                sign + digit +  dp +       digits          + e + sign + expo + \0 (17 significant digits: exact round trip, DBL_DECIMAL_DIG)
       std::string dstring( 1 + 1 +      1  + (DBL_DECIMAL_DIG - 1) + 1 + 1    + 5, '\0');
-      auto slen = snprintf( &dstring[0], dstring.size(), "%.14e", value );
+      auto slen = snprintf( &dstring[0], dstring.size(), "%.16e", value );
       dstring.resize( static_cast<size_t>(slen) );
       if ( verbose ) std::cout <<"\nmain: floating point value: "<< dstring <<" vs. "<< value << std::endl;
       return dstring;
     }
   else if constexpr ( std::is_same<T,float>::value )
     {
-      //                sign + digit +  dp +       digits          + e + sign + expo + \0 (8 significant digits)
+      //                sign + digit +  dp +       digits          + e + sign + expo + \0 (9 significant digits: exact round trip, FLT_DECIMAL_DIG)
       std::string fstring( 1 + 1 +      1  + (FLT_DECIMAL_DIG - 1) + 1 + 1    + 3, '\0');
-      auto slen = snprintf( &fstring[0], fstring.size(), "%.7e", value );
+      auto slen = snprintf( &fstring[0], fstring.size(), "%.8e", value );
       fstring.resize( static_cast<size_t>(slen) );
       if ( verbose ) std::cout <<"\nmain: floating point value: "<< fstring <<" vs. "<< value << std::endl;
       return fstring;

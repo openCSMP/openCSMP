@@ -38,7 +38,7 @@ class Integral_dNT_rhsop_dN_v_dV : public MathOperatorRHS<dim,CELL> {
 @author S. Roberts
 @date 1999
  
-@section motivation Motivation
+@section Integral_dNT_rhsop_dN_v_dV_h_motivation Motivation
 
 PDE operator representing the divergence squared of the dependent 
 variable.

@@ -1,6 +1,10 @@
-// NumIntegral_NT_rhsop_N_dV_Test.h
-#ifndef CSMP_NUMINTEGRAL_NT_RHSOP_N_DV_TEST
-#define CSMP_NUMINTEGRAL_NT_RHSOP_N_DV_TEST
+// SPDX-FileCopyrightText: © 2026 The openCSMP project
+//
+// SPDX-License-Identifier: LGPL-3.0-only
+
+// tests NumIntegral_NT_rhsop_N_dV
+#ifndef CSMP_NUMINTEGRAL_NT_RHSOP_N_DV_TEST_H
+#define CSMP_NUMINTEGRAL_NT_RHSOP_N_DV_TEST_H
 
 #include "CSMP_definitions.h"
 #include "Test.h"
@@ -37,6 +41,10 @@ namespace csmp {
  *
  *   {RHS}[j] = integral( N_j * op * N_k ) dV  (row-summed)
  *
+ * Node-placed operands are tested on the linear mesh (consistent: RHS = M·f,
+ * lumped: RHS[j] = Σ_e f_j·A_e/3) and on the same mesh converted to quadratic
+ * triangles (∫ N_vertex dV = 0, Σ RHS = ∫ f dV).
+ *
  * which after row-sum assembly gives:
  *
  *   RHS[j] = sum_k M_jk   (consistent)
@@ -57,10 +65,16 @@ class NumIntegral_NT_rhsop_N_dV_Test : public Test {
     void consistentTest();
     void lumpedTest();
     void lumpedEqualsConsistentRowSumTest();
+    void nodeOperandConsistentTest();
+    void nodeOperandLumpedTest();
+    void nodeOperandQuadraticTest();
 
   private:
     void setElementVariable( const std::vector<double>& var, const char* var_name );
+    void setLinearNodeVariable( Model<2U>& model, const char* var_name );
+    static double exactIntegralOfLinearField();
     void calculateRHS( std::vector<double>& rhs, MathOperatorRHS<2U>& oper );
+    void calculateRHS( std::vector<double>& rhs, MathOperatorRHS<2U>& oper, Model<2U>& model );
 
     double     tol_;
     Model<2U>* sg_{ nullptr };

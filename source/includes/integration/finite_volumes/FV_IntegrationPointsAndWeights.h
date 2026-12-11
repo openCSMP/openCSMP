@@ -25,24 +25,24 @@ Class fills in the C-type arrays of tabulated integration points and weights
 for further use in inplementation of the CVPEM method in CSMP. Characteristic 
 feature of the class is consistent support of the mixed (poly-element) mesh.
  
-@section functionality Functionality
+@section FV_IntegrationPointsAndWeights_h_functionality Functionality
 
 Generates positions of integration points and corresponding weights for
 numerical integration routines  
 
-@section motivation Motivation
+@section FV_IntegrationPointsAndWeights_h_motivation Motivation
 
 Part of a consistent framework for generation of the Finite Element/Finite
 Volume method in CSP. Uses the concept of 
  
-@section implementation Implementation
+@section FV_IntegrationPointsAndWeights_h_implementation Implementation
 
 Using the template specialization mechanism of C++, the class is implemented
 for different floating point types. Currently the class is supporting linear
 iso-parametric family of Finite Elements with reduced polynomial interpolation
 basis .
  
-@section application Application Examples
+@section FV_IntegrationPointsAndWeights_h_application Application Examples
 
 No specific application examples are required, as the method is basically 
 called once in the FiniteVolumeStencil class of the great code CSMP.

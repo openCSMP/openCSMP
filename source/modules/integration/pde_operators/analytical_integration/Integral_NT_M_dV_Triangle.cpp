@@ -54,7 +54,7 @@ void Integral_NT_M_dV_Triangle<dim,CELL>::GetOperands( const CELL<dim>& e )
 multiplied with the Operand.  
 
 
-@section implementation Implementation
+@section Integral_NT_M_dV_Triangle_cpp_implementation Implementation
 
 N Phi_CV = sum_j Ni(at area barycenter) * area_j * Phi_i
 */

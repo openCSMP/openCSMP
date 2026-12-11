@@ -346,7 +346,7 @@ Note that in order to display element variables in VTK, flat shading must
 be set. Otherwise the variable values are again smeared out across 
 neighboring nodes.   
 
-@section arguments Input Arguments 
+@section VTK_Interface_cpp_arguments Input Arguments 
 
 The first method argument is a reference to the Model object from 
 which the data shall be retrieved. The second and third string arguments 
@@ -358,7 +358,7 @@ update the internally stored mesh topology or whether it can use again one
 which it created at an earlier output step. The default value here tells
 the method to update the topology.   
 
-@section implementation Implementation
+@section VTK_Interface_cpp_implementation Implementation
 
 From a 'plist', a unique list of nodes is created which are renumbered
 from 0...n-1.  
@@ -412,7 +412,7 @@ template void VTK_Interface<3U>::OutputDataToVTK(const Model<3U>&,const std::str
 /** To output subregions of a model represented by Region objects to a VTK
 file in text format.  
 
-@section arguments Input Arguments 
+@section VTK_Interface_cpp_arguments_2 Input Arguments 
 
 The first method argument is a reference to the Model object 
 representing the model from which data shall be output to VTK. The following
@@ -424,7 +424,7 @@ computation and the sixth argument tells the VTK_Interface whether
 the topology has to be updated or whether it can be re-used. The default
 value leads to updates.  
 
-@section implementation Implementation
+@section VTK_Interface_cpp_implementation_2 Implementation
 
 1. Makes a first map that contains a uniquely numbered list of the node coordinates
 abd the old node IDs
@@ -437,7 +437,7 @@ existing node coordinates
 (4 subtriangles for the quadratic triangle , 6 subtriangles for the barycentric
 quadratic triangle) in a counter clockwise order 
 
-@section application Application
+@section VTK_Interface_cpp_application Application
 
 To visualize CSMP models using the Visualization Toolkit.
 */
@@ -897,12 +897,12 @@ unique set of constraint points.
 
 The constraint point properties are assigned later to each of these.  
 
-@section implementation Implementation
+@section VTK_Interface_cpp_implementation_3 Implementation
 
 The constraint points are treated like nodes which are not shared 
 among the the elements.  
 
-@section application Application
+@section VTK_Interface_cpp_application_2 Application
 
 Output of variables that are stored at IntegrationPoints. These might
 be strain, stress or similar computational variables. 
@@ -971,12 +971,12 @@ void VTK_Interface<dim>::ElmtIntegrationPointBasedTopology( const Region<dim>& s
    
    The constraint point properties are assigned later to each of these.
    
-   @section implementation Implementation
+   @section VTK_Interface_cpp_implementation_4 Implementation
    
    The constraint points are treated like nodes which are not shared
    among the the elements.
    
-   @section application Application
+   @section VTK_Interface_cpp_application_3 Application
    
    Output of variables that are stored at IntegrationPoints. These might
    be strain, stress or similar computational variables.
@@ -1115,7 +1115,7 @@ void VTK_Interface<dim>::NodeCoordinates( const Region<dim>& sgref,
 /** Method retrieves node coordinates and nodal property values from the
 Model, for the property specified by the csmp::Index.  
 
-@section arguments Input Arguments 
+@section VTK_Interface_cpp_arguments_3 Input Arguments 
 
 The first argument is a constant reference to the Model object,
 the second specifies the property which will be output into the fourth
@@ -2126,6 +2126,19 @@ template void VTK_Interface<3U>::OutputRegionByRegionToVTK(const Model<3U>&,cons
 
 // METHODS FOR INDIVIDUAL ELEMENTS
 
+namespace {
+
+/// writes a tensor as the 9 components of a 3x3 tensor, row by row as VTK expects (2D: third row and column 0)
+template<uint32_t dim>
+void writeTensorAs3x3( ostream& ofs, const TensorVariable<dim>& t )
+{
+    for ( uint32_t j{0U}; j<3U; ++j )
+      for ( uint32_t k{0U}; k<3U; ++k )
+        ofs << ( ( j < dim && k < dim ) ? t(j,k) : 0. ) <<" ";
+}
+
+} // anonymous namespace
+
 
 /**
     For the user-defined discretised variable identified by key, method prints 
@@ -2170,8 +2183,10 @@ void outputNodeDataToVTK( const Element<dim>& e, const csmp::Index& key,
      DenseMatrix<DM_MIN> COORD;
      e.NodeCoordinateMatrix( COORD );
      ofs <<"DATASET UNSTRUCTURED_GRID"<< endl;
-     // NOTE: in VTK coordinates always are stored in single precision
-     ofs <<"POINTS " << e.Nodes() <<" float"<< endl;
+     // coordinates and data in double precision, written with 17 significant digits (exact round trip)
+     ofs.setf( ios::scientific );
+     ofs.precision( 16 );
+     ofs <<"POINTS " << e.Nodes() <<" double"<< endl;
      for ( auto i{0U}; i<e.Nodes(); i++ )
        {
           for ( auto j{0U}; j<dim; j++ ) ofs << COORD(i,j) <<" ";
@@ -2197,7 +2212,6 @@ void outputNodeDataToVTK( const Element<dim>& e, const csmp::Index& key,
      // --------------------------------------------
      // Unfortunately the data can only be output as nodal variables
      ofs <<"POINT_DATA "<< e.Nodes() << endl;
-     ofs.setf( ios::scientific );
 
      if ( key.type == SCALAR )
        {
@@ -2225,17 +2239,9 @@ void outputNodeDataToVTK( const Element<dim>& e, const csmp::Index& key,
           ofs <<"TENSORS "<< var_name <<" double"<< endl;
           vector<TensorVariable<dim> > data;
           e.NodePropertyVector( key, data );
-          // matrix DATA is vec-dim x nodes
+          // one 3x3 tensor per node (VTK tensors always have 9 components)
           for ( uint32_t i{0U}; i<e.Nodes(); i++ ) {
-               for ( uint32_t j{0U}; j<dim; j++ ) {
-                    for ( uint32_t k{0U}; k<dim; ++k ) {
-                          ofs << data[i](j,k) <<" ";
-                          if ( dim == 2 ) ofs << 0. <<" ";
-                      }
-                    if ( dim == 2 ) ofs << 0. <<" ";
-                 }
-               // variables have always 3 components since view screen is 3D
-               if ( dim == 2 ) ofs << 0.;
+               writeTensorAs3x3( ofs, data[i] );
                ofs << endl;
             }
        }
@@ -2259,7 +2265,7 @@ can be visualized with the visualization toolkit VTK. The file is in
 text format. The ID of the parent element as well as the extension ".vtk" 
 will be appended to the output file name.  
 
-@section arguments Input Arguments 
+@section VTK_Interface_cpp_arguments_4 Input Arguments 
 
 The name of the data file and the name of the variable as it is later 
 used in VTK must be supplied as output arguments. The third argument is
@@ -2267,12 +2273,12 @@ a data matrix which will contain n-colums=nodes and n-rows = dimensions
 of data (n-rows=1 = scalar data, n-rows=3 = vector<double> data etc.) of
 nodal variable data.  
 
-@section application Application
+@section VTK_Interface_cpp_application_4 Application
 
 Single elements are output to VTK in order to test the 
 quality of interpolation and the computed properties directly.  
 
-@section messages Messages 
+@section VTK_Interface_cpp_messages Messages 
 
 The method will indicate if there is a problem in opening the output
 file.  
@@ -2520,14 +2526,17 @@ void outputIntegrationPointDataToVTK( const Element<dim>& element, const csmp::I
      outfile +=".vtk";
      ofstream  ofs(outfile.c_str());
      ofs <<"# vtk DataFile Version 2.0"<< endl;
-     ofs <<"integration points colored by number: '";
+     ofs <<"integration-point values of variable: '";
      ofs << var_name <<"'"<< endl;
      ofs <<"ASCII"<< endl << endl;
      
      // 3. writing point coordinates in order
      // --------------------------------------
      ofs <<"DATASET UNSTRUCTURED_GRID"<< endl;
-     ofs <<"POINTS " << ipoint_data.size() <<" float"<< endl;
+     // coordinates and data in double precision, written with 17 significant digits (exact round trip)
+     ofs.setf( ios::scientific );
+     ofs.precision( 16 );
+     ofs <<"POINTS " << ipoint_data.size() <<" double"<< endl;
      for ( typename vector<pair<Point<dim>,double> >::const_iterator
            it=ipoint_data.begin(); it!=ipoint_data.end(); it++ ) {
           assert( dim != 1 );
@@ -2554,8 +2563,8 @@ void outputIntegrationPointDataToVTK( const Element<dim>& element, const csmp::I
 
      // 6. writing POINT_DATA point-type data values
      // ----------------------------------------------------
-     ofs <<"POINT_DATA "<< element.Nodes() << endl;
-     ofs.setf( ios::scientific );
+     // one value per integration point
+     ofs <<"POINT_DATA "<< element.IntegrationPoints() << endl;
 
      if ( key.type == SCALAR )
        {
@@ -2570,8 +2579,8 @@ void outputIntegrationPointDataToVTK( const Element<dim>& element, const csmp::I
           ofs <<"VECTORS "<< var_name <<" double"<< endl;
           vector<VectorVariable<dim> > data;
           element.IntegrationPointPropertyVector( key, data );
-          // matrix DATA is vec-dim x nodes
-          for ( uint32_t i{0U}; i<element.Nodes(); i++ ) {
+          // one vector per integration point
+          for ( uint32_t i{0U}; i<element.IntegrationPoints(); i++ ) {
                for ( uint32_t j{0U}; j<dim; j++ ) ofs << data[i](j) <<" ";
                // variables have always 3 components since view screen is 3D
                if ( dim == 2 ) ofs << 0.;
@@ -2583,17 +2592,9 @@ void outputIntegrationPointDataToVTK( const Element<dim>& element, const csmp::I
           ofs <<"TENSORS "<< var_name <<" double"<< endl;
           vector<TensorVariable<dim> > data;
           element.IntegrationPointPropertyVector( key, data );
-          // matrix DATA is vec-dim x nodes
-          for ( uint32_t i{0U}; i<element.Nodes(); i++ ) {
-               for ( uint32_t j{0U}; j<dim; j++ ) {
-                    for ( uint32_t k{0U}; k<dim; ++k ) {
-                          ofs << data[i](j,k) <<" ";
-                          if ( dim == 2 ) ofs << 0. <<" ";
-                      }
-                    if ( dim == 2 ) ofs << 0. <<" ";
-                 }
-               // variables have always 3 components since view screen is 3D
-               if ( dim == 2 ) ofs << 0.;
+          // one 3x3 tensor per integration point (VTK tensors always have 9 components)
+          for ( uint32_t i{0U}; i<element.IntegrationPoints(); i++ ) {
+               writeTensorAs3x3( ofs, data[i] );
                ofs << endl;
             }
        }

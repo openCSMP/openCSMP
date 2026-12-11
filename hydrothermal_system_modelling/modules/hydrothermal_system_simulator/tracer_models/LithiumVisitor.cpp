@@ -16,36 +16,36 @@ namespace csmp
       model_ref_ ( model )
   {
 
-    li_mass_liquid_key    = model.Database().StorageKey("li mass liquid");
-    li_mass_vapor_key     = model.Database().StorageKey("li mass vapor");
-    li_mass_fluid_key     =  model.Database().StorageKey("li mass fluid");
-    li_mass_melt_key      = model.Database().StorageKey("li mass melt");
-    li_mass_crystals_key  = model.Database().StorageKey("li mass crystals");
-    li_mass_total_key     =  model.Database().StorageKey("li mass total output");
+    li_mass_liquid_key    = model.Database().StorageKey("lithium mass liquid");
+    li_mass_vapor_key     = model.Database().StorageKey("lithium mass vapor");
+    li_mass_fluid_key     =  model.Database().StorageKey("lithium mass fluid");
+    li_mass_melt_key      = model.Database().StorageKey("lithium mass melt");
+    li_mass_crystals_key  = model.Database().StorageKey("lithium mass crystals");
+    li_mass_total_key     =  model.Database().StorageKey("lithium mass total output");
 
-    li_content_fluid_key = model.Database().StorageKey("li content fluid");
-    li_content_liquid_key = model.Database().StorageKey("li content liquid");
-    li_content_vapor_key = model.Database().StorageKey("li content vapor");
-    li_content_crystals_key = model.Database().StorageKey("li content crystals");
-    li_content_melt_key = model.Database().StorageKey("li content melt");
+    li_content_fluid_key = model.Database().StorageKey("lithium content fluid");
+    li_content_liquid_key = model.Database().StorageKey("lithium content liquid");
+    li_content_vapor_key = model.Database().StorageKey("lithium content vapor");
+    li_content_crystals_key = model.Database().StorageKey("lithium content crystals");
+    li_content_melt_key = model.Database().StorageKey("lithium content melt");
 
-    li_concentration_fluid_key = model.Database().StorageKey("li concentration fluid");
-    li_concentration_liquid_key = model.Database().StorageKey("li concentration liquid");
-    li_concentration_vapor_key = model.Database().StorageKey("li concentration vapor");
-    li_concentration_melt_key = model.Database().StorageKey("li concentration melt");
-    li_concentration_crystals_key = model.Database().StorageKey("li concentration crystals");
+    li_concentration_fluid_key = model.Database().StorageKey("lithium concentration fluid");
+    li_concentration_liquid_key = model.Database().StorageKey("lithium concentration liquid");
+    li_concentration_vapor_key = model.Database().StorageKey("lithium concentration vapor");
+    li_concentration_melt_key = model.Database().StorageKey("lithium concentration melt");
+    li_concentration_crystals_key = model.Database().StorageKey("lithium concentration crystals");
 
     bfm_mass_out_total_key = model.Database().StorageKey("total bfm mass out");
-    li_mass_out_total_key = model.Database().StorageKey("li mass out total");
+    li_mass_out_total_key = model.Database().StorageKey("lithium mass out total");
 
-    massfrac_li_liquid_key  = model.Database().StorageKey("li fraction liquid");
-    massfrac_li_vapor_key = model.Database().StorageKey("li fraction vapor");
-    massfrac_li_fluid_key = model.Database().StorageKey("li fraction fluid");
+    massfrac_li_liquid_key  = model.Database().StorageKey("lithium fraction liquid");
+    massfrac_li_vapor_key = model.Database().StorageKey("lithium fraction vapor");
+    massfrac_li_fluid_key = model.Database().StorageKey("lithium fraction fluid");
     massfrac_li_fluid_rescaled_key =
-      model.Database().StorageKey("li fraction fluid rescaled");
+      model.Database().StorageKey("lithium fraction fluid rescaled");
 
-    mob_li_liquid_key  = model.Database().StorageKey("liquid li mobility");
-    mob_li_vapor_key = model.Database().StorageKey("vapor li mobility");
+    mob_li_liquid_key  = model.Database().StorageKey("liquid lithium mobility");
+    mob_li_vapor_key = model.Database().StorageKey("vapor lithium mobility");
 
     rho_l_key = model.Database().StorageKey("density liquid");
     rho_v_key = model.Database().StorageKey("density vapor");

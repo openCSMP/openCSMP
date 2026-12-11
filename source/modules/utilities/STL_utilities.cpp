@@ -30,7 +30,7 @@ void printVector( const std::vector<double>& v )
 
 /** Prints argument vector of vectors to screen for examination.
 
-@section arguments Input Arguments 
+@section STL_utilities_cpp_arguments Input Arguments 
 
 The target vector.  
 */
@@ -66,7 +66,7 @@ void printVector( const vector<vector<double> >& array )
 
 Prints argument vector of vectors to screen for examination.
 
-@section arguments Input Arguments 
+@section STL_utilities_cpp_arguments_2 Input Arguments 
 
 The target vector.  
 */

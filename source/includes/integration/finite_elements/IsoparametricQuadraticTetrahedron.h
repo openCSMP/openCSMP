@@ -111,13 +111,13 @@ class IsoparametricQuadraticTetrahedron final : public FiniteElement {
 Inherited from the FiniteElement base class.
 
 
-@section collaboration Collaboration
+@section IsoparametricQuadraticTetrahedron_h_collaboration Collaboration
 
 In an element-centered finite volume computation, the IsoparametricQuadraticTetrahedron
 collaborates with the QuadraticTriangle element.
 
 
-@section implementation Implementation
+@section IsoparametricQuadraticTetrahedron_h_implementation Implementation
 
 Quadratic tetrahedral finite-element with local interpolation function
 and Jacobian transformation capability. The node numbering of the

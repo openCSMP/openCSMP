@@ -38,7 +38,7 @@ Therefore, the columns are determined by the Basic Operand.
 @author Stephen G. Roberts
 @date 1999
 
-@section motivation Motivation
+@section MathOperatorLHS_h_motivation Motivation
 
 To be able to write PDE equations in finite element form, using the 
 PDE_Integrator class. 
@@ -124,7 +124,6 @@ class MathOperatorLHS {
     void          ApplicationCycles ( uint32_t ) noexcept;
     void          MultiplyBy( double factor ) noexcept;
     void          MultiplyWithTimeIncrement( bool multiply ) noexcept;
-    void          DivideByTimeIncrement( bool divide ) noexcept;
 
     /// interpolation of property if isoparametric elements are used
     void          PropertyAtIntegrationPoint( const CELL<dim>&,
@@ -184,7 +183,6 @@ class MathOperatorLHS {
     uint32_t                         application_cycle_;
     // time-dependent multipliers
     bool                             time_multiply_;
-    bool                             time_divide_;
 
   private:
 

@@ -56,13 +56,13 @@ unique nodes on either side; as many nodes as come together.
 SplitBoundaries are collections of InterFaces (interior material boundaries) singled out for specific
 computations.
 
-@section conventions Conventions
+@section SplitBoundary_h_conventions Conventions
 
 The base class node pointer vector contains nodes of the inner side of the split boundary.
 If one wants to access neighboring nodes, this would be done via looping over the
 boundaries interfaces and use InterFace::N(i,j).
 
-@section implementation Implementation
+@section SplitBoundary_h_implementation Implementation
 
 Split boundaries  split the nodes of the provided Boundary plus those that belong to
 another Boundary as well. Hence, use of Boundaries is required where all external
@@ -74,7 +74,7 @@ from the now duplicated nodes parent list on the opposing side.
 @attention Before andy SplitBoundaries may be built all Boundaries have to be set up.
 @attention 2D models in 3D space will not allow for proper split boundary creation (unit normal of line element issue)
 
-@section motivation Motivation
+@section SplitBoundary_h_motivation Motivation
 
 To address and carry out computations at material interfaces or model
 boundaries.
@@ -82,7 +82,7 @@ boundaries.
 To avoid conditional processing (if at boundary statements etc.) for all elements of a model, by treating
 boundary specific calculations separately.
 
-@section consequences Consequences
+@section SplitBoundary_h_consequences Consequences
 
 SplitBoundary objects permit the implementation of jump discontinuities in continuum models, see Tran et al. (2020, AWR)
 

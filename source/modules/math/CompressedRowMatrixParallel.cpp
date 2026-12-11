@@ -78,7 +78,7 @@ processors, the row entry of the boolean vector (one for each processor)
 is set to true else false. The method also takes care of the initialization
 of the boolean vectors.
 
-@section implementation Implementation
+@section CompressedRowMatrixParallel_cpp_implementation Implementation
 
 While all boolean vectors are set to the same size = nrows of current
 bock, the column ranges of the partitions are used in the scanning.

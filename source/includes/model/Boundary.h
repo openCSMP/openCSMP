@@ -49,7 +49,7 @@ In practice, however, one always has access to the adjacent higher-dimensional
 Element from which element properties can be obtained, for instance, to compute
 2D solutions of the governing equations on the Boundary.
 
-@section motivation Motivation
+@section Boundary_h_motivation Motivation
 
 To apply areal boundary conditions, carry out computations or monitor processes
 at material interfaces or model side boundaries.

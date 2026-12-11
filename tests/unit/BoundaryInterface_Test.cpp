@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: © 2026 The openCSMP project
+//
+// SPDX-License-Identifier: LGPL-3.0-only
+
 //
 //  BoundaryInterface_Test.cpp
 //
@@ -9,7 +13,10 @@
 #include "Boundary.h"
 #include "Region.h"
 #include "ErrorHandler.h"
+#include "ANSYS_Model2D.h"
 #include "ANSYS_Model3D.h"
+#include "Box.h"
+#include "Node.h"
 #include "meshManagementUtilities.h"
 #include "VTK_Interface.h"
 #include "VTU_Interface.h"
@@ -24,6 +31,231 @@ size_t labelRegionPatches( Model<3U>&, const char* dim_1_region, const char* dia
                           const char* patch_variable, const std::vector<std::string>& region_names );
 
 
+namespace {
+
+/// the nodes of all Boundary objects of the model with the flags of the boundaries that they are part of
+template<uint32_t dim>
+map<const Node<dim>*,set<BOX_BOUNDARY>>  flagsOfBoundariesPerNode( const Model<dim>& model )
+ {
+    map<const Node<dim>*,set<BOX_BOUNDARY>> flags;
+    for ( auto bit=model.BoundariesBegin(); bit!=model.BoundariesEnd(); ++bit )
+      for ( auto nit=(*bit).second.NodesBegin(); nit!=(*bit).second.NodesEnd(); ++nit )
+        flags[ *nit ].insert( (*bit).second.AtBoundary() );
+    return flags;
+ }
+
+/// the nodes of the faces of the elements (of the dimension of the model) that have no neighbor element
+template<uint32_t dim>
+set<const Node<dim>*>  nodesOnHull( const Model<dim>& model )
+ {
+    set<const Node<dim>*> nodes;
+    for ( auto eit=model.Mesh().ElementsBegin(); eit!=model.Mesh().ElementsEnd(); ++eit ) {
+         if ( !(*eit).IsEquidimensional() ) continue;
+         for ( uint32_t f{0U}; f<(*eit).Faces(); ++f )
+           if ( (*eit).Neighbor( f ) == nullptr )
+             for ( const uint32_t n : (*eit).FE()->NodesOfFace( f ) ) nodes.insert( (*eit).N( n ) );
+      }
+    return nodes;
+ }
+
+/// is this one of the TOPOTYPE flags of nodes on the outside of the model?
+bool isExteriorTopoType( TOPOTYPE topo ) { return topo == EXTERIOR_POINT || topo == EXTERIOR_LINE || topo == EXTERIOR_SURFACE; }
+
+} // anonymous namespace
+
+
+/**
+    BOX_BOUNDARY flags of the nodes of models that are not box-shaped, as constructed from ANSYS input.
+
+    Background: the flags of such models were unreliable. Boundaries without one of the reserved names were flagged NOT
+    instead of IRREGULAR, and so were the nodes on their interior; in 2D, the flags from ANSYS (IRREGULAR on all nodes of
+    a surface mesh) were kept on the nodes inside of the model; and the nodes shared by two boundaries were not treated.
+
+    3D model 'FracBox': a box whose six sides are the regions BOUNDARY1 to BOUNDARY6, i.e. irregular boundaries that
+    cover the outside of the model and meet along its edges and corners.
+    Asserted:
+    - there are six boundaries and all are flagged IRREGULAR,
+    - all their nodes, also those shared by several boundaries, are flagged IRREGULAR, and all other nodes NOT,
+    - recomputing the flags from the boundaries and the hull of the mesh changes nothing,
+    - the nodes with outside flags, and only these, have exterior TOPOTYPE flags,
+    - when a boundary is removed, its nodes remain IRREGULAR because they are still located on the outside.
+
+    2D model 'Jura-slope1': the sides LEFT, RIGHT and BOTTOM and an irregular top (the land surface), with many layers
+    inside. The region of the land surface is not selected in the regions file, so that it does not become a Boundary.
+    Asserted:
+    - there are the three boundaries LEFT, RIGHT and BOTTOM,
+    - the nodes of the land surface, which are on the hull of the mesh but not part of a boundary, are flagged IRREGULAR,
+    - all other nodes that are not part of a boundary are flagged NOT, and they are the majority,
+    - the nodes that are part of a single boundary have its flag; LEFT and RIGHT take precedence over IRREGULAR at the
+      ends of the land surface,
+    - where two boundaries meet, the more specific flag takes precedence: BOTTOM and LEFT give CNR1, BOTTOM and RIGHT CNR2,
+    - recomputing the flags changes nothing,
+    - the nodes with outside flags, and only these, have exterior TOPOTYPE flags.
+*/
+void BoundaryInterface_Test::TestBoundaryFlagsOfIrregularModels()
+ {
+    // 3D: irregular boundaries only
+    {
+      ANSYS_Model3D model( "FracBox", "CSMP-variables.txt", true );
+      _test( model.Boundaries() == 6 );
+      size_t irregular_boundaries{0};
+      for ( auto bit=model.BoundariesBegin(); bit!=model.BoundariesEnd(); ++bit )
+        if ( (*bit).second.AtBoundary() == IRREGULAR ) irregular_boundaries++;
+      _test( irregular_boundaries == 6 );
+
+      const auto boundary_flags = flagsOfBoundariesPerNode<3U>( model );
+      size_t shared_nodes{0}, wrong_on_boundaries{0}, wrong_elsewhere{0}, inside{0}, wrong_topo{0};
+      for ( auto nit=model.Mesh().NodesBegin(); nit!=model.Mesh().NodesEnd(); ++nit ) {
+           const auto found = boundary_flags.find( &(*nit) );
+           if ( found != boundary_flags.end() ) {
+                if ( (*nit).AtBoundary() != IRREGULAR ) wrong_on_boundaries++;
+             }
+           else {
+                inside++;
+                if ( (*nit).AtBoundary() != NOT ) wrong_elsewhere++;
+             }
+           if ( isExteriorTopoType( (*nit).Attribute() ) != ( boundaryFlagSpecificity( (*nit).AtBoundary() ) >= boundaryFlagSpecificity( IRREGULAR ) ) )
+             wrong_topo++;
+        }
+      // nodes on the edges and corners of the box are part of several boundaries
+      {
+        map<const Node<3U>*,uint32_t> boundaries_of_node;
+        for ( auto bit=model.BoundariesBegin(); bit!=model.BoundariesEnd(); ++bit )
+          for ( auto nit=(*bit).second.NodesBegin(); nit!=(*bit).second.NodesEnd(); ++nit ) boundaries_of_node[ *nit ]++;
+        for ( const auto& it : boundaries_of_node ) if ( it.second > 1U ) shared_nodes++;
+      }
+      _test( shared_nodes >= 8 );
+      _test( inside > 0 );
+      _test( wrong_on_boundaries == 0 );
+      _test( wrong_elsewhere == 0 );
+      _test( wrong_topo == 0 );
+      // the boundaries cover the hull of the mesh
+      _test( nodesOnHull<3U>( model ).size() == boundary_flags.size() );
+      _test( model.RecreateBoundaryFlagsOfNodes() == 0 );
+
+      // removal of an outside boundary: its nodes are still on the outside
+      const vector<Node<3U>*> nodes_of_boundary( model.Boundary("BOUNDARY1").NodesBegin(), model.Boundary("BOUNDARY1").NodesEnd() );
+      _test( !nodes_of_boundary.empty() );
+      model.RemoveBoundary( "BOUNDARY1", false );
+      _test( model.Boundaries() == 5 );
+      size_t not_irregular{0};
+      for ( const auto* nptr : nodes_of_boundary ) if ( nptr->AtBoundary() != IRREGULAR ) not_irregular++;
+      _test( not_irregular == 0 );
+    }
+
+    // 2D: sides, and an irregular top without a boundary
+    {
+      ANSYS_Model2D model( "Jura-slope1", "CSMP-variables.txt", true );
+      _test( model.ContainsBoundary("LEFT") );
+      _test( model.ContainsBoundary("RIGHT") );
+      _test( model.ContainsBoundary("BOTTOM") );
+      _test( !model.ContainsBoundary("TOP") );
+      _test( !model.ContainsBoundary("IRREGULAR") ); // not selected in the regions file
+      _test( model.Boundaries() == 3 );
+
+      const auto boundary_flags = flagsOfBoundariesPerNode<2U>( model );
+      const set<const Node<2U>*> hull( nodesOnHull<2U>( model ) );
+      size_t inside{0}, wrong_inside{0}, land_surface{0}, wrong_on_land_surface{0}, wrong_single{0}, wrong_junction{0}, wrong_topo{0};
+      map<BOX_BOUNDARY,size_t> junctions;
+      for ( auto nit=model.Mesh().NodesBegin(); nit!=model.Mesh().NodesEnd(); ++nit ) {
+           const BOX_BOUNDARY flag{ (*nit).AtBoundary() };
+           const auto found = boundary_flags.find( &(*nit) );
+           if ( found == boundary_flags.end() ) {
+                if ( hull.count( &(*nit) ) ) {
+                     land_surface++;
+                     if ( flag != IRREGULAR ) wrong_on_land_surface++;
+                  }
+                else {
+                     inside++;
+                     if ( flag != NOT ) wrong_inside++;
+                  }
+             }
+           else if ( found->second.size() == 1U ) {
+                if ( flag != *found->second.begin() ) wrong_single++;
+             }
+           else {
+                junctions[ flag ]++;
+                if ( flag != mostSpecificBoundaryFlag( found->second, 2U ) ) wrong_junction++;
+             }
+           if ( isExteriorTopoType( (*nit).Attribute() ) != ( boundaryFlagSpecificity( flag ) >= boundaryFlagSpecificity( IRREGULAR ) ) )
+             wrong_topo++;
+        }
+      _test( inside > model.Mesh().Nodes() / 2 );
+      _test( wrong_inside == 0 );
+      _test( land_surface > 100 );
+      _test( wrong_on_land_surface == 0 );
+      _test( wrong_single == 0 );
+      _test( wrong_junction == 0 );
+      // the two junctions of boundaries in this model: the bottom left and right corners
+      _test( junctions[ CNR1 ] == 1 );
+      _test( junctions[ CNR2 ] == 1 );
+      _test( junctions.size() == 2 );
+      _test( wrong_topo == 0 );
+      _test( model.RecreateBoundaryFlagsOfNodes() == 0 );
+    }
+ }
+
+
+
+
+/**
+    BOX_BOUNDARY flags of the nodes when an internal boundary is created from a lower-dimensional region and removed again
+    (2D box-shaped model 'InternalBoundary_test' with the line region FRACTURE on its inside).
+
+    Asserted:
+    - the nodes of the new boundary patches are flagged INTERNAL, unless they are located on an outside boundary, whose
+      flag takes precedence (it is more specific),
+    - no other node changes its flag,
+    - after the removal of the patches, no node is flagged INTERNAL and all nodes have the flags that they had before the
+      internal boundary was created.
+*/
+void BoundaryInterface_Test::TestBoundaryFlagsWithInternalBoundary()
+ {
+    ANSYS_Model2D model( "InternalBoundary_test", "InternalBoundary_Test", "CSMP-variables.txt", true, true );
+    _test( model.ContainsRegion("FRACTURE") );
+
+    map<const Node<2U>*,BOX_BOUNDARY> flags_before;
+    for ( auto nit=model.Mesh().NodesBegin(); nit!=model.Mesh().NodesEnd(); ++nit ) flags_before[ &(*nit) ] = (*nit).AtBoundary();
+
+    const auto patches = model.CreateInternalBoundaryFrom( "FRACTURE" );
+    _test( patches.second );
+    _test( !patches.first.empty() );
+
+    set<const Node<2U>*> nodes_of_patches;
+    for ( const auto& name : patches.first ) {
+         _test( model.Boundary( name ).AtBoundary() == INTERNAL );
+         nodes_of_patches.insert( model.Boundary( name ).NodesBegin(), model.Boundary( name ).NodesEnd() );
+      }
+    _test( nodes_of_patches.size() >= 2 );
+    size_t internal_nodes{0}, wrong_on_patches{0}, changed_elsewhere{0};
+    for ( auto nit=model.Mesh().NodesBegin(); nit!=model.Mesh().NodesEnd(); ++nit ) {
+         const BOX_BOUNDARY flag{ (*nit).AtBoundary() }, before{ flags_before[ &(*nit) ] };
+         if ( nodes_of_patches.count( &(*nit) ) ) {
+              if ( flag == INTERNAL ) internal_nodes++;
+              // an outside flag is kept; a node on the inside becomes INTERNAL
+              if ( boundaryFlagSpecificity( before ) > boundaryFlagSpecificity( INTERNAL ) ) { if ( flag != before ) wrong_on_patches++; }
+              else if ( flag != INTERNAL ) wrong_on_patches++;
+           }
+         else if ( flag != before ) changed_elsewhere++;
+      }
+    _test( internal_nodes >= 1 );
+    _test( wrong_on_patches == 0 );
+    _test( changed_elsewhere == 0 );
+
+    // removal
+    for ( const auto& name : patches.first ) model.RemoveBoundary( name.c_str(), false );
+    size_t still_internal{0}, not_restored{0};
+    for ( auto nit=model.Mesh().NodesBegin(); nit!=model.Mesh().NodesEnd(); ++nit ) {
+         if ( (*nit).AtBoundary() == INTERNAL ) still_internal++;
+         if ( (*nit).AtBoundary() != flags_before[ &(*nit) ] ) not_restored++;
+      }
+    _test( still_internal == 0 );
+    _test( not_restored == 0 );
+ }
+
+
+
+
 /**
      Testing 2016-17 refactored functionality of BoundaryInterface and Boundary classes:
      
@@ -32,6 +264,8 @@ size_t labelRegionPatches( Model<3U>&, const char* dim_1_region, const char* dia
 void BoundaryInterface_Test::run()
   {
       TestBoxShapedModel();
+      TestBoundaryFlagsOfIrregularModels();
+      TestBoundaryFlagsWithInternalBoundary();
   
       string  input_file("fault_boundary_test");	  
       //input_file = "hex2_s"; // hexahedral element test model

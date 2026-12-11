@@ -104,7 +104,7 @@ file created by GoCad. The method subsequently calls ReadTSurface()
 which reads the actual data from the input file and puts them into
 the supplied VSet, including property data if present.  
 
-@section arguments Input Arguments 
+@section GoCadInterface_cpp_arguments Input Arguments 
 
 The first argument specifies the input file name without (.ts) extension
 which is appended automatically.  
@@ -116,12 +116,12 @@ which is retrieved from the input file,
 the mesh which was read, including the property data if such were 
 present.  
 
-@section application Application
+@section GoCadInterface_cpp_application Application
 
 To read GoCad 'TSurf' surfaces with assigned properties from textfiles
 output by GoCad.  
 
-@section messages Messages 
+@section GoCadInterface_cpp_messages Messages 
 
 The method reports the information given in the header section of the 
 GoCad file. This includes the header with the object type and name, as
@@ -303,7 +303,7 @@ The method reads a single TSurf from the input file stream. Associated
 properties in as much as specified in the supplied property list are
 red and assigned as node data to the VSet.  
 
-@section arguments Input Arguments 
+@section GoCadInterface_cpp_arguments_2 Input Arguments 
 
 The input file stream in reading mode, the list of property class 
 headers initialized with the header of the input file and the VSet
@@ -313,7 +313,7 @@ in which the read data are stored.
 third method argument. If the reading of the TSurf information is 
 performed successfully the boolean variable true is returned.  
 
-@section messages Messages 
+@section GoCadInterface_cpp_messages_2 Messages 
 
 The method reports potential file reading errors.  
 */
@@ -802,7 +802,7 @@ to be specified in the GoCad output file. At the moment, the method
 only supports the reading of a single property. Thus, if the file contains
 multiple properties, the reading process will fail. 
 
-@section arguments Input Arguments 
+@section GoCadInterface_cpp_arguments_3 Input Arguments 
 
 The name of the GoCaD text, ascii file with the TSolid description, 
 a GoCadHeader object which will store the information about the GoCad
@@ -812,19 +812,19 @@ will be returned.
 @param vset The mesh and associated data from the TSolid dataset will be returned 
 into the VSet supplied as third method argument. 
 
-@section implementation Implementation
+@section GoCadInterface_cpp_implementation Implementation
 
 The method parses the values of the GoCad variables PROPERTIES,
 PROPERTY_CLASSES, and ESIZES (dimensions of each variable) and starts 
 the method ReadTSolid() with the according input arguments. 
 
-@section application Application
+@section GoCadInterface_cpp_application_2 Application
 
 The methods provides an interface to the GoCaD geometric modeling tool,
 facilitating that tetrahedral meshes created by this program can be used 
 in CSMP computations. 
 
-@section messages Messages 
+@section GoCadInterface_cpp_messages_3 Messages 
 
 If the GoCad input file does not exist, if more than a single property
 was specified therein, or if the variable 'permeability' is missing
@@ -1032,7 +1032,7 @@ toolkit. This is also shown in the sketch below:
 Multiple TVOLUME entitities and associated data can be read from the GoCad 
 input file. 
 
-@section arguments Input Arguments 
+@section GoCadInterface_cpp_arguments_4 Input Arguments 
 
 The ASCII text-file stream from which the gocad model shall be read, a
 VSet instance into which the data shall be stored, and a flag which
@@ -1047,19 +1047,19 @@ useful since not all GoCad output files are flawless.
 file is stored into the VSet instance supplied as second
 argument. 
 
-@section implementation Implementation
+@section GoCadInterface_cpp_implementation_2 Implementation
 
 The method reads TVOLUME by TVOLUME from the input file and stores these
 in STL maps. The neighbors of each Element are identified via string
 keys which are constructed for each tetrahedron face.   
 
-@section application Application
+@section GoCadInterface_cpp_application_3 Application
 
 The methods provides an interface to the GoCaD geometric modeling tool
 such that tetrahedral meshes created by this program can be used in CSMP
 computations. 
 
-@section messages Messages 
+@section GoCadInterface_cpp_messages_4 Messages 
 
 The method reports the file-reading progress and will print error messages
 if elements on the sides of the model bounding box cannot be assigned 
@@ -1739,7 +1739,7 @@ On the basis of the coordinate extrema, method applies edge flags to the
 boundary nodes of orthogonally box-shaped models according to the edge
 flags defined in 'CSMP_definitions.h'.
 
-@section messages Messages 
+@section GoCadInterface_cpp_messages_5 Messages 
 
 Method will detect when the model is not orthogonal and issue warnings for
 the nodes which could not be assigned the desired edge flags.  
@@ -1819,7 +1819,7 @@ TRGL triangle connectivity information: the numbers of nodes in each triangle,
 END the end of file marker.
  
 
-@section arguments Input Arguments 
+@section GoCadInterface_cpp_arguments_5 Input Arguments 
 
 OutputVariableToTSurface() takes three arguments, the name of the output 
 file to which the third argument which is the timestep and the extension
@@ -1830,7 +1830,7 @@ output file. This may cause boundary nodes of regions appear oddly valued,
 since the element node values will overlap with eachother depending on the
 node numbering in the model. 
 
-@section implementation Implementation
+@section GoCadInterface_cpp_implementation_3 Implementation
 
 OutputVariableToTSurface() uses several atomistic class objects to 
 represent gocad formats, these are the GocadHeader and the 
@@ -1841,13 +1841,13 @@ be output as GoCad TSolid objects (see corresponding documentation).
 
 IntegrationPoint variables cannot be output to TSurf files. 
 
-@section application Application
+@section GoCadInterface_cpp_application_4 Application
 
 OutputVariableToTSurface() provides a direct interface to the GoCad 
 visualization and modeling program. Use it to visualize scalar or vector
 variables in GoCad. 
 
-@section messages Messages 
+@section GoCadInterface_cpp_messages_6 Messages 
 
 If the output file cannot be opened, if the model is not two-dimensional,
 or if an attempt is made to output a IntegrationPoint variable, the method
@@ -2040,7 +2040,7 @@ TRGL triangle connectivity information: the numbers of nodes in each triangle,
 END the end of file marker.
  
 
-@section arguments Input Arguments 
+@section GoCadInterface_cpp_arguments_6 Input Arguments 
 
 OutputVariableToTSurface() takes four arguments, the name of the output 
 file to which the fourth argument which is the timestep and the extension
@@ -2052,7 +2052,7 @@ output file. This may cause boundary nodes of regions appear oddly valued,
 since the element node values will overlap with eachother depending on the
 node numbering in the model. 
 
-@section implementation Implementation
+@section GoCadInterface_cpp_implementation_4 Implementation
 
 OutputVariableToTSurface() uses several atomistic class objects to 
 represent gocad formats, these are the GocadHeader and the 
@@ -2063,13 +2063,13 @@ be output as GoCad TSolid objects (see corresponding documentation).
 
 IntegrationPoint variables cannot be output to TSurf files. 
 
-@section application Application
+@section GoCadInterface_cpp_application_5 Application
 
 OutputVariableToTSurface() provides a direct interface to the GoCad 
 visualization and modeling program. Use it to visualize scalar or vector
 variables in GoCad. 
 
-@section messages Messages 
+@section GoCadInterface_cpp_messages_7 Messages 
 
 If the output file cannot be opened, if the model is not two-dimensional,
 if the target Region is not defined,
@@ -2296,23 +2296,23 @@ Uses the Model method OutputVariableToTSurface() to output all the
 variables of a current model to a GoCad TSurf file with the extension
 '.ts'.
 
-@section arguments Input Arguments 
+@section GoCadInterface_cpp_arguments_7 Input Arguments 
 
 The name of the output file and the model timestep for which the variables
 shall be reported. The timestep will be appended to the filename before 
 the extension '.ts'. 
 
-@section implementation Implementation
+@section GoCadInterface_cpp_implementation_5 Implementation
 
 Uses the Model method OutputVariableToTSurface() to output individual
 variables. Please to refer to its documentation for further implementation
 details. 
 
-@section application Application
+@section GoCadInterface_cpp_application_6 Application
 
 Externalize the property values of a run to visualize them in GoCad. 
 
-@section messages Messages 
+@section GoCadInterface_cpp_messages_8 Messages 
 
 The method will report errors if the output file cannot be opened, if no 
 physical variables are defined or if the model is not two-dimensional. 
@@ -2471,7 +2471,7 @@ Importantly, a TSolid file written by GoCad will contain constraint point
 lists preceding each TETRA block. In this fashion, the model volume is 
 described object by object.  
 
-@section arguments Input Arguments 
+@section GoCadInterface_cpp_arguments_8 Input Arguments 
 
 OutputVariableToTSolid() expects three arguments, the third of which is
 the timestep in a simulation which is represented by the dataset. This
@@ -2481,7 +2481,7 @@ appended to. If the timestep is not specified, a zero will be appended to
 the filename before the extension '.so'. The second argument defines the 
 variable which shall be output to file.  
 
-@section implementation Implementation
+@section GoCadInterface_cpp_implementation_6 Implementation
 
 The method uses the GocadHeader object to write the file and the 
 property class header for the TSolid file. 
@@ -2495,12 +2495,12 @@ will overwrite the property values on nodes with lower numbers. The effect
 may be a rugged appearance of element property boundaries. User
 suggestions are welcome to overcome this deficiency. 
 
-@section application Application
+@section GoCadInterface_cpp_application_7 Application
 
 The method is used to output a property to a TSolid for an entire- as 
 opposed to a region of a CSMP model. 
 
-@section messages Messages 
+@section GoCadInterface_cpp_messages_9 Messages 
 
 The method will report an error and fail to write an output file, if it
 cannot open the specified file with extension '.so' in text mode. 
@@ -2711,7 +2711,7 @@ constraint point in GoCad is a node point which lies on an object
 boundary. In this fashion, the model volume is 
 described object by object.  
 
-@section arguments Input Arguments 
+@section GoCadInterface_cpp_arguments_9 Input Arguments 
 
 OutputVariableToTSolid() expects four arguments, the last is
 the timestep in a simulation which is represented by the dataset. This
@@ -2722,7 +2722,7 @@ the filename before the extension '.so'. The second argument is the name
 of the group object defining the model subregion over which the variable 
 (third argument) shall be output.   
 
-@section implementation Implementation
+@section GoCadInterface_cpp_implementation_7 Implementation
 
 The method uses a GocadHeader class object to write the file and the 
 property class header in the TSolid file. 
@@ -2736,12 +2736,12 @@ will overwrite the property values on nodes with lower numbers. The effect
 may be a rugged appearance of element property boundaries. User
 suggestions are welcome to overcome this deficiency. 
 
-@section application Application
+@section GoCadInterface_cpp_application_8 Application
 
 The method is used to output a property to a TSolid representing a 
 subregion of a CSMP model. 
 
-@section messages Messages 
+@section GoCadInterface_cpp_messages_10 Messages 
 
 The method will report an error and fail to write an output file, if it
 cannot open the specified file with extension '.so' in text mode. 
@@ -2990,7 +2990,7 @@ OutputRegionsToGoCadFiles() output the target variable from all Region
 subregions inside the model to GoCad TSurf or GoCad TSolid files,
 respectively.  
 
-@section arguments Input Arguments 
+@section GoCadInterface_cpp_arguments_10 Input Arguments 
 
 The first argument gives the name of the output physical variable and 
 the second argument depicts the current timestep in a transient CSMP
@@ -3003,17 +3003,17 @@ hyphen as separator, for instance.
 granite-pressure1.ts
  
 
-@section implementation Implementation
+@section GoCadInterface_cpp_implementation_8 Implementation
 
 Method depends of the Region interfaces 'OutputVariableToTSurface()' and 
 'OutputVariableToTSolid()'. 
 
-@section application Application
+@section GoCadInterface_cpp_application_9 Application
 
 OutputRegionsToGoCadFiles() presents a very convinient way to output 
 selected subregions of a CSP model as GoCad input files for visualisation. 
 
-@section messages Messages 
+@section GoCadInterface_cpp_messages_11 Messages 
 
 The method will report an error and exit without completing its task, if 
 no Region objects were defined in the model. 

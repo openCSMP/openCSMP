@@ -189,7 +189,7 @@ of the parent element this node is.
 @param pnode is the node number in the parent element of the assigned node.
 @param element is pointer to the parent element that gets assigned.
 
-@section arguments Input Arguments
+@section Node_cpp_arguments Input Arguments
 
 The local number of the parent element which is going to be assigned.  
 The local node number of this node in the parent element.  

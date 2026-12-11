@@ -97,7 +97,6 @@ class VectorVariable<1U> {
     double        data;
 };
 
-// copyright (c) 2001 by S.K. Matthai, S. Geiger & Stephen G. Roberts
 
 
 

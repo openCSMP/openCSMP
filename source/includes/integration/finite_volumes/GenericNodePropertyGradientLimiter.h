@@ -35,7 +35,6 @@ A single GenericNodePropertyGradientLimiter object is automatically constructed 
 one of the above-mentioned visitors is constructed. The GenericNodePropertyGradientLimiter
 object should not be constructed from the main() file
 
-copyright (c) 2001 by Sebastian Geiger, Stephan K. Matthaei & Stephen G. Roberts 
 
 */
 template<uint32_t dim>

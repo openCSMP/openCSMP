@@ -1,4 +1,6 @@
-// PropertyHandle_MathTest.h
+// SPDX-FileCopyrightText: © 2026 The openCSMP project
+//
+// SPDX-License-Identifier: LGPL-3.0-only
 
 #ifndef CSMP_PROPERTY_HANDLE4_MATH_TEST_H
 #define CSMP_PROPERTY_HANDLE4_MATH_TEST_H
@@ -18,7 +20,7 @@ template<uint32_t> class Model;
 
 @author 2024
 
-@section overview Overview
+@section PropertyHandle_MathTest_h_overview Overview
 
 PropertyHandle exposes the following named math methods:
 
@@ -34,18 +36,18 @@ Each method is tested for:
   FLAGGEDARRAY — ELEMENT placement, verified with DIRICH-protected
                  elements to confirm per-element flag checking.
 
-@section angles Angles
+@section PropertyHandle_MathTest_h_angles Angles
 
 All trigonometric methods expect and produce values in degrees.
 
-@section flags FlaggedArrayVariable flag checking
+@section PropertyHandle_MathTest_h_flags FlaggedArrayVariable flag checking
 
 For FLAGGEDARRAY handles, each math method must only modify elements
 whose flag matches OutputCondition() (default ANY). Elements flagged
 DIRICH must remain unchanged. This is verified explicitly for a
 representative subset of methods.
 
-@section mesh Test mesh
+@section PropertyHandle_MathTest_h_mesh Test mesh
 
 Uses "BoxHalfs3D" with variable file "PropertyHandle_MathTest-variables.txt".
 */

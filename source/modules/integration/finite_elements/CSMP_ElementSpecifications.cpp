@@ -112,7 +112,7 @@ CSMP_FEM_TYPE  CSMP_ElementSpecifications::CSMP_Type( const std::string& csmp_FE
 Method deduces order of element interpolation functions from the
 input finite-element type.
 
-@section arguments Input Arguments
+@section CSMP_ElementSpecifications_cpp_arguments Input Arguments
 
 The CSMP type name of the finite element that shall be queried.
 
@@ -404,7 +404,7 @@ The element type used defines the spatial dimension of the model. It is
 indicative only of the minimum dimension since lines and surfaces can
 also exist in 3D space, which the name makes explicit.
 
-@section arguments Input Arguments
+@section CSMP_ElementSpecifications_cpp_arguments_2 Input Arguments
 
 Method expects a std::string argument that contains the ANSYS element type
 to deduce the spatial dimension from.

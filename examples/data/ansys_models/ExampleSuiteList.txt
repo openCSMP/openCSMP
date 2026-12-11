@@ -52,7 +52,7 @@ Software Functionality
   1.) Basic Variable Operations (1)
   2.) Operations involving csmp::Region objects (3)
   3.) Permeability tensor calculations (1)
-  4.) StatisticalAnalyzer: creation of flow velocity histograms (2)
+  4.) StatisticalAnalyzer: creation of porosity histograms (2)
   5.) Visitor (2)
   6.) RhinoSurfaceReader: Input of triangulated surfaces from Rhinoceros (2)
   7.) Properties associated with csmp::Region objects (2)

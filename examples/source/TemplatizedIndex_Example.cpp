@@ -21,9 +21,10 @@ void TemplatizedIndex_Example::Specifications()
   SetDifficulty( 1 );
   SetCategory( "Software Functionality" );
   AddAuthor( "SKM" );
-  AddDescription( "source in: TemplatedIndex_Example.cpp" );
+  AddDescription( "source in: TemplatizedIndex_Example.cpp" );
   AddDescription( "logical extension of Index for variables that are known already at compile time" );
-  AddRequirement( "Index.h");
+  AddDescription( "calls overloads of add() with Index / INDEX<type,placement> arguments to show which overload is selected at compile time, a process<std::plus>() specialisation, and finally prints a std::set<uint32_t> in reverse order" );
+  AddRequirement( "Index.h (no input files)");
   
 } // Specifications
 
@@ -80,7 +81,7 @@ void process<std::plus>( const Index&, const Index& ) {
  
 /**
 
-Necessary combinations for all math operations, (numbperm(n,r)=72 - non-physical ones
+Necessary combinations for all math operations (numbperm(n,r) = 72 minus the non-physical ones)
 
 node, cpoint, face, element, region,   scalar, vector, tensor
 

@@ -103,18 +103,21 @@ string Example::GetExampleFileName(const char* path)
 /**
    Creates new directory "example_outputs/" side by side with the working directory "example_inputs", moving any file writing by the current example into there.
 
-   @attention This function expects that the directory that contains the executable is    open-csmp/examples/example_inputs/
+   @attention This function expects that the current working directory is the directory  example_inputs/  of the examples workspace,
+   which is located outside of the repository. ExamplesMain.cpp makes it the working directory when the program starts
+   (see selectExamplesWorkspace() there: option --workspace, environment variable CSMP_EXAMPLES_DIR, or the default workspace).
 
-   Context: to run the examples, you need to create a new directory somewhere outside of your repository and copy the example_inputs/  directory from the repository in there,
-   including its subdirectories. Then set this example_inputs/  directory as your working directory (XCode:  Product -> Scheme -> Edit Scheme -> custom working directory in the Options tab)
+   Context: to run the examples, create the workspace with the build target 'setup_examples' (cmake --build build --target setup_examples),
+   or copy the example_inputs/  directory from the repository, including its subdirectories, to a new directory outside of your repository.
+   In an IDE you can alternatively set this example_inputs/  directory as your working directory
+   (XCode:  Product -> Scheme -> Edit Scheme -> custom working directory in the Options tab)
 
    When you create a CSMP native binary, it gets  placed into the directory  example_inputs/csmp_native_format_models/
    Then, when you run any of the examples, CSMP will create a new directory  example_outputs/
-   in your new directory side-by-side with example_inputs/ and this is where you will find the results of your computations.
+   in your workspace side-by-side with example_inputs/ and this is where you will find the results of your computations.
    All this is done by this method.
 */
-void Example::CreateWorkingDirectoryAndCopyInputModelFiles( const string& example_name, const string& model_name,
-                                                            const string& variable_file, string config_file )
+void Example::CreateAndEnterExampleOutputDirectory( const string& example_name )
 {
   //create of directory with current example name and go into this directory
   string current_path = filesystem::current_path().parent_path().string();
@@ -124,6 +127,57 @@ void Example::CreateWorkingDirectoryAndCopyInputModelFiles( const string& exampl
   if(filesystem::is_directory(filesystem::path(example_name))) filesystem::remove_all(filesystem::path(example_name)); //if directory already exists, delete it
   filesystem::create_directory(example_name);
   filesystem::current_path(filesystem::path(example_name));
+}
+
+
+/**
+   Creates the output directory 'example_outputs/<example_name>/' (see CreateWorkingDirectoryAndCopyInputModelFiles()),
+   makes it the working directory and copies the given input files into it.
+
+   @param input_files paths relative to the directory example_inputs/, e.g. "input_meshes/fracs4.asc" or
+          "variables_and_configuration_files/fracs4-variables.txt". An entry that ends in '*' copies all files
+          in that directory whose names start with the given prefix (e.g. "input_meshes/blunt30deg.1.*").
+
+   @attention As CreateWorkingDirectoryAndCopyInputModelFiles(), this expects example_inputs/ to be the working directory.
+   It throws std::runtime_error if a file (or, for a prefix, any file) does not exist; nothing is copied in that case.
+*/
+void Example::CreateWorkingDirectoryAndCopyInputFiles( const string& example_name, const vector<string>& input_files )
+{
+  // collecting the files first, so that a missing file is reported before the output directory is replaced
+  const filesystem::path inputs = filesystem::current_path();
+  vector<filesystem::path> sources;
+  for ( const string& entry : input_files ) {
+       if ( !entry.empty() && entry.back() == '*' ) {
+            const filesystem::path pattern = inputs / entry.substr( 0, entry.size()-1 );
+            const string prefix = pattern.filename().string();
+            const size_t before = sources.size();
+            if ( filesystem::is_directory( pattern.parent_path() ) )
+              for ( const auto& file : filesystem::directory_iterator( pattern.parent_path() ) )
+                if ( file.is_regular_file() && file.path().filename().string().rfind( prefix, 0 ) == 0 )
+                  sources.push_back( file.path() );
+            if ( sources.size() == before )
+              throw std::runtime_error( "\n\nError: no files '" + entry + "' found in directory " + inputs.string()
+                                        + ", example cannot run, please check.\n" );
+         }
+       else {
+            const filesystem::path file = inputs / entry;
+            if ( !filesystem::is_regular_file( file ) )
+              throw std::runtime_error( "\n\nError: file '" + file.filename().string() + "' does not exist in directory "
+                                        + file.parent_path().string() + ", example cannot run, please check.\n" );
+            sources.push_back( file );
+         }
+    }
+
+  CreateAndEnterExampleOutputDirectory( example_name );
+  for ( const auto& file : sources )
+    filesystem::copy_file( file, file.filename(), filesystem::copy_options::overwrite_existing );
+}
+
+
+void Example::CreateWorkingDirectoryAndCopyInputModelFiles( const string& example_name, const string& model_name,
+                                                            const string& variable_file, string config_file )
+{
+  CreateAndEnterExampleOutputDirectory( example_name );
 
   //copy input files into working directory
   if(!model_name.empty()) {

@@ -11,13 +11,16 @@
 #include "Model.h"
 #include "TextFileIO.h"
 
+#include <cerrno>
+#include <cstring>
+
 using namespace std;
 
 namespace csmp {
 
 /** Constructs the SKUA_FiniteElementMeshInterface interface object.
 
-@section arguments Input Arguments 
+@section SKUA_FiniteElementMeshInterface_cpp_arguments Input Arguments 
 
 The default argument of the constructor (false) means that it will
 try to output finite elements using a global interpolation coordinate
@@ -85,7 +88,7 @@ the method will attempt to set flags that will later be used
 to assign boundary counditions in CSMP (see method documentation for
 Model::AssignBoundaryValues3D() ).  
 
-@section arguments Input Arguments 
+@section SKUA_FiniteElementMeshInterface_cpp_arguments_2 Input Arguments 
 
 The method needs the filename (without extension) of the '*.asc',
 '*.dat' file pair that is output by the Input utility in the
@@ -96,7 +99,7 @@ the user supplied vset and model topology objects, respectively.
 
 @param mesh_topology  the elements that make up the different model regions
 
-@section implementation Implementation
+@section SKUA_FiniteElementMeshInterface_cpp_implementation Implementation
 
 Reads output which is expected to have the following number type formats.
 
@@ -141,12 +144,12 @@ fwrite(pmtrl, sizeof(int), lelem, fdat);
 
 NB: Element IDs in the SKUA dataset are expected to be numbered 0..n-1 by default. 
 
-@section application Application
+@section SKUA_FiniteElementMeshInterface_cpp_application Application
 
 Creates an interface the SKUA suite of meshing tools. This interface
 can also be used for mixed (poly-element type meshes).  
 
-@section messages Messages 
+@section SKUA_FiniteElementMeshInterface_cpp_messages Messages 
 
 To protect the
 user against the erratic reading of transferred binary files a 
@@ -184,6 +187,7 @@ void SKUA_FiniteElementMeshInterface::ReadMeshBinary( const string&  meshfile,
     // -------------------------------------------------------
     FILE*  ifs_dat(0);
     string dat_name = meshfile; dat_name += ".dat";
+    dat_file_ = dat_name;
 
     if ( (ifs_dat=fopen( dat_name.c_str(), "rb" )) == nullptr )
       csmp_error.Note(  ERROR, "SKUA_FiniteElementMeshInterface::ReadMeshBinary",
@@ -277,18 +281,18 @@ conditions to irregular shaped models one can use the outer surfaces
 if they are named appropriately. This must be done using the CAD
 and SKUA tools.
 
-@section arguments Input Arguments
+@section SKUA_FiniteElementMeshInterface_cpp_arguments_3 Input Arguments
 
 The method needs the model name which it will automatically expand into
 the names of the '*.asc' and '*.dat' files.
 
-@section application Application
+@section SKUA_FiniteElementMeshInterface_cpp_application_2 Application
 
 To read the ASCII file '*dat' specifications that make sense for small
 box-shaped models for which the mesh data are to be transferred between
 different platforms so that binary files cannot be used.
 
-@section messages Messages
+@section SKUA_FiniteElementMeshInterface_cpp_messages_2 Messages
 
 The output is rather verbose, alerting the user to all potential errors
 that may have occurred in the reading and processing phase of the
@@ -490,7 +494,7 @@ void SKUA_FiniteElementMeshInterface::AdvancePastCommentLine( ifstream& ifs ) co
 
 /** Reads the title line of the '*.asc' file and echoes it to screen.
 
-@section arguments Input Arguments 
+@section SKUA_FiniteElementMeshInterface_cpp_arguments_4 Input Arguments 
 
 A reference to the initialized ASCII input file stream.  
 
@@ -522,19 +526,19 @@ bool SKUA_FiniteElementMeshInterface::ReadTitleASCII( ifstream& ifs, string& tit
 /** Reads regions indiscriminately of their element types that they contain
 and stores all the information in corresponding multimaps.
 
-@section arguments Input Arguments 
+@section SKUA_FiniteElementMeshInterface_cpp_arguments_5 Input Arguments 
 
 A reference to the initialized ASCII input file stream.  
 
 @return If the ascii file was read correctly, the method returns true, else 
 false.  
 
-@section implementation Implementation
+@section SKUA_FiniteElementMeshInterface_cpp_implementation_2 Implementation
 
 This method is based on the assumption that object names never start 
 with a digit. 
 
-@section application Application
+@section SKUA_FiniteElementMeshInterface_cpp_application_3 Application
 
 Used by the public interfaces of the class.  
 */
@@ -689,7 +693,7 @@ bool SKUA_FiniteElementMeshInterface::ReadRegionsAndElementTypesASCII( ifstream&
 /** The method reads the node coordinate block from the supplied file
 stream.  
 
-@section arguments Input Arguments 
+@section SKUA_FiniteElementMeshInterface_cpp_arguments_6 Input Arguments 
 
 A reference to the initialized ASCII input file stream.  
 
@@ -753,7 +757,7 @@ The method reads the boundary condition and flag records from the
 input stream and stores them in the pbound and pbcond records
 in the VSet.  
 
-@section arguments Input Arguments 
+@section SKUA_FiniteElementMeshInterface_cpp_arguments_7 Input Arguments 
 
 A reference to the initialized ASCII input file stream.  
 
@@ -817,7 +821,7 @@ Reads element-type integer-based identifiers for each element which are
 later parsed to determine the number of nodes per element and neighbors
 per element for the reading process.
 
-@section arguments Input Arguments
+@section SKUA_FiniteElementMeshInterface_cpp_arguments_8 Input Arguments
 
 A reference to the initialized ASCII input file stream.
  */
@@ -951,7 +955,7 @@ The method reads the 'plist' record from the supplied ASCII file. The
 plist contains the nodel id's of the consecutive finite elements that 
 make up the mesh. These are output to the VSet.  
 
-@section arguments Input Arguments 
+@section SKUA_FiniteElementMeshInterface_cpp_arguments_9 Input Arguments 
 
 A reference to the initialized ASCII file stream that points to the 
 beginning of the plist data block.  
@@ -1037,7 +1041,7 @@ opposite to the faces of the current finite element. If the face is
 located at the model boundary a negative boundary flag is stored in
 stead of the neighbor ID.  
 
-@section arguments Input Arguments 
+@section SKUA_FiniteElementMeshInterface_cpp_arguments_10 Input Arguments 
 
 A reference to the initialized ASCII input file stream.  
 
@@ -1118,7 +1122,7 @@ for ( size_t i{0U}; i<file_records.size(); ++i ) {
 Method reads the material ID record from the file stream and assigns 
 the data to the argument VSet.  
 
-@section arguments Input Arguments 
+@section SKUA_FiniteElementMeshInterface_cpp_arguments_11 Input Arguments 
 
 A reference to the initialized ASCII input file stream.  
 
@@ -1191,7 +1195,7 @@ for variable placement and type, upper case or lower case spellings are accepted
 
 @attention At this point, no range check is performed on the values read, but parsing errors related to variable placement, type and flags are reported.
 
-@section arguments Input Arguments 
+@section SKUA_FiniteElementMeshInterface_cpp_arguments_12 Input Arguments 
 
 A reference to the initialized ASCII input file stream.  
 
@@ -1351,6 +1355,40 @@ while ( !ifs.eof() ) {
 
 
 
+namespace {
+
+/**
+    Reads 'count' values of 'size' bytes each from the binary mesh file 'fp' into 'buffer'. If fewer values could be
+    read, the file is closed and a csmp::Exception tells the user what was missing, why, and what to do about it.
+*/
+void readBinary( void* buffer, size_t size, size_t count, FILE* fp, const string& file,
+                 const string& originator, const string& record )
+{
+    if ( fp == nullptr )
+      throw csmp::Exception( ERROR, originator,
+                             "the binary mesh file '" + file + "' is not open. Check that it exists in the same "
+                             "directory as the '.asc' file of the same name and that you have permission to read it." );
+
+    const long   offset = ftell( fp );
+    const size_t read   = fread( buffer, size, count, fp );
+    if ( read == count )
+      return;
+
+    const string cause = feof( fp ) ? string( "the end of the file was reached" )
+                                    : string( "of a read error (" ) + strerror( errno ) + ")";
+    fclose( fp );
+    throw csmp::Exception( ERROR, originator,
+                           "could not read " + record + " from the binary mesh file '" + file + "': "
+                           + to_string( count ) + " value(s) of " + to_string( size ) + " bytes were expected at byte "
+                           + to_string( offset ) + ", but only " + to_string( read ) + " could be read, because "
+                           + cause + ". The file is incomplete, or it does not belong to the '.asc' file of the "
+                           "same name. Export the mesh again from SKUA (gOcad), writing the '.asc' and the '.dat' file "
+                           "into the same directory, or copy both files again if they came from another computer." );
+}
+
+} // anonymous namespace
+
+
 /**
       Node coordinates
       
@@ -1377,7 +1415,8 @@ bool SKUA_FiniteElementMeshInterface::ReadNodeCoordinatesBinary( FILE* fp, VSet<
 
     // reading number of nodes
     assert( uibytes <=sizeof(size_t) );
-    fread( (void*) &entries, uibytes, 1U, fp );
+    readBinary( &entries, uibytes, 1U, fp, dat_file_,
+                "SKUA_FiniteElementMeshInterface::ReadNodeCoordinatesBinary", "the number of nodes" );
     assert( entries > 0 );
     assert( entries < ULONG_MAX ); // max size of unsigned 32 bit integer
     if ( csmp_error.Verbose() )
@@ -1386,42 +1425,32 @@ bool SKUA_FiniteElementMeshInterface::ReadNodeCoordinatesBinary( FILE* fp, VSet<
           cout.flush();
       }
     // reading node coordinates 'px', 'py', 'pz' (double)
-    double* px = new double[ entries ];
-    double* py = new double[ entries ];
-    double* pz = new double[ entries ];
-    if ( fread( (void*) px, dbytes, entries, fp ) != entries )
-     throw csmp::Exception( ERROR, "SKUA_FiniteElementMeshInterface::ReadNodeCoordinatesBinary",
-                              "'px' array did not read correctly");
-    if ( fread( (void*) py, dbytes, entries, fp ) != entries )
-     throw csmp::Exception( ERROR, "SKUA_FiniteElementMeshInterface::ReadNodeCoordinatesBinary",
-                              "'py' array did not read correctly");
-    if ( fread( (void*) pz, dbytes, entries, fp ) != entries )
-     throw csmp::Exception( ERROR, "SKUA_FiniteElementMeshInterface::ReadNodeCoordinatesBinary",
-                              "'pz' array did not read correctly");
+    vector<double> px( entries ), py( entries ), pz( entries );
+    readBinary( px.data(), dbytes, entries, fp, dat_file_,
+                "SKUA_FiniteElementMeshInterface::ReadNodeCoordinatesBinary", "the x coordinates of the nodes ('px')" );
+    readBinary( py.data(), dbytes, entries, fp, dat_file_,
+                "SKUA_FiniteElementMeshInterface::ReadNodeCoordinatesBinary", "the y coordinates of the nodes ('py')" );
+    readBinary( pz.data(), dbytes, entries, fp, dat_file_,
+                "SKUA_FiniteElementMeshInterface::ReadNodeCoordinatesBinary", "the z coordinates of the nodes ('pz')" );
 
     // resizing the node array
     vset.ResizeNodes( entries );
 
     // assign node coordinates
-cerr <<"\nSKUA_FiniteElementMeshInterface::ReadNodeCoordinatesBinary: node coordinates:\n";
     for ( size_t i{0U}; i<entries; i++ ) {
-cerr <<"\n"<< i<<": "<< px[i] <<","<< py[i] <<","<< pz[i];
          vset.Px( i, px[i] );
          vset.Py( i, py[i] ); 
          vset.Pz( i, pz[i] ); // SKUA models will always have a three coordinate's
       }
-    delete[] px;
-    delete[] py;
-    delete[] pz;
 
     if ( extra_checks_on_binary_file_ ) {
         // coordinate range checking
-        double* xmin=min_element( px, px + entries );
-        double* xmax=max_element( px, px + entries );
-        double* ymin=min_element( py, py + entries );
-        double* ymax=max_element( py, py + entries );
-        double* zmin=min_element( pz, pz + entries );
-        double* zmax=max_element( pz, pz + entries );
+        auto xmin=min_element( px.begin(), px.end() );
+        auto xmax=max_element( px.begin(), px.end() );
+        auto ymin=min_element( py.begin(), py.end() );
+        auto ymax=max_element( py.begin(), py.end() );
+        auto zmin=min_element( pz.begin(), pz.end() );
+        auto zmax=max_element( pz.begin(), pz.end() );
 
         if ( (*xmax) - (*xmin) < numeric_limits<double>::epsilon() )
           throw csmp::Exception( FATAL_ERROR, "SKUA_FiniteElementMeshInterface::ReadNodeCoordinatesBinary:",
@@ -1470,7 +1499,8 @@ bool SKUA_FiniteElementMeshInterface::ReadBoundaryFlagsAndConditionsBinary( FILE
     size_t nodes(vset.Vertices());
     for ( auto i{0U}; i<nodes; i++ ){
          // TODO: to read models with 10s of billions of cells, ibytes must be int64_t 
-         fread( (void*) &ival, ibytes, 1U, fp );
+         readBinary( &ival, ibytes, 1U, fp, dat_file_,
+                     "SKUA_FiniteElementMeshInterface::ReadBoundaryFlagsAndConditionsBinary", "the boundary flags of the nodes ('pbflags')" );
          if ( ival < min28 || ival > zero )
            throw csmp::Exception( ERROR, "SKUA_FiniteElementMeshInterface::ReadBoundaryFlagsAndConditionsBinary","'pbflag' value out of range.");
          // if this is a boundary node
@@ -1491,7 +1521,8 @@ bool SKUA_FiniteElementMeshInterface::ReadBoundaryFlagsAndConditionsBinary( FILE
     }
     double dval;
     for ( size_t i=1; i<=nodes; i++ ) {
-         fread( (void*) &dval, dbytes, 1U, fp );
+         readBinary( &dval, dbytes, 1U, fp, dat_file_,
+                     "SKUA_FiniteElementMeshInterface::ReadBoundaryFlagsAndConditionsBinary", "the boundary values of the nodes ('pbounds')" );
          // only if a boundary flag was stored, a boundary value is stored as well
       }
     bnodes.erase( bnodes.begin(), bnodes.end() );
@@ -1519,7 +1550,8 @@ bool SKUA_FiniteElementMeshInterface::ReadPelementBinary( FILE* fp, VSet<dim>& v
 
     // reading element-type information record 'pelement' (unsigned int)
     // ---------------------------------------------------------------------
-    fread( (void*) &entries, uibytes, 1U, fp );
+    readBinary( &entries, uibytes, 1U, fp, dat_file_,
+                "SKUA_FiniteElementMeshInterface::ReadPelementBinary", "the number of element types ('pelement')" );
     assert( entries > 0 );
     assert( entries < ULONG_MAX );
     if( csmp_error.Verbose() )
@@ -1527,8 +1559,9 @@ bool SKUA_FiniteElementMeshInterface::ReadPelementBinary( FILE* fp, VSet<dim>& v
         cout <<"\n\treading "<< entries <<" finite-element type specifiers from 'pelement'..."<< endl;
         cout.flush();
     }
-    int32_t*   pelmt = new int32_t[ entries ];
-    fread( (void*) pelmt, ibytes, entries, fp );
+    vector<int32_t> pelmt( entries );
+    readBinary( pelmt.data(), ibytes, entries, fp, dat_file_,
+                "SKUA_FiniteElementMeshInterface::ReadPelementBinary", "the element types ('pelement')" );
     // checking the validity of the element types (valid range 2-23)
     for ( size_t i{0U}; i<entries; i++ )
       if ( pelmt[i] < 2 || pelmt[i] > 23 )
@@ -1538,10 +1571,9 @@ bool SKUA_FiniteElementMeshInterface::ReadPelementBinary( FILE* fp, VSet<dim>& v
 
     // adding element types to vset
     vector<int8_t> elmt_types;
-    elmt_types.assign( pelmt, pelmt + entries );
+    elmt_types.assign( pelmt.begin(), pelmt.end() );
     vset.ElementTypes( elmt_types );
 
-    delete[] pelmt;
 
     return true;
 }
@@ -1575,7 +1607,8 @@ bool SKUA_FiniteElementMeshInterface::ReadPlistBinary( FILE* fp, VSet<dim>& vset
     // from the element types array build the plist
     // --------------------------------------------------------------
     // reading the size of the plist array
-    fread( (void*) &entries, uibytes, 1U, fp );
+    readBinary( &entries, uibytes, 1U, fp, dat_file_,
+                "SKUA_FiniteElementMeshInterface::ReadPlistBinary", "the size of the element node lists ('plist')" );
     assert( entries > 0 );
     assert( entries < ULONG_MAX );
     if( csmp_error.Verbose() )
@@ -1585,8 +1618,9 @@ bool SKUA_FiniteElementMeshInterface::ReadPlistBinary( FILE* fp, VSet<dim>& vset
     }
   
     // reading the plist
-    uint32_t*  plist = new uint32_t[ entries ];
-    fread( (void*) plist, uibytes, entries, fp );
+    vector<uint32_t> plist( entries );
+    readBinary( plist.data(), uibytes, entries, fp, dat_file_,
+                "SKUA_FiniteElementMeshInterface::ReadPlistBinary", "the element node lists ('plist')" );
 
     auto   it(vset.PlistBegin());
     size_t nentry(0U);
@@ -1596,7 +1630,6 @@ bool SKUA_FiniteElementMeshInterface::ReadPlistBinary( FILE* fp, VSet<dim>& vset
       for ( size_t j{0U}; j<ndele[i]; j++ )
           (*it)[j] = plist[nentry++];
 
-    delete[] plist;
 
     return true;
 }
@@ -1631,7 +1664,8 @@ bool SKUA_FiniteElementMeshInterface::ReadPfvertsBinary( FILE* fp, VSet<dim>& vs
     // reading neighbors connected to elements 'pfverts' (int)
     // -----------------------------------------------------------
     // size of pfverts array
-    fread( (void*) &entries, uibytes, 1U, fp );
+    readBinary( &entries, uibytes, 1U, fp, dat_file_,
+                "SKUA_FiniteElementMeshInterface::ReadPfvertsBinary", "the size of the element neighbour lists ('pfverts')" );
     assert( entries > 0 );
     assert( entries < ULONG_MAX );
     if ( csmp_error.Verbose() ) {
@@ -1639,8 +1673,9 @@ bool SKUA_FiniteElementMeshInterface::ReadPfvertsBinary( FILE* fp, VSet<dim>& vs
          cout.flush();
       }
     // TODO: eventually this must be an array of 'int64_t ' records
-    int32_t*  pfverts = new int32_t[ entries ];
-    fread( (void*) pfverts, ibytes, entries, fp );
+    vector<int32_t> pfverts( entries );
+    readBinary( pfverts.data(), ibytes, entries, fp, dat_file_,
+                "SKUA_FiniteElementMeshInterface::ReadPfvertsBinary", "the element neighbour lists ('pfverts')" );
 
     // reading the C array into the resized pfverts deque inside VData
     // ---------------------------------------------------------------
@@ -1651,7 +1686,6 @@ bool SKUA_FiniteElementMeshInterface::ReadPfvertsBinary( FILE* fp, VSet<dim>& vs
         for ( size_t j{0U}; j<nbors[i]; j++ )
           (*it)[j] = pfverts[nentry++];
 
-    delete[] pfverts;
 
     return true;
 }
@@ -1696,7 +1730,8 @@ bool SKUA_FiniteElementMeshInterface::ReadPmaterialBinary( FILE* fp, VSet<dim>& 
     // reading material information 'pmtrl' (unsigned int)
     // -------------------------------------------------------
 
-    fread( (void*) &entries, uibytes, 1U, fp );
+    readBinary( &entries, uibytes, 1U, fp, dat_file_,
+                "SKUA_FiniteElementMeshInterface::ReadPmaterialBinary", "the number of element materials ('pmtrl')" );
     assert( entries > 0 );
     assert( entries < ULONG_MAX );
     if( csmp_error.Verbose() )
@@ -1704,11 +1739,9 @@ bool SKUA_FiniteElementMeshInterface::ReadPmaterialBinary( FILE* fp, VSet<dim>& 
         cout <<"\n\treading "<< entries <<" material-type specifiers for the elements from 'pmtrl'..."<< endl;
         cout.flush();
     }
-    int32_t*  mtrls = new int32_t[ entries ];
-    fread( (void*) mtrls, ibytes, entries, fp );
-    vector<int32_t> elmt_mtrls;
-    elmt_mtrls.assign( mtrls, mtrls + entries );
-    delete[] mtrls;
+    vector<int32_t> elmt_mtrls( entries );
+    readBinary( elmt_mtrls.data(), ibytes, entries, fp, dat_file_,
+                "SKUA_FiniteElementMeshInterface::ReadPmaterialBinary", "the element materials ('pmtrl')" );
 
     return true;
 }

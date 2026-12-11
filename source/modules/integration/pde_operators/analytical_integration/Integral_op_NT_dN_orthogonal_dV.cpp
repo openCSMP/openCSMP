@@ -70,7 +70,7 @@ void Integral_op_NT_dN_orthogonal_dV<dim,CELL>::GetOperands( const CELL<dim>& e 
 
 /**
  
-@section application Application
+@section Integral_op_NT_dN_orthogonal_dV_cpp_application Application
 
 In linear elasticity computations.  
 */

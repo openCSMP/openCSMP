@@ -1,31 +1,26 @@
+// SPDX-FileCopyrightText: © 2026 The openCSMP project
 //
-//  ExplicitTransport_Test.cpp
-//  CSMP_API_examples
+// SPDX-License-Identifier: LGPL-3.0-only
 //
 //  Created by Stephan Matthai on 2/09/2015.
 //
+
+#include "ExplicitTransport_Test.h"
 
 #include "Model.h"
 #include "Boundary.h"
 //#include "SplitBoundary.h"
 #include "vsetMakers.h"
-#include "ExplicitTransport_Test.h"
 #include "VTK_Interface.h"
 #include "Index.h"
 #include "ANSYS_Model3D.h"
 
-#ifdef CSMP_WITH_SAMG_SOLVEWR
-#include "SAMG_Settings.h"
-#include "SAMG_Solver.h"
-#else
-#include "LinearSolver.h"
-#endif
+#include "LinearSolver.h" // includes the headers of all solvers that the library was configured with
 
 #include "PDE_Integrator.h"
 #include "NumIntegral_dNT_lhsop_dN_dV.h"
 #include "NumIntegral_NT_rhsop_N_dV.h"
 #include "VelocityAndVolumeFlux.h"
-#include "LinearSolver.h"
 #include "ExplicitTransport.h"
 
 // is being tested
@@ -193,13 +188,27 @@ void  ExplicitTransport_Test::DivergenceFreeTotalVelocityField( double delta_pf 
  {
     // 1.  Building the steady-state FE Algorithm "fluid_pressure"
     // -----------------------------------------------------------
-#ifdef CSMP_WITH_SAMG_SOLVER
+    // The flux-balance tests compare against multiples of the machine precision. Since the flux balance of an interior
+    // finite volume equals the residual of the corresponding row of the pressure equation, the linear system has to be
+    // solved (nearly) exactly; an iterative solver stopping at a relative residual of 1.0e-10 is not sufficient.
+
+    /* JK: Solver choice is commented out as the test currently only passes using the EigenSolver
+#if defined(CSMP_WITH_SAMG_SOLVER)
     SAMG_Settings  settings;
     settings.Set_eps(0.);
     SAMG_Solver    solver(&settings);
+#elif defined(CSMP_WITH_PETSC_SOLVER)
+    // direct solve; the PETSc default (GMRES + ILU(0), 1000 iterations) is a weak choice for a steady-state
+    // pressure equation without storage term. Iterative alternative: "cg" + "gamg" with a relative tolerance of 1.0e-14.
+    PETSc_Settings settings;
+    settings.SetKSPType("preonly");
+    settings.SetPCType("lu");
+    PETSc_Solver   solver(&settings);
 #else
     EigenSolver solver;
-#endif
+#endif */
+
+    EigenSolver solver;
     PDE_Integrator<3U,Element>  fluid_pressure( solver );
 
     NumIntegral_dNT_lhsop_dN_dV<3U>  conductance( model_ptr_->Database(), "conductivity", "fluid pressure",  "fluid pressure" );

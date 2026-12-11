@@ -93,6 +93,7 @@ enum class ECLIPSE_CELL_CLASSIFICATION : uint8_t {
 struct ColumnCell {
   size_t k;
   bool skew = false;
+  std::int8_t twist_split = 0;  ///< twisted hexahedron replaced by 2 prisms: 0 = no, 1 = split along diagonals 0-2/4-6, 2 = along 1-3/5-7
   ECLIPSE_CELL_CLASSIFICATION classification;
   size_t z[4][2];
 };

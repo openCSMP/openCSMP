@@ -43,21 +43,24 @@ class FooFunction_Test : public Test {
   {
     SetTitle( "Test-Driven Development=TDD of unit tests" );
     SetDifficulty( 1 );
-    SetCategory( "C++" );
+    SetCategory( "Programming in C++" );
     AddAuthor( "SKM" );
     AddDescription( "source in: TDDUnitTest_Example.cpp" );
     AddDescription( "how to use a unit test for test driven development" );
+    AddDescription( "runs FooFunction_Test on class Unit_c with the macros _info, _equal and _test of Test.h; the last check (Foo2(5) < 20) fails on purpose, so 1 failure is reported" );
+    AddRequirement( "none (no input files)" );
   }
 
 
 
 
 /**
-    Demonstrates the testing macros defined in 'Test.h'
+    Demonstrates the testing macros defined in 'Test.h' (_info, _equal, _test);
+    one check is a provoked failure
 */
 void TDDUnitTest_Example::Run()
   {
-     cout <<"\n"<<"Verification of the functions foo1() and foo2(): running tests...";
+     cout <<"\n"<<"Verification of the functions Unit_c::Foo1() and Unit_c::Foo2(): running tests...";
      
      TestSuite example_suite("CSMP examples unit-test suite (analogous to testing mechanism used in tests/unit/", &cout );
 

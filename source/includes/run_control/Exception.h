@@ -25,7 +25,7 @@ In debug builds (NDEBUG not defined), the exception prints its content
 to stdout when thrown. In release builds no output is produced until
 the exception is caught and handled.
 
-@section usage Usage
+@section Exception_h_usage Usage
 
 @code
 throw csmp::Exception( ERROR,

@@ -528,7 +528,11 @@ bool VTU_Interface<dim>::OutputDataToVTU( const string& fileName,
                                           const string& regionName,
                                           T timestep )
 {
-  if( !model_.ContainsRegion( regionName ) ) return true;
+  if( !model_.ContainsRegion( regionName ) ) {
+      ErrorHandler::Instance().Note( WARNING, "VTU_Interface<dim>::OutputDataToVTU:",
+                                     "model has no region '" + regionName + "': nothing written to '" + fileName + "'." );
+      return true;
+    }
   const Region<dim>& rref( model_.Region( regionName ) );
   return OutputDataToVTU( fileName, propertyNames, rref, timestep );
 }
@@ -557,7 +561,11 @@ bool VTU_Interface<dim>::OutputDataToVTU( const string& fileName,
                                           const string& regionName,
                                           T timestep )
 {
-  if( !model_.ContainsRegion( regionName ) ) return true;
+  if( !model_.ContainsRegion( regionName ) ) {
+      ErrorHandler::Instance().Note( WARNING, "VTU_Interface<dim>::OutputDataToVTU:",
+                                     "model has no region '" + regionName + "': nothing written to '" + fileName + "'." );
+      return true;
+    }
   const Region<dim>& rref( model_.Region( regionName ) );
   return OutputDataToVTU( fileName, propertyNames, rref, timestep );
 }
@@ -586,7 +594,11 @@ bool VTU_Interface<dim>::OutputDataToVTU( const string& fileName,
                                           const string& regionName,
                                           T timestep )
 {
-  if( !model_.ContainsRegion( regionName ) ) return true;
+  if( !model_.ContainsRegion( regionName ) ) {
+      ErrorHandler::Instance().Note( WARNING, "VTU_Interface<dim>::OutputDataToVTU:",
+                                     "model has no region '" + regionName + "': nothing written to '" + fileName + "'." );
+      return true;
+    }
   const Region<dim>& rref( model_.Region( regionName ) );
   return OutputDataToVTU( fileName, propertyNames, rref, timestep );
 }
@@ -824,10 +836,9 @@ bool VTU_Interface<dim>::OutputDataToVTU( const string& initial_file_name,
         // the right part of this if statement was added to be able to output variables placed on the MODEL
         if( !subDomain.ValidVariable( it->c_str() ) && variablePlacement != MODEL)
         {
-            if ( csmp_error.Verbose() ) {
-                cerr << "\n VTU_Interface<dim>::OutputDataToVTU: Output property '" << *it <<"' ("<< parsePlacement(variablePlacement) <<")";
-                cerr << " not accessible in domain "<< DomainName( subDomain ) << endl;
-              }
+            csmp_error.Note( WARNING, "VTU_Interface<dim>::OutputDataToVTU:",
+                             "variable '" + *it + "' (" + parsePlacement(variablePlacement)
+                             + ") is not accessible in domain '" + DomainName( subDomain ) + "' and is not written." );
             continue;
         }
         const VARIABLE_TYPE variableType( model_.Database().Type( it->c_str() ) );
@@ -1609,8 +1620,9 @@ bool VTU_Interface<dim>::OutputVectorsToVTU( const string& fileName,
   file << "\t\t\t\t<DataArray type=\"UInt8\" Name=\"types\" NumberOfComponents=\"1\" format=\"ascii\">" << endl;
   file << "\t\t\t\t\t" << VTK_VERTEX << endl << "\t\t\t\t</DataArray>" << endl << "\t\t\t</Cells>" << endl;
 
-  // SKM FIX
+  // SKM FIX: scientific format with 17 significant digits (exact round trip of double values)
   file.setf(ios::scientific);
+  file.precision( 16 );
 
   // body - values
   file << "\t\t\t<PointData Vectors=\"" << propertyCaption << " 0\">" << endl;
@@ -1681,8 +1693,9 @@ bool VTU_Interface<dim>::OutputTensorToVTU( const string& fileName, const string
   file << "\t\t\t\t<DataArray type=\"UInt8\" Name=\"types\" NumberOfComponents=\"1\" format=\"ascii\">" << endl;
   file << "\t\t\t\t\t" << VTK_VERTEX << endl << "\t\t\t\t</DataArray>" << endl << "\t\t\t</Cells>" << endl;
 
-  // SKM FIX
+  // SKM FIX: scientific format with 17 significant digits (exact round trip of double values)
   file.setf(ios::scientific);
+  file.precision( 16 );
 
   // body - values
   file << "\t\t\t<PointData Tensors=\"" << propertyCaption << "\">" << endl;
@@ -1773,10 +1786,10 @@ void VTU_Interface<dim>::WriteTensor( XML_Document& vtu, const size_t& MAX_ENTRI
     double val;
     uint32_t rows( 3U );
     uint32_t cols( 3U );
-    // inserting vector data
-    for( uint32_t column = 0; column < cols; ++column )
+    // inserting tensor data row by row (VTK convention: T00 T01 T02 T10 ... T22)
+    for( uint32_t row = 0; row < rows; ++row )
     {
-      for( uint32_t row = 0; row < rows; ++row )
+      for( uint32_t column = 0; column < cols; ++column )
       {
         val = ( ( row < dim ) && ( column < dim ) ? tensorVariable( row, column ) : 0.0 );
         stringNumber = numberToString( val );

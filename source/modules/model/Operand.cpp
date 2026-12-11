@@ -74,7 +74,7 @@ will be PLAIN and the essential flag will be DIRICH.
 shall be associated. This name must be already known to the PropertyDatabase
 a reference of which is passed as a second argument to the constructor. 
 
-@section messages Messages
+@section Operand_cpp_messages Messages
 
 If the property database cannot identify the variable by its name, it
 will report an error and the Operand will not be initialized properly. 
@@ -108,7 +108,7 @@ variable which is already known to the PropertyDatabase.
 @param sc an initialized CSP variable, the type of which must
 be equivalent to the type specified in the csmp::Index> 
 
-@section implementation Implementation
+@section Operand_cpp_implementation Implementation
 
 These seemingly 'weird' constructors have been created only because
 they allow a smart compiler to create temporaries in the place of their
@@ -118,7 +118,7 @@ The resulting temporary Operands have the name 'tmp' (also remember that, in
 large computations, one should write x = 0; x += Operand + Operand; 
 if one can, to avoid the creation of temporaries all together. 
 
-@section application Application
+@section Operand_cpp_application Application
 
 Temporary variables in mathematical expressions involving Operands. 
 */
@@ -197,13 +197,13 @@ template<uint32_t dim>
 
  @param s A CSMP variable, ie., a ScalarVariable, VectorVariable or TensorVariable.
 
- @section application Application .
+ @section Operand_cpp_application_2 Application .
 
  When you cannot use any of the overloaded operators of the Operand class
  for your specific calculation, just output the Operand variable into a
  basic CSMP variable and manipulate it directly.
 
- @section messages Messages
+ @section Operand_cpp_messages_2 Messages
 
  AssignTo() will cause the program to terminate if you try to assign an
  Operand variable to a variable of the wrong type.
@@ -320,11 +320,11 @@ by this Operand.
 
 @param op A reference to the Operand which will be assigned.
 
-@section implementation Implementation
+@section Operand_cpp_implementation_2 Implementation
 
 The method checks for self-assigment before setting the internal data. 
 
-@section application Application
+@section Operand_cpp_application_3 Application
 
 The copy constructor and for duplication of Operands. 
 */
@@ -466,12 +466,12 @@ cannot be assigned to tensors and vice versa.
 @param  val Constant references to double, ScalarVariable, VectorVariable, and
 TensorVariable.
 
-@section implementation Implementation
+@section Operand_cpp_implementation_3 Implementation
 
 The assignments are implemented using the overloaded operators of the
 CSP basic variables.
 
-@section messages Messages
+@section Operand_cpp_messages_3 Messages
 
 Erratic assignments may halt the program and lead to an error report
 including the name of the Operand to which the assignment was
@@ -517,7 +517,7 @@ operator an the right-side argument of it.
 on the right of the operator in the mathematical expression involving
 the Operand. 
 
-@section application Application
+@section Operand_cpp_application_4 Application
 
 NOTE: These overloaded Operands will return Operands which have exactly
 the same csmp::Index as the Operand on the lefthandside of the operator
@@ -620,7 +620,7 @@ operator an the right-side argument of it.
 @param op An Operand which will appear on the right of the operator in the mathematical
 expression involving the lefthand Operand. 
 
-@section application Application
+@section Operand_cpp_application_5 Application
 
 NOTE: These overloaded Operands will return Operands which have exactly
 the same csmp::Index as the Operand on the lefthandside of the operator
@@ -639,12 +639,12 @@ for expressions like:
 Op1 += Op2 * 322.4;
 @endcode
 
-@section implementation Implementation
+@section Operand_cpp_implementation_4 Implementation
 
 These overloaded operators use the overloaded operators of CSP basic
 variables. 
 
-@section messages Messages
+@section Operand_cpp_messages_4 Messages
 
 Depending on the basic variable types of the left and rigth Operands 
 errors may be reported, for instance, when you try to add a tensor to
@@ -735,17 +735,17 @@ short form for writing a = a + b; as a += b; is used in such expressions.
 on the right of the operator in the mathematical expression involving
 the Operand. 
 
-@section application Application
+@section Operand_cpp_application_6 Application
 
 Avoids the creation of temporaries and should therefore be prefered in
 mathematical expressions involving Operands.  
 
-@section implementation Implementation
+@section Operand_cpp_implementation_5 Implementation
 
 The overloaded operators use the overloaded operators of CSP basic
 variables. 
 
-@section messages Messages
+@section Operand_cpp_messages_5 Messages
 
 Depending on the basic variable types of the left and rigth Operands 
 errors may be reported, for instance, when you try to add a tensor to
@@ -816,17 +816,17 @@ expressions.
 appear on the right of the operator in the mathematical expression involving
 the Operand. 
 
-@section application Application
+@section Operand_cpp_application_7 Application
 
 Avoids the creation of temporaries and should therefore be prefered in
 mathematical expressions involving Operands.  
 
-@section implementation Implementation
+@section Operand_cpp_implementation_6 Implementation
 
 The overloaded operators use the overloaded operators of CSP basic
 variables. 
 
-@section messages Messages
+@section Operand_cpp_messages_6 Messages
 
 Depending on the basic variable types of the left and rigth Operands 
 errors may be reported, for instance, when you try to add a tensor to
@@ -897,17 +897,17 @@ expressions.
 @param vc A VectorVariable which will appear on the right of the operator in
 the mathematical expression involving the Operand. 
 
-@section application Application
+@section Operand_cpp_application_8 Application
 
 Avoids the creation of temporaries and should therefore be prefered in
 mathematical expressions involving Operands.  
 
-@section implementation Implementation
+@section Operand_cpp_implementation_7 Implementation
 
 The overloaded operators use the overloaded operators of CSP basic
 variables. 
 
-@section messages Messages
+@section Operand_cpp_messages_7 Messages
 
 Depending on the basic variable types of the left and rigth Operands 
 errors may be reported, for instance, when you try to add a tensor to
@@ -1180,17 +1180,17 @@ expressions.
 @param ts A TensorVariable which will appear on the right of the operator in the
 mathematical expression involving the Operand. 
 
-@section application Application
+@section Operand_cpp_application_9 Application
 
 Avoids the creation of temporaries and should therefore be prefered in
 mathematical expressions involving Operands.  
 
-@section implementation Implementation
+@section Operand_cpp_implementation_8 Implementation
 
 The overloaded operators use the overloaded operators of CSP basic
 variables. 
 
-@section messages Messages
+@section Operand_cpp_messages_8 Messages
 
 Depending on the basic variable types of the left and rigth Operands 
 errors may be reported, for instance, when you try to add a tensor to
@@ -1300,7 +1300,7 @@ affected by a call to one of these operators.
 @param op A constant reference to an Operand which will appear on the right of the
 operator in the mathematical expression involving the Operand. 
 
-@section application Application
+@section Operand_cpp_application_10 Application
 
 Avoids the creation of temporaries and should therefore be prefered in
 mathematical expressions involving Operands. This is also the safe way
@@ -1308,12 +1308,12 @@ of writing expressions involving several Operands, because the
 possibility of accidentially overwriting an Operand with another 
 is ruled out.  
 
-@section implementation Implementation
+@section Operand_cpp_implementation_9 Implementation
 
 The overloaded operators use the overloaded operators of CSP basic
 variables. 
 
-@section messages Messages
+@section Operand_cpp_messages_9 Messages
 
 Depending on the basic variable types of the left and rigth Operands 
 errors may be reported, for instance, when you try to add a tensor to
@@ -1538,7 +1538,7 @@ VectorVariable, or TensorVariable.
 
 @return A boolean variable which evaluates to true or false.
 
-@section implementation Implementation
+@section Operand_cpp_implementation_10 Implementation
 
 In as far as possible, the overloaded operators of the basic CSP 
 variables are used to ascertain consistency of CSP variable behaviour. 
@@ -1547,7 +1547,7 @@ VARIABLE_FLAG flags. This would open a confusing array of possibilities.
 All comparitors are constant methods which means that they do not 
 change the state of Operands. 
 
-@section application Application
+@section Operand_cpp_application_11 Application
 
 Typically, you want to compare Operands with floating-point numbers in 'if' 
 statements inside of Calculate() methods of Interrelation subclasses. 
@@ -1555,7 +1555,7 @@ This may involve statements like if ( T > 500.0 )...
 This type of comparisons is fully supported by the 
 overloaded comparitors of the Operand class. 
 
-@section messages Messages
+@section Operand_cpp_messages_10 Messages
 
 The most common runtime message that you may get using a comparitor is
  
@@ -1884,14 +1884,14 @@ will be tested for. If the variable type is a vector, its length will be
 compared with the range, and if the variable type is a tensor its largest
 and its smallest element will be range-checked.
 
-@section arguments Input Arguments
+@section Operand_cpp_arguments Input Arguments
 
 Optionally, rather than testing the variable which is associated with
 the Operand, external CSP basic variables can be tested for the range
 specified for the Operand. Just supply a constant reference to the
 test variable to IsWithinRange().
 
-@section application Application .
+@section Operand_cpp_application_12 Application .
 
 A range check is performed automatically on output variables in subclasses
 of Interrelations, before the calculated values are stored in the
@@ -1930,7 +1930,7 @@ Tests the supplied value or components thereof for whether it lies within
 the physical meaninful range which was assigned to the Operand when it
 was constructed.
 
-@section arguments Input Arguments
+@section Operand_cpp_arguments_2 Input Arguments
 
 The value which shall be tested is supplied as first argument to the
 overloaded method IsWithinRange(). The supported argument types are
@@ -1940,18 +1940,18 @@ TensorVariable.
 @return The method returns the boolean variable 'true' if the argument value
 is in the physical meaningful range; else it returns 'false'.
 
-@section implementation Implementation
+@section Operand_cpp_implementation_11 Implementation
 
 IsWithinRange() tests each component of its argument for whether it lies
 in the specified range. Thus, for a tensor argument, 9 checks are
 performed if the model is three dimensional.
 
-@section application Application .
+@section Operand_cpp_application_13 Application .
 
 Before a property value is returned to the Model storage, it is
 tested for whether it lies in the permitted range.
 
-@section messages Messages
+@section Operand_cpp_messages_11 Messages
 
 If the value is out of range the method prints a message to 'stderr'
 and outputs the violating variable value(s).

@@ -1,7 +1,13 @@
-// NumIntegral_NT_lhsop_N_dV_Test.cpp
+// SPDX-FileCopyrightText: © 2026 The openCSMP project
+//
+// SPDX-License-Identifier: LGPL-3.0-only
+
 #include "NumIntegral_NT_lhsop_N_dV_Test.h"
 #include "TRIANGLE_Interface.h"
 #include "Exception.h"
+#include "VSetConverter.h"
+
+#include <cmath>
 
 using namespace std;
 
@@ -48,6 +54,9 @@ void NumIntegral_NT_lhsop_N_dV_Test::run()
     lumpedTest();
     rowSumTest();
     symmetryTest();
+    nodeOperandConsistentTest();
+    nodeOperandLumpedTest();
+    nodeOperandQuadraticTest();
  }
 
 
@@ -289,8 +298,176 @@ void NumIntegral_NT_lhsop_N_dV_Test::symmetryTest()
 
 
 // =============================================================================
+// nodeOperandConsistentTest — node-placed operand, consistent formulation:
+//   M_jk = ∫ Nⱼ f N_k dV with f interpolated from the nodes; the row sums are
+//   Σ_k M_jk = ∫ Nⱼ f dV = Σ_e A/12 · ( f_j + Σ_{i∈e} f_i ) (linear triangles),
+//   and all entries add up to ∫ f dV
+// =============================================================================
+
+void NumIntegral_NT_lhsop_N_dV_Test::nodeOperandConsistentTest()
+ {
+    setLinearNodeVariable( *sg_, "nodal fluid volume source" );
+
+    NumIntegral_NT_lhsop_N_dV<2U> consistent( sg_->Database(), "nodal fluid volume source",
+                                               "fluid pressure", "fluid pressure" );
+    consistent.LumpedFormulation( false );
+
+    const size_t n{ sg_->Region("Model").Nodes() };
+    SparseMatrix sm( n );
+    calculateGlobalMatrix( sm, consistent );
+    const std::vector<double> row_sum( rowSums( sm ) );
+
+    const csmp::Index key( sg_->Database().StorageKey( "nodal fluid volume source" ) );
+    Region<2>& domain( sg_->Region("Model") );
+    std::vector<double> ref( n, 0.0 );
+    for ( auto it = domain.CellsBegin(); it != domain.CellsEnd(); ++it ) {
+        const double A12( (*it)->Volume() / 12.0 );
+        double f_sum{0.0};
+        for ( uint32_t k{0U}; k < (*it)->Nodes(); ++k ) f_sum += (*it)->N(k)->Read( key );
+        for ( uint32_t j{0U}; j < (*it)->Nodes(); ++j )
+          ref[ (*it)->N(j)->Idx() ] += A12 * ( (*it)->N(j)->Read( key ) + f_sum );
+      }
+
+    double total{0.0};
+    for ( size_t i{0U}; i < n; ++i ) {
+         if ( verbose_ )
+           cout << "\nnodeOperandConsistentTest: row sum " << i << " = " << row_sum[i] << "  reference = " << ref[i];
+         _equal( row_sum[i], ref[i], tol_ * fabs( ref[i] ) );
+         total += row_sum[i];
+      }
+    _equal( total, exactIntegralOfLinearField(), tol_ * exactIntegralOfLinearField() );
+
+    // the matrix is still symmetric
+    const std::vector<std::pair<size_t,size_t>> pairs{ {0U,1U}, {0U,3U}, {0U,4U}, {1U,2U}, {1U,4U}, {2U,3U}, {2U,4U}, {3U,4U} };
+    for ( const auto& [i,j] : pairs )
+      _equal( sm.At(i,j), sm.At(j,i), tol_ * fabs( sm.At(i,j) ) );
+ }
+
+
+// =============================================================================
+// nodeOperandLumpedTest — node-placed operand, lumped formulation:
+//   diagonal M_jj = Σ_e f_j · A_e / n_nodes, i.e. each node's own value
+// =============================================================================
+
+void NumIntegral_NT_lhsop_N_dV_Test::nodeOperandLumpedTest()
+ {
+    setLinearNodeVariable( *sg_, "nodal fluid volume source" );
+
+    NumIntegral_NT_lhsop_N_dV<2U> lumped( sg_->Database(), "nodal fluid volume source",
+                                           "fluid pressure", "fluid pressure" );
+    lumped.LumpedFormulation( true );
+
+    const size_t n{ sg_->Region("Model").Nodes() };
+    SparseMatrix sm( n );
+    calculateGlobalMatrix( sm, lumped );
+
+    const csmp::Index key( sg_->Database().StorageKey( "nodal fluid volume source" ) );
+    Region<2>& domain( sg_->Region("Model") );
+    std::vector<double> ref( n, 0.0 );
+    for ( auto it = domain.CellsBegin(); it != domain.CellsEnd(); ++it ) {
+        const double share( (*it)->Volume() / static_cast<double>( (*it)->Nodes() ) );
+        for ( uint32_t j{0U}; j < (*it)->Nodes(); ++j )
+          ref[ (*it)->N(j)->Idx() ] += share * (*it)->N(j)->Read( key );
+      }
+
+    for ( size_t i{0U}; i < n; ++i ) {
+         if ( verbose_ )
+           cout << "\nnodeOperandLumpedTest: M(" << i << "," << i << ") = " << sm.At(i,i) << "  reference = " << ref[i];
+         _equal( sm.At(i,i), ref[i], tol_ * fabs( ref[i] ) );
+      }
+    // diagonal only
+    _equal( static_cast<double>( sm.Entries() ), static_cast<double>( n ), 0.0 );
+ }
+
+
+// =============================================================================
+// nodeOperandQuadraticTest — node-placed operand on quadratic triangles
+//   (6 nodes, more nodes than integration points in general):
+//   - f = 1: the row sums are ∫ Nⱼ dV, zero for the vertex nodes, and all
+//     entries add up to the domain area
+//   - linear f: all entries add up to the exact integral ∫ f dV
+// =============================================================================
+
+void NumIntegral_NT_lhsop_N_dV_Test::nodeOperandQuadraticTest()
+ {
+    TRIANGLE_Interface triangle_mesh_reader;
+    VSet<2> mesh_container;
+    const bool isoparametric{ true };
+    triangle_mesh_reader.ReadTriangle2DMesh( "iso.1", mesh_container, isoparametric );
+    VSetConverter().ConvertLinearToQuadraticTriangles( mesh_container );
+    Model<2U> qmodel( mesh_container, "CSMP-1phase-variables.txt" );
+    qmodel.InputPropertyValue( "fluid pressure", makeScalar( PLAIN, 1.0 ) );
+
+    Region<2>& domain( qmodel.Region("Model") );
+    const size_t n{ domain.Nodes() };
+    constexpr double area{ 500.0 * 500.0 };
+
+    NumIntegral_NT_lhsop_N_dV<2U> consistent( qmodel.Database(), "nodal fluid volume source",
+                                               "fluid pressure", "fluid pressure" );
+    consistent.LumpedFormulation( false );
+
+    // 1. constant operand f = 1
+    qmodel.InputPropertyValue( "nodal fluid volume source", makeScalar( PLAIN, 1.0 ) );
+    SparseMatrix sm( n );
+    calculateGlobalMatrix( sm, consistent, qmodel );
+    std::vector<double> row_sum( rowSums( sm ) );
+    double total{0.0};
+    for ( double r : row_sum ) total += r;
+    _equal( total, area, tol_ * area );
+
+    const double vertices[5][2]{ {0.,500.}, {0.,0.}, {500.,0.}, {500.,500.}, {250.,250.} };
+    for ( auto nit = domain.NodesBegin(); nit != domain.NodesEnd(); ++nit )
+      for ( const auto& v : vertices )
+        if ( fabs( (*nit)->x() - v[0] ) < 1.0e-6 && fabs( (*nit)->y() - v[1] ) < 1.0e-6 ) {
+            if ( verbose_ )
+              cout << "\nnodeOperandQuadraticTest: vertex node (" << v[0] << "," << v[1]
+                   << ") row sum = " << row_sum[ (*nit)->Idx() ];
+            _equal( row_sum[ (*nit)->Idx() ], 0.0, tol_ * area / 12.0 );
+          }
+
+    // 2. linear operand: all entries add up to ∫ f dV
+    setLinearNodeVariable( qmodel, "nodal fluid volume source" );
+    SparseMatrix sm2( n );
+    calculateGlobalMatrix( sm2, consistent, qmodel );
+    total = 0.0;
+    for ( double r : rowSums( sm2 ) ) total += r;
+    if ( verbose_ )
+      cout << "\nnodeOperandQuadraticTest: Σ M = " << total << "  exact = " << exactIntegralOfLinearField() << endl;
+    _equal( total, exactIntegralOfLinearField(), tol_ * exactIntegralOfLinearField() );
+ }
+
+
+// =============================================================================
 // Helper methods
 // =============================================================================
+
+/// f(x,y) = 1 + 0.01·x + 0.02·y assigned to the nodes of the model
+void NumIntegral_NT_lhsop_N_dV_Test::setLinearNodeVariable( Model<2U>& model, const char* var_name )
+ {
+    const csmp::Index key( model.Database().StorageKey( var_name ) );
+    Region<2>& domain( model.Region("Model") );
+    for ( auto nit = domain.NodesBegin(); nit != domain.NodesEnd(); ++nit )
+      (*nit)->Store( key, ScalarVariable( PLAIN, 1.0 + 0.01*(*nit)->x() + 0.02*(*nit)->y() ) );
+ }
+
+
+/// ∫ (1 + 0.01·x + 0.02·y) dV over [0,500]² = area · f(250,250)
+double NumIntegral_NT_lhsop_N_dV_Test::exactIntegralOfLinearField()
+ {
+    return 500.0 * 500.0 * ( 1.0 + 0.01*250.0 + 0.02*250.0 );
+ }
+
+
+/// sums of the stored entries of each row
+std::vector<double> NumIntegral_NT_lhsop_N_dV_Test::rowSums( const SparseMatrix& sm )
+ {
+    std::vector<double> sums( sm.Rows(), 0.0 );
+    for ( size_t i{0U}; i < sm.Rows(); ++i )
+      for ( auto it = sm.RowBegin(i); it != sm.RowEnd(i); ++it )
+        sums[i] += it->second;
+    return sums;
+ }
+
 
 void NumIntegral_NT_lhsop_N_dV_Test::setNodeVariable( const vector<double>& var,
                                                        const char* var_name )
@@ -328,7 +505,15 @@ void NumIntegral_NT_lhsop_N_dV_Test::setElementVariable( const vector<double>& v
 void NumIntegral_NT_lhsop_N_dV_Test::calculateGlobalMatrix( SparseMatrix& sm,
                                                              MathOperatorLHS<2U>& oper )
  {
-    Region<2>& domain( sg_->Region("Model") );
+    calculateGlobalMatrix( sm, oper, *sg_ );
+ }
+
+
+void NumIntegral_NT_lhsop_N_dV_Test::calculateGlobalMatrix( SparseMatrix& sm,
+                                                             MathOperatorLHS<2U>& oper,
+                                                             Model<2U>& model )
+ {
+    Region<2>& domain( model.Region("Model") );
     for ( auto it = domain.CellsBegin(); it != domain.CellsEnd(); ++it )
       {
         oper.GetOperands(        *(*it) );

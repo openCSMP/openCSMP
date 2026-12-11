@@ -1,4 +1,3 @@
-// Copyright © 2017 Stephan Matthai. All rights reserved.
 // SPDX-FileCopyrightText: © 2026 The openCSMP project
 //
 // SPDX-License-Identifier: LGPL-3.0-only
@@ -28,7 +27,7 @@ template<uint32_t> class PropertyDatabase;
     The variables that are specific to each relperm model and capillary pressure curve are stored
     there. All other variables are stored here.
     
-    @section example Example
+    @section FlowFunctionsModule_h_example Example
     ...
     Initialize( model_domain, e );
     InitializeForBaryCenter( e );

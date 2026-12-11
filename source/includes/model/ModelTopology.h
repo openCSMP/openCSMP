@@ -38,7 +38,7 @@ template<uint32_t> class VSet;
      When a model is created by ANSYS and output using the CSMP interface of ANSYS
      the information needed to initialise the ModelToplogy class is contained in the '.asc' file.
 
-    @section motivation Motivation
+    @section ModelTopology_h_motivation Motivation
 
     ModelTopology was created to convey topological information from
     an ANSYS model to CSMP so that corresponding named groups of elements 
@@ -57,7 +57,7 @@ template<uint32_t> class VSet;
     only the volume elements. Several interfaces are provided for this
     purpose.  
 
-    @section structure Structure
+    @section ModelTopology_h_structure Structure
      
     ModelTopology assumes a complementary role to the VSet which 
     stores the connectivity between elements and their nodes. Thus, there
@@ -222,6 +222,9 @@ class ModelTopology {
     /// recreates the BOX_BOUNDARY node flags if a problem was detected
     template<uint32_t dim> 
     bool  AssignBoxShapedModelFlags( VSet<dim>& ) const;
+     /// BOX_BOUNDARY flags of the nodes of a model that is not box-shaped, from its boundary domains and the hull of its mesh
+     template<uint32_t dim>
+     bool  FlagNodesOfIrregularModel( VSet<dim>& vset ) const;
 
     template<uint32_t dim>
     void  AssignMaterialProperties( VSet<dim>&,const std::multimap<std::string,std::vector<size_t> >& object_elements );

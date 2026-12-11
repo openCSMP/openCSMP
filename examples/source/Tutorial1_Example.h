@@ -9,7 +9,7 @@
 
 namespace csmp {
 
-/// transient pressure diffusion through a porous medium
+/// transient pressure diffusion through a porous medium, c ∂p/∂t = ∇·(k/μ ∇p) + S, on the native model 'tutorial1_input'
 class  Tutorial1_Example : public Example
 {
 

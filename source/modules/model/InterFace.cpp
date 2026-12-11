@@ -932,7 +932,7 @@ bool  InterFace<dim>::IsEndPointNode( uint32_t n_local ) const
 /**
     Returns pointers to the nodes on either side of the Interface.
 
-    @section input Input Arguments
+    @section InterFace_cpp_input Input Arguments
 
     An integer from 0...n-1, where n is the number of nodes per face of the Element.
     These are numbered counterclockwise looking from the outside into the face
@@ -940,7 +940,7 @@ bool  InterFace<dim>::IsEndPointNode( uint32_t n_local ) const
 
     @param side  side refers to the first or second parent element.
 
-    @section implementation Implementation
+    @section InterFace_cpp_implementation Implementation
     
     @attention since the nodes match the face of of the adjacent higher-dimensional elements,
     they are numbered like these within the node container. It follows that the inside nodes in the
@@ -993,7 +993,7 @@ csmp::Node<dim>* const InterFace<dim>::N( uint32_t n_local ) const noexcept
 /**
     Returns pointers to the node which match with the INSIDE ordering of the interface
 
-    @section input Input Arguments
+    @section InterFace_cpp_input_2 Input Arguments
 
     An integer from 0...n-1, where n is the number of nodes per face of the Element adjacent to the InterFace.
     The nodes on the outside match with (are collocated with) the nodes on the INSIDE, and therefore they no
@@ -1001,7 +1001,7 @@ csmp::Node<dim>* const InterFace<dim>::N( uint32_t n_local ) const noexcept
 
     @param side  side refers to the first or second parent element.
 
-    @section implementation Implementation
+    @section InterFace_cpp_implementation_2 Implementation
 
     @attention since the nodes match the face nodes of of the adjacent higher-dimensional elements,
     they are numbered like these within the node container. It follows that the inside nodes in the
@@ -1311,7 +1311,7 @@ before passing it to CoordinateMatrix().
 
 The node coordinates are returned into the supplied matrix.
 
-@section application Application
+@section InterFace_cpp_application Application
 
 Method will be called by FiniteElementPolicy to initialise XY matrix inside the finite element
 
@@ -1395,12 +1395,12 @@ BaryCenter() calculates the node coordinate average for the element. This
 coordinate value is equivalent to the center of gravity of the Element
 type.
 
-@section input Input Arguments
+@section InterFace_cpp_input_3 Input Arguments
 
 The barycentre is returned into a CSMP vector variable a reference to which
 is supplied as single argument.
 
-@section application Application
+@section InterFace_cpp_application_2 Application
 
 The element barycentre could be used for instance to output element material
 properties from the Model as point data. This is done if you use the
@@ -1443,7 +1443,7 @@ This is done by projecting each node onto the direction vector and calculating
 the difference between the largest and smallest magnitude. The distance between both
 projections will be given by the absolute value of this difference.
 
-@section application Application
+@section InterFace_cpp_application_3 Application
 
 The length of the element in a certain dimension is used to weigh the error of the element,
 when evaluating the quality of a certain mesh.

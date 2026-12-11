@@ -1,8 +1,11 @@
+// SPDX-FileCopyrightText: © 2026 The openCSMP project
+//
+// SPDX-License-Identifier: LGPL-3.0-only
+
 /*
  *  ModelSubDomain.cpp
  *
  *  Created by Stephan Matthai on 7/18/10.
- *  Copyright 2010 SKM. All rights reserved.
  *
  */
 #include <type_traits>
@@ -488,14 +491,14 @@ pair<CELL_SHAPE,bool>  ModelSubDomain<dim,CELL>::SingleCellShapeDomain() const
     Lower-dimensional cells inside a higher dimensional region are considered
     'INTERIOR'.
 
-    @section application Application
+    @section ModelSubDomain_cpp_application Application
 
     IdentifyPerimeter() is called as part of the region-forming process.
     The perimeter flagging is used to access boundaries selectively.
 
     @todo (1) Does not work for quadratic regions
 
-   @section implementation Implementation
+   @section ModelSubDomain_cpp_implementation Implementation
 
    1. Perimeter cells and nodes are found looking for the absence
       of cell neighbors, but only the highest dimensionality cells
@@ -583,7 +586,8 @@ void  ModelSubDomain<dim,CELL>::BuildPerimeterFaceVector( int64_t interior_cells
 
      // (re)setting the CELL face vector; note: size must already be correct else Contains(eptr) function used below will fail
      const int64_t n_elmts_with_perimeter_faces = static_cast<int64_t>(cell_vec_.size()) - interior_cells;
-     assert( n_elmts_with_perimeter_faces > 0 );
+     if ( n_elmts_with_perimeter_faces == 0 ) return;
+
      bd_face_vec_.clear();
      bd_face_vec_.resize( static_cast<size_t>(n_elmts_with_perimeter_faces) );
 
@@ -2174,20 +2178,20 @@ variables. These characteristics are:
 "inner radius"
 "aspect ratio" (longest / shortest segment)
 
-@section arguments Input Arguments
+@section ModelSubDomain_cpp_arguments Input Arguments
 
 The cell characteristic indicated by the first string argument is
 assigned to a property of the user's choice specified by the second method
 argument and as identified by its name in the variable database.
 
-@section implementation Implementation
+@section ModelSubDomain_cpp_implementation_2 Implementation
 
 The method was implemented mainly for two-dimensional calculations.
 Therefore, height and width only work in two-dimensional calculations.
 The characteristics are obtained from the FiniteElement which is
 bridged to the current Element that is queried.
 
-@section application Application
+@section ModelSubDomain_cpp_application_2 Application
 
 The characteristic "inner radius" is commonly used to find the
 appropriate resolution for an advection or visualization grid on which a
@@ -2201,7 +2205,7 @@ AssignCellCharacteristicsTo() can be used to:
   if a fracture is just one cell wide, the minimum height of
   these fracture cells may be equivalent to the fracture aperture.
 
-@section messages Messages
+@section ModelSubDomain_cpp_messages Messages
 
 Firstly, the method will report an error and return, if the target
 property to which the cell characteristic shall be assigned to is not
@@ -2303,24 +2307,24 @@ of scalar or vector<double> type. If either the X, Y, or Z coordinate are to be
 assigned to a scalar variable an index from 0...dim-1 must be supplied
 to indicate which coordinate axis shall be mapped.
 
-@section arguments Input Arguments
+@section ModelSubDomain_cpp_arguments_2 Input Arguments
 
 The name of the physical variable to which the node coordinate shall
 be assigned to, and, if a scalar property shall be initialized with
 coordinate values, an int index to indicate which coordinate axis is
 desired (0=X, 1=Y, 2=Z).
 
-@section implementation Implementation
+@section ModelSubDomain_cpp_implementation_3 Implementation
 
 Method uses the Coordinates() and X(), Y(), and Z() interfaces of the
 Node class.
 
-@section application Application
+@section ModelSubDomain_cpp_application_3 Application
 
 To arrive at coordinate values for a model where topography is
 important etc.
 
-@section messages Messages
+@section ModelSubDomain_cpp_messages_2 Messages
 
 The method will report a fatal error and terminate the computation, if
 the target variable is not placed on the node or if it is not of the
@@ -4264,19 +4268,19 @@ value is different from the result obtained by applying the interrelation
 subclass NodeToCellProperty. The Calculate() method of the latter assigns
 the average value of the 3 cell nodes to the cell property 'eprop'.
 
-@section arguments Input Arguments
+@section ModelSubDomain_cpp_arguments_3 Input Arguments
 
 The two string arguments define the name of the node property which is
 interpolated and the name of the cell property to which the
 interpolated value is written.
 
-@section application Application
+@section ModelSubDomain_cpp_application_4 Application
 
 This method was developed for two-dimensional convection calculations
 where the fluid density as cell property must be exactly the same for in
 the two adjacent triangles which make up a square in regular-gridded meshes.
 
-@section messages Messages
+@section ModelSubDomain_cpp_messages_3 Messages
 
 If the variable placement or type of the specified properties fails to
 match the specifications outlined above,
@@ -4447,12 +4451,12 @@ to the target cell property.
 
 The results are returned to the Model.
 
-@section implementation Implementation
+@section ModelSubDomain_cpp_implementation_4 Implementation
 
 Currently the method averages the IntegrationPoint variable values
 to find the cell property value.
 
-@section application Application
+@section ModelSubDomain_cpp_application_5 Application
 
 To visualise constraint point properties as CELL_CENTERED variables in
 VTK they have to have a unique value in the cell = CELL.
@@ -4461,7 +4465,7 @@ Alternatively, one could integrate the property over the cell and
 divide the result value by the cell area. However, this would work
 only for scalar properties.
 
-@section messages Messages
+@section ModelSubDomain_cpp_messages_4 Messages
 
 Consistency checks are performed on the placement and type of the
 input variables.
@@ -4892,14 +4896,14 @@ desired integration point property to the nodes. Constributions of adjacent
 cells are averaged but no weighting by cell size or proximity of
 barycentre to the node is applied.
 
-@section arguments Input Arguments
+@section ModelSubDomain_cpp_arguments_4 Input Arguments
 
 The names of the targeted integration point and node variables.
 
 The result of the extrapolation is returned into the Model property
 storage.
 
-@section implementation Implementation
+@section ModelSubDomain_cpp_implementation_5 Implementation
 
 The method depends on a corresponding function of the FiniteElement
 which is for all numerically integrated cell types.
@@ -4907,12 +4911,12 @@ For cells with quadratic inpterpolation functions, the method
 uses a linear extrapolation which is justified for solution variable derivatives
 as they define a trilinear field on the IntegrationPoints.
 
-@section application Application
+@section ModelSubDomain_cpp_application_6 Application
 
 Use this for numerically integrated finite cells, in particular ones with
 an interpolation order greater than 1.
 
-@section messages Messages
+@section ModelSubDomain_cpp_messages_5 Messages
 
 A consistency check on variable type and placement is performed.
  */
@@ -5224,14 +5228,14 @@ vector<double> variable placed on the cell, CopyGradientOfProperty_A_To_B() will
 calculate the gradient of property 'a' for each cell and assign the
 result to the cell variable 'b'.
 
-@section arguments Input Arguments
+@section ModelSubDomain_cpp_arguments_5 Input Arguments
 
 The method takes two name strings as arguments. The first string specifies
 the scalar node variable of which the gradient will be calculated and the
 second string identifies the vector<double> variable placed on the cell which
 will store the calculated gradient of property 'a'.
 
-@section application Application
+@section ModelSubDomain_cpp_application_7 Application
 
 The definition of many geophysical or geochemical interrelations requires
 a knowledge of property gradients which can be calculated with this method,
@@ -5239,7 +5243,7 @@ using the cell interpolation functions of type of finite cell which
 was used to build the mesh. The method can also be used for post-processing
 following the application of algorithms.
 
-@section messages Messages
+@section ModelSubDomain_cpp_messages_6 Messages
 
 CopyGradientOfProperty_A_To_B() will return without completing any
 calculations, if the input variables do not comply with the specifications
@@ -5507,11 +5511,11 @@ stdout.
 
 @param prop The name of the physical variable of interest.
 
-@section application Application
+@section ModelSubDomain_cpp_application_8 Application
 
 To check variable values in small test problems.
 
-@section messages Messages
+@section ModelSubDomain_cpp_messages_7 Messages
 
 OutputVariableToScreen() will report the variable type, its placement,
 and property index. Then it will print the host object IDs followed

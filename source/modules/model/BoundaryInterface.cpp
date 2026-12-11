@@ -3,6 +3,9 @@
 // SPDX-License-Identifier: LGPL-3.0-only
 
 #include "BoundaryInterface.h"
+
+#include <unordered_map>
+#include <utility>
 #include "ModelTopology.h"
 #include "Model.h"
 #include "CSMP_highLevelUtilities.h"
@@ -11,6 +14,9 @@
 #include "Element.h"
 #include "Face.h"
 #include "Boundary.h"
+#include "Point.h"
+#include "Node.h"
+#include "InterFace.h"
 #include "Region.h"
 #include "Box.h"
 #include "VSet.h"
@@ -772,6 +778,21 @@ pair<set<string>,bool>   BoundaryInterface<dim,BOUNDARY_COMPLEX>::CreateInternal
     model.RemoveRegion( dim_1_region, false ); // elements were removed already
     model.Region("Model").ScheduleForRebuild();
     model.UpdateRegions();
+    // where the new patches end at other boundaries or at the outside of the model, the more specific flag takes precedence
+    {
+      vector<Node<dim>*> nodes_of_patches;
+      for ( const auto& it : patch_names )
+        if ( ContainsBoundary( it.second ) ) {
+             const csmp::Boundary<dim>& patch = this->Boundary( it.second );
+             nodes_of_patches.insert( nodes_of_patches.end(), patch.NodesBegin(), patch.NodesEnd() );
+          }
+      const bool keep_more_specific_flags{ true };
+      if ( UpdateBoundaryFlagsOfNodes( nodes_of_patches, keep_more_specific_flags ) > 0 )
+        for ( const auto& it : patch_names )
+          if ( ContainsBoundary( it.second ) && this->Boundary( it.second ).IsUnique() )
+            this->Boundary( it.second ).UpdateTopoTypeNodeFlags();
+    }
+
    
     // ----------------------------------------------------------------------------------------------------------------------------------------------
     // 7. extra diagnostics and output of boundary names
@@ -831,8 +852,141 @@ pair<set<string>,bool>   BoundaryInterface<dim,BOUNDARY_COMPLEX>::CreateInternal
 
 
 /**
+    (Re)assigns the BOX_BOUNDARY flags of the supplied nodes. The flag of a node follows from everything that it is part of:
+
+    - the Boundary objects that contain it contribute their flags (LEFT, ..., IRREGULAR, INTERNAL),
+    - InterFace objects (SplitBoundary objects) contribute INTERNAL,
+    - the hull of the mesh contributes IRREGULAR: the node belongs to a face of an element of the dimension of the model
+      which has no neighbor element and is not covered by an InterFace or by a Face with elements on both sides.
+      Nodes on an outside surface that is not part of any Boundary (for instance after regions were removed from the
+      input model) are therefore flagged IRREGULAR.
+    - where two such faces without neighbor coincide, the mesh is split along an internal surface without InterFace
+      objects (a mesh that was split in the mesh generator); this contributes INTERNAL.
+
+    Where these meet, mostSpecificBoundaryFlag() decides: corner > edge > side > IRREGULAR > INTERNAL > NOT; sides that meet
+    give the edge (3D) or corner that they share. A node that is part of none of the above is flagged NOT.
+
+    @param nodes the nodes to deal with
+    @param keep_more_specific_flags if true, a node keeps its current flag if this is more specific than the new one.
+           Use this where flags may have been assigned without corresponding Boundary objects (flagged box models).
+    @return number of nodes whose flag was changed
+    @attention the TOPO_TYPE flags of the nodes are not updated here
+*/
+template<uint32_t dim, template<uint32_t> class BOUNDARY_COMPLEX>
+size_t BoundaryInterface<dim,BOUNDARY_COMPLEX>::UpdateBoundaryFlagsOfNodes( const vector<Node<dim>*>& nodes, bool keep_more_specific_flags )
+  {
+    if ( nodes.empty() ) return 0;
+    BOUNDARY_COMPLEX<dim>* const model( static_cast<BOUNDARY_COMPLEX<dim>*>(this) );
+
+    unordered_map<Node<dim>*,set<BOX_BOUNDARY>> flags_of_node;
+    flags_of_node.reserve( nodes.size() );
+    for ( Node<dim>* const nptr : nodes ) flags_of_node[ nptr ];
+    const auto none = flags_of_node.end();
+
+    // 1. Boundary objects
+    for ( const auto& bit : boundaryMap_ ) {
+         const BOX_BOUNDARY flag{ bit.second.AtBoundary() };
+         if ( flag == NOT || flag == MULTIPLE ) continue;
+         for ( auto nit=bit.second.NodesBegin(); nit!=bit.second.NodesEnd(); ++nit ) {
+              auto found = flags_of_node.find( *nit );
+              if ( found != none ) found->second.insert( flag );
+           }
+      }
+
+    // 2. InterFace objects, and the element faces that are not part of the hull although the element has no neighbor there
+    set<pair<const Element<dim>*,uint32_t>> covered_faces;
+    for ( auto iit=model->Mesh().InterfacesBegin(); iit!=model->Mesh().InterfacesEnd(); ++iit ) {
+         for ( const INTERFACE_SIDE side : { INSIDE, OUTSIDE } ) {
+              if ( (*iit).Parent( side ) ) covered_faces.emplace( (*iit).Parent( side ), (*iit).ParentFaceID( side ) );
+              const uint32_t n_nodes{ (*iit).FE()->Nodes() };
+              for ( uint32_t n{0U}; n<n_nodes; ++n ) {
+                   auto found = flags_of_node.find( (*iit).N( n, side ) );
+                   if ( found != none ) found->second.insert( INTERNAL );
+                }
+           }
+      }
+    for ( auto fit=model->Mesh().FacesBegin(); fit!=model->Mesh().FacesEnd(); ++fit )
+      if ( (*fit).InnerParent() && (*fit).OuterParent() ) {
+           covered_faces.emplace( (*fit).InnerParent(), (*fit).InnerParentFaceID() );
+           covered_faces.emplace( (*fit).OuterParent(), (*fit).OuterParentFaceID() );
+        }
+
+    // 3. hull of the mesh: element faces without a neighbor element. Where two such faces coincide (same corner node
+    //    coordinates), the mesh is split along an internal surface that is not (yet) represented by InterFace objects;
+    //    this is an internal boundary, not part of the hull.
+    if ( dim > 1U ) {
+         vector<pair<const Element<dim>*,uint32_t>>  free_faces;
+         map<vector<Point<dim>>,uint32_t>            faces_at_location;
+         auto location = []( const Element<dim>& elmt, uint32_t f ) {
+              vector<Point<dim>> corners;
+              for ( const uint32_t n : elmt.FE()->CornerNodesOfFace( f ) ) corners.push_back( elmt.N( n )->Coordinate() );
+              sort( corners.begin(), corners.end() );
+              return corners;
+           };
+         for ( auto eit=model->Mesh().ElementsBegin(); eit!=model->Mesh().ElementsEnd(); ++eit ) {
+              const Element<dim>& elmt = *eit;
+              if ( !elmt.IsEquidimensional() ) continue;
+              const uint32_t faces{ elmt.Faces() };
+              for ( uint32_t f{0U}; f<faces; ++f ) {
+                   if ( elmt.Neighbor( f ) != nullptr ) continue;
+                   if ( !covered_faces.empty() && covered_faces.count( make_pair( &elmt, f ) ) ) continue;
+                   free_faces.emplace_back( &elmt, f );
+                   faces_at_location[ location( elmt, f ) ]++;
+                }
+           }
+         for ( const auto& face : free_faces ) {
+              const BOX_BOUNDARY flag{ faces_at_location[ location( *face.first, face.second ) ] > 1U ? INTERNAL : IRREGULAR };
+              for ( const uint32_t n : face.first->FE()->NodesOfFace( face.second ) ) {
+                   auto found = flags_of_node.find( face.first->N( n ) );
+                   if ( found != none ) found->second.insert( flag );
+                }
+           }
+      }
+
+    // 4. assignment
+    size_t changed{0};
+    for ( const auto& nit : flags_of_node ) {
+         const BOX_BOUNDARY current{ nit.first->AtBoundary() };
+         const BOX_BOUNDARY flag{ mostSpecificBoundaryFlag( nit.second, dim ) };
+         if ( flag == current ) continue;
+         if ( keep_more_specific_flags && boundaryFlagSpecificity( current ) > boundaryFlagSpecificity( flag ) ) continue;
+         nit.first->AtBoundary( flag );
+         changed++;
+      }
+    return changed;
+  } // end UpdateBoundaryFlagsOfNodes
+
+
+
+
+/**
+    Recomputes the BOX_BOUNDARY flags of all nodes of the mesh from the Boundary and SplitBoundary objects and the hull of
+    the mesh; see UpdateBoundaryFlagsOfNodes() for the rules.
+
+    @param keep_more_specific_flags false (default): the current flags are discarded. Every outside surface then needs a
+           Boundary with a reserved name (LEFT, RIGHT, ...) to be flagged as such; nodes on other outside surfaces are
+           flagged IRREGULAR. Do not use this on box-shaped models whose nodes are flagged, but which have no
+           corresponding Boundary objects. true: a node keeps its current flag if this is more specific than the new one.
+    @return number of nodes whose flag was changed
+*/
+template<uint32_t dim, template<uint32_t> class BOUNDARY_COMPLEX>
+size_t BoundaryInterface<dim,BOUNDARY_COMPLEX>::RecreateBoundaryFlagsOfNodes( bool keep_more_specific_flags )
+  {
+    BOUNDARY_COMPLEX<dim>* const model( static_cast<BOUNDARY_COMPLEX<dim>*>(this) );
+    vector<Node<dim>*> nodes;
+    nodes.reserve( model->Mesh().Nodes() );
+    for ( auto nit=model->Mesh().NodesBegin(); nit!=model->Mesh().NodesEnd(); ++nit ) nodes.push_back( &(*nit) );
+    return UpdateBoundaryFlagsOfNodes( nodes, keep_more_specific_flags );
+  } // end RecreateBoundaryFlagsOfNodes
+
+
+
+
+/**
    Removes the boundary from the map, prompting the MeshManager to delete the corresponding Face objects if so required.
-   Interior nodes that had a boundary specific BOX_BOUNDARY  flag are set back to NOT.
+   The BOX_BOUNDARY flags of the nodes of the boundary are updated, see UpdateBoundaryFlagsOfNodes(): the nodes of an
+   INTERNAL boundary become NOT unless they are part of another boundary (the flags of the outside boundaries that it ends
+   at are kept); the nodes of an outside boundary become IRREGULAR, or get the flag of another boundary that they are part of.
    
    @param boundary_name either one of the box boundaries or a name that contains the string BOUNDARY (case insentivite)
    @param erase_faces deletes the Face objects that were defining the boundary
@@ -851,29 +1005,17 @@ void BoundaryInterface<dim, BOUNDARY_COMPLEX>::RemoveBoundary( const char* bound
          return;
       }
 
-    // for interior nodes with a boundary specific flag this flag is set to NOT
     BOUNDARY_COMPLEX<dim>* boundaryComplex( static_cast<BOUNDARY_COMPLEX<dim>*>(this) );
-    csmp::Boundary<dim>& boundary = boundaryComplex->Boundary( boundary_name );
-    for ( auto nit=boundary.NodesBegin(); nit!=boundary.PerimeterNodesBegin(); ++nit )
-      if ( (*nit)->AtBoundary() == boundary.AtBoundary() )
-        (*nit)->AtBoundary( NOT );
-    
-     // erasing the faces
-     if ( erase_faces ) {
-         // getting the mesh manager to delete faces and nodes and fix up the connectivity
-         boundaryComplex->Mesh().DeleteFacesAndRepairConnnectivity( boundary.CellVector().begin(), boundary.CellVector().end() );
-       }
-
-    // erasing the boundary
-    boundaryMap_.erase( boundary_name );
-    
+    RemoveBoundary( boundaryComplex->Boundary( boundary_name ), erase_faces );
   } // end RemoveBoundary
 
 
 
 /**
    Removes the boundary from the map, prompting the MeshManager to delete the corresponding Face objects if so required.
-   Interior nodes that had a boundary specific BOX_BOUNDARY  flag are set back to NOT.
+   The BOX_BOUNDARY flags of the nodes of the boundary are updated, see UpdateBoundaryFlagsOfNodes(): the nodes of an
+   INTERNAL boundary become NOT unless they are part of another boundary (the flags of the outside boundaries that it ends
+   at are kept); the nodes of an outside boundary become IRREGULAR, or get the flag of another boundary that they are part of.
          
    @param boundary reference to valid boundary in the model
 
@@ -885,21 +1027,30 @@ void BoundaryInterface<dim, BOUNDARY_COMPLEX>::RemoveBoundary( const char* bound
 template<uint32_t dim, template<uint32_t> class BOUNDARY_COMPLEX>
 void BoundaryInterface<dim, BOUNDARY_COMPLEX>::RemoveBoundary( csmp::Boundary<dim>& boundary, bool erase_faces )
   {
-    // for interior nodes with a boundary specific flag this flag is set to NOT
-     for ( auto nit=boundary.NodesBegin(); nit!=boundary.PerimeterNodesBegin(); ++nit )
-       if ( (*nit)->AtBoundary() == boundary.AtBoundary() )
-         (*nit)->AtBoundary( NOT );
-
-     // erasing the faces
+     // 1. The nodes of the boundary lose the flags that they have because of it: its own flag, and the flags of the edges
+     //    and corners of the box that the boundary is a side of. Other flags, e.g. those of the outside boundaries that
+     //    an INTERNAL boundary ends at, are kept.
+     const BOX_BOUNDARY removed_flag{ boundary.AtBoundary() };
+     const vector<Node<dim>*>  nodes_of_boundary( boundary.NodesBegin(), boundary.NodesEnd() );
+     for ( Node<dim>* const nptr : nodes_of_boundary ) {
+          const BOX_BOUNDARY flag{ nptr->AtBoundary() };
+          if ( flag == removed_flag ||
+               ( isSide( removed_flag ) && impliedSides( set<BOX_BOUNDARY>{ flag } ).count( removed_flag ) > 0 ) )
+            nptr->AtBoundary( NOT );
+       }
+     // 2. erasing the faces
      if ( erase_faces ) {
          BOUNDARY_COMPLEX<dim>* boundaryComplex( static_cast<BOUNDARY_COMPLEX<dim>*>(this) );
          // getting the mesh manager to delete faces and nodes and fix up the connectivity
          boundaryComplex->Mesh().DeleteFacesAndRepairConnnectivity( boundary.CellVector().begin(), boundary.CellVector().end() );
        }
-
-     // deleting the Boundary
+     // 3. deleting the Boundary
      boundaryMap_.erase( boundary.Name() );
-
+     // 4. The flags of these nodes now follow from the remaining boundaries, the split boundaries and the hull of the mesh:
+     //    the nodes of a removed INTERNAL boundary become NOT unless they are part of another boundary,
+     //    those of a removed outside boundary become IRREGULAR, because they are still located on the outside.
+     const bool keep_more_specific_flags{ true };
+     UpdateBoundaryFlagsOfNodes( nodes_of_boundary, keep_more_specific_flags );
    } // end RemoveBoundary
 
 
@@ -1105,7 +1256,7 @@ void BoundaryInterface<dim,BOUNDARY_COMPLEX>::InputBoundariesFromBinary( const c
     @note Where the boundary just intersects a layer (same material on either side), the layer name appears
     only once. The second instance is replaced by INTERSECTION.
     
-    @section implementation Implementation
+    @section BoundaryInterface_cpp_implementation Implementation
 
     Attempts to create a lower-dimensional region between higher dimensional ones.
     This is done in the following steps:
@@ -1246,6 +1397,15 @@ bool BoundaryInterface<dim,BOUNDARY_COMPLEX>::CreateBoundaryAround( const char* 
     vector<pair<pair<Element<dim>*,uint32_t>,pair<Element<dim>*,uint32_t> > >  hull_elmt_faces;
     hull_elmt_faces.reserve( region.PerimeterCells() );
     
+    // element faces at which there are Face objects already
+    // (needed to tell apart the faces of existing boundaries from faces on the inside of the mesh, all corner nodes of
+    //  which are located on boundaries, as occurs in corners and along edges of the model)
+    set<pair<const Element<dim>*,uint32_t>>  faces_with_face_objects;
+    for ( auto fit=boundaryComplex->Mesh().FacesBegin(); fit!=boundaryComplex->Mesh().FacesEnd(); ++fit ) {
+         if ( (*fit).InnerParent() ) faces_with_face_objects.emplace( (*fit).InnerParent(), (*fit).InnerParentFaceID() );
+         if ( (*fit).OuterParent() ) faces_with_face_objects.emplace( (*fit).OuterParent(), (*fit).OuterParentFaceID() );
+      }
+
     // looping over the perimeter faces of the region
     for ( size_t i{ region.InteriorCells() }; i<region.Cells(); i++ )
       for ( auto j{0U}; j<region.PerimeterFaces(i); j++ ) {
@@ -1260,6 +1420,11 @@ bool BoundaryInterface<dim,BOUNDARY_COMPLEX>::CreateBoundaryAround( const char* 
                   is_boundary_face = false;
                   break;
                }
+           // ...unless this is a face on the inside of the mesh without a Face object: the flags of its nodes then stem
+           // from other boundaries that meet here
+           if ( is_boundary_face && region.E(i)->Neighbor( inside_face ) != nullptr
+                && faces_with_face_objects.count( make_pair( static_cast<const Element<dim>*>( region.E(i) ), inside_face ) ) == 0 )
+             is_boundary_face = false;
            // if this is an interior face that is not already a boundary or a split boundary,
            // the element on the outside of the region is searched for
            if ( !is_boundary_face ) {
@@ -1744,7 +1909,8 @@ static pair<long,long>  collectLowerDimensionalElementsFrom( Model<dim>& model, 
      In this case, the model is still regarded as BOX_SHAPED.
      
      @note Boundary creation itself does not deal with the generation of BOX_BOUNDARY flags for the model edges and
-     corners. This is accomplished subsequently (in this method) by calling recreateBoxBoundaryFlags().
+     corners. These are expected to exist already: for models read from ANSYS files they are assigned to the VSet from the
+     names of the boundary regions (ModelTopology::FlagNodesUsingBoundaryDomains()). recreateBoxBoundaryFlags() is not called here.
      
      @attention this method does not take care of the updating of the non-unique regions that are affected by the conversion
      of Regions into boundaries. This is done afterwards by methods of the Model class.
@@ -1902,7 +2068,8 @@ pair<string,bool>  BoundaryInterface<dim, BOUNDARY_COMPLEX>::CreateExternalBound
     
     // create boundary and trying to find suitable  BOX_BOUNDARY flag for it
     BOX_BOUNDARY boundary_flag = parseBoundary( boundary_name.c_str() );
-    if ( boundary_flag == MULTIPLE ) boundary_flag = IRREGULAR; // outside
+    // boundaries without one of the reserved names are irregular outside boundaries (parseBoundary() returns NOT for them)
+    if ( boundary_flag == MULTIPLE || boundary_flag == NOT ) boundary_flag = IRREGULAR;
     if ( !AddBoundary( boundary_name.c_str(), faces.begin(), faces.end(), boundary_flag ) ) {
          csmp_error.Note( WARNING, "BoundaryInterface::CreateExternalBoundaryFrom",
                           boundary_name.c_str(), "could not be created");
@@ -1916,6 +2083,17 @@ pair<string,bool>  BoundaryInterface<dim, BOUNDARY_COMPLEX>::CreateExternalBound
     model->UpdateRegions();
 
 	  cout <<"\n\n"<<"BoundaryInterface::CreateExternalBoundaryFrom: created boundary '"<< boundary_name <<"', and removed input region."<< endl;
+
+
+    // 5. BOX_BOUNDARY flags where the new boundary meets other boundaries: the more specific flag takes precedence
+    // ------------------------------------------------------------------------------------
+    {
+      csmp::Boundary<dim>& new_boundary = model->Boundary( boundary_name );
+      const vector<Node<dim>*> nodes_of_boundary( new_boundary.NodesBegin(), new_boundary.NodesEnd() );
+      const bool keep_more_specific_flags{ true };
+      if ( UpdateBoundaryFlagsOfNodes( nodes_of_boundary, keep_more_specific_flags ) > 0 && new_boundary.IsUnique() )
+        new_boundary.UpdateTopoTypeNodeFlags();
+    }
 
 	  return make_pair( boundary_name, true );
 
@@ -2045,7 +2223,8 @@ for ( auto it=model->Mesh().ElementsBegin(); it!=model->Mesh().ElementsEnd(); ++
 
     for ( auto& it : eligibleRegions ) {
          BOX_BOUNDARY boundary_flag = parseBoundary( it.first );
-         if ( boundary_flag == MULTIPLE ) boundary_flag = IRREGULAR; // outside
+         // boundaries without one of the reserved names are irregular outside boundaries (parseBoundary() returns NOT for them)
+         if ( boundary_flag == MULTIPLE || boundary_flag == NOT ) boundary_flag = IRREGULAR;
          if ( AddBoundary( it.first.c_str(), next(fit,it.second.first), next(fit,it.second.second), boundary_flag ) ) // checked 20/1024n
            boundaries_created.insert( it.first );
       }
@@ -2066,7 +2245,20 @@ for ( auto it=model->Mesh().ElementsBegin(); it!=model->Mesh().ElementsEnd(); ++
     // all non-unique regions must be rebuilt
     model->UpdateRegions();
     assert( model->Mesh().Elements() == model->Region("Model").Cells() );
-
+    // 5. BOX_BOUNDARY flags of the nodes of the new boundaries: each Boundary has only flagged the nodes on its interior;
+    //    where boundaries meet, the more specific flag takes precedence (corner > edge > side > IRREGULAR > INTERNAL).
+    // ------------------------------------------------------------------------------------
+    {
+      vector<Node<dim>*> nodes_of_boundaries;
+      for ( const auto& bname : boundaries_created ) {
+           const csmp::Boundary<dim>& new_boundary = model->Boundary( bname );
+           nodes_of_boundaries.insert( nodes_of_boundaries.end(), new_boundary.NodesBegin(), new_boundary.NodesEnd() );
+        }
+      const bool keep_more_specific_flags{ true };
+      if ( UpdateBoundaryFlagsOfNodes( nodes_of_boundaries, keep_more_specific_flags ) > 0 )
+        for ( const auto& bname : boundaries_created )
+          if ( model->Boundary( bname ).IsUnique() ) model->Boundary( bname ).UpdateTopoTypeNodeFlags();
+    }
 	  cout << "\n\nBoundaryInterface::EstablishBoundariesFromRegions: done!\n";
     // if there are some unattributed faces left the method returs false
 	  return boundaries_created;
@@ -2350,7 +2542,10 @@ void BoundaryInterface<dim,BOUNDARY_COMPLEX>::EstablishBoxBoundariesFromNodeFlag
   set<pair<Element<dim>*,uint32_t> > top_faces, bottom_faces, left_faces, right_faces, front_faces, back_faces, irregular_faces, internal_faces;
 
   // for all element faces on the model boundary
-  for ( size_t eid{model_domain.InteriorCells()}; eid < model_domain.Cells(); ++eid )
+  for ( size_t eid{model_domain.InteriorCells()}; eid < model_domain.Cells(); ++eid ) {
+    // only equidimensional elements bound the model; lower-dimensional ones (wells, fractures) are members of 'Model' too
+    if constexpr ( dim == 3 ) { if ( !model_domain.E(eid)->IsVolume() ) continue; }
+    else if constexpr ( dim == 2 ) { if ( model_domain.E(eid)->IsLine() ) continue; }
     for ( auto j{0U}; j < model_domain.PerimeterFaces(eid); ++j ) {
          const auto face_id{ model_domain.PerimeterFace(eid,j) };
          // checking that we are dealing with a dim-1 element, nothing else
@@ -2401,6 +2596,7 @@ void BoundaryInterface<dim,BOUNDARY_COMPLEX>::EstablishBoxBoundariesFromNodeFlag
                                   "boundary flag not recognised as valid option:", parseBoundary(bflag) );
            }
       }
+    }
  
  
  
@@ -2442,9 +2638,15 @@ void BoundaryInterface<dim,BOUNDARY_COMPLEX>::EstablishBoxBoundariesFromNodeFlag
     }
 
 
-  // 3. Creating lower-dimensional edge faces
+  // 3. Creating lower-dimensional edge faces, which needs all six sides (irregular models, e.g. with stair-stepped
+  //    outlines, may lack some; this used to throw "Boundary does not exist!")
   // -------------------------------------------------------------------------------------------------
-  EstablishEdgeBoundariesOfBoxShapedModel();
+  if ( !bottom_faces.empty() && !top_faces.empty() && !left_faces.empty() && !right_faces.empty()
+       && !front_faces.empty() && !back_faces.empty() )
+    EstablishEdgeBoundariesOfBoxShapedModel();
+  else
+    csmp_error.Note( INFO, "BoundaryInterface::EstablishBoxBoundariesFromNodeFlags:",
+                     "not all six sides of a box were found; no edge boundaries created" );
 
   cout << "\n\nBoundaryInterface::EstablishBoxBoundariesFromFlags: done!\n";
   

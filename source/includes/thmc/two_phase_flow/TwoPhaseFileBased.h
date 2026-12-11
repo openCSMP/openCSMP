@@ -87,18 +87,18 @@ class TwoPhaseFileBased : public TwoPhaseModel<dim> {
 @author Georg Seidl
 @date May 2010
 
-@section implementation Implementation
+@section TwoPhaseFileBased_h_implementation Implementation
 Uses csmp::CubicSpline to interpolate and compute derivatives
 Maybe consider a local interpolation method and sacrifice derivatives for speed??
 
-@section application Application
+@section TwoPhaseFileBased_h_application Application
 Use RelPerm Excel Workbook/GUI to create input file.
 
 @code
 TwoPhaseFileBased<DIM> relperm_model( model.Database(), "RelPerms.txt" );
 @endcode
 
-@section input Input File
+@section TwoPhaseFileBased_h_input Input File
 This model requires a input file in the following format
 
 @code

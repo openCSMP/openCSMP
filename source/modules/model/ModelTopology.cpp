@@ -10,8 +10,12 @@
 #include "Standard_IO_Handler.h"
 #include "TextFileIO.h"
 #include "VSet.h"
+#include "CSMP_ElementSpecifications.h"
+#include "FiniteElement.h"
 #include "Box.h"
 #include "ConsecutiveSequenceChecker.h"
+
+#include <sstream>
 
 using namespace std;
 
@@ -131,16 +135,23 @@ bool ModelTopology::InputFromTextFile( const char* file_dot_asc )
     // Erasing all regions
     Erase();
 
-    char text_line[256];
+    // lines are read into a std::string: the cell-ID line of a domain holds all its IDs
+    // and is therefore of arbitrary length; a trailing '\r' (Windows line end) is removed
+    string text_line;
+    auto readLine = [&ifs, &text_line]() {
+        getline( ifs, text_line );
+        if ( !text_line.empty() && text_line.back() == '\r' ) text_line.pop_back();
+    };
+    auto isComment = [&text_line]() { return isCommentLine( text_line.data() ); };
 
     // ========================================================================
     // Skip comment lines to find model name line
     // ========================================================================
-    do ifs.getline( text_line, 256 );
-    while ( isCommentLine(text_line) && !ifs.eof() );
+    do readLine();
+    while ( isComment() && !ifs.eof() );
 
     // Skip the blank line before model name
-    ifs.getline( text_line, 256 );
+    readLine();
 
     // Extract model name from: "ModelTopology::Out: Model: 'name'"
     {
@@ -157,8 +168,8 @@ bool ModelTopology::InputFromTextFile( const char* file_dot_asc )
         // ====================================================================
         // Skip comment lines and blank lines to find next domain header
         // ====================================================================
-        do ifs.getline( text_line, 256 );
-        while ( !ifs.eof() && ( isCommentLine(text_line) || strlen(text_line) == 0 ) );
+        do readLine();
+        while ( !ifs.eof() && ( text_line.empty() || isComment() ) );
 
         if ( ifs.eof() ) break;
 
@@ -195,7 +206,7 @@ bool ModelTopology::InputFromTextFile( const char* file_dot_asc )
             // Parse number of elements from:
             // "Number of elements in region: N"
             // ================================================================
-            ifs.getline( text_line, 256 );
+            readLine();
             const size_t nb_el = [&]() -> size_t {
                 const string num_line( text_line );
                 const string::size_type colon_pos = num_line.rfind( ':' );
@@ -206,19 +217,12 @@ bool ModelTopology::InputFromTextFile( const char* file_dot_asc )
             // ================================================================
             // Skip "Cell ID numbers:" label line
             // ================================================================
-            ifs.getline( text_line, 256 );  // "Cell ID numbers:"
+            readLine();  // "Cell ID numbers:"
 
             // ================================================================
             // Read the actual cell IDs from the NEXT line
             // ================================================================
-            ifs.getline( text_line, 256 );  // "0 1 2 3 ..."
-
-            // Strip Windows-style carriage return if present
-            {
-                const size_t len = strlen( text_line );
-                if ( len > 0 && text_line[len-1] == '\r' )
-                    text_line[len-1] = '\0';
-            }
+            readLine();  // "0 1 2 3 ..." (all IDs of the domain on one line)
 
             vector<size_t> cell_ids;
             cell_ids.reserve( nb_el );
@@ -357,7 +361,7 @@ For line elements this is 1, for surfaces 2, and for volumes 3.
 If the region cannot be found, the spatial dimension of the model will
 be returned in stead.  
 
-@section messages Messages
+@section ModelTopology_cpp_messages Messages
 
 When the region cannot be found, the method will report an error.  
 */
@@ -430,11 +434,11 @@ the current finite-element model.
 as an unsigned integer (1=linear, 2=quadratic, 3=cubic). If the order
 varies 0 is returned.
 
-@section implementation Implementation
+@section ModelTopology_cpp_implementation Implementation
 
 Cubic interpolation is currently not tested for.
 
-@section messages Messages
+@section ModelTopology_cpp_messages_2 Messages
 
 The method tests whether elements of different order appear in the mesh
 (a no-no) and report this as an error.
@@ -541,7 +545,7 @@ size_t  ModelTopology::FiniteElementTypes( set<CSMP_FEM_TYPE>& etypes ) const
 /** Cheanges the element type from CSMP_Type as specified in CSMP_ElementSpecifications
     to user defined type.
 
-@section arguments Input Arguments
+@section ModelTopology_cpp_arguments Input Arguments
 
 Use, for example, to convert linear tetrahedra into quadratic tetrahedra. AP.  
 */
@@ -587,7 +591,7 @@ are left untouched.
 @param etype A character string that matches the element type that is to be removed.
 
 
-@section messages Messages
+@section ModelTopology_cpp_messages_3 Messages
 
 The method reports back which regions are being eliminated.
 */
@@ -624,7 +628,7 @@ correspond to the enlisted types.
 @param etypes The method takes a list of strings as argument which define the ANSYS
 element types.
 
-@section application Application .
+@section ModelTopology_cpp_application Application .
 
 Use with utmost care !
 
@@ -660,7 +664,7 @@ void  ModelTopology::EliminateCellTypes( const list<string>& etypes )
 
 /** Removes all line elements from the current model.
 
-@section application Application .
+@section ModelTopology_cpp_application_2 Application .
 
 Use carefully ! - while the nodes of line elements are typically shared
 with surface or volume elements, if single line wells are present in a
@@ -688,7 +692,7 @@ void  ModelTopology::EliminateLineCells()
 
 /** Removes all surface elements from the current topology.
 
-@section application Application .
+@section ModelTopology_cpp_application_3 Application .
 
 It may be desirable to get rid of internal or external surfaces in a
 model since their accumulation will add extra terms to the solution
@@ -718,7 +722,7 @@ void  ModelTopology::EliminateSurfaceCells()
 
 /** Method eliminates all volume elements from the current model topology.
 
-@section application Application .
+@section ModelTopology_cpp_application_4 Application .
 
 This operation typically greatly upsets a current model, but it gives
 the option to do, for instance, a  fracture only model of a volumetric
@@ -825,7 +829,7 @@ via a constant iterator.
 latter could be found. Otherwise an iterator to the end of the first
 element list stored by the topology class is returned.
 
-@section messages Messages
+@section ModelTopology_cpp_messages_4 Messages
 
 An ERROR is raised if the target region cannot be found.
 
@@ -857,7 +861,7 @@ via a constant iterator.
 latter could be found. Otherwise an iterator to the end of the first
 element list stored by the topology class is returned.
 
-@section messages Messages
+@section ModelTopology_cpp_messages_5 Messages
 
 A ERROR is raised if the target region cannot be found.
 */
@@ -959,18 +963,18 @@ in each line, arbitrary comments can be placed but will be ignored)
 appended.  
 
 
-@section implementation Implementation
+@section ModelTopology_cpp_implementation_2 Implementation
 
 This method does not recognize the standard comments yet.
 Thus, if you put # in front of an item the method will still read the
 line and try to interpret the following input.  
 
-@section application Application .
+@section ModelTopology_cpp_application_5 Application .
 
 In conjunction with input of mesh topologies such as ANSYS or FRED derived
 meshes.  
 
-@section messages Messages
+@section ModelTopology_cpp_messages_6 Messages
 
 The method reports if the input file cannot be opened or if one of the 
 target regions is not contained in the model topology. In the latter case
@@ -1007,18 +1011,13 @@ void readDesiredDomains( const char*  regions_file,
     // discard line 2
     getline( ifs, line );
 
-    // read region names
+    // read region names: the first token of each line; property values
+    // (if listed in line 2) and comments may follow it and are ignored here
     while ( getline( ifs, line ) )
     {
-        auto not_space = []( unsigned char c ){ return !std::isspace(c); };
-        line.erase( line.begin(),
-                    find_if( line.begin(), line.end(), not_space ) );
-        line.erase( find_if( line.rbegin(), line.rend(), not_space ).base(),
-                    line.end() );
-
-        if ( line.empty() ) continue;
-
-        desired_regions.insert( line );
+        istringstream iss( line );
+        string region;
+        if ( iss >> region ) desired_regions.insert( region );
     }
 }
 
@@ -1036,7 +1035,7 @@ into the second method argument.
 
 @param regions The list of the regions that shall be copied.
 
-@section messages Messages
+@section ModelTopology_cpp_messages_7 Messages
 
 If the target object is not empty, this will be reported. A ERROR
 is raised if one of the selected regions does not exist in the
@@ -1078,7 +1077,7 @@ The method takes a list as an argument into which the region names
 are inserted. If the list is not empty, its contents will be deleted
 before the new names are inserted.
 
-@section messages Messages
+@section ModelTopology_cpp_messages_8 Messages
 
 If the current model does not contain a topology a message is printed.
 */
@@ -1164,7 +1163,7 @@ a certain region identified by the supplied name.
 @return The methods returns 'true' if the region can-, and 'false' if the region
 cannot be found in the current model topology.
 
-@section messages Messages
+@section ModelTopology_cpp_messages_9 Messages
 
 A CSMP error is printed if the region was found but is empty, i.e.
 contains no elements.
@@ -1195,7 +1194,7 @@ Consequently all the information about the current model is lost.
 The name of the model topology is set to 'erased' to signify that
 all data are gone.
 
-@section application Application .
+@section ModelTopology_cpp_application_6 Application .
 
 Use Erase() to free up memory once the construction of a model has been
 completed, i.e. a Model object has been formed.
@@ -1211,7 +1210,7 @@ void  ModelTopology::Erase()
 
 @param region The name of the region that shall be removed.
 
-@section messages Messages
+@section ModelTopology_cpp_messages_10 Messages
 
 If the region could not be found in the current topology a warning
 message is printed to stdout.
@@ -1298,7 +1297,7 @@ void  ModelTopology::ReduceToDomains( const set<string>& desired_regions )
 
 /** Adds a new region of finite-elements to the current model topology.
 
-@section arguments Input Arguments
+@section ModelTopology_cpp_arguments_2 Input Arguments
 
 The region must be defined by a unique name, a set of unique finite
 element types that make up the region and the list of elements that
@@ -1411,7 +1410,7 @@ argument is set to false. This largely reflects ANSYS's approach to
 families and materials (used to assign properties to volumes). ANSYS
 requires materials to belong to families with unique names.
 
-@section arguments Input Arguments
+@section ModelTopology_cpp_arguments_3 Input Arguments
 
 The method requires a handle to the ANSYS finite element specifications
 (1st argument), and the aforementioned boolean variable that determines
@@ -1421,12 +1420,12 @@ that CSMP can form groups from them which must have unique names.
 @return The method produces a ma map of unique regions, their element types,
 and IDs of the elements that make up these regions.
 
-@section application Application
+@section ModelTopology_cpp_application_7 Application
 
 The method is used to prepare the internally stored region information
 for output to CSMP.
 
-@section messages Messages
+@section ModelTopology_cpp_messages_11 Messages
 
 The method will report the names and element types of regions that were
 excluded from the merged regions map.
@@ -1662,7 +1661,7 @@ Read material properties from '*-regions.txt' file and associate them with
 the regions storage. The property values are going to be constant throughout
 the regions to which they are assigned.
 
-@section arguments Input Arguments
+@section ModelTopology_cpp_arguments_4 Input Arguments
 
 The method expects that the file name has the appendage and extension
 '-regions.txt'.
@@ -1681,12 +1680,12 @@ The method expects that the file name has the appendage and extension
     @param properties    Output list of property names read from line 2.
     @param props         Output map of region name -> list of property values.
 
-    @section thread_safety Thread Safety
+    @section ModelTopology_cpp_thread_safety Thread Safety
 
     This method is thread-safe. All parsing uses std::istringstream
     rather than strtok, which relies on a global static buffer.
 
-    @section messages Messages
+    @section ModelTopology_cpp_messages_12 Messages
 
     Throws FATAL_ERROR if the file cannot be opened.
     Throws ERROR if an unrecognised region name is encountered.
@@ -1859,11 +1858,11 @@ piecewise constant material properties.
 
 The method adds the property data to the argument VSet.
 
-@section arguments Input Arguments
+@section ModelTopology_cpp_arguments_5 Input Arguments
 
 The methods takes a const reference to the model topology object.
 
-@section messages Messages
+@section ModelTopology_cpp_messages_13 Messages
 
 The user is prompted for region and property names.
 
@@ -1949,7 +1948,7 @@ template void ModelTopology::AssignMaterialProperties( VSet<3U>&,const multimap<
 
     @return true if all checks pass, false if any check fails.
 
-    @section messages Messages
+    @section ModelTopology_cpp_messages_14 Messages
 
     The method reports the specific failure reason via the ErrorHandler.
 */
@@ -2155,7 +2154,7 @@ is consecutive, starts with 0 and there are no duplicates.
 
 @param eid_mapping Map with ID correspondance between old and new IDs.
 
-@section messages Messages
+@section ModelTopology_cpp_messages_15 Messages
 
 The method throws CSMP Exceptions.  
 */
@@ -2297,10 +2296,19 @@ bool ModelTopology::EstablishTopology( VSet<dim>& vset,
     // 3. assign boundary flags to box-shaped model
     // --------------------------------------------
     if ( reassign_boundary_flags ) {
-        if ( !AssignBoxShapedModelFlags(vset) )
-          csmp_error.Note( WARNING, "ModelTopology::EstablishTopology:",
-                            "although this claims to be a box-shaped model, a correct BOX_BOUNDARY flagging could not be established." );
-     }
+         bool claims_to_be_box_shaped{ false };
+         if constexpr ( dim == 2U ) claims_to_be_box_shaped = RectangleShapedModel();
+         if constexpr ( dim == 3U ) claims_to_be_box_shaped = BoxShapedModel();
+         if ( claims_to_be_box_shaped ) {
+              if ( !AssignBoxShapedModelFlags(vset) )
+                csmp_error.Note( WARNING, "ModelTopology::EstablishTopology:",
+                                  "although this claims to be a box-shaped model, a correct BOX_BOUNDARY flagging could not be established." );
+           }
+         // In irregularly shaped models, the flags in the input cannot be used, but the element connectivity and the
+         // TOPO_TYPE flags that are established next depend on them.
+         else if constexpr ( dim > 1U )
+           FlagNodesOfIrregularModel( vset );
+      }
      
     // 4. correct surface mesh orientation
     // -----------------------------------
@@ -2571,6 +2579,106 @@ bool  ModelTopology::BoxShapedModel() const
 
 
 /**
+    Assigns the BOX_BOUNDARY flags of the nodes of a model that is not box-shaped, overwriting all existing flags.
+    The flag of a node follows from
+    - the lower-dimensional domains with boundary names that contain it (line elements in 2D, surface elements in 3D):
+      a reserved name (LEFT, RIGHT, BOTTOM, TOP, FRONT, BACK, IRREGULAR, INTERNAL) gives the corresponding flag, another
+      name that contains 'BOUNDARY' gives IRREGULAR ('SPLITBOUNDARY' is not a boundary name);
+    - the hull of the mesh, i.e. the faces of the elements of the dimension of the model that belong to a single
+      element, which gives IRREGULAR. Where two such faces coincide (same node coordinates), the mesh is split along an
+      internal surface; this gives INTERNAL.
+    Where these meet, mostSpecificBoundaryFlag() decides (corner > edge > side > IRREGULAR > INTERNAL > NOT; sides that
+    meet give the edge or corner that they share). All other nodes are flagged NOT.
+
+    The flags in the input cannot be used for such models: for 2D models, ANSYS flags all nodes of the surface mesh.
+    However, the element connectivity and the TOPO_TYPE flags that are established next depend on the flags.
+
+    @note This is the first estimate, made before regions are removed with the regions file and before Boundary objects
+    exist. Model::Initialize() recomputes the flags afterwards (BoundaryInterface::RecreateBoundaryFlagsOfNodes()).
+    @return true if nodes were flagged as located on a boundary
+*/
+template<uint32_t dim>
+bool ModelTopology::FlagNodesOfIrregularModel( VSet<dim>& vset ) const
+  {
+     map<size_t,set<BOX_BOUNDARY>>  flags_of_node;
+     auto element_type = [&vset]( size_t e ) {
+          return static_cast<CSMP_FEM_TYPE>( vset.HybridElementTypeMesh() ? vset.ElementType(e) : vset.ElementType(0) );
+       };
+     auto has_model_dimension = []( CSMP_FEM_TYPE etype ) { return dim == 3U ? isVolumeElement( etype ) : isSurfaceElement( etype ); };
+     auto is_one_dimension_lower = []( CSMP_FEM_TYPE etype ) { return dim == 3U ? isSurfaceElement( etype ) : isLineElement( etype ); };
+
+     // 1. lower-dimensional domains with boundary names
+     for ( const auto& it : model_domains_ ) {
+          const string& name{ it.first };
+          if ( it.second.first.empty() || it.second.second.empty() ) continue;
+          if ( !is_one_dimension_lower( parseFiniteElementType( *it.second.first.begin() ) ) ) continue;
+          BOX_BOUNDARY flag{ NOT };
+          if ( isDiagnosticBoxBoundaryClassifier( name ) || name == "IRREGULAR" || name == "INTERNAL" ) flag = parseBoundary( name );
+          if ( flag == NOT || flag == MULTIPLE ) {
+               // ('SPLITBOUNDARY' regions are located on the inside)
+               if ( name.find("BOUNDARY") == string::npos || name.find("SPLITBOUNDARY") != string::npos ) continue; // not a boundary
+               flag = IRREGULAR;
+            }
+          for ( const size_t cell : it.second.second )
+            for ( auto nit=vset.PlistBegin(cell); nit!=vset.PlistEnd(cell); ++nit )
+              flags_of_node[ *nit ].insert( flag );
+       }
+
+     // 2. hull: faces that belong to a single element of the dimension of the model
+     map<set<size_t>,uint32_t>  elements_of_face; // nodes of face -> number of elements
+     for ( size_t e{0}; e<vset.Elements(); ++e ) {
+          const CSMP_FEM_TYPE etype{ element_type(e) };
+          if ( !has_model_dimension( etype ) ) continue;
+          const uint32_t faces{ CSMP_ElementSpecifications::FacesPerElementOfType( etype ) };
+          for ( uint32_t f{0U}; f<faces; ++f ) {
+               set<size_t> face;
+               const uint32_t nodes{ CSMP_ElementSpecifications::NodesPerFaceForElementOfType( etype, f ) };
+               for ( uint32_t j{0U}; j<nodes; ++j )
+                 face.insert( *( vset.PlistBegin(e) + CSMP_ElementSpecifications::FaceNodeForElementOfType( etype, f, j ) ) );
+               elements_of_face[ face ]++;
+            }
+       }
+     // faces without neighbor that coincide with another one are located on an internal surface along which the mesh is split
+     map<vector<vector<double>>,uint32_t>  faces_at_location;
+     auto location = [&vset]( const set<size_t>& face ) {
+          vector<vector<double>> points;
+          for ( const size_t node : face ) {
+               points.emplace_back();
+               for ( uint32_t c{0U}; c<dim; ++c ) points.back().push_back( vset.P( c, node ) );
+            }
+          sort( points.begin(), points.end() );
+          return points;
+       };
+     for ( const auto& face : elements_of_face )
+       if ( face.second == 1U ) faces_at_location[ location( face.first ) ]++;
+     for ( const auto& face : elements_of_face )
+       if ( face.second == 1U ) {
+            const BOX_BOUNDARY flag{ faces_at_location[ location( face.first ) ] > 1U ? INTERNAL : IRREGULAR };
+            for ( const size_t node : face.first ) flags_of_node[ node ].insert( flag );
+         }
+
+     // 3. assignment
+     for ( auto bit=vset.BFlagsBegin(); bit!=vset.BFlagsEnd(); ++bit ) (*bit) = NOT;
+     size_t flagged{0};
+     for ( const auto& nit : flags_of_node ) {
+          const BOX_BOUNDARY flag{ mostSpecificBoundaryFlag( nit.second, dim ) };
+          vset.BFlag( nit.first, flag );
+          if ( flag != NOT ) flagged++;
+       }
+     if ( ErrorHandler::Instance().Verbose() ) {
+          cout <<"\nModelTopology::FlagNodesOfIrregularModel: the model is not box-shaped; "<< flagged;
+          cout <<" nodes were flagged using the boundary domains and the hull of the mesh."<< endl;
+       }
+     return flagged > 0;
+  } // end FlagNodesOfIrregularModel
+
+template bool ModelTopology::FlagNodesOfIrregularModel( VSet<2U>& ) const;
+template bool ModelTopology::FlagNodesOfIrregularModel( VSet<3U>& ) const;
+
+
+
+
+/**
        Deduces boundary flags from region names, including the basic BOX_BOUNDARY flags,
        All other boundary regions (regionts that contain the string "BOUNDARY" are flagged IRREGULAR.
        
@@ -2762,7 +2870,7 @@ bool ModelTopology::FlagNodesUsingBoundaryDomains( VSet<2U>& vset ) const
  are assigned to the input VSet in addition of the ones for the nodes
  at the model surface.
 
- @section arguments Input Arguments
+ @section ModelTopology_cpp_arguments_6 Input Arguments
 
  The method needs a reference to the model topology and the
  corresponding VSet.
@@ -2771,7 +2879,7 @@ bool ModelTopology::FlagNodesUsingBoundaryDomains( VSet<2U>& vset ) const
  if the model is genuinely box-shaped and the correct surface family
  names have been assigned.
 
- @section implementation Implementation
+ @section ModelTopology_cpp_implementation_3 Implementation
 
  Since the method intersects the bounding surfaces of the box-shaped model
  it gets confused if these have not been labeled according to CSMP

@@ -20,7 +20,7 @@ namespace csmp {
 @date 2001
 @author (refactored) 2024
 
-@section squaring Squaring operations
+@section TensorVariable2_h_squaring Squaring operations
 
 Three distinct squaring operations are provided to avoid ambiguity:
 

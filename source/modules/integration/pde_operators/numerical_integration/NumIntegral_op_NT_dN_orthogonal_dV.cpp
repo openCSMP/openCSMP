@@ -78,7 +78,7 @@ void NumIntegral_op_NT_dN_orthogonal_dV<dim,CELL>::GetOperands( const CELL<dim>&
 
 /**
  
-@section application Application
+@section NumIntegral_op_NT_dN_orthogonal_dV_cpp_application Application
 
 In linear elasticity computations.  
 */

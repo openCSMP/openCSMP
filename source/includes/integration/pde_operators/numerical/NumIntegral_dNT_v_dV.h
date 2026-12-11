@@ -41,9 +41,7 @@ class NumIntegral_dNT_v_dV : public MathOperatorRHS<dim,CELL> {
 
 
 
-/**
 
-copyright (c) 1999 by Dr. Stephan K. Matthaei & Stephen G. Roberts */
 
 
 } // csmp

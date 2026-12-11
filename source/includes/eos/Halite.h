@@ -60,10 +60,10 @@ namespace csmp{
      @class Halite Halite.h "eos/h2o_nacl/Halite.h"
                                                                                   
      @author Thomas Driesner, ETH Zuerich
-     @section contact Contact
+     @section Halite_h_contact Contact
      thomas.driesner@erdw.ethz.ch
 
-     @section motivation Motivation
+     @section Halite_h_motivation Motivation
      "Halite" is legacy code from Thomas Driesner's developments for the H2O-NaCl system and is mostly used to build accurate lookup tables for the H2O-NaCl system, which are then actually used by CSMP++. It can be used instead of HaliteLookup but will be slower.
 
      "Halite" computes various properties of the mineral halite (solid crystalline salt, NaCl) as a function of temperature and pressure [Celsius, Pa] according to the papers
@@ -72,7 +72,7 @@ namespace csmp{
 
      Driesner T. (2007): The system H2O-NaCl. Part II: Correlations for molar volume, enthalpy, and isobaric heat capacity from 0 to 1000oC, 1 to 5000 bar, and 0 to 1 XNaCl. Geochimica et Cosmochimica Acta 71, 4902-4919.
                                
-     @section usage Usage                                                                                             
+     @section Halite_h_usage Usage                                                                                             
      Construct an instance of "Halite" with temperature (in C) and pressure (in Pa) as they exist in the code that is supposed to use "Halite" as constructor variables. "Halite" has an internal mechanism to make sure that it always uses the current values of temperature and pressure . Public member names should be self-explanatory, I hope.
 
      @code                                                                                                            
@@ -85,10 +85,10 @@ namespace csmp{
      cout << halite.Density() << endl; // will return density at the new t and p conditions
      @endcode                                                                                                         
                                                                                                                       
-     @section dependencies Dependencies                                                                               
+     @section Halite_h_dependencies Dependencies                                                                               
      requires "ConvertConcentrationUnitsNaCl.h" to ensure consistent unit conversions   
 
-     @section testing Testing
+     @section Halite_h_testing Testing
      testing was done in the period before publication in 2007, prior to writing this documentation, no details are available anymore
   */                                                                                                                  
 

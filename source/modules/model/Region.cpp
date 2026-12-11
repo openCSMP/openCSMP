@@ -207,7 +207,9 @@ template<uint32_t dim>
 bool Region<dim>::ValidVariable( const char* variableName ) const noexcept
 {
   const PLACEMENT p( this->pref_.Placement( variableName ) );
-  if ( p == NODE || p == ELEMENT || p == REGION )
+  // variables of the region's nodes and elements, including those at the integration points of the elements
+  if ( p == NODE || p == ELEMENT || p == REGION ||
+       p == ELEMENT_INTEGRATION_POINT || p == SECTOR_INTEGRATION_POINT || p == FACET_INTEGRATION_POINT )
     return true;
   return false;
 }
@@ -417,11 +419,11 @@ For unresolved boundaries, the flag IRREGULAR is set.
 
 @attention Relies on consecutively numbered indices
 
-@section implementation Implementation
+@section Region_cpp_implementation Implementation
 
 All data is copied into the vset. IDs are used in the current state.
 
-@section application Application
+@section Region_cpp_application Application
 
 The idea is to create a vset that contains all the information of the region.
 This vset can, for example, later be used to create a new Model.
@@ -454,9 +456,12 @@ void Region<dim>::OutputTo( VSet<dim>& vset, bool with_properties ) const
     counter++;
   }
 
-  if ( n_etypes.size() == 1U ) etypes.resize( 1U );
-
-  vset.Resize( etypes, nodes_per_element, elements_per_element, this->node_vec_.size(), 0, 0 );
+  // single element type: the hybrid-mesh variant of VSet::Resize() does not accept this case
+  if ( n_etypes.size() == 1U )
+    vset.Resize( nodes_per_element[0], elements_per_element[0], etypes[0],
+                 this->node_vec_.size(), this->cell_vec_.size() );
+  else
+    vset.Resize( etypes, nodes_per_element, elements_per_element, this->node_vec_.size(), 0, 0 );
 
   nodes_per_element.clear();
   elements_per_element.clear();
@@ -490,7 +495,9 @@ void Region<dim>::OutputTo( VSet<dim>& vset, bool with_properties ) const
   }
 
   // 4. writing nodal boundary flags
-  vector<std::int8_t>  bflags( this->PerimeterNodes(), IRREGULAR_OUTSIDE );
+  // one flag per node of the VSet (as VSet::AddBFlags() requires); interior nodes are not on a boundary,
+  // the perimeter nodes (from first_bd_node_ on) keep their BOX_BOUNDARY flags
+  vector<std::int8_t>  bflags( this->node_vec_.size(), NOT );
   for ( size_t i=this->first_bd_node_; i<this->node_vec_.size(); i++ )
     bflags[i] = this->node_vec_[i]->AtBoundary();
 
@@ -775,7 +782,7 @@ and Var the data type of the property
 
 @note The result is returned into FEM_Data container with the data that corresponds to the given property.
 
-@section implementation Implementation
+@section Region_cpp_implementation_2 Implementation
 
 Only data pertinent to this local group is output.
 A new data container containing only group relevant data is returned.
@@ -783,7 +790,7 @@ A new data container containing only group relevant data is returned.
 Thus, the data extracted only corresponds to -this- group and is organized
 by local id numbers.
 
-@section application Application
+@section Region_cpp_application_2 Application
 
 The idea is to extract the property data that corresponds to this group only.
 */
@@ -896,16 +903,16 @@ The expectation is that nodes and element numbers in the VData set
 correspond to these in the current Region and that elements / nodes
 in the model have the same ordering as in the input dataset!
 
-@section arguments Input Arguments
+@section Region_cpp_arguments Input Arguments
 
 The name of the property which shall be input to VSet.
 
-@section implementation Implementation
+@section Region_cpp_implementation_3 Implementation
 
 The current element and node indices are used to retrieve the data
 from from the data container.
 
-@section application Application
+@section Region_cpp_application_3 Application
 
 Enable to store data to disk to faciliate persistance.
 */
@@ -1631,7 +1638,7 @@ Form a group from an array of elements supplied as an STL vector.
 The assumption made is that the element numbers are unique and method
 will sort the supplied number vector.
 
-@section arguments Input Arguments
+@section Region_cpp_arguments_2 Input Arguments
 
 The supplied element pointer vector must be unique.
 The element numbers must be supplied using their global numbering
@@ -1640,12 +1647,12 @@ somewhere in the range 0..n-1. This numbering is expected to pre-exist.
 The input vector is not passed by constant reference because it will
 be sorted and duplicates are removed when in debug mode.
 
-@section implementation Implementation
+@section Region_cpp_implementation_4 Implementation
 
 The supplied element id vector must be unique and sorted. In the debug
 version, this is tested.
 
-@section messages Messages
+@section Region_cpp_messages Messages
 
 Method will detect if the supplied vector<double> is empty or if a group by
 that name already exists.
@@ -1870,7 +1877,7 @@ void  Region<dim>::Add( const Region<dim>& grp )
 Forms the union of group a and group b and returns it into the result
 group 'res'.
 
-@section arguments Input Arguments
+@section Region_cpp_arguments_3 Input Arguments
 The two groups which will be turned into one.
 
 @attention this method cannot be called union because 'union' is a keyword
@@ -2263,20 +2270,20 @@ once it is requested.
 @param vector_variable The name of the nodal vector<double> variable which holds the node
 coordinate displacement.
 
-@section implementation Implementation
+@section Region_cpp_implementation_5 Implementation
 
 After the assignment of the nodal displacements, MoveNodeCoordinatesBy()
 will set the Element state variable 'shape_to_data' to false. This will
 prompt re-calculation of elemental volumes if these are queried in
 subsequent computations.
 
-@section application Application
+@section Region_cpp_application_4 Application
 
 If a mesh shall be deformed using the diplacements of a deformation
 calculation stored in a vector<double> variable, ChangeNodeCoordinatesTo() can
 be used displace the node coordinates by these displacements.
 
-@section messages Messages
+@section Region_cpp_messages_2 Messages
 
 Due to the total garbage results that may arise,
 MoveNodeCoordinatesBy() will halt the simulation reporting a fatal
@@ -2452,12 +2459,12 @@ If regions consist of elements from multiple space dimensions, the highest
 ones are used only: Thus, the volume of a 3D group "Model" will exclude
 potential surface elements.
 
-@section implementation Implementation
+@section Region_cpp_implementation_6 Implementation
 
 Sums elemental areas/volumes as calculated via the element interpolation
 functions of the current finite elements.
 
-@section application Application
+@section Region_cpp_application_5 Application
 
 For instance, if you want to ask your model which rock volume has been
 heated above 400oC at a certain timestep.

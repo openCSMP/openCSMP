@@ -24,7 +24,7 @@ namespace csmp {
 
 /** Passive (linear) advection of tracer in single-phase flow.
 
-@section arguments Input Arguments
+@section NodeCenteredFiniteVolumeTransport_cpp_arguments Input Arguments
 
 The model and basic transport-related variables.
 */
@@ -97,11 +97,11 @@ NodeCenteredFiniteVolumeTransport<dim>::NodeCenteredFiniteVolumeTransport( const
 
 /** Passive (linear) advection of tracer in single-phase flow, 1st-order method.
 
-@section arguments Input Arguments
+@section NodeCenteredFiniteVolumeTransport_cpp_arguments_2 Input Arguments
 
 The model and basic transport-related variables.
 
-@section implementation Implementation
+@section NodeCenteredFiniteVolumeTransport_cpp_implementation Implementation
 
 Maybe later this can be made more flexible by turning the vectors into
 deque's that can grow on either side.
@@ -633,7 +633,7 @@ void NodeCenteredFiniteVolumeTransport<dim>::CheckTransportVariables() const
 /** Finds initial values of advected property at the FV centers = nodes and
 at facet-midpoints
 
-@section arguments Input Arguments
+@section NodeCenteredFiniteVolumeTransport_cpp_arguments_3 Input Arguments
 
 Output Arguments&amp; Return Value
 
@@ -672,7 +672,7 @@ void NodeCenteredFiniteVolumeTransport<dim>::InitialAdvectedPropertyValues( cons
 /** Initializes the SAT0 vector<double> and determines min/max values for the
 current saturation.
 
-@section arguments Input Arguments
+@section NodeCenteredFiniteVolumeTransport_cpp_arguments_4 Input Arguments
 
 Region and csmp::Index for the transport variable.
 
@@ -709,7 +709,7 @@ transport schemes non-oscillatory.
 @note min/max values must be updated in each non-linear iteration to allow
 the scheme to converge.
 
-@section arguments Input Arguments
+@section NodeCenteredFiniteVolumeTransport_cpp_arguments_5 Input Arguments
 
 To read the values of the transported property, the method needs access
 to the current model (argument 1) and a graph of the connectivity among
@@ -718,14 +718,14 @@ nodes (argument 2).
 Min/max value pairs for each node are returned into the last method
 argument, a vector<double> of pairs of floats.
 
-@section implementation Implementation
+@section NodeCenteredFiniteVolumeTransport_cpp_implementation_2 Implementation
 
 The method uses a node connectivity graph to find and access the neighbors
 of each node. It is ascertained that the determined smin/smax values do
 not exceed the provided bounds in the course of the non-linear
 iteration loop.
 
-@section application Application
+@section NodeCenteredFiniteVolumeTransport_cpp_application Application
 
 The determined min/max values are required as bounds for the spatial
 limiting in higher-order transport schemes.
@@ -792,7 +792,7 @@ For finite volume cells which are cut by the boundary of the Region
 no balance is computed. Here the value of the flux-balance is set to
 zero.
 
-@section arguments Input Arguments
+@section NodeCenteredFiniteVolumeTransport_cpp_arguments_6 Input Arguments
 
 The method needs access to the Region to read the velocity values.
 
@@ -800,7 +800,7 @@ The projected velocities are stored in the private variable
 'FV_STENCIL_DATA'. The method initializes the FLUX_BALANCE vector<double> that
 is supplied as second argument.
 
-@section application Application
+@section NodeCenteredFiniteVolumeTransport_cpp_application_2 Application
 
 The method is called within those methods that compute the Courant
 number for the current grid.
@@ -885,7 +885,7 @@ Method computes the minimum CFL criterion for the current model on the
 basis of the highest velocity in the cells contributing to the current
 finite volume cell.
 
-@section arguments Input Arguments
+@section NodeCenteredFiniteVolumeTransport_cpp_arguments_7 Input Arguments
 
 The method needs a reference to the current model in order to determine
 the flow velocity distribution.
@@ -898,7 +898,7 @@ velocity.
 and velocity distribution for which the the transport distance in each
 element is smaller or equal to its diameter.
 
-@section implementation Implementation
+@section NodeCenteredFiniteVolumeTransport_cpp_implementation_3 Implementation
 
 This is a slightly expensive version because it loops over the
 finite volumes rather than the finite elements, then checking each
@@ -981,7 +981,7 @@ CFL condition based on the distance from one side of the element to the
 other along a line through the element's barycenter and parallel to
 the current flow velocity vector.
 
-@section arguments Input Arguments
+@section NodeCenteredFiniteVolumeTransport_cpp_arguments_8 Input Arguments
 
 The method needs a reference to the current model in order to determine
 the flow velocity distribution.
@@ -1101,7 +1101,7 @@ flows or nodalsources or sinks).
 The calculations are performed for the supplied relative permeability
 model.
 
-@section arguments Input Arguments
+@section NodeCenteredFiniteVolumeTransport_cpp_arguments_9 Input Arguments
 
 The method needs a reference to the current model in order to determine
 the flow velocity distribution.
@@ -1113,12 +1113,12 @@ computations is returned as second method argument.
 and velocity distribution for which the the transport distance in each
 element is smaller or equal to its diameter.
 
-@section implementation Implementation
+@section NodeCenteredFiniteVolumeTransport_cpp_implementation_4 Implementation
 
 The criteria are evaluated on an element by element basis using the
 FV sector volumes to find CFL.
 
-@section application Application
+@section NodeCenteredFiniteVolumeTransport_cpp_application_3 Application
 
 THIS IS RECOMMENDED FOR USE (1D VERSION) for an explicit transport
 calculation. It checks everything: advection, diffusion and gravity-driven flow.
@@ -1212,7 +1212,7 @@ total velocity. This may lead to a too tight constraint but is safe
 for the case where CFL is computed only once at the onset of series
 of advection steps with an explicit scheme.
 
-@section arguments Input Arguments
+@section NodeCenteredFiniteVolumeTransport_cpp_arguments_10 Input Arguments
 
 First, a const reference to the current model, a reference to the
 TwoPhaseModel used (this will be a subclass), and a maximum
@@ -1220,18 +1220,18 @@ time-increment imposed by external constraints.
 
 @return  The CFL criterion.
 
-@section implementation Implementation
+@section NodeCenteredFiniteVolumeTransport_cpp_implementation_5 Implementation
 
 The criterion is computed sector by sector for all the finite
 elements in the entire model.
 
-@section application Application
+@section NodeCenteredFiniteVolumeTransport_cpp_application_4 Application
 
 Method has been designed primarily to give stability to an explicit
 transport scheme but it also serves as a guide for the timestepping
 using an implicit approach.
 
-@section messages Messages
+@section NodeCenteredFiniteVolumeTransport_cpp_messages Messages
 
 The method alerts the user to the case where CFL is larger than the
 input max_time_increment which may be the case if there is no flow at all
@@ -1383,7 +1383,7 @@ The flux balance is equal to the divergence of the flux for the current
 finite volume (if there is more outflow, the flux balance and divergence
 are greater than zero).
 
-@section application Application
+@section NodeCenteredFiniteVolumeTransport_cpp_application_5 Application
 
 Use this method only on finite volumes that are located on the boundary
 of the computational domain.
@@ -1457,7 +1457,7 @@ volumes are truncated.
 NB: This method does not compensate for diffusive fluxes which require
 the explicit specification of boundary conditions by the user.
 
-@section arguments Input Arguments
+@section NodeCenteredFiniteVolumeTransport_cpp_arguments_11 Input Arguments
 
 Apart from references to the instances of the current model and
 transport algorithm, this method allows the user to specify whether
@@ -1466,7 +1466,7 @@ if second-order accuracy in time is desired) and whether it is permitted
 to treat in and outfluxes implicitly. While this is the preferred option,
 it may lead to a negative matrix diagonal.
 
-@section implementation Implementation
+@section NodeCenteredFiniteVolumeTransport_cpp_implementation_6 Implementation
 
 Method uses FluxThroughBoundaryFiniteVolume() to evaluate in and
 outfluxes of the domain. This implies that only 1st-order fluxes will
@@ -1477,7 +1477,7 @@ A rationale for this comes from the frequent situation that the
 transported variable is not expected to be continuous across the
 domain boundary.
 
-@section application Application
+@section NodeCenteredFiniteVolumeTransport_cpp_application_6 Application
 
 This method is used in implicit advection calculations.
  */
@@ -1532,7 +1532,7 @@ Checks volume conservation by FV scheme. Boundary flux mismatches are
 used elsewhere to impose zero order Neumann boundary conditions at inflow and
 outflow boundaries.
 
-@section arguments Input Arguments
+@section NodeCenteredFiniteVolumeTransport_cpp_arguments_12 Input Arguments
 */
 template<uint32_t dim>
 void NodeCenteredFiniteVolumeTransport<dim>::RecordFluxBalances( const char* balance_var,
@@ -1735,7 +1735,7 @@ double NodeCenteredFiniteVolumeTransport<dim>::ModelOutflow() const
 
 /** Second-order single-phase transport.
 
-@section arguments Input Arguments
+@section NodeCenteredFiniteVolumeTransport_cpp_arguments_13 Input Arguments
 
 If the model is transient so that there are poro-elastic sources or
 sinks, these can be dealt with via a correction that uses the
@@ -1823,7 +1823,7 @@ double NodeCenteredFiniteVolumeTransport<dim>::AdvectVariable( double time_inter
 /** Single phase transport, single step
 @author Julian E. Mindel
 
-@section arguments Input Arguments
+@section NodeCenteredFiniteVolumeTransport_cpp_arguments_14 Input Arguments
 
 This method calculates a single timestep of transport, assumming nothing about the time interval
 it is "fed".  It will advect using that time interval, assuming the user has externally determined
@@ -1920,12 +1920,12 @@ double  NodeCenteredFiniteVolumeTransport<dim>::TransportPhase( TwoPhaseModel<di
 /** First order implicit transport scheme for the advection-only of passive
 tracers.
 
-@section arguments Input Arguments
+@section NodeCenteredFiniteVolumeTransport_cpp_arguments_15 Input Arguments
 
 A flux-balance correction can be applied to correct for poro-elastic
 fluid sources and sinks.
 
-@section application Application
+@section NodeCenteredFiniteVolumeTransport_cpp_application_7 Application
 
 Used by the method AdvectVariable().
 */
@@ -2502,11 +2502,11 @@ Reads the scalar node variable in the region identified as group and
 multiplies it by the finite volume or area surrounding each node. The
 result is returned into the variable.
 
-@section implementation Implementation
+@section NodeCenteredFiniteVolumeTransport_cpp_implementation_7 Implementation
 
 Uses a map to store the temporary variable values.
 
-@section application Application
+@section NodeCenteredFiniteVolumeTransport_cpp_application_8 Application
 
 For instance, to use node variables to assign Neumann boundary
 conditions to a finite element model.
@@ -2556,14 +2556,14 @@ void NodeCenteredFiniteVolumeTransport<dim>::MultiplyScalarNodePropertyByFiniteV
 
 To integrate node variables over the entire simulation model using the finite volume framework.
 
-@section arguments Input Arguments
+@section NodeCenteredFiniteVolumeTransport_cpp_arguments_16 Input Arguments
 
 The current model (Region), and the name of the variable of interest
 as specified in the property database.
 
 @return The method returns the volume integral of the variable in the model.
 
-@section application Application
+@section NodeCenteredFiniteVolumeTransport_cpp_application_9 Application
 
 This method will not integrate element variables. The obvious choice
 for their volume integration is the finite element method.
@@ -2617,7 +2617,7 @@ This method integrates the variable of interest over the region , i.e.
 sub-region of the current model as specified by the user.
 Upon request, the result variables are normalized by the variable 'porosity'
 
-@section arguments Input Arguments
+@section NodeCenteredFiniteVolumeTransport_cpp_arguments_17 Input Arguments
 
 A reference to the current model, the name of the subregion and the
 nodal property of interest, and a boolean variable that determines whether
@@ -2627,7 +2627,7 @@ integration.
 @return The method returns the volume integral of the property of interest in
 the model subregion.
 
-@section application Application
+@section NodeCenteredFiniteVolumeTransport_cpp_application_10 Application
 
 For monitoring of variables in model subregions.
 */
@@ -2685,7 +2685,7 @@ interpolation to the finite-volume sector integration points.
 23-09-2013 - Julian M added the possibility to integrate over a particular region,
 which is part of the model.
 
-@section arguments Input Arguments
+@section NodeCenteredFiniteVolumeTransport_cpp_arguments_18 Input Arguments
 
 A reference to the current model and a char string pointer to the
 finite element node variable of interest.
@@ -2693,7 +2693,7 @@ finite element node variable of interest.
 @return The method returns the (finite) volume integral of the finite element
 variable over the current model.
 
-@section application Application
+@section NodeCenteredFiniteVolumeTransport_cpp_application_11 Application
 
 There has to be a good reason for the application of this more costly
 method as opposed to the direct integration of nodal variables.
@@ -3128,7 +3128,7 @@ it can't do without access to face variables.
 This could for instance be a surface normal flux that shall be integrated
 over the surface area of the finite elements.
 
-@section application Application
+@section NodeCenteredFiniteVolumeTransport_cpp_application_12 Application
 
 Use method to integrate variables like "nodal volume source". Resulting
 quantities can be accumulated directly (without integration) into the
@@ -3350,7 +3350,7 @@ Method performs a number of tests on the generic finite volume
 scheme implementation that underpins the SinglePhaseExplicitNodeCenteredFVTransport
 algorithm. The results of the tests are reported on the screen.
 
-@section arguments Input Arguments
+@section NodeCenteredFiniteVolumeTransport_cpp_arguments_19 Input Arguments
 
 The method needs access to the current model and the user should specify
 the precision with which the results shall be output. While a smaller
@@ -3359,7 +3359,7 @@ numbers will have been rounded up or down accordingly.
 
 Function needs the nodal variable fluid pressure to be defined.
 
-@section messages Messages
+@section NodeCenteredFiniteVolumeTransport_cpp_messages_2 Messages
 
 The method reports properties like FV cell and FV sector volumes,
 projected velocities and FV facet areas.

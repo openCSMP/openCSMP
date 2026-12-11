@@ -40,7 +40,7 @@ Applicable to CSMP++ Model objects or their subregions.
 @date replaced by merge of PDE_Integrator 1/4/_22
 @date working toward a rigorous test of the functionality and better user feedback
 
-@section motivation Motivation
+@section PDE_Integrator_h_motivation Motivation
 
 To encapsulate the integration / numerical solution of
 partial-differential equations (PDE). This
@@ -53,7 +53,7 @@ process entails
 (4) Mapping the results from the result vector 'x' back onto the mesh, performing range checks.
 
 
-@section design Design
+@section PDE_Integrator_h_design Design
 
 The 'strategy' design pattern is used to separate the PDE operator / integrator implementation from the
 the type of finite element(s) or FV's used and the solution method chosen.
@@ -72,13 +72,13 @@ Subclasses are implemented to support nonlinear iteration loops
 and more user-friendly high-level forms of integrators like the SteadyStateDiffusor.
 
 
-@section applicability Applicability
+@section PDE_Integrator_h_applicability Applicability
 
 PDE_Integrator supports the solution of elliptic, parabolic and even hyperbolic PDEs in 2D and 3D .
 These computations can be targeted on the entire Model, Regions thereof and Boundary objects..
 
 
-@section participant Participants
+@section PDE_Integrator_h_participant Participants
 
 Each PDE_Integrator contains maps of pointers to left and righthand operators
 that are inherited from the MathOperatorLHS and MathOperatorRHS base
@@ -90,7 +90,7 @@ Different solvers can be configured, applied and managed via the Strategy patter
 as described in the users guide.
 
 
-@section collaborations Collaborations
+@section PDE_Integrator_h_collaborations Collaborations
 
 PDE_Integrator interact with Model, Region, Boundary and SplitBoundary objects.
 It queries these objects for the data needed to setup the solution matrices and vectors.
@@ -107,7 +107,7 @@ The interior workings of this remain hidden behind the interface of the specific
 This is implemented as based on a 'bridge' pattern.
 
 
-@section consequences Consequences
+@section PDE_Integrator_h_consequences Consequences
 
 The design as a full-function base class implies that to create a PDE operator subclass one only has to
 overwrite those methods that one wants to modify.
@@ -116,7 +116,7 @@ modified. To create additional PDE operators, inherit these from MathOperatorLHS
 MathOperatorRHS.
 
 
-@section implementation Implementation
+@section PDE_Integrator_h_implementation Implementation
 
 The PDE_Integrator is a stand-alone object, which is passed to the Model or applied
 to one of its regions or boundaries with the IntegrateOver() method.
@@ -212,7 +212,7 @@ ID numbers 1...n-nodes in group. Subsequently, the same transformations
 are applied for vector and tensor variables.
 
 
-@section examples Application Examples
+@section PDE_Integrator_h_examples Application Examples
 
 The simple most computation with an PDE_Integrator is a 3D steady-state
 computation of fluid pressure. This involves the definition and
@@ -294,7 +294,10 @@ class PDE_Integrator {
     void          AddBoundaryIntegral( MathOperatorRHS<dim,Face>* );
     
     /// to perform checks during the application of the PDE_Integrator
-    bool          HasBoundaryIntegrals() const { return rhs_boundary_operators_.empty(); }
+    bool          HasBoundaryIntegrals() const { return !rhs_boundary_operators_.empty(); }
+
+    /// to perform checks during the application of the PDE_Integrator
+    bool          HasSplitBoundaryIntegrals() const { return !lhs_split_boundary_operators_.empty() || !rhs_split_boundary_operators_.empty(); }
 
     /// for the computation of fluxes across internal split boundaries
     void          AddSplitBoundaryIntegral( MathOperatorRHS<dim,InterFace>* );

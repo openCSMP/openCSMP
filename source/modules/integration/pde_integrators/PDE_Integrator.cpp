@@ -14,6 +14,8 @@
 #include "ErrorHandler.h"
 #include "Exception.h"
 
+#include <unordered_set>
+
 #ifdef CSMP_WITH_SAMG_SOLVER
 #include "SAMG_Solver.h"
 #include "SAMG_Settings.h"
@@ -153,7 +155,7 @@ steady-state PDE_Integrator in that initial conditions must be assigned and
 matrices must be multiplied with the time_increment. This method
 sets the PDE_Integrator state to transient or retrieves its state.
 
-@section application Application
+@section PDE_Integrator_cpp_application Application
 
 Every PDE_Integrator which you define in your program uses storage for G, x, and
 rhs. You should therefore always limit the number of A. to those essential.
@@ -170,7 +172,7 @@ bool  PDE_Integrator<dim,CELLTYPE,MATRIXTYPE>::Transient() const
 If one forget to set
 the PDE_Integrator to transient, this is done as well.
 
-@section application Application
+@section PDE_Integrator_cpp_application_2 Application
 
 Set the time-increment of an PDE_Integrator before you Apply() it to the
 Model or target Region objects.
@@ -196,7 +198,7 @@ Solver object.
 @attention the output can be forced to print evenly spaced integers by setting the precision to -1.
 In this case, rounding is performed accordingly.
 
-@section application  Application
+@section PDE_Integrator_cpp_application_3  Application
 
 To test the accumulation process by visual examination of the matrices,
 you must call it directly after executing Accumulate(), see below.
@@ -338,7 +340,7 @@ PDE_Integrator.
 earlier in your program. These are always subclasses derived
 from the MathOperatorLHSptr or MathOperatorRHSptr base classes.
 
-@section implementation Implementation
+@section PDE_Integrator_cpp_implementation Implementation
 
 The MathOperator pointers are stored in the lhs_operators_ and rhs_operators_
 maps. Their functionality is accessed in the accumulation process of the
@@ -346,7 +348,7 @@ solution matrix G and the righthand vector rh. The maps prevent, that
 multiple instances of the same MathOperator object with the same
 name are added.
 
-@section application Application
+@section PDE_Integrator_cpp_application_4 Application
 
 Each PDE_Integrator needs at least one left and one righthand math operator.
 Define these before you pass the PDE_Integrator to the Model.
@@ -440,7 +442,7 @@ void PDE_Integrator<dim,CELLTYPE,MATRIXTYPE>::ListMathOperatorsRHS() const
 
 /**
 
-@section application Application
+@section PDE_Integrator_cpp_application_5 Application
 
 Use this method to extract the solution vector from the algorithm, for
 instance to use it as initial guess in another time step. (Use method
@@ -459,7 +461,7 @@ void  PDE_Integrator<dim,CELLTYPE,MATRIXTYPE>::SolutionVector( vector<double>& s
 Registers vector guess as first guess in the solution procedure for the
 algebraic multigrid solver.
 
-@section application  Application
+@section PDE_Integrator_cpp_application_6  Application
 
 Use this method to supply a first guess solution different from the previous
 solution obtained with this algorithm.
@@ -488,7 +490,7 @@ However, you may want to use new PDE operators, a new computational domain and/o
 method. In this case, Reset() allows to restore the PDE_Integrator's default state
 and zero's the elements of its matrix and vector storage.
 
-@section application Application
+@section PDE_Integrator_cpp_application_7 Application
 
 Typically, you will reset an PDE_Integrator if you can just re-use it for
 another task. This is always recommended, since this permits to make use
@@ -535,7 +537,7 @@ void  PDE_Integrator<dim,CELLTYPE,MATRIXTYPE>::Reset( bool delete_math_operators
 Calls the Solver interface SolveMatrixEquation() and hands G, rh, x to the
 Solver which returns the solution into the vector x.
 
-@section application Application
+@section PDE_Integrator_cpp_application_8 Application
 
 The method Solve() is called internally, when the PDE_Integrator object is
 passed to the Model.
@@ -583,12 +585,12 @@ accessed via a pointer (gptr).
 
 @return true if the setup was newly established and (false) if it was merely reused.
 
-@section application Application
+@section PDE_Integrator_cpp_application_9 Application
 
 EstablishMatrixSetup() is applied internally when the PDE_Integrator is
 passed to the Model.
 
-@section messages Messages
+@section PDE_Integrator_cpp_messages Messages
 EstablishMatrixSetup() can terminate emitting messages when:
 
 @code
@@ -961,7 +963,7 @@ variable(s) of the computation into the righthand vector. It is applied
 only in transient calculations. AssignInitialConditions() makes use
 of the mesh and property storage managers.
 
-@section implementation Implementation
+@section PDE_Integrator_cpp_implementation_2 Implementation
 
 AssignInitialConditions() searches the dependent variable lists
 (basic operands) to retrieve those to accumulate them into the
@@ -971,13 +973,13 @@ type (scalar, vector, tensor) the accumulation process differs
 since the degrees of freedom differ. Here the model dimension is used
 to determine the DOFs.
 
-@section application Application
+@section PDE_Integrator_cpp_application_10 Application
 
 AssignInitialConditions() is applied internally, when the PDE_Integrator
 is passed to the Model object. Initial conditions are only assigned
 if the model is transient.
 
-@section messages Messages
+@section PDE_Integrator_cpp_messages_2 Messages
 
 The following errors and warnings will be reported:
 
@@ -1191,7 +1193,7 @@ The method retrieves information from the mesh and the property managers.
 If a group computation is carried out, the target group is accessed by
 a pointer.
 
-@section implementation Implementation
+@section PDE_Integrator_cpp_implementation_3 Implementation
 
 The generation and addition of the element contributions to the solution
 matrix and righthand vector requires the execution of the math operator
@@ -1207,7 +1209,7 @@ If a transient calculation is chosen the "grad-test function" terms
 and the Neumann boundary condition terms are multiplied
 with the time-increment.
 
-@section application  Application
+@section PDE_Integrator_cpp_application_11  Application
 
 Accumulate() is executed internally when the PDE_Integrator is passed to the
 Model.
@@ -1254,7 +1256,7 @@ The method retrieves information from the mesh and the property managers.
 If a group computation is carried out, the target group is accessed by
 a pointer.
 
-@section implementation Implementation
+@section PDE_Integrator_cpp_implementation_4 Implementation
 
 Those math operators which have been ear-marked for late accumulation
 are added by this method. Like in Accumulate() this addition requires
@@ -1266,7 +1268,7 @@ ComputeContribution();
 AssignToGlobal();
 @endcode
 
-@section application Application
+@section PDE_Integrator_cpp_application_12 Application
 
 LateAccumulate() is executed only in time-dependent calculations. The
 execution is invoked internally, when the PDE_Integrator is passed to the
@@ -1919,12 +1921,12 @@ The method retrieves information from the mesh and the property managers.
 If a group computation is carried out, the target group is accessed by
 a pointer.
 
-@section implementation Implementation
+@section PDE_Integrator_cpp_implementation_5 Implementation
 
 Define your own using the interfaces of the MeshManger, the
 MemoryManager, the PropertyDatabase and the Region.
 
-@section application Application
+@section PDE_Integrator_cpp_application_13 Application
 
 PostProcess() is executed internally when the PDE_Integrator is passed to
 the Model.
@@ -1967,11 +1969,11 @@ Once a solution has been computed by the current Solver object, the results
 stored in the solution vector are written back to the Model or
 subregions thereof. The original variable flags are preserved. 
 
-@section implementation Implementation
+@section PDE_Integrator_cpp_implementation_6 Implementation
 
 The solution vector indices are re-translated into the temporary node ids.
 
-@section application Application
+@section PDE_Integrator_cpp_application_14 Application
 
 OutputResults() is executed internally, when a PDE_Integrator object is passed
 to the Model.
@@ -2105,17 +2107,12 @@ void PDE_Integrator<dim,CELLTYPE,MATRIXTYPE>::IntegrateOver( ModelSubDomain<dim,
     // 1. configure algorithm
     EstablishMatrixSetup( domain );
     
-    if ( domain.Name() != "Model" ) {
-         if ( !rhs_boundary_operators_.empty() ||
-              !rhs_split_boundary_operators_.empty() ||
-              !lhs_split_boundary_operators_.empty() )
-            throw csmp::Exception( ERROR, "PDE_Integrator<dim,CELLTYPE,MATRIXTYPE>::IntegrateOver( ModelSubDomain)",
-                                  "this method only works if there are no split boundary or boundary integrals");
- 
-         if ( !rhs_boundary_operators_.empty() )
-           throw csmp::Exception( ERROR, "PDE_Integrator<>::IntegrateOver(domain):",
-                                 "integrator contains Boundary object integrals; call IntegrateOver(model,domain), to assure that these get considered." );
-      }
+    // without the Model, Boundary and SplitBoundary objects cannot be reached, also not for the domain "Model":
+    // their integrals would be dropped silently
+    if ( HasBoundaryIntegrals() || HasSplitBoundaryIntegrals() )
+       throw csmp::Exception( ERROR, "PDE_Integrator<>::IntegrateOver(domain):",
+                              "integrator contains boundary or split-boundary integrals, which this method cannot accumulate; "
+                              "call IntegrateOver(model,domain) or Model::Apply() so that they are considered." );
     // 2. Accumulation of finite element integrals
     domain.RenumberNodes();
     Accumulate( domain );
@@ -2751,23 +2748,32 @@ bool collectBorderFacesOfComputationRegion( const Model<dim>& model,
      // forgetting older settings
      boundary_faces.clear();
      
+     // boundary integrals are evaluated on the Faces of Boundary objects: without these there is nothing to search for
+     if ( model.Boundaries() == 0 ) {
+          ErrorHandler::Instance().Note( WARNING, "collectBorderFacesOfComputationRegion:",
+                                         "the integrator contains boundary integrals, but the model has no Boundary objects; "
+                                         "the boundary integrals are not evaluated." );
+          return false;
+       }
+
      // in computations on the "Model" all boundaries are considered automatically
      if ( comp_domain.Name() == "Model" ) return false;
      
-     // searching existing faces to see whether their parents are situated on the boundary of
-     // the computational domain
-     for ( auto ft=model.Mesh().FacesBegin(); ft!=model.Mesh().FacesEnd(); ++ft ) {
-          // all Faces have higher-dim element parents on the inside
-          if ( comp_domain.IsPerimeterCell( (*ft).InnerParent() ) ) {
-               // cast needed because of issue with constness in plf::colony
-               boundary_faces.push_back( &(*ft) );
-            }
-          // the outside is considered, but only if there are elements there
-          else if ( (*ft).OuterParent() && comp_domain.IsPerimeterCell( (*ft).OuterParent() ) ) {
-                boundary_faces.push_back( &(*ft) );
-            }
-        }
-     // vector will be unique already, but may be too big
+     // searching the Faces of the Boundary objects (the only ones on which boundary integrals are evaluated, see
+     // AccumulateBoundaryIntegrals( domain, boundary )) for those whose parents are situated on the perimeter of the
+     // computational domain; a Face may belong to several Boundary objects but is recorded only once
+     unordered_set<const Face<dim>*> recorded;
+     for ( auto bit=model.BoundariesBegin(); bit!=model.BoundariesEnd(); ++bit )
+       for ( const Face<dim>* f : (*bit).second.CellVector() ) {
+            if ( recorded.count( f ) ) continue;
+            // all Faces have higher-dim element parents on the inside;
+            // the outside is considered, but only if there are elements there
+            if ( comp_domain.IsPerimeterCell( f->InnerParent() )
+                 || ( f->OuterParent() && comp_domain.IsPerimeterCell( f->OuterParent() ) ) ) {
+                 boundary_faces.push_back( f );
+                 recorded.insert( f );
+              }
+         }
      boundary_faces.shrink_to_fit();
        
      // reporting results

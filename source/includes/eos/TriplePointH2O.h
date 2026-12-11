@@ -35,10 +35,10 @@ namespace csmp
      @class CriticalPointH2O CriticalPointH2O.h "eos/h2o_h2o/CriticalPointH2O.h"                                              
                                                                                                                       
      @author Thomas Driesner, ETH Zuerich                                                                             
-     @section contact Contact                                                                                         
+     @section TriplePointH2O_h_contact Contact                                                                                         
      thomas.driesner@erdw.ethz.ch                                                                                     
     
-     @section motivation Motivation                                                                                   
+     @section TriplePointH2O_h_motivation Motivation                                                                                   
      TriplePointH2O contains the triple point parameters (temperature, pressure) of pure H2O.
   */
     

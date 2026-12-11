@@ -131,7 +131,7 @@ is provided through polymorphism.
 
 Base class for CSMP's finite element library.  
  
-@section design Design Intent
+@section FiniteElement_h_design Design Intent
 
 Provide a unified interface for all finite element calculations
 carried out by CSMP.  
@@ -140,7 +140,7 @@ Store the matrices necessary for finite element computations so that
 these do not have to be constructed/destructed by every method that 
 uses them.  
 
-@section collaborations Collaborations
+@section FiniteElement_h_collaborations Collaborations
  
 Forms a bridge pattern with the Element class which provides an
 interface to it. Used by any FEM calculations facilitated by the 

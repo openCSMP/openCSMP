@@ -172,7 +172,7 @@ struct StencilProcessor {
 @author S.K. Matthaei
 @date 2004
 
-@section motivation Motivation
+@section StencilProcessor_h_motivation Motivation
  
 
 When visiting the edges of each finite element, this object deals with

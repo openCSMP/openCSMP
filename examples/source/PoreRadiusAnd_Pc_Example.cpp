@@ -63,13 +63,21 @@ void PoreRadiusAnd_Pc_Example::Specifications()
   SetCategory( "Numerical Methods" );
   AddAuthor( "SKM" );
   AddDescription( "as presented in Akanjii (2009, TIPM)" );
+  AddDescription( "1) parabolic function ψ in the pore space 'PORES': −∇²ψ = 1 with ψ = 0 on the pore walls (no slip)" );
+  AddDescription( "2) channel width w = 2|∇ψ| and nodal conductivity K = ψ/μ (μ = 10⁻³ Pa·s)" );
+  AddDescription( "3) pore pressure ∇·(K ∇p) = 0 with p = 1.1·10⁵ Pa LEFT and 10⁵ Pa RIGHT; velocity v = −K ∇p" );
+  AddDescription( "4) equivalent permeability k_eq = Q μ / (A ∇p) from the boundary fluxes" );
+  AddDescription( "5) non-wetting entry pressure at the pore walls p_nw = σ cos α / max(w, 1.5 µm) (σ = 0.04 N/m, α = 5°)," );
+  AddDescription( "   interpolated into the pores with ∇²p_nw = 0" );
+  AddDescription( "prompt: model name and scaling factor (e.g. 'tubes_quadra_linearized 1'; the scaling factor is currently not used)" );
+  AddDescription( "output: PORES_*.vtk files (parabolic function, channel width, conductivity, pressure, velocity, nw pressure)" );
   AddDescription( "source in: PoreRadiusAnd_Pc_Example.cpp" );
-  AddRequirement( "input file: 'tubes_quadra', 3D-model in ANSYS format");
+  AddRequirement( "native model 'tubes_quadra_linearized' (built from the ANSYS 3D model by Interfaces_Example) and 'pore_scale-variables.txt'");
 }
 
 
 /**
-    Computes the pore-radii distribution, equivelent permeability, and local capillary entry pressure
+    Computes the pore-radii distribution, equivalent permeability, and local capillary entry pressure
     of the supplied sample.
 
     @attention current code only supports box-shaped models
@@ -81,7 +89,7 @@ void PoreRadiusAnd_Pc_Example::Specifications()
 void PoreRadiusAnd_Pc_Example::Run()
 {
   // -----------------------------------------------------------------------
-  // 1. CSMP Model from ANSYS input file set and property values
+  // 1. CSMP Model from CSMP native format files (DIM == 3) and property values
   // -----------------------------------------------------------------------
 //  const string   input_file("constant_width_quadratic_projected");
 //  const string   input_file("wedge2dtest_quadratic");
@@ -92,14 +100,18 @@ void PoreRadiusAnd_Pc_Example::Run()
   string input_file{"tubes_quadra_linearized"}; // LFEM model
   double scale_factor{1.};
 	cout <<"\nmain: Enter name of pore-scale model and scaling factor: ";
-  cin >> input_file >> scale_factor;      // TODO: use the model 'tubes'
+  cin >> input_file >> scale_factor;      // NB: scale_factor is read but not used (scaling is commented out below)
   const double image_resolution(1.5e-6);  // microplugs (micrometer resolution)
   
 #if DIM == 2
 //  ANSYS_Model2D  model( input_file.c_str(), "pore_scale-variables.txt" );
   ANSYS_Model2D  model( input_file.c_str(), "pore_scale_quadratic-variables.txt" );
 #elif DIM == 3
-  ANSYS_Model3D model( input_file.c_str(), "pore_scale-variables.txt" );
+  // CSMP native model built from the ANSYS model by Interfaces_Example (preprocessing), copied into
+  // example_outputs/PoreRadiusAnd_Pc_Example/ together with the variables file
+  const string variables_file("pore_scale-variables.txt");
+  CreateWorkingDirectoryAndCopyInputModelFiles( GetExampleFileName(__FILE__), input_file, variables_file );
+  Model<DIM> model( input_file, variables_file );
 // scale the model size by 1/value
 //	if ( fabs(scaling_factor-1.) > numeric_limits<double>::epsilon() ) scaleModel( model, 1./scaling_factor );
 #elif
@@ -120,7 +132,7 @@ void PoreRadiusAnd_Pc_Example::Run()
   VTK_Interface<DIM>  vtk_output;
   
   // -----------------------------------------------------------------------
-  // 2. Parabolic profiles in all void spaces
+  // 2. Parabolic profiles in all void spaces: −∇²ψ = 1 in 'PORES', ψ = 0 on the pore walls
   // -------------------------------------------------------------------------
   const string void_space("PORES");
   const string pore_edges("PORE_EDGE");
@@ -145,7 +157,7 @@ void PoreRadiusAnd_Pc_Example::Run()
   // -----------------------------------------------------------------------
   pore_space.InputPropertyValue( "parabolic function", makeScalar(DIRICH,0.), PERIMETER );
   
-  // 2.2 boundary conditions: Dirichlet flags are released since where the boundary is open
+  // 2.2 boundary conditions: Dirichlet flags are released where the model boundary is open
   // -----------------------------------------------------------------------
   // inlet and outlet
   model.InputBoundaryValue( LEFT, "parabolic function",  makeScalar(PLAIN,1.) );
@@ -175,7 +187,7 @@ void PoreRadiusAnd_Pc_Example::Run()
   PropertyHandle<DIM>  magn( model, "magnitude grad parabolic function", SCALAR, pgrad_funct_placement );
   string  channel_width("channel width");
 
-  // (fracture) cavity radius = 1/2-aperture (=derivative of "parabolic function")
+  // (fracture) cavity radius = 1/2-aperture ≈ |∇ψ| (gradient of "parabolic function"); channel width w = 2|∇ψ|
   model.CopyGradientOfProperty_A_To_B( "parabolic function", "grad parabolic function" );
   ExtractVectorVariableLength<DIM>  grad_magnitude( model.Database(), "grad parabolic function", "magnitude grad parabolic function" );
   pore_space.Apply( grad_magnitude );
@@ -199,7 +211,7 @@ void PoreRadiusAnd_Pc_Example::Run()
   vtk_output.OutputDataToVTK( model, void_space.c_str(), "channel_width", channel_width.c_str(), 1L, true );
 
 
-  // 2.5 nodal conductivity values (parabolic function / viscosity) values
+  // 2.5 nodal conductivity values K = ψ/μ (parabolic function / viscosity)
   //     for accumulation over integration points
   // -----------------------------------------------------------------------
   // (storing nodal values requires much less space than element values)
@@ -218,7 +230,7 @@ void PoreRadiusAnd_Pc_Example::Run()
 
   
   // -------------------------------------------------
-  // 3. Calculating dynamic pore-pressure distribution
+  // 3. Calculating dynamic pore-pressure distribution: ∇·(K ∇p) = 0, p = 1.1·10⁵ Pa (LEFT), 10⁵ Pa (RIGHT)
   // -------------------------------------------------
   model.InputPropertyValue( "fluid pressure", makeScalar(PLAIN,0.) ); // for examination with Paraview
   model.InputBoundaryValue( inflow_boundary, "fluid pressure", makeScalar(DIRICH,1.1e5) );
@@ -234,7 +246,7 @@ void PoreRadiusAnd_Pc_Example::Run()
   fluid_pressure.Reset();
   printRangeOfVariable( model, void_space.c_str(), "fluid pressure" );
   
-  // 3.1 post-processing of velocities
+  // 3.1 post-processing of velocities v = −K ∇p and volume flux |v|
   // -----------------------------------------------------------------------
   const csmp::Index pf_key = model.Database().StorageKey("fluid pressure");
   const csmp::Index vt_key = model.Database().StorageKey("velocity");
@@ -268,7 +280,7 @@ void PoreRadiusAnd_Pc_Example::Run()
               velo = 0.;
               (*eit)->dN_AtIntegrationPoint( DERIV, i, 1U );
               for ( uint32_t j=0U; j<(*eit)->Nodes(); j++ ) {
-                   double pf = (*eit)->N(i)->Read( pf_key );
+                   double pf = (*eit)->N(j)->Read( pf_key );
                    velo(0)  += pf  * -DERIV(0,j) * conductivity();
                    velo(1)  += pf  * -DERIV(1,j) * conductivity();
                    if ( DIM == 3 ) velo(2) += pf * -DERIV(2,j) * conductivity();
@@ -309,7 +321,7 @@ void PoreRadiusAnd_Pc_Example::Run()
 
 
   // ----------------------------------------------------------------------------
-  // 4. Computing the equivalent permeability in the flow direction
+  // 4. Computing the equivalent permeability in the flow direction, k_eq = Q μ / (A ∇p)
   // ----------------------------------------------------------------------------
   double flux_through_model;
   double k_equiv = equivalentPermeability( model, "PORES",
@@ -328,7 +340,7 @@ void PoreRadiusAnd_Pc_Example::Run()
       the width of the channel)
   */
   const double IFT(0.04); // interfacial tension of 40 mN/m converted into N/m (mN/m = dynes/cm)  = energy per unit area
-  const double alpha(5.);  // wetting angle (between wetting phase and solid) of 5 degrees (out of 360)
+  const double alpha(5.);  // wetting angle α (between wetting phase and solid) of 5°
 
   const csmp::Index nwp_key = model.Database().StorageKey("non-wetting phase entry pressure");
   const csmp::Index cwd_key = model.Database().StorageKey(channel_width.c_str());
@@ -338,7 +350,7 @@ void PoreRadiusAnd_Pc_Example::Run()
   // computing and assigning pressure values as Dirichlet boundary conditions at the pore walls
   for ( auto nit=pore_space.PerimeterNodesBegin(); nit!=pore_space.NodesEnd(); ++nit )
     {
-       // pnw = (IFT * cos(alpha)) / channel width (=2R, but capped by image resolution)
+       // p_nw = σ cos α / w   (σ = IFT, w = channel width = 2R, bounded below by the image resolution 1.5 µm)
        double nw_p = (IFT * std::cos(degreesToRadians(alpha))) / std::max((*nit)->Read(cwd_key), image_resolution);
        (*nit)->Store( nwp_key, makeScalar(DIRICH,nw_p) );
     }
@@ -416,14 +428,14 @@ double boxBoundaryFluxFEM( const Region<dim>& flow_domain, const Index& velo_key
               size_t  values(0U);
               for ( uint32_t i=0U; i<flow_domain.E(eidx)->IntegrationPoints(); ++i ) {
                     flow_domain.E(eidx)->Read( i, velo_key, velo );
-                    for ( uint32_t j=0U; j<dim; ++j ) IVAR[++values] = velo[j];
+                    for ( uint32_t j=0U; j<dim; ++j ) IVAR[values++] = velo[j];
                 }
               flow_domain.E(eidx)->ExtrapolateIntegrationPointVariableToNodes( dim, IVAR, NVAR );
               // averaging nodal velocity
               velo = 0;
               size_t count(0U);
               for ( uint32_t i=0U; i<flow_domain.E(eidx)->Nodes(); ++i )
-                for ( uint32_t j=0U; j<dim; ++j ) velo(j) += NVAR[++count];
+                for ( uint32_t j=0U; j<dim; ++j ) velo(j) += NVAR[count++];
               velo /= static_cast<double>(flow_domain.E(eidx)->Nodes());
            }
 
@@ -497,8 +509,10 @@ double boundaryFluxFEM( const Model<3U>& model, const char* boundary )
 
 
 /**
-    Assuming a box-shaped model, function calculates the equivalent permeability parallel to 
-    its side boundaries.
+    Assuming a box-shaped model, function calculates the equivalent permeability parallel to
+    its side boundaries, k_eq = Q μ / (A ∇p), where Q is the mean of in- and outflow, ∇p the
+    far-field pressure gradient and A the "cross-sectional area" (NB: computed as a length,
+    i.e. the 2D cross-section, also for 3D models).
 */
 template<uint32_t dim>
 double equivalentPermeability( Model<dim>& model, const char* region,
@@ -514,10 +528,14 @@ double equivalentPermeability( Model<dim>& model, const char* region,
     // (2 options: left-right and top bottom)
     Point<dim>  xyz_min, xyz_max;
     model.MinMaxCoordinates( xyz_min, xyz_max );
-    // assumption is that flow boundaries are opposite to one another
-    double area = xyz_max[0] - xyz_min[0];
-    if ( inflow_boundary == LEFT or inflow_boundary == RIGHT )
-      area = xyz_max[1] - xyz_min[1];
+    // assumption is that flow boundaries are opposite to one another: the cross section is normal to the flow
+    // axis (LEFT/RIGHT: x, BOTTOM/TOP: y, FRONT/BACK: z); in 3D it is the product of the two other extents
+    uint32_t flow_axis{ 1U };
+    if ( inflow_boundary == LEFT or inflow_boundary == RIGHT ) flow_axis = 0U;
+    else if ( inflow_boundary == FRONT or inflow_boundary == BACK ) flow_axis = 2U;
+    double area{ 1. };
+    for ( uint32_t a{0U}; a < dim; ++a )
+      if ( a != flow_axis ) area *= xyz_max[a] - xyz_min[a];
    
     const double xsect_area(area);
    
@@ -561,9 +579,9 @@ double equivalentPermeability( Model<dim>& model, const char* region,
     const double  inflow  = fabs(boxBoundaryFluxFEM( flow_domain, vt_key, inflow_boundary ));
     const double  outflow = fabs(boxBoundaryFluxFEM( flow_domain, vt_key, outflow_boundary ));
 
-    // computing the maximum of the in- and outflow
+    // computing the average of the in- and outflow
     flux_through_model = (fabs(inflow) + fabs(outflow)) / 2.;
-    // making sure that the difference between in- and outflux from the model is less than 1%
+    // making sure that the difference between in- and outflux from the model is less than 3%
     const double flux_discrepancy_tolerance(0.03); // 3 percent.
     if ( fabs(fabs(inflow)-fabs(outflow)) / flux_through_model > flux_discrepancy_tolerance ) {
          cerr <<"\ninflux versus outflux: "<< inflow <<" vs. "<< outflow <<" m3/s.";

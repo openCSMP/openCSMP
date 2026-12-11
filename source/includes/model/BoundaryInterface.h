@@ -26,7 +26,7 @@ boundaries which are of a lower spatial dimensional than the model and consist o
 The BoundaryInterface manages the boundaries of the model, including 
 their construction and removal.
 
-@section implementation Implementation
+@section BoundaryInterface_h_implementation Implementation
 
 By contrast with the RegionInterface whose interfaces for Region creation
 rely on the existance of a master region that contains all elements of the model, no such 
@@ -122,6 +122,12 @@ class BoundaryInterface {
     void EstablishBoxBoundariesFromNodeFlags( bool recreate_box_boundary_flags_before );
 
     /// Removes boundary with  deletion of its faces in the MeshManager
+    /// recomputes the BOX_BOUNDARY flags of all nodes from the Boundary and SplitBoundary objects and the hull of the mesh; returns how many flags changed
+    size_t RecreateBoundaryFlagsOfNodes( bool keep_more_specific_flags = false );
+
+    /// as RecreateBoundaryFlagsOfNodes(), but only for the supplied nodes; flags that are more specific than the new ones can be kept; returns how many flags changed
+    size_t UpdateBoundaryFlagsOfNodes( const std::vector<Node<dim>*>& nodes, bool keep_more_specific_flags );
+
     void RemoveBoundary( const char* boundary, bool erase_faces );
     
     /// Remove boundary, also deleting associated face objects if so requested

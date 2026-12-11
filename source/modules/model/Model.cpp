@@ -161,7 +161,7 @@ finite-element mesh and associated properties with names which must correspond
 to the properties specified in the Property input file
 (default: CSMP_variables.txt).  Note that VSet is not const because it may be shrunk in construction process).
 
-@section application Application
+@section Model_cpp_application Application
 
 Constructor is used when an ANSYS Model is built from topology and VData.
 
@@ -224,7 +224,7 @@ This is important because meshing tools like ANSYS mesh every part of the BREP u
 However intervening lines or surfaces are normally not desired because element integral contributions would be duplicated for elements which share the same nodes.
 This is also why ANSYS_Interface eliminates the lower-dimensional elements from regions if all these element groups have the same name.
 
-@section implementation Implementation
+@section Model_cpp_implementation Implementation
 
 The constructor first initializes the MeshManager and then the
 MemoryManager with the data from the VSet. Then property data
@@ -232,12 +232,12 @@ stored in the VSet as FEM_Data are used to initialize some
 of the properties for which memory was allocated for by the
 MemoryManager.
 
-@section application Application
+@section Model_cpp_application_2 Application
 
 Constructor will build a Model for 2D meshes from 'Triangle' as well
 as 3D meshes from GoCad or NASTRAN input data.
 
-@section messages Messages
+@section Model_cpp_messages Messages
 
 If no properties are supplied, the constructor will issue a Warning message.
 In this case, property values have to be assigned before a computation is
@@ -379,7 +379,8 @@ void Model<dim>::Initialize( const char* regions_file_prefix, ///< normally this
 
     // 6. forming Boundaries
     //    - for box-shaped models (albeit perhaps with an irregular top surface)
-    if (  (dim == 2 && mesh_topology.RectangleShapedModel()) || (dim == 3 && mesh_topology.BoxShapedModel()) ) {
+    const bool box_shaped_model{ (dim == 2 && mesh_topology.RectangleShapedModel()) || (dim == 3 && mesh_topology.BoxShapedModel()) };
+    if ( box_shaped_model ) {
          this->EstablishBoxBoundaries();
          cout << "\nModel<dim>::Initialize: Since this is a box-shaped model, corresponding AT_BOUNDARY flags were also created...\n";
       }
@@ -398,6 +399,21 @@ void Model<dim>::Initialize( const char* regions_file_prefix, ///< normally this
     if ( !contiguous_model ) {
          this->DetectAndCreateSplitBoundaries();
          this->SplitBoundariesOut();
+      }
+
+    // 7.1 BOX_BOUNDARY flags of the nodes of irregularly shaped models: regions may have been removed with the regions
+    //     file, which exposes new outside surfaces, and the Boundary objects only flag the nodes on their interior.
+    //     The flags are therefore updated using the Boundary and SplitBoundary objects and the hull of the mesh;
+    //     where these meet, the more specific flag takes precedence (corner > edge > side > IRREGULAR > INTERNAL > NOT).
+    //     Flags from the input that are more specific are kept (sides, edges and corners of a box whose boundary
+    //     regions were not selected in the regions file).
+    //     (in box-shaped models the flags were established from the names of the boundary regions before)
+    if ( !box_shaped_model ) {
+         const bool keep_more_specific_flags{ true };
+         const size_t changed_flags = this->RecreateBoundaryFlagsOfNodes( keep_more_specific_flags );
+         if ( changed_flags > 0 )
+           cout << "\nModel<dim>::Initialize: irregularly shaped model; BOX_BOUNDARY flags of "<< changed_flags
+                << " nodes were updated using the boundaries and the hull of the mesh.\n";
       }
 
     // 8. adding property storage to Model
@@ -884,14 +900,14 @@ The second method argument is a reference to a FEM_Data object which
 will store the output property values. All previous property values in
 this object will be deleted.
 
-@section application Application
+@section Model_cpp_application_3 Application
 
 The method is used, for instance, to add property information to a
 VSet which is output from the Model. The output FEM_Data
 object can however also be used for variable visualization or transfer
 to another Model object.
 
-@section messages Messages
+@section Model_cpp_messages_2 Messages
 
 When OutputVariableTo() is called one must ascertain that the property
 type matches the supplied FEM_Data template, else a fatal error will
@@ -1009,21 +1025,21 @@ holder for the data type which may be a double or any basic CSP variable.
 are to be assigned.
 @param vdata is a reference to the FEM_Data data object.
 
-@section implementation Implementation
+@section Model_cpp_implementation_2 Implementation
 
 How much do I await the day when member templates defined outside of class
 declarations will be mastered by the gang of C++ compilers. Since this is
 not currently the case you have to bear with overloaded method
 cluttered class interfaces.
 
-@section application Application
+@section Model_cpp_application_4 Application
 
 FEM_Data class objects are convinient containers for CSP property data
 and are used also by peripheral programs such as the OpenGL viewing tool.
 They can also be used to compare values of different properties of the
 same type and placement using STL algorithms.
 
-@section messages Messages
+@section Model_cpp_messages_3 Messages
 
 InputVariableFrom() will report an error and return without completing its
 task, if the variable type or placement in the Property database does not
@@ -1358,13 +1374,13 @@ extrapolation is done.
 @param nprop the name of the node property to which the extrapolation
 is written to.
 
-@section implementation Implementation
+@section Model_cpp_implementation_3 Implementation
 
 The element property values are weighted by the area of the element and then
 added for each node to a property array vector, the number of additions to each
 node is counted.
 
-@section application Application
+@section Model_cpp_application_5 Application
 
 To obtain higher order (more continuous) velocity fields, the
 TransportVisitor object uses the element property 'velocity' and the
@@ -1377,7 +1393,7 @@ sound, the method may still produce somewhat patchy looking results in meshes
 where the element size varies greatly and a node lies on the boundary of
 2 regions with strongly differing material properties.
 
-@section messages Messages
+@section Model_cpp_messages_4 Messages
 
 The method checks the placement of the specified variables and reports an
 error if it does not match the specifications from above. In this case
@@ -1403,11 +1419,11 @@ to that given by the first VARIABLE_FLAG argument of this method.
 @param input_prop Name of property the status of which shall be changed at where it is
 flagged equivalent to argument two.
 
-@section application Application
+@section Model_cpp_application_6 Application
 
 To drop Dirichlet boundary conditions from a previous timestep etc.
 
-@section messages Messages
+@section Model_cpp_messages_5 Messages
 
 If no assignments can be made by ChangeConditionFromTo(), because no
 object properties with the desired flags are found, an error is reported.
@@ -1434,13 +1450,13 @@ only works for scalar and vector variables. The status of vector variables
 is changed only if all elements of the VectorVariable<dim> are within the
 defined value range.
 
-@section application Application
+@section Model_cpp_application_7 Application
 
 Data in the specified range may be preserved if set to a DIRICH value or
 one may choose to form a group on the basis of their status or by
 intersecting a Region with such a group.
 
-@section messages Messages
+@section Model_cpp_messages_6 Messages
 
 Thus far this method cannot change the status of TensorVariable<dim>'s and
 will therefore issue a warning if this is attempted.
@@ -1469,20 +1485,20 @@ entire Model.
 
 @param v Any visitor derived from the Visitor base class.
 
-@section implementation Implementation
+@section Model_cpp_implementation_4 Implementation
 
 The method consists a of switch( visitor.ApplicationLevel() ) statement with
 iterator loops through the different object collections.
 These deliver the visitor to its ApplicationTarget().
 
-@section application Application
+@section Model_cpp_application_8 Application
 
 Standard method to give visitors access to the Model.
 @attention visitors will only be applied to the unique regions in the model
 in order to avoid duplicate application.
 If a non-unique region is the target, the visitor should be passed directly to it.
 
-@section messages Messages
+@section Model_cpp_messages_7 Messages
 
 Accept() will report an error if the visitors destination is a specific region, which
 is not defined.
@@ -1590,7 +1606,7 @@ nearest range bound.
 database),
 @param value and the initialized CSP basic variable of scalar, vector, or tensor type.
 
-@section messages Messages
+@section Model_cpp_messages_8 Messages
 
 If the variable name is not defined or the variable value falls outside
 of the range that was specified in the current '-variables.txt' file
@@ -2197,14 +2213,14 @@ variable flags such as DIRICH are also copied to the target variable.
 @param to the variable name that will be replaced.
 @param target_region specifies ModelSubDomain to which the copying will be restricted
 
-@section application Application
+@section Model_cpp_application_9 Application
 
 Use CopyReplace(), for instance to make backups of variable values before
 applying time-dependent calculations or to calculate time derivatives
 (via self-defined interrelations) from the second before last, the last and
 the present variable value.
 
-@section messages Messages
+@section Model_cpp_messages_9 Messages
 
 The method will return without modifying any variable values if the type
 or the placement of the input variables are not the same. In this case
@@ -2233,7 +2249,7 @@ will store the calculated gradient of property 'a'.
 
 @param target_region specifies ModelSubDomain to which the copying will be restricted
 
-@section application Application
+@section Model_cpp_application_10 Application
 
 The definition of many geophysical or geochemical interrelations requires
 a knowledge of property gradients which can be calculated with this method,
@@ -2241,7 +2257,7 @@ using the element interpolation functions of type of finite element which
 was used to build the mesh. The method can also be used for post-processing
 following the application of algorithms.
 
-@section messages Messages
+@section Model_cpp_messages_10 Messages
 
 CopyGradientOfProperty_A_To_B() will return without completing any
 calculations, if the input variables do not comply with the specifications
@@ -2268,19 +2284,19 @@ the average value of the 3 element nodes to the element property 'eprop'.
 @param eprop element property.
 @param target_region the model subdomain where the extrapolation shall be performed
 
-@section arguments Input Arguments
+@section Model_cpp_arguments Input Arguments
 
 The two string arguments define the name of the node property which is
 interpolated and the name of the element property to which the
 interpolated value is written.
 
-@section application Application
+@section Model_cpp_application_11 Application
 
 This method was developed for two-dimensional convection calculations
 where the fluid density as element property must be exactly the same for in
 the two adjacent triangles which make up a square in regular-gridded meshes.
 
-@section messages Messages
+@section Model_cpp_messages_11 Messages
 
 If the variable placement or type of the specified properties fails to
 match the specifications outlined above,
@@ -2327,12 +2343,12 @@ to the target element property.
 
 The results are returned to the Model.
 
-@section implementation Implementation
+@section Model_cpp_implementation_5 Implementation
 
 Currently the method averages the IntegrationPoint variable values
 to find the element property value.
 
-@section application Application
+@section Model_cpp_application_12 Application
 
 To visualise constraint point properties as CELL_CENTERED variables in
 VTK they have to have a unique value in the element = CELL.
@@ -2341,7 +2357,7 @@ Alternatively, one could integrate the property over the element and
 divide the result value by the element area. However, this would work
 only for scalar properties.
 
-@section messages Messages
+@section Model_cpp_messages_12 Messages
 
 Consistency checks are performed on the placement and type of the
 input variables.
@@ -2372,7 +2388,7 @@ barycentre to the node is applied.
 The result of the extrapolation is returned into the Model property
 storage.
 
-@section implementation Implementation
+@section Model_cpp_implementation_6 Implementation
 
 The method depends on a corresponding function of the FiniteElement
 which is not implemented for all finite element types but for all
@@ -2382,7 +2398,7 @@ for instance, because they define a trilinear field on the
 IntegrationPoints.
 
 
-@section messages Messages
+@section Model_cpp_messages_13 Messages
 
 A consistency check on variable type and placement is performed.
 */
@@ -2415,18 +2431,18 @@ The two VectorVariable<dim> arguments will store the mininum and maximum
 coordinates of the bounding rectangle (2D) or bounding box (3D) which
 is defined by the object coordinates.
 
-@section implementation Implementation
+@section Model_cpp_implementation_7 Implementation
 
 Depending on the specified placement, the method loops over the Node,
 IntegrationPoint, or Element objects to find their coordinate extrema.
 In the case of Element objects, the method uses the BaryCentre (centre
 of gravity) of the elements as coordinate point.
 
-@section application Application
+@section Model_cpp_application_13 Application
 
 Method is used by AssignBoundaryValues().
 
-@section messages Messages
+@section Model_cpp_messages_14 Messages
 
 MinMaxCoordinates() will report an error if the placement was input
 incorrectly.
@@ -2447,11 +2463,11 @@ void Model<dim>::MinMaxCoordinates( Point<dim>& xyz_min,
 OutputMesh() will print to 'stdout' the mesh connectivity and boundary
 flags of each Node, IntegrationPoint, and Element.
 
-@section implementation Implementation
+@section Model_cpp_implementation_8 Implementation
 
 Method calls the Out() interface of the MeshManager.
 
-@section application Application
+@section Model_cpp_application_14 Application
 
 For model testing, for instance, to test whether the boundaries of a model
 have been flagged correctly. Use only for very small meshes since the text
@@ -2487,14 +2503,14 @@ variables. These characteristics are:
 @param characteristic The element characteristic is assigned to
 @param var a property of the user's choice and as identified by its name in the variable database.
 
-@section implementation Implementation
+@section Model_cpp_implementation_9 Implementation
 
 The method was implemented mainly for two-dimensional calculations.
 Therefore, height and width only work in two-dimensional calculations.
 The characteristics are obtained from the FiniteElement which is
 bridged to the current Element that is queried.
 
-@section application Application
+@section Model_cpp_application_15 Application
 
 The characteristic "inner radius" is commonly used to find the
 appropriate resolution for an advection or visualization grid on which a
@@ -2508,7 +2524,7 @@ computation (aspect ratio).
 if a fracture is just one element wide, the minimum height of
 these fracture elements may be equivalent to the fracture aperture.
 
-@section messages Messages
+@section Model_cpp_messages_15 Messages
 
 Firstly, the method will report an error and return, if the target
 property to which the element characteristic shall be assigned to is not
@@ -2537,20 +2553,20 @@ once it is requested.
 @param vector_variable The name of the nodal vector variable which holds the node
 coordinate displacement.
 
-@section implementation Implementation
+@section Model_cpp_implementation_10 Implementation
 
 After the assignment of the nodal displacements, MoveNodeCoordinatesBy()
 will set the Element state variable 'shape_to_data' to false. This will
 prompt re-calculation of elemental volumes if these are queried in
 subsequent computations.
 
-@section application Application
+@section Model_cpp_application_16 Application
 
 If a mesh shall be deformed using the diplacements of a deformation
 calculation stored in a vector variable, ChangeNodeCoordinatesTo() can
 be used displace the node coordinates by these displacements.
 
-@section messages Messages
+@section Model_cpp_messages_16 Messages
 
 Due to the total garbage results that may arise,
 MoveNodeCoordinatesBy() will halt the simulation reporting a fatal
@@ -2574,17 +2590,17 @@ be assigned to, and, if a scalar property shall be initialized with
 coordinate values, an int index to indicate which coordinate axis is
 desired (0=X, 1=Y, 2=Z).
 
-@section implementation Implementation
+@section Model_cpp_implementation_11 Implementation
 
 Method uses the Coordinates() and X(), Y(), and Z() interfaces of the
 Node class.
 
-@section application Application
+@section Model_cpp_application_17 Application
 
 To arrive at coordinate values for a model where topography is
 important etc.
 
-@section messages Messages
+@section Model_cpp_messages_17 Messages
 
 The method will report a fatal error and terminate the computation, if
 the target variable is not placed on the node or if it is not of the
@@ -2616,7 +2632,7 @@ global matrix inversion using the 'Solver' or any other calculation tool.
 @param problem An initialized Algorithm object, i.e. an algorithm to which partial
 differential operators have been assigned (see MathOperator... objects).
 
-@section implementation Implementation
+@section Model_cpp_implementation_12 Implementation
 
 The Apply() method calls on the interface of the Algorithm object to carry
 out a sequence of operations which will build, initialize, and invert
@@ -2643,11 +2659,11 @@ basis of the calculation results
 @endcode
 
 
-@section application Application
+@section Model_cpp_application_18 Application
 
 Standard interface for 2 and 3D global computations.
 
-@section messages Messages
+@section Model_cpp_messages_18 Messages
 
 The interface methods of the Algorithm class Accumulate() and Solve()
 will report the progress of a computation in a fashion that depends on
@@ -2658,7 +2674,7 @@ learn more about this specific output.
 template<uint32_t dim>
 void Model<dim>::Apply( PDE_Integrator<dim,Element>& problem, bool debug )
 {
-  problem.IntegrateOver( this->Region( "Model" ), debug );
+  Apply( problem, "Model", debug );
 }
 
 
@@ -2673,16 +2689,19 @@ void Model<dim>::Apply( PDE_Integrator<dim,Face>& problem, bool debug )
 
 
 /**
-   Application of PDE_Integrator to model subregions, searching for boundaries touching these in case the integrator contains
-   boundary integrals.
+   Application of PDE_Integrator to the model or to model subregions.
+
+   Boundary and split-boundary integrals can only be accumulated by PDE_Integrator::IntegrateOver( model, region ),
+   which needs the Model to reach its Boundary and SplitBoundary objects. For the region "Model" this is cheap (all
+   boundaries are used directly); for subregions the Faces touching the region are searched once.
+   Without such integrals the cheaper IntegrateOver( region ) is used.
 */
 template<uint32_t dim>
 void Model<dim>::Apply( PDE_Integrator<dim,Element>& problem, const char* region_name, bool debug )
 {
-  // do boundary integrals have to be considered?
-  if ( string("Model") != region_name && problem.HasBoundaryIntegrals() )
+  if ( problem.HasBoundaryIntegrals() || problem.HasSplitBoundaryIntegrals() )
     problem.IntegrateOver( *this, this->Region( region_name ), debug );
-  else // cheaper version without boundary searcn
+  else
     problem.IntegrateOver( this->Region( region_name ), debug );
 }
 
@@ -2711,7 +2730,7 @@ it is passed on to the interface of the corresponding Region object.
 
 @param relation A user-defined subclass of an Interrelation base class.
 
-@section implementation Implementation
+@section Model_cpp_implementation_13 Implementation
 
 Executes the method Apply() on interrelation objects derived from the
 Interrelation base class. Apply() will in turn call Calculate() in the
@@ -2719,14 +2738,14 @@ class derived from the Interrelation base class (subclass). Remember that
 Interrelations are defined as calculations that do not require the
 inversion of a global matrix.
 
-@section application Application
+@section Model_cpp_application_19 Application
 
 Examples of interrelations include the calculation of strains from
 displacements, the horizontal and vertical components of the
 fluid-flow velocity from nodal pressures and/or elemental permeabilities
 and porosities.
 
-@section messages Messages
+@section Model_cpp_messages_19 Messages
 
 Please consult the documentation of the Interrelation class and the
 derived subclasses for a description of the output which results when
@@ -2769,11 +2788,11 @@ stdout.
 
 @param prop The name of the physical variable of interest.
 
-@section application Application
+@section Model_cpp_application_20 Application
 
 To check variable values in small test problems.
 
-@section messages Messages
+@section Model_cpp_messages_20 Messages
 
 OutputVariableToScreen() will report the variable type, its placement,
 and property index. Then it will print the host object IDs followed
@@ -2809,13 +2828,13 @@ The results of the range search will be returned into the second and third
 method arguments. If the variable has not been initialized, the value
 NAN (not a number) is returned.
 
-@section application Application
+@section Model_cpp_application_21 Application
 
 For example, MinMaxOf() is useful to find maximum property values which
 do not depend on Dirichlet boundary conditions but on applied sources
 and sinks.
 
-@section messages Messages
+@section Model_cpp_messages_21 Messages
 
 MinMaxOf() will report an error if the property of interest is unknown
 to the PropertyDatabase.
@@ -3463,7 +3482,7 @@ With the optional boolean argument (default=true), the user can determin
 the return value. As the default, the maximum obtained value is returned;
 else the minimum.
 
-@section arguments Input Arguments
+@section Model_cpp_arguments_2 Input Arguments
 
 The model to be examined, the name of the target physical variable, and
 targeted return value (true->maximum, false->minimum of target variable).
@@ -3657,7 +3676,7 @@ second argument.
 
 returns intermediate (true) or maximum (false) model dimensions.
 
-@section arguments Input Arguments
+@section Model_cpp_arguments_3 Input Arguments
 
 The current model and a boolean flag. For 'true' the intermediate axis
 is returned, if 'false' the long axis is returned.
@@ -3853,18 +3872,18 @@ Randomly perturbs the values of a scalar target property by subtracting an
 amount which varies between minus zero and the specified percentage of the
 original maximum value of the target property.
 
-@section arguments Input Arguments
+@section Model_cpp_arguments_4 Input Arguments
 
 RandomPerturb() requires the name of the property which shall be perturbed
 and the percentage of the original maximum value of the property by which
 the property shall be perturbed, in order to operate.
 
-@section application Application
+@section Model_cpp_application_22 Application
 
 Processes which are critically dependent on initial conditions can profit
 from a 'noisy' input signal when one tries to simulate natural behaviour.
 
-@section messages Messages
+@section Model_cpp_messages_22 Messages
 
 RandomPerturb() only handles scalar variables and it will therefore report
 an error and return without executing when one tries to perturb a vector or
@@ -4136,17 +4155,17 @@ average of the surrounding elements. The property is changed only if
 the outside property is either smaller or greater than the element
 property.
 
-@section arguments Input Arguments
+@section Model_cpp_arguments_5 Input Arguments
 
 The name of the property whose variations over the mesh shall be defined
 by relatively smooth boundaries.
 
-@section implementation Implementation
+@section Model_cpp_implementation_14 Implementation
 
 The method using the connections among elements to test whether the
 element represents a property outlier.
 
-@section application Application
+@section Model_cpp_application_23 Application
 
 The method is used for regular meshes which were created from pixel-type
 input data. In this case the method allows to capitalize on the element
@@ -4157,7 +4176,7 @@ superseed the stepwise property boundaries of the original mesh.
 Numerous calls to StripDomainEdgesFor() also allow to erode regions
 defined by stepwise property variations.
 
-@section messages Messages
+@section Model_cpp_messages_23 Messages
 
 The method will always warn the user that the model properties are
 modified. If the target property is not an element property, the

@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: © 2026 The openCSMP project
+//
+// SPDX-License-Identifier: LGPL-3.0-only
+
 #ifndef CSMP_PROPERTY_HANDLE4_TEST_H
 #define CSMP_PROPERTY_HANDLE4_TEST_H
 
@@ -12,7 +16,7 @@ namespace csmp {
 
 @author 2024
 
-@section overview Overview
+@section PropertyHandle_Test_h_overview Overview
 
 Tests PropertyHandle across all supported subdomain types
 (Region, Boundary, SplitBoundary) and all supported placements:
@@ -37,7 +41,7 @@ the primary placement pairs on each subdomain type.
 Sub-domain isolation is verified: operations on a Boundary or
 SplitBoundary handle must not modify variables on the Region.
 
-@section mesh Test mesh
+@section PropertyHandle_Test_h_mesh Test mesh
 
 Uses the ANSYS mesh "BoxHalfs3D" which provides:
   - Region "Model"

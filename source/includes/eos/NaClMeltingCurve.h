@@ -47,7 +47,7 @@ namespace csmp
 
      @author Thomas Driesner, ETH Zuerich, thomas.driesner@erdw.ethz.ch
 
-     @section motivation Motivation
+     @section NaClMeltingCurve_h_motivation Motivation
 
      "NaClMeltingCurve" is legacy code from Thomas Driesner's developments for the H2O-NaCl system, and computes the temperature-pressure coordinates of dry halite melting curve. It can be used standalone if only this information is needed. Otherwise, it is only used in the CSMP++ context for building accurate lookup tables for the H2O-NaCl system, which are significantly faster if the full system properties are needed. 
 
@@ -55,7 +55,7 @@ namespace csmp
 
      Driesner T. and Heinrich C.A. (2007): The system H2O-NaCl. Part I: Correlation formulae for phase relations in temperature-pressure-molefraction space from 0 to 1000oC, 0 to 5000 bar, and 0 to 1 XNaCl. Geochimica et Cosmochimica Acta 71, 4880-4901.
                                                            
-     @section usage Usage
+     @section NaClMeltingCurve_h_usage Usage
      Construct an instance of "NaClMeltingCurve" with the temperature (in C) and pressure (in Pa) as constructor arguments. "NaClMeltingCurve" has an internal mechanism to make sure that it always uses the current value of that temperature and pressure as they exist in your code. Public member names should be self-explanatory, I hope.
 
      @code
@@ -70,11 +70,11 @@ namespace csmp
 
      @endcode
 
-     @section issues Known issues
+     @section NaClMeltingCurve_h_issues Known issues
 
      The underlying equations are valid only in a restricted temperature-pressure range; range checking and error handling has not yet been implemented, see documentation notes for NaClMeltingCurve::TmeltFromP() and NaClMeltingCurve::PmeltFromT()
 
-     @section testing Testing
+     @section NaClMeltingCurve_h_testing Testing
 
      testing was done in the period before publication in 2007, prior to writing this documentation, no details are available anymore
   */

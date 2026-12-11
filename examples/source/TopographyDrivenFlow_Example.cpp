@@ -38,8 +38,10 @@ void TopographyDrivenFlow_Example::Specifications()
   SetCategory( "Simulation of Physical Processes" );
   AddAuthor( "SKM" );
   AddDescription( "Topography-driven flow in a cross-sectional model for a steady-state fluid pressure distribution" );
-  AddDescription( "source in: TopographyDrivenFlow_Example.cpp, example16.txt(variable file)" );
-  AddRequirement( "file set: 'topo.1'");
+  AddDescription( "solves ∇·((k/μ)(∇p − ρg)) + Q = 0 for the absolute fluid pressure (ρ = 1000 kg/m³, μ = 1.6·10⁻³ Pa·s, p = 101325 Pa on TOP), then hydraulic head and Darcy velocity" );
+  AddDescription( "output: text columns and VTK files of velocity, log₁₀ conductivity, hydraulic head, absolute fluid pressure, nodal velocity" );
+  AddDescription( "source in: TopographyDrivenFlow_Example.cpp" );
+  AddRequirement( "file set: 'topo.1' (CSMP native format, contains the permeability), example16.txt (variable file)");
 }
 
 // TODO: use correct terminology (hydraulic head etc.) instead of fluid pressure
@@ -47,9 +49,11 @@ void TopographyDrivenFlow_Example::Run()
 {
   /* **********************************************************************
 
-     Use 'topo.1' file set as input geometry.
+     Use 'topo.1' (CSMP native format) file set as input geometry.
 
-     Topography driven flow steady-state pressure distribution.
+     Topography driven flow steady-state pressure distribution:
+         ∇·((k/μ)(∇p − ρg)) + Q = 0,  p = p_atm on TOP, no flow elsewhere,
+     followed by h = p/(ρg) + z and v = −K∇h.
 
      - use 'topo.1' file set as input model. It constitutes a cross-section
        through a valley with a fault zone outcropping at the valley floor
@@ -104,9 +108,9 @@ void TopographyDrivenFlow_Example::Run()
 
 
   // --------------------------------------------------------------
-  // 2. calculate hydraulic conductivity from permeability
+  // 2. calculate "conductivity" K = k/μ from permeability
   // --------------------------------------------------------------
-    const double  fluid_viscosity(1.6e-3); // Pa s-1
+    const double  fluid_viscosity(1.6e-3); // Pa·s
     ConstantFactor<2U,divides>  conductivity( model.Database(),
                                              "conductivity", "permeability",
                                               fluid_viscosity );

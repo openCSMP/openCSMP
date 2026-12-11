@@ -21,7 +21,9 @@ f_j = ∫_Ω N_j [σ] N_k φ_k dV
 
 where φ_k are known nodal values of a scalar field.
 
-Operand: Scalar — element or integration point-placed.
+Operand: Scalar — element-, integration point- or node-placed (nodal values are
+interpolated to the integration points in the consistent formulation; the lumped
+formulation assigns each node its own value times Volume/n_nodes).
 
 Test variable: Scalar, node-placed.
 
@@ -45,6 +47,7 @@ class NumIntegral_NT_rhsop_N_dV final : public MathOperatorRHS<dim,CELL> {
     std::vector<double> op_;   ///< scalar material operand values —
                                ///< size 1 for element/face/region placement,
                                ///< size n_integration_points otherwise
+    std::vector<ScalarVariable> nodal_op_; ///< nodal operand values (node placement only, lumped formulation)
     DenseMatrix<DM_MIN> NT_;   ///< interpolation function column vector (nodes x 1)
     DenseMatrix<DM_MIN> N_;    ///< interpolation function row vector    (1 x nodes)
     DenseMatrix<DM_MIN> RHS_TEMP_; ///< accumulated mass matrix          (nodes x nodes)

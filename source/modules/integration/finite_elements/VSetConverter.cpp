@@ -71,7 +71,7 @@ in the Vdata are changed to adapt to the quadratic element.
 @param vset the initialized VSet with the data described above as needed to carry out
 the conversion.  
 
-@section implementation  Implementation 
+@section VSetConverter_cpp_implementation  Implementation 
 
 The numbering of the new nodes starts from previous-nodes+1 and goes to
 new-total nodes of the mesh. 
@@ -444,7 +444,7 @@ node coordinates are.
 In the process the 'plist', 'px', 'py', 'pz', 'bflags' arrays
 in the Vdata are changed to adapt to the higher-order element. 
 
-@section implementation  Implementation 
+@section VSetConverter_cpp_implementation_2  Implementation 
 
 The numbering of the new nodes starts from previous-nodes+1 and goes to
 new-total nodes of the mesh. This approach

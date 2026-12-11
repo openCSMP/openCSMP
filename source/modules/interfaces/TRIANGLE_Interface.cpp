@@ -32,20 +32,20 @@ automatically by triangle, but must be prompted for by using the '-n'
 command line option. It contains a list of neighboring elements for each
 triangle. 
 
-@section arguments Input Arguments 
+@section TRIANGLE_Interface_cpp_arguments Input Arguments 
 
 The name of the file series without extension, and a VSet into which
 the data shall be stored. 
 
 @param vset The file data are returned into the second method argument. 
 
-@section application Application
+@section TRIANGLE_Interface_cpp_application Application
 
 To read set of input files (.poly, .node, .ele, .neigh) from J. Setchuk's 2D
 meshing programm 'Triangle' and puts the results into the supplied
 VSet. 
 
-@section messages Messages 
+@section TRIANGLE_Interface_cpp_messages Messages 
 
 If one of the files cannot be found the method will report this as error
 and terminate. */
@@ -839,12 +839,12 @@ flipping the two adjacent elements, example lower left corner:
 If element properties were assigned before, these are averaged between the
 two flipped elements and then re-assigned.  
 
-@section arguments Input Arguments 
+@section TRIANGLE_Interface_cpp_arguments_2 Input Arguments 
 
 The method uses the 'plist', 'pfverts', and potential element property
 values in the process of flipping the nodes.  
 
-@section implementation Implementation
+@section TRIANGLE_Interface_cpp_implementation Implementation
 
 1. In the pfverts array those elements are singled out which have only one 
    neighbor. These elements must lie at the mesh corners.
@@ -869,12 +869,12 @@ values in the process of flipping the nodes.
    to their neighbor lists.
 
 
-@section application Application
+@section TRIANGLE_Interface_cpp_application_2 Application
 
 The method is applied before the VSet is output from the 2D mesh reading
 method above.  
 
-@section messages Messages 
+@section TRIANGLE_Interface_cpp_messages_2 Messages 
 
 The method reports how many edge flips were performed and whether and
 which property values were averaged at which mesh corner.  

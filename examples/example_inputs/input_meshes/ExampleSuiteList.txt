@@ -60,7 +60,7 @@ Software Functionality
   8.) Visitor (2)
   9.) Operations involving csmp::Region objects (3)
   10.) Properties associated with csmp::Region objects (2)
-  11.) StatisticalAnalyzer: creation of flow velocity histograms (2)
+  11.) StatisticalAnalyzer: creation of porosity histograms (2)
 
 ===================
 Software Interfaces

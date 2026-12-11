@@ -29,6 +29,7 @@ Backward compatibility with C
 #include <cstdlib>
 #include <cstddef>
 #include <cstdarg>
+#include <cstdint>
 #include <cctype>
 #include <cstring>
 #include <ctime>
@@ -63,6 +64,7 @@ C++ ANSI Standard Compliance / Standard Template Library (STL)
 #include <ostream>
 #include <random>
 #include <set>
+#include <span>
 #include <sstream>
 #include <stdexcept>
 #include <string>
@@ -127,25 +129,6 @@ concept CsmpVariable = is_csmp_variable<dim, Var>::value;
 #if defined(DEBUG) && defined(NDEBUG)
 #error && "DEBUG and NDEBUG cannot be defined simultaneously"
 #endif
-
-/**
-@mainpage About
-
-The Complex Systems Modeling Platform (Open CSMP++) is an application programmer interface (API)
-for the simulation of THMC processes and their interactions in complex space and time domains.
-It primarily relies on combinations of finite element (FEM) and finite volue (FVM) methods for this purpose.
-Open CSMP++  was created as CSP in 1995 by Stephan K. Matthai and Stephen G. Roberts at Stanford University.
-
-Open CSMP++ has been designed for the simulation of complex physics in geometrically complex and scale-variant domains.
-Its modular structure aims to support analysis of the emergent properties of the studied system via mathematical simulations.
-Governing PDEs are integrated using FEM and FVM methods and combinations thereof. 
-
-This core library of Open CSMP++ is  distributed under the L-GPL license for general and including commercial use.
-Until Dezember 2021,  CSMP++ had to be licensed and the official contact point was the Technology Transfer of the ETHZ, Switzerland
-("Meyns Silke (F&W)" <silke.meyns@sl.ethz.ch>).
-
-*/
-
 
  /**
      Tests wheter a  size_t   or any other unsigned integer has been assigned a maximum value to signify that it has not been initialised.

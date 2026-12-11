@@ -211,7 +211,9 @@ template<uint32_t dim>
 bool Boundary<dim>::ValidVariable( const char* variableName ) const noexcept
   {
     const PLACEMENT p( this->pref_.Placement( variableName ) );
-    if ( p == NODE || p == FACE || p == BOUNDARY )
+    // variables of the boundary's nodes and faces, including those at the integration points of the faces
+    if ( p == NODE || p == FACE || p == BOUNDARY ||
+         p == FACE_INTEGRATION_POINT || p == FACE_SECTOR_INTEGRATION_POINT || p == FACE_FACET_INTEGRATION_POINT )
       return true;
     return false;
   }
@@ -425,7 +427,7 @@ and Var the data type of the property
 @param property_values The FEM_Data container with the data that corresponds to the given property
 is returned into the second method argument.
 
-@section implementation Implementation
+@section Boundary_cpp_implementation Implementation
 
 Only data pertinent to this local group is output.
 A new data container containing only group relevant data is returned.
@@ -433,7 +435,7 @@ A new data container containing only group relevant data is returned.
 Thus, the data extracted only corresponds to -this- group and is organized
 by local id numbers.
 
-@section application Application
+@section Boundary_cpp_application Application
 
 The idea is to extract the property data that corresponds to this group only.
 */
@@ -564,16 +566,16 @@ The expectation is that nodes and element numbers in the VData set
 correspond to these in the current Region and that elements / nodes
 in the model have the same ordering as in the input dataset!
 
-@section arguments Input Arguments
+@section Boundary_cpp_arguments Input Arguments
 
 The name of the property which shall be input to VSet.
 
-@section implementation Implementation
+@section Boundary_cpp_implementation_2 Implementation
 
 The current element and node indices are used to retrieve the data
 from from the data container.
 
-@section application Application
+@section Boundary_cpp_application_2 Application
 
 Enable to store data to disk to faciliate persistance.
 */

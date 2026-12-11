@@ -26,23 +26,23 @@ class FiniteElement_TestData;
 @author Stephen G. Roberts
 @date 1999
 
-@section motivation Motivation
+@section Node_h_motivation Motivation
 
 Node class in the finite element mesh hierarchy
 stores the coordinate of the node point and the variables
 associated with the node.
  
-@section design Design Intent
+@section Node_h_design Design Intent
 
 Mesh vertex with coordinates and associated flags.  
  
  
-@section participants Participants
+@section Node_h_participants Participants
 
 Uses Point<> template to represent the coordinate.  
  
  
-@section collaborations Collaborations
+@section Node_h_collaborations Collaborations
 
 Elements are registered as parents, Faces and InterFaces are not.
  

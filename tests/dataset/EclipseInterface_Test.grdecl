@@ -1,0 +1,73 @@
+-- EclipseInterface_Test.grdecl: 3 x 2 x 2 corner-point grid for EclipseInterface_Test (existing EclipseModel path)
+-- 100 m x 100 m x 10 m cells, top at 1000 m depth; the cells in column I = 3 are displaced 5 m downwards.
+-- One inactive cell (I=1, J=2, K=2); porosity 0.20 / 0.25 per layer; PERMX = 100 mD.
+-- Well 'W1' (WELSPECS) completed in cell column (I=1, J=1), layers K = 1..2 (COMPDAT).
+-- SATNUM and FACIES for regions from keywords.
+-- Only keywords and layouts that the existing reader handles; EclipseImport_Test.grdecl covers the harder cases.
+
+SPECGRID
+  3 2 2 1 F /
+
+COORD
+  0.0 0.0 1000.0  0.0 0.0 1100.0
+  100.0 0.0 1000.0  100.0 0.0 1100.0
+  200.0 0.0 1000.0  200.0 0.0 1100.0
+  300.0 0.0 1000.0  300.0 0.0 1100.0
+  0.0 100.0 1000.0  0.0 100.0 1100.0
+  100.0 100.0 1000.0  100.0 100.0 1100.0
+  200.0 100.0 1000.0  200.0 100.0 1100.0
+  300.0 100.0 1000.0  300.0 100.0 1100.0
+  0.0 200.0 1000.0  0.0 200.0 1100.0
+  100.0 200.0 1000.0  100.0 200.0 1100.0
+  200.0 200.0 1000.0  200.0 200.0 1100.0
+  300.0 200.0 1000.0  300.0 200.0 1100.0
+/
+
+ZCORN
+-- layer K = 1, top
+  1000.0 1000.0 1000.0 1000.0 1005.0 1005.0
+  1000.0 1000.0 1000.0 1000.0 1005.0 1005.0
+  1000.0 1000.0 1000.0 1000.0 1005.0 1005.0
+  1000.0 1000.0 1000.0 1000.0 1005.0 1005.0
+-- layer K = 1, bottom
+  1010.0 1010.0 1010.0 1010.0 1015.0 1015.0
+  1010.0 1010.0 1010.0 1010.0 1015.0 1015.0
+  1010.0 1010.0 1010.0 1010.0 1015.0 1015.0
+  1010.0 1010.0 1010.0 1010.0 1015.0 1015.0
+-- layer K = 2, top
+  1010.0 1010.0 1010.0 1010.0 1015.0 1015.0
+  1010.0 1010.0 1010.0 1010.0 1015.0 1015.0
+  1010.0 1010.0 1010.0 1010.0 1015.0 1015.0
+  1010.0 1010.0 1010.0 1010.0 1015.0 1015.0
+-- layer K = 2, bottom
+  1020.0 1020.0 1020.0 1020.0 1025.0 1025.0
+  1020.0 1020.0 1020.0 1020.0 1025.0 1025.0
+  1020.0 1020.0 1020.0 1020.0 1025.0 1025.0
+  1020.0 1020.0 1020.0 1020.0 1025.0 1025.0
+/
+
+ACTNUM
+  9*1 0 2*1 /
+
+PORO
+  6*0.20 6*0.25 /
+
+PERMX
+  12*100.0 /
+
+-- regions: SATNUM per layer; FACIES 1 in columns I = 1..2 and 2 in column I = 3 of layer 1, 3 in layer 2
+SATNUM
+  6*1 6*2 /
+
+FACIES
+  2*1 2 2*1 2 6*3 /
+
+WELSPECS
+-- name   group  I  J  ref.depth  phase
+  'W1'    'G1'   1  1  1000.0     'WATER' /
+/
+
+COMPDAT
+-- name   I  J  K1  K2
+  'W1'    1  1  1   2   'OPEN' /
+/

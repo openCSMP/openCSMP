@@ -1,0 +1,18 @@
+name	MParameter	unit	index	min.	max.	place
+fluid pressure	PF	Pa	1	0.00E+00	1.00E+10	node
+previous fluid pressure	PFP	Pa	1	-1.00E+09	1.00E+09	node
+trial fluid pressure	PFT	Pa	1	-1.00E+09	1.00E+09	node
+fluid temperature	T	oC	1	0.00E+00	1.00E+03	node
+viscosity oil	MUO	Pa s	1	1.00E-05	1.00E-01	node
+density oil	RHOO	kg m-3	1	1.00E+02	1.80E+03	node
+compressibility oil	CO	Pa-1	1	1.00E-12	1.00E-04	node
+viscosity water	MUW	Pa s	1	1.00E-04	1.60E-03	node
+density water	RHOW	kg m-3	1	5.00E+02	1.00E+03	node
+compressibility water	CW	Pa-1	1	1.00E-12	1.60E-04	node
+nodal compressibility	CN	Pa-1	1	1.00E-25	1.00E-05	node
+oil viscosity element	MUOE	Pa s	1	1.00E-05	1.00E-01	element
+compressibility	C	Pa-1	1	1.00E-25	1.00E-05	element
+conductivity	K	m2 Pa-1 s-1	1	1.00E-25	1.00E-02	element
+permeability	k	m2	1	1.00E-25	1.00E-02	element
+porosity	PHI	X	1	1.00E-05	1.00E+00	element
+fluid volume source	QV	m3	1	-1.00E+01	1.00E+01	element

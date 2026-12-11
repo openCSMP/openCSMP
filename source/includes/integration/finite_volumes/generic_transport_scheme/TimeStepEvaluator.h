@@ -55,24 +55,23 @@ class TimeStepEvaluator {
 \pre       high-level class depending on CSMP++ API
 \bug
 \warning
-\copyright Stephan K. Matthai
 
-@section motivation Motivation
-
-
-@section design Design Intent
+@section TimeStepEvaluator_h_motivation Motivation
 
 
-@section applicability Applicability
+@section TimeStepEvaluator_h_design Design Intent
 
 
-@section collaborations Collaborations
+@section TimeStepEvaluator_h_applicability Applicability
 
 
-@section implementation Implementation
+@section TimeStepEvaluator_h_collaborations Collaborations
 
 
-@section examples Application Examples
+@section TimeStepEvaluator_h_implementation Implementation
+
+
+@section TimeStepEvaluator_h_examples Application Examples
 
 @code
 

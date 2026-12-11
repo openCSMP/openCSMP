@@ -32,14 +32,12 @@ name 				type 		placement
 strain				tensor		cpoint
 'strain1' 			vector		cpoint	(principal strain axes)
 'strain2'			vector		cpoint
-('strain3')			vector		cpoint
 'dilatation'		scalar		cpoint
 'principal strain' 	vector		cpoint	(magnitudes of elongation in the principal directions)
 'stress'			tensor		cpoint
 'sigma1'  			vector		cpoint	(principal stress axes)
 'sigma2'			vector		cpoint
-('sigma3')			vector		cpoint
-'mean stress'  		scalar 		cpoint	(= (sigma1 + sigma2 +sigma3 / 3)
+'mean stress'  		scalar 		cpoint	(= (sigma1 + sigma2 / 2)
 'principal stress'  vector		cpoint	(magnitudes of the principal stresses)
  @endcode
 
@@ -50,7 +48,7 @@ The stiffness matrices needed for the stress computation are calculated
 from the user-specified variables for 'Young's modulus' and
 'Poisson's ratio'. 
 
-@section arguments Input Arguments 
+@section StressesAndStrains2_cpp_arguments Input Arguments 
 
 Three character strings for the input variables of the calculation
  'Young's modulus', 'Poisson's ratio', and 'displacement', a boolean
@@ -58,7 +56,7 @@ Three character strings for the input variables of the calculation
  boolean variable specifying whether principal strains and stresses
  shall be computed.  
 
-@section messages Messages 
+@section StressesAndStrains2_cpp_messages Messages 
 
 The names of the output variables are hard-wired in this operator. Thus,
 checks are performed whether these variables actually exist in the
@@ -221,12 +219,12 @@ two-dimensional models. Clearly, this method only has an effect in 2D
 calculations and the chosen computation must match the preceding
 Algorithm.  
 
-@section arguments Input Arguments 
+@section StressesAndStrains2_cpp_arguments_2 Input Arguments 
 
 A boolean variable specifying whether the material property matrix
 used shall be initialized for plane strain or plane stress.   
 
-@section messages Messages 
+@section StressesAndStrains2_cpp_messages_2 Messages 
 
 If the method is called in a 3D calculation, the user is warned that
 it will have no effect.  
@@ -272,7 +270,7 @@ strain				tensor		node
 on or off. Clearly, these variables must be present in the variable 
 database file for the method to work.  
 
-@section arguments Input Arguments 
+@section StressesAndStrains2_cpp_arguments_3 Input Arguments 
 
 The boolean variable which specifies whether one wants the additional
 computations or not. The default is 'true'.  
@@ -293,12 +291,12 @@ for further processing by the ComputeContribution() method.
 Then Youngs modulus and the Poisson's ratio are read and the stiffness
 matrix is build   
 
-@section arguments Input Arguments 
+@section StressesAndStrains2_cpp_arguments_4 Input Arguments 
 
 The element from which accumulation into the global matrix takes place
 and the time-increment over which the force will be applied.  
 
-@section implementation Implementation
+@section StressesAndStrains2_cpp_implementation Implementation
 
 Since the forces are nodal properties the GetOperands method of the 
 base class MathOperatorRHS must be overloaded, such that the nodal Operand
@@ -322,9 +320,9 @@ void StressesAndStrains<2U>::GetOperands( const Element<2U>& e )
          // its displacements
          DISPL_.Resize( e.Nodes()*2U, 1 );
          k = 0; avg = 0.;
-         for ( auto i{0U}; i<e.Nodes(); i++ ) {
-              for ( int j=0; j<2U; j++ ) DISPL_(k++,0) = NVAR[i](j);
-              avg         += NVAR[i];
+         for ( uint32_t i{0U}; i<e.Nodes(); i++ ) {
+              for ( uint32_t j=0; j<2U; j++ ) DISPL_(k++,0) = NVAR[i](j);
+              avg += NVAR[i];
            }
          avg /= static_cast<double>(e.Nodes());
 
@@ -377,7 +375,7 @@ void StressesAndStrains<2U>::GetOperands( const Element<2U>& e )
    in a second application cycle of this postprocessing 
    mathoperator.  
 
-@section arguments Input Arguments 
+@section StressesAndStrains2_cpp_arguments_5 Input Arguments 
 
 A reference to the Element for which the post-processing is done.  
 */
@@ -511,7 +509,7 @@ of each variable using the ranges associated with each of the Operands. x
 If principal stresses and strains were requested this method also does 
 the necessary computations before outputting these variables.  
 
-@section arguments Input Arguments 
+@section StressesAndStrains2_cpp_arguments_6 Input Arguments 
 
 A reference to the property memory manager and the Element for which the 
 variables are output.  
@@ -521,11 +519,11 @@ void StressesAndStrains<2U>::WriteOperands( Element<2U>& e )
  {
     // if a single stage computation is desired, excluding extrapolations to the nodes
     if ( stress_key_.place == ELEMENT_INTEGRATION_POINT )
-      for ( auto i{0U}; i<e.IntegrationPoints(); i++ )
+      for ( uint32_t i{0U}; i<e.IntegrationPoints(); i++ )
         {
             // 1. assigning the strain & stress values
             // ---------------------------------------
-            convertTo( IPSTRAIN_, i, ts_ );
+            convertStrainTo( IPSTRAIN_, i, ts_ );
             e.Store( i, strain_key_, ts_ ); // O.K.
             convertTo( IPSTRESS_, i, ts_ );
             e.Store( i, stress_key_, ts_ ); // O.K.
@@ -537,7 +535,7 @@ void StressesAndStrains<2U>::WriteOperands( Element<2U>& e )
                  // principal stresses (normalises only the Eigenvectors)
                  // ------------------
                  const bool bnormalise(true);
-                 ts_.Eigen( evals_, evecs_, bnormalise );
+                 ts_.EigenSymmetric( evals_, evecs_, bnormalise );
                  
                  e.Store( i, sigma1_key_, evecs_.Row(0) );
                  e.Store( i, sigma2_key_, evecs_.Row(1) );
@@ -546,12 +544,24 @@ void StressesAndStrains<2U>::WriteOperands( Element<2U>& e )
                  e.Store( i, pstress_key_, evals_ );
 
                  // mean stress = arithmetic average of stress Eigenvalues
-                 e.Store( i, means_key_, ScalarVariable(PLAIN,valueAverage(evals_)) );
-                 
+                 double sigma1 = evals_[0];
+                 double sigma2 = evals_[1];
+                 double sigma3 = 0.0;
+
+                 if ( plane_strain_ ) {
+                    // need Poisson's ratio at this point — retrieve from pratio_
+                    double nu = (MathOperatorLHS<2U>::BasicOperandPlacement() == ELEMENT)
+                                ? e.Read( MathOperatorLHS<2U>::BasicOperandKey() )
+                                : e.Read( i, MathOperatorLHS<2U>::BasicOperandKey() );
+                    sigma3 = nu * (sigma1 + sigma2);
+                 }
+                 double mean_stress = (sigma1 + sigma2 + sigma3) / 3.0;
+                 e.Store( i, means_key_, ScalarVariable(PLAIN, mean_stress) );
+
                  // principal strains
                  // -----------------
-                 convertTo( IPSTRAIN_, i, ts_ );
-                 ts_.Eigen( evals_, evecs_, bnormalise );
+                 convertStrainTo( IPSTRAIN_, i, ts_ );
+                 ts_.EigenSymmetric( evals_, evecs_, bnormalise );
                  e.Store( i, strain1_key_, evecs_.Row(0) );
                  e.Store( i, strain2_key_, evecs_.Row(1) ); // O.K.
                  
@@ -560,7 +570,22 @@ void StressesAndStrains<2U>::WriteOperands( Element<2U>& e )
                  e.Store( i, pstrain_key_, evals_ ); // O.K.
                                     
                  // dilatation = sum of absolute principal strains i.e. Eigenvalues * -1 (since compression is positive)
-                 e.Store( i, dilat_key_, ScalarVariable(PLAIN, -(evals_[0]+evals_[1]) ) );
+                 double eps1 = evals_[0];
+                 double eps2 = evals_[1];
+                 double eps3 = 0.0;
+
+                 if ( !plane_strain_ ) {
+                      // plane stress — out-of-plane strain from Poisson contraction
+                      double nu = (MathOperatorLHS<2U>::BasicOperandPlacement() == ELEMENT)
+                                  ? e.Read( MathOperatorLHS<2U>::BasicOperandKey() )
+                                  : e.Read( i, MathOperatorLHS<2U>::BasicOperandKey() );
+                      double E  = (MathOperatorLHS<2U>::MaterialOperandPlacement() == ELEMENT)
+                                  ? e.Read( MathOperatorLHS<2U>::MaterialOperandKey() )
+                                  : e.Read( i, MathOperatorLHS<2U>::MaterialOperandKey() );
+                      // sigma components needed here
+                      eps3 = (nu / E) * (sigma1 + sigma2 ); // from stress evals
+                 }
+                 e.Store( i, dilat_key_, ScalarVariable(PLAIN, -(eps1 + eps2 + eps3)) );
              }
          }
 
@@ -574,7 +599,7 @@ void StressesAndStrains<2U>::WriteOperands( Element<2U>& e )
              {
                 // 1. assigning the strain & stress values
                 // ---------------------------------------
-                convertColumnTo( STRAIN_, i, ts_ );
+                convertStrainColumnTo( STRAIN_, i, ts_ );
                 e.N(i)->Store( strain_key_, ts_ );
                 convertColumnTo( STRESS_, i, ts_ );
                 e.N(i)->Store( stress_key_, ts_ );
@@ -585,7 +610,7 @@ void StressesAndStrains<2U>::WriteOperands( Element<2U>& e )
                   {
                      // principal stresses
                      // ------------------
-                     ts_.Eigen( evals_, evecs_, true );
+                     ts_.EigenSymmetric( evals_, evecs_, true );
                     
                      e.N(i)->Store( sigma1_key_, evecs_.Row(0) );
                      e.N(i)->Store( sigma2_key_, evecs_.Row(1) );
@@ -594,13 +619,20 @@ void StressesAndStrains<2U>::WriteOperands( Element<2U>& e )
                      e.N(i)->Store( pstress_key_, evals_ );
 
                      // mean stress = arithmetic average of stress Eigenvalues
-                     e.N(i)->Store( means_key_, ScalarVariable(PLAIN,valueAverage(evals_)) );
+                     double s1 = evals_[0];
+                     double s2 = evals_[1];
+                     double nu = (MathOperatorLHS<2U>::BasicOperandPlacement() == ELEMENT)
+                                 ? e.Read(MathOperatorLHS<2U>::BasicOperandKey())
+                                 : e.N(i)->Read(MathOperatorLHS<2U>::BasicOperandKey() );  // i is node index here — needs care
+                     double s3 = plane_strain_ ? nu * (s1 + s2) : 0.;
+                     double mean_stress = (s1 + s2 + s3) / 3.0;
+                     e.N(i)->Store( means_key_, makeScalar(PLAIN, mean_stress) );
 
                      // principal strains
                      // -----------------
                      // getting the strain back
-                     convertColumnTo( STRAIN_, i, ts_ );
-                     ts_.Eigen( evals_, evecs_, true );
+                     convertStrainColumnTo( STRAIN_, i, ts_ );
+                     ts_.EigenSymmetric( evals_, evecs_, true );
                     
                      e.N(i)->Store( strain1_key_, evecs_.Row(0) );
                      e.N(i)->Store( strain2_key_, evecs_.Row(1) ); // O.K.

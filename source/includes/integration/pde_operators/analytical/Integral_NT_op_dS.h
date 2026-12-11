@@ -38,7 +38,6 @@ class Integral_NT_op_dS : public MathOperatorRHS<dim,Face> {
 };
 
 
-/* copyright (c) 2001 by Dr. Stephan K. Matthaei & Sebastian Geiger */
 
 } // csmp
 

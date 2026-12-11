@@ -39,27 +39,33 @@ void Tutorial1_Example::Specifications()
   SetDifficulty( 3 );
   SetCategory( "Tutorials (composite functionality)" );
   AddAuthor( "Sebastian Geiger" );
-  AddDescription( "A transient pressure diffusion equation solved using a fully" );
-  AddDescription( "implicit FE discretisation. A simple triangular FE mesh is generated automatically in CSMP" );
+  AddDescription( "A transient pressure diffusion equation, c ∂p/∂t = ∇·(K ∇p) + S, solved using a fully" );
+  AddDescription( "implicit FE discretisation. A simple triangular FE mesh is read from the CSMP native model 'tutorial1_input'" );
   AddDescription( "from which the Model is built. Boundary and initial conditions are applied and the" );
-  AddDescription( "hydraulic conductivity is computed as a function of the permeability and viscosity. Output");
+  AddDescription( "hydraulic conductivity K = k/μ is computed from the permeability and viscosity. Output");
   AddDescription( "is written to VTK and Matlab files.");
-  AddRequirement( "tutorial1_input, tutorial1_variables.txt");
+  AddRequirement( "CSMP native model tutorial1_input, variable file tutorial1_variables.txt");
 }
 
 /** **********************************************************************************************
  
-Simple program that shows how to solve the transient pressure diffusion equation using a fully
-implicit FE discretisation. A simple triangular FE mesh is generated automatically in CSMP
+Simple program that shows how to solve the transient pressure diffusion equation
+
+      c ∂p/∂t = ∇·(K ∇p) + S,     K = k/μ
+
+using a fully implicit FE discretisation. A simple triangular FE mesh is read from the CSMP native
+model 'tutorial1_input' (default; the original pixel-file mesh generation is kept commented out)
 from which the Model is built. Boundary and initial conditions are applied and the
-hydraulic conductivity is computed as a function of the permeability and viscosity. Output
-is written to VTK and Matlab files.
+hydraulic conductivity is computed as a function of the permeability and viscosity
+(k = 10⁻¹⁵ m², μ = 10⁻³ Pa·s, φ = 0.1, c = 5·10⁻¹⁰ Pa⁻¹; p₀ = 10⁷ Pa, p = 3·10⁷ Pa on LEFT and 10⁷ Pa on RIGHT;
+Δt = 2 h, 240 h simulated). Output is written to VTK (fluid_pressure<h>.vtk, velocity<h>.vtk, volume_flux<h>.vtk
+every 12 h, <h> = time in hours) and Matlab text files (fluid_pressure<h>.txt, volume_flux<h>.txt, <h> = time in hours).
 
 Tasks and exercises:
 
 1. Generate different text-input files with varying permeabilities
  (see User's Guide Page 45 "Regular Meshes from Pixel Data")
- NB: Uncomment the line where a fixed, uniform permeability is set!
+ NB: Comment out the line where a fixed, uniform permeability is set!
    
 2. Visualise results and observe how pressure diffusion varies for models with
   and without permeability contrast
@@ -75,9 +81,9 @@ Tasks and exercises:
    
 6. Write a new function that reads in porosity and computes the compressibility as
   a function of the user-specified fluid- and rock-compressibilities, i.e. solves
-  c = phi * c_f + (1-phi) * c_r for each FE with phi = porosity, c_f = fluid compressibility
-  and c_r = rock compressibility. Look at other classes in /source_code/interrelations for
-  inspiration.
+  c = φ c_f + (1 − φ) c_r for each FE with φ = porosity, c_f = fluid compressibility
+  and c_r = rock compressibility. Look at other classes in source/modules/property_manipulation/interrelations
+  for inspiration.
 
 ******************************************************************************************** */
 void Tutorial1_Example::Run()
@@ -142,7 +148,7 @@ void Tutorial1_Example::Run()
 
     // ----------------------------------------------------------------------------------------------
     // 3.0 Now we use an Interrelation (ConstantFactor, inherited from base class Interrelation)
-    //     to compute the hydraulic conductivity K = k/mu (k = permeability, mu = viscosity) at each
+    //     to compute the hydraulic conductivity K = k/μ (k = permeability, μ = viscosity) at each
     //     finite element
     // ----------------------------------------------------------------------------------------------
     ConstantFactor<2U,divides>  conductivity( p_ref, "conductivity", "permeability", 0.001 ); // viscosity 1 cp = 0.001 Pa s
@@ -155,22 +161,22 @@ void Tutorial1_Example::Run()
     printRangeOfVariable( model, "conductivity" );
 
     // ------------------------------------------------------------------------------------------
-    // 4.0 Setting up an FE algorithm to solve the diffusion equation c dp/dt = div(K grad p) + S
+    // 4.0 Setting up an FE algorithm to solve the diffusion equation c ∂p/∂t = ∇·(K ∇p) + S
     //     p = fluid pressure
     //     c = compressibility (fluid and rock)
-    //     K = k/mu = hydraulic conductivity (from above)
+    //     K = k/μ = hydraulic conductivity (from above)
     //     S = volumetric source term
     //
-    //     We solve the discretised equation full implict as
+    //     We solve the discretised equation fully implicitly as
     //
-    //     ([c]/dt + [K]){p}t+dt = {c}/dt{p}t + {S}t+dt
+    //     ([c]/Δt + [K]){p}ⁿ⁺¹ = [c]/Δt {p}ⁿ + {S}ⁿ⁺¹
     //
     //     Note: [] denotes a matrix, {} a vector
     //
     //     This results in the linear system [A] * {x} = {b}
-    //     where [A] is the discretisation of div(K grad p) and c dp/dt
+    //     where [A] is the discretisation of −∇·(K ∇p) and c ∂p/∂t
     //     {b} contains the known pressure at time t and the unknown source at
-    //     time t+dt; {x} is the unknown pressure at time t+dt that we are solving for
+    //     time t+Δt; {x} is the unknown pressure at time t+Δt that we are solving for
     //
     // ------------------------------------------------------------------------------------------
 
@@ -195,7 +201,8 @@ void Tutorial1_Example::Run()
     // RHS mass vector for integrating source term
     Integral_NT_op_N_dV<2U>    source_term( p_ref, "fluid volume source", "fluid pressure" );
 
-    // mass matrices for dp/dt term must be divided by time increment
+    // mass matrices for the ∂p/∂t term must be divided by the time increment: they are multiplied with the
+    // integrator's 'time increment', which is set to 1/Δt below
     mass_matrix_lhs.MultiplyWithTimeIncrement(true);
     mass_matrix_rhs.MultiplyWithTimeIncrement(true);
 
@@ -235,7 +242,7 @@ void Tutorial1_Example::Run()
     const long       save_frequency(6); // write results to file every 12 hours
     long   	         save_counter(1);
 
-    // set the time increment for the FE algorithm
+    // set the 'time increment' of the FE algorithm to 1/Δt (the mass matrices are multiplied by it, see 4.0)
     fluid_pressure.TimeIncrement( 1.0/time_increment );
 
 
@@ -254,7 +261,7 @@ void Tutorial1_Example::Run()
          // increment time
          model_time += time_increment;
 
-         // output variables
+         // output variables (file index = time in hours, for VTK and Matlab files)
          if ( save_counter == save_frequency ) {
               auto time = static_cast<unsigned long>(model_time/hour);
               // to VTK files
@@ -262,8 +269,8 @@ void Tutorial1_Example::Run()
               vtk_output.OutputDataToVTK( model, "velocity",       "velocity",       time );
               vtk_output.OutputDataToVTK( model, "volume_flux",    "volume flux",    time );
               // to Matlab files
-              matlab.Write2DMatlabFile(  model, "fluid_pressure", "fluid pressure",    save_counter );
-              matlab.Write2DMatlabFile(  model, "volume_flux",    "nodal volume flux", save_counter );
+              matlab.Write2DMatlabFile(  model, "fluid_pressure", "fluid pressure",    static_cast<long>(time) );
+              matlab.Write2DMatlabFile(  model, "volume_flux",    "nodal volume flux", static_cast<long>(time) );
               save_counter = 0;
           }
          save_counter++;
@@ -277,10 +284,10 @@ void Tutorial1_Example::Run()
     auto time = static_cast<unsigned long>(model_time/hour);
     vtk_output.OutputDataToVTK( model, "fluid_pressure", "fluid pressure", time );
     vtk_output.OutputDataToVTK( model, "velocity",       "velocity",       time );
-    vtk_output.OutputDataToVTK( model, "flux",           "volume flux",    time );
+    vtk_output.OutputDataToVTK( model, "volume_flux",    "volume flux",    time );
     // Matlab
-    matlab.Write2DMatlabFile(  model, "fluid_pressure", "fluid pressure",    save_counter );
-    matlab.Write2DMatlabFile(  model, "volume_flux",    "nodal volume flux", save_counter );
+    matlab.Write2DMatlabFile(  model, "fluid_pressure", "fluid pressure",    static_cast<long>(time) );
+    matlab.Write2DMatlabFile(  model, "volume_flux",    "nodal volume flux", static_cast<long>(time) );
 
     // terminate
     cout <<"\nmain: That's it..."<< endl;

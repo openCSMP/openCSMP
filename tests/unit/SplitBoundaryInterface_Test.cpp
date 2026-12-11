@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: © 2026 The openCSMP project
+//
+// SPDX-License-Identifier: LGPL-3.0-only
+
 #include "SplitBoundaryInterface_Test.h"
 #include "Region.h"
 #include "Boundary.h"
@@ -5,10 +9,14 @@
 #include "VTU_Interface.h"
 #include "ANSYS_Model2D.h"
 #include "ANSYS_Model3D.h"
-#include "EclipseModel.h"
 #include "VTK_Interface.h"
 #include "compareFloats.h"
 #include "SteadyStateDiffusor.h"
+#include "NodeManifold.h"
+#include "Index.h"
+
+#include <memory>
+#include <set>
 
 #ifdef CSMP_WITH_SAMG_SOLVER
 #include "SAMG_Solver.h"
@@ -350,9 +358,7 @@ void SplitBoundaryInterface_Test::Test_ConversionOfNormalFault( const string& mo
        printRangeOfVariable( model, "element variable", true );
        printRangeOfVariable( model, "nodal variable", true );
     }
-#ifdef CSMP_WITH_PETSC_SOLVER
-      PetscInitializeNoArguments();
-#endif
+
   //                                                diffusivity      diffusing variable  source
   SteadyStateDiffusor<DIM> static_pressure( model, "element vector", "nodal variable", "element variable" );
   static_pressure.ComputeSteadyState( model.Region("Model"), false );
@@ -477,9 +483,6 @@ void SplitBoundaryInterface_Test::Test_ConversionOfNormalFault( const string& mo
   // ========================================================================
   // TODO: write computation with Dirichlet conditions on perimeter nodes and source term to inflate regions
 
-#ifdef CSMP_WITH_PETSC_SOLVER
-    PetscFinalize();
-#endif
 
 } // end Test_ConversionOfNormalFault
 
@@ -1316,6 +1319,212 @@ void SplitBoundaryInterface_Test::Test_CreateSplitBoundaryBetween( const string&
 
 
 
+namespace {
+
+/// counts of the inconsistencies between the connectivity information stored in the nodes, the elements and the regions
+struct ConnectivityDefects
+ {
+    size_t nodes_without_parents = 0;                 ///< nodes that are not connected to any element
+    size_t parents_without_node = 0;                  ///< parent entries of nodes, where the element does not have the node (at the stored position)
+    size_t element_nodes_without_parent = 0;          ///< nodes of elements that do not have the element as a parent
+    size_t wrong_neighbor_vectors = 0;                ///< nodes whose neighbors are not those connected to them by the edges of their parent elements
+    size_t manifold_nodes_without_parents = 0;        ///< as nodes_without_parents, for the nodes in the manifolds only
+    size_t manifold_nodes_in_several_regions = 0;     ///< manifold nodes with (equidimensional) parent elements in more than one unique region
+    size_t manifold_nodes_with_foreign_manifold = 0;  ///< nodes in a manifold that do not point back to it
+    size_t regions_with_wrong_node_vector = 0;        ///< regions whose nodes are not exactly the nodes of their cells
+
+    size_t Total() const noexcept
+      { return nodes_without_parents + parents_without_node + element_nodes_without_parent + wrong_neighbor_vectors
+               + manifold_nodes_without_parents + manifold_nodes_in_several_regions + manifold_nodes_with_foreign_manifold
+               + regions_with_wrong_node_vector; }
+
+    void Out( const string& label ) const
+      {
+         cout <<"\n"<< label <<": nodes without parents "<< nodes_without_parents
+              <<", parent entries without the node "<< parents_without_node
+              <<", element nodes without parent entry "<< element_nodes_without_parent
+              <<", wrong neighbor vectors "<< wrong_neighbor_vectors
+              <<", manifold nodes without parents "<< manifold_nodes_without_parents
+              <<", manifold nodes with parents in several regions "<< manifold_nodes_in_several_regions
+              <<", manifold nodes with another manifold "<< manifold_nodes_with_foreign_manifold
+              <<", regions with wrong node vector "<< regions_with_wrong_node_vector << endl;
+      }
+ };
+
+
+/// true if the nodes of the region are exactly the nodes of its cells
+template<uint32_t dim>
+bool nodeVectorMatchesCells( const Region<dim>& region )
+ {
+    set<const Node<dim>*> nodes_of_cells, nodes_of_region;
+    for ( auto eit=region.CellsBegin(); eit!=region.CellsEnd(); ++eit )
+      for ( uint32_t j{0U}; j<(*eit)->Nodes(); ++j )
+        nodes_of_cells.insert( (*eit)->N(j) );
+    for ( auto nit=region.NodesBegin(); nit!=region.NodesEnd(); ++nit )
+      nodes_of_region.insert( *nit );
+    return nodes_of_cells == nodes_of_region;
+ }
+
+
+/**
+    Checks the mutual consistency of
+      - the nodes of the elements and the parent elements of the nodes,
+      - the neighbors of the nodes (must be the nodes connected to them by the edges of their equidimensional parent elements),
+      - the nodes in the manifolds (they must have parent elements, which belong to a single unique region, and point back to the manifold),
+      - the node vectors of the regions (unique regions, 'Model' and other non-unique regions).
+*/
+template<uint32_t dim>
+ConnectivityDefects connectivityDefects( Model<dim>& model )
+ {
+    ConnectivityDefects defects;
+
+    // elements -> nodes -> parents
+    for ( auto eit=model.Mesh().ElementsBegin(); eit!=model.Mesh().ElementsEnd(); ++eit )
+      for ( uint32_t j{0U}; j<(*eit).Nodes(); ++j )
+        if ( !(*eit).N(j)->IsParent( &(*eit) ) )
+          defects.element_nodes_without_parent++;
+
+    // nodes -> parents -> nodes, and the neighbors
+    for ( auto nit=model.Mesh().NodesBegin(); nit!=model.Mesh().NodesEnd(); ++nit ) {
+         Node<dim>& node = *nit;
+         if ( node.Parents() == 0U ) defects.nodes_without_parents++;
+
+         set<Node<dim>*> expected_neighbors;
+         for ( uint32_t i{0U}; i<node.Parents(); ++i ) {
+              Element<dim>* const parent = node.Parent(i);
+              if ( parent == nullptr || node.ParentNodeNumber(i) >= parent->Nodes() || parent->N( node.ParentNodeNumber(i) ) != &node ) {
+                   defects.parents_without_node++;
+                   continue;
+                }
+              if ( parent->IsEquidimensional() )
+                for ( auto* neighbor : parent->CornerNodesConnectedTo( node.ParentNodeNumber(i) ) )
+                  expected_neighbors.insert( neighbor );
+           }
+         set<Node<dim>*> neighbors;
+         for ( uint32_t i{0U}; i<node.Neighbors(); ++i ) neighbors.insert( node.Neighbor(i) );
+         if ( neighbors != expected_neighbors ) defects.wrong_neighbor_vectors++;
+      }
+
+    // manifolds
+    if ( model.Mesh().NodeManifolds() > 0 )
+      for ( auto mit=model.Mesh().NodeManifoldsBegin(); mit!=model.Mesh().NodeManifoldsEnd(); ++mit )
+        for ( uint32_t b{0U}; b<(*mit).Branches(); ++b ) {
+             Node<dim>* const node = (*mit).N(b);
+             if ( node->Manifold() != &(*mit) ) defects.manifold_nodes_with_foreign_manifold++;
+             if ( node->Parents() == 0U ) defects.manifold_nodes_without_parents++;
+             set<int32_t> region_ids;
+             for ( uint32_t i{0U}; i<node->Parents(); ++i )
+               if ( node->Parent(i) && node->Parent(i)->IsEquidimensional() )
+                 region_ids.insert( node->Parent(i)->Region_ID() );
+             if ( region_ids.size() > 1 ) defects.manifold_nodes_in_several_regions++;
+          }
+
+    // regions
+    for ( auto rit=model.UniqueRegionsBegin(); rit!=model.UniqueRegionsEnd(); ++rit )
+      if ( !nodeVectorMatchesCells( (*rit).second ) ) defects.regions_with_wrong_node_vector++;
+    for ( auto rit=model.RegionsBegin(); rit!=model.RegionsEnd(); ++rit )
+      if ( !nodeVectorMatchesCells( (*rit).second ) ) defects.regions_with_wrong_node_vector++;
+
+    return defects;
+ }
+
+} // anonymous namespace
+
+
+/**
+    Connectivity of the mesh after the unique regions of a model have been separated by split boundaries
+    (SeparateUniqueRegionsBySplitBoundaries(), which calls CreateSplitBoundaryBetween() and
+    MeshManager::CreateInterfacesBetweenNodeSharingElements()).
+
+    Background: the duplicated nodes on the outside of a new split boundary were assigned to the outside elements, but
+    these elements were not registered as their parents; the original nodes kept all but one of the outside elements as
+    parents; and the region 'Model' did not get the new nodes. Code that asks a manifold node for its parent elements
+    (e.g. NodeManifold::SortByVariableValue() with an element variable, DES2PhaseSlightlyCompressibleTransport) therefore
+    read from an empty vector.
+
+    Asserted, for each model:
+      - the connectivity is consistent before the separation (precondition; see connectivityDefects()),
+      - split boundaries and node manifolds are created, and the mesh has one new node per additional manifold branch,
+      - the connectivity is consistent afterwards: all nodes have parent elements; the parents of a node contain it and
+        the nodes of an element have it as a parent; the neighbors of the nodes are those on the same side of the split
+        boundary; the parent elements of a manifold node belong to a single unique region; the node vectors of all
+        regions, including 'Model', are the nodes of their cells,
+      - the manifolds can be sorted by an element variable, which requires parent elements for all of their nodes.
+*/
+template<uint32_t dim>
+void SplitBoundaryInterface_Test::Test_ConnectivityAfterSeparationOfUniqueRegions( const string& model_name )
+{
+  const string variables_file( "SplitBoundary_Test-variables.txt" );
+  unique_ptr<Model<dim>> model;
+  if constexpr ( dim == 2U )
+    model.reset( new ANSYS_Model2D( model_name.c_str(), model_name.c_str(), variables_file.c_str(), true ) );
+  else
+    model.reset( new ANSYS_Model3D( model_name.c_str(), model_name.c_str(), variables_file.c_str(), true ) );
+
+  const ConnectivityDefects before( connectivityDefects( *model ) );
+  if ( verbose_ ) before.Out( "Test_ConnectivityAfterSeparationOfUniqueRegions '" + model_name + "' before" );
+  _test( before.Total() == 0 );
+  const size_t nodes_before{ model->Mesh().Nodes() };
+  const size_t model_nodes_before{ model->Region("Model").Nodes() };
+  _test( model_nodes_before == nodes_before );
+
+  const size_t split_boundaries{ model->SeparateUniqueRegionsBySplitBoundaries() };
+  _test( split_boundaries >= 1 );
+  _test( model->Mesh().NodeManifolds() >= 1 );
+
+  // one new node for each branch of a manifold beyond the first
+  size_t additional_branches{0};
+  for ( auto mit=model->Mesh().NodeManifoldsBegin(); mit!=model->Mesh().NodeManifoldsEnd(); ++mit ) {
+       _test( (*mit).Branches() >= 2 );
+       additional_branches += (*mit).Branches() - 1;
+    }
+  _test( model->Mesh().Nodes() == nodes_before + additional_branches );
+  _test( model->Region("Model").Nodes() == model->Mesh().Nodes() );
+
+  const ConnectivityDefects after( connectivityDefects( *model ) );
+  if ( verbose_ ) after.Out( "Test_ConnectivityAfterSeparationOfUniqueRegions '" + model_name + "' after" );
+  _test( after.nodes_without_parents == 0 );
+  _test( after.parents_without_node == 0 );
+  _test( after.element_nodes_without_parent == 0 );
+  _test( after.wrong_neighbor_vectors == 0 );
+  _test( after.manifold_nodes_without_parents == 0 );
+  _test( after.manifold_nodes_in_several_regions == 0 );
+  _test( after.manifold_nodes_with_foreign_manifold == 0 );
+  _test( after.regions_with_wrong_node_vector == 0 );
+
+  // nodes on opposite sides of a split boundary are not neighbors
+  size_t neighbors_within_manifolds{0};
+  for ( auto mit=model->Mesh().NodeManifoldsBegin(); mit!=model->Mesh().NodeManifoldsEnd(); ++mit )
+    for ( uint32_t a{0U}; a<(*mit).Branches(); ++a )
+      for ( uint32_t b{0U}; b<(*mit).Branches(); ++b )
+        if ( a != b && (*mit).N(a)->IsNeighbor( (*mit).N(b) ) ) neighbors_within_manifolds++;
+  _test( neighbors_within_manifolds == 0 );
+
+  // sorting by an element variable averages over the parent elements of each manifold node
+  const csmp::Index element_variable_key = model->Database().StorageKey("element variable");
+  model->Region("Model").InputPropertyValue( "element variable", makeScalar(PLAIN,1.), COMPLETE );
+  size_t unsorted_manifolds{0};
+  for ( auto rit=model->UniqueRegionsBegin(); rit!=model->UniqueRegionsEnd(); ++rit )
+    (*rit).second.InputPropertyValue( "element variable", makeScalar( PLAIN, 1. + (*rit).second.E(0)->Region_ID() ), COMPLETE );
+  for ( auto mit=model->Mesh().NodeManifoldsBegin(); mit!=model->Mesh().NodeManifoldsEnd(); ++mit ) {
+       (*mit).SortByVariableValue( element_variable_key );
+       double previous{0.};
+       for ( uint32_t b{0U}; b<(*mit).Branches(); ++b ) {
+            const Node<dim>* const node = (*mit).N(b);
+            if ( node->Parents() == 0U ) { unsorted_manifolds++; break; }
+            double value{0.};
+            for ( uint32_t i{0U}; i<node->Parents(); ++i ) value += node->Parent(i)->Read( element_variable_key );
+            value /= node->Parents();
+            if ( !( value >= previous ) ) { unsorted_manifolds++; break; }
+            previous = value;
+         }
+    }
+  _test( unsorted_manifolds == 0 );
+}
+
+
+
+
 void SplitBoundaryInterface_Test::run()
 {
   //THE ONLY RIGOROUS TEST
@@ -1326,6 +1535,13 @@ void SplitBoundaryInterface_Test::run()
   Test_CreateSplitBoundaryBetween<2>( "ThreeZones2D" );
   Test_CreateSplitBoundaryBetween<2>( "Jura-slope1" );
   Test_CreateSplitBoundaryBetween<3>( "BoxHalfs3D" );
+
+  // IS the connectivity of nodes, elements and regions consistent after "SeparateUniqueRegionsBySplitBoundaries"?
+  Test_ConnectivityAfterSeparationOfUniqueRegions<2>( "box2d_fault" );
+  Test_ConnectivityAfterSeparationOfUniqueRegions<2>( "BoxHalfs2D" );
+  Test_ConnectivityAfterSeparationOfUniqueRegions<2>( "ThreeZones2D" );
+  Test_ConnectivityAfterSeparationOfUniqueRegions<2>( "Jura-slope1" );
+  Test_ConnectivityAfterSeparationOfUniqueRegions<3>( "BoxHalfs3D" );
 }
 
 

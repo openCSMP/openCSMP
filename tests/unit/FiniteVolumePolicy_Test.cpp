@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: © 2026 The openCSMP project
+//
+// SPDX-License-Identifier: LGPL-3.0-only
+
 #include "FiniteVolumePolicy_Test.h"
 #include "IsoparametricLinearLineElement.h"
 #include "IsoparametricLinearLineElement.h"
@@ -12,6 +16,9 @@
 #include "VSet.h"
 #include "Test.h"
 #include "Model.h"
+#include "Region.h"
+#include "Node.h"
+#include "vsetMakers.h"
 
 #define TIMES 1
 
@@ -57,10 +64,10 @@ FiniteVolumePolicy_Test<dim>::FiniteVolumePolicy_Test()
 
 Description:
 Constructor. This function specifies which specific modalities of the test are on.
-@section arguments Input Arguments
+@section FiniteVolumePolicy_Test_cpp_arguments Input Arguments
 
 
-@section application Application
+@section FiniteVolumePolicy_Test_cpp_application Application
 The idea of this function is to control the test functionality in one place, in an easy, fast way.
 
 tested: is a test function*/
@@ -91,7 +98,7 @@ void FiniteVolumePolicy_Test<dim>::Test_CreateVSet()
 Description:
 This function tests the creation of a VSet (not related to the  class).
 
-@section arguments Input Arguments
+@section FiniteVolumePolicy_Test_cpp_arguments_2 Input Arguments
 
 
 tested: is a test function*/
@@ -202,9 +209,9 @@ FiniteVolumePolicy_Test<dim>::~FiniteVolumePolicy_Test()
 
 Description:
 Destructor.
-@section arguments Input Arguments
+@section FiniteVolumePolicy_Test_cpp_arguments_3 Input Arguments
 None.
-@section application Application
+@section FiniteVolumePolicy_Test_cpp_application_2 Application
 Nothing to destroy.
 
 tested: is a test function*/
@@ -221,9 +228,9 @@ void FiniteVolumePolicy_Test<dim>::run()
 
 Description:
 Specifies the procedure of the test.
-@section arguments Input Arguments
+@section FiniteVolumePolicy_Test_cpp_arguments_4 Input Arguments
 None.
-@section application Application
+@section FiniteVolumePolicy_Test_cpp_application_3 Application
 Runs the tests.
 
 tested: is a test function*/
@@ -245,6 +252,8 @@ void FiniteVolumePolicy_Test::run() // runs all the tests for the class (registe
 	Test_UnitaryIsoparametricLinearHexahedron(1.e-7,1.e-7);
 	Test_IsoparametricLinearHexahedron1(1.e-7,1.e-7);
 	Test_IsoparametricLinearHexahedron2(1.e-7,1.e-7);
+
+	Test_InterpolationFunctionsAtIntegrationPoints2D();
 
 
 
@@ -279,9 +288,9 @@ This test does the following:
 -convert the facet integration points to physical space and check if they correspond to the measured values
 -convert the sector integration points to physical space and check if they correspond to the measured values
 
-@section arguments Input Arguments
+@section FiniteVolumePolicy_Test_cpp_arguments_5 Input Arguments
 double fTolerance - specifies the tolerance of the test
-@section application Application
+@section FiniteVolumePolicy_Test_cpp_application_4 Application
 Runs the test for the Isoparametric Linear Bar element, for all dimensions.
 
 tested: is a test function*/
@@ -480,11 +489,11 @@ This test does the following:
 -convert the facet integration points to physical space and check if they correspond to the measured values
 -convert the sector integration points to physical space and check if they correspond to the measured values
 
-@section arguments Input Arguments
+@section FiniteVolumePolicy_Test_cpp_arguments_6 Input Arguments
 
 double fTolerance - specifies the tolerance of the test
 
-@section application Application
+@section FiniteVolumePolicy_Test_cpp_application_5 Application
 
 Runs the test for the Isoparametric Linear Triangle element, for all dimensions != 1.
 
@@ -885,9 +894,9 @@ This test does the following:
 -convert the facet integration points to physical space and check if they correspond to the measured values
 -convert the sector integration points to physical space and check if they correspond to the measured values
 
-@section arguments Input Arguments
+@section FiniteVolumePolicy_Test_cpp_arguments_7 Input Arguments
 double fTolerance - specifies the tolerance of the test
-@section application Application
+@section FiniteVolumePolicy_Test_cpp_application_6 Application
 Runs the test for the Isoparametric Linear Quadrilateral element, for all dimensions != 1.
 
 tested: is a test function*/
@@ -1355,9 +1364,9 @@ This test does the following:
 -convert the facet integration points to physical space and check if they correspond to the measured values
 -convert the sector integration points to physical space and check if they correspond to the measured values
 
-@section arguments Input Arguments
+@section FiniteVolumePolicy_Test_cpp_arguments_8 Input Arguments
 double fTolerance - specifies the tolerance of the test
-@section application Application
+@section FiniteVolumePolicy_Test_cpp_application_7 Application
 Runs the test for the Isoparametric Linear Tetrahedron element, for 3D.
 
 tested: is a test function*/
@@ -1824,9 +1833,9 @@ This test does the following:
 -convert the facet integration points to physical space and check if they correspond to the measured values
 -convert the sector integration points to physical space and check if they correspond to the measured values
 
-@section arguments Input Arguments
+@section FiniteVolumePolicy_Test_cpp_arguments_9 Input Arguments
 double fTolerance - specifies the tolerance of the test
-@section application Application
+@section FiniteVolumePolicy_Test_cpp_application_8 Application
 Runs the test for the Isoparametric Linear Pyramid element, for 3D.
 
 tested: is a test function*/
@@ -2596,9 +2605,9 @@ This test does the following:
 -convert the facet integration points to physical space and check if they correspond to the measured values
 -convert the sector integration points to physical space and check if they correspond to the measured values
 
-@section arguments Input Arguments
+@section FiniteVolumePolicy_Test_cpp_arguments_10 Input Arguments
 double fTolerance - specifies the tolerance of the test
-@section application Application
+@section FiniteVolumePolicy_Test_cpp_application_9 Application
 Runs the test for the Isoparametric Linear Hexahedron element, for 3D.
 
 @note This set of tests uses a unit iso parametric hexahedron.  That means that it is a Hexahedron with sides 2a*2b*2c
@@ -4079,9 +4088,9 @@ This test does the following:
 -convert the facet integration points to physical space and check if they correspond to the measured values
 -convert the sector integration points to physical space and check if they correspond to the measured values
 
-@section arguments Input Arguments
+@section FiniteVolumePolicy_Test_cpp_arguments_11 Input Arguments
 double fTolerance - specifies the tolerance of the test
-@section application Application
+@section FiniteVolumePolicy_Test_cpp_application_10 Application
 Runs the test for the Isoparametric Linear Prism element, for 3D.
 
 tested: is a test function*/
@@ -4471,6 +4480,93 @@ void FiniteVolumePolicy_Test::IsoparametricLinearPrism_Test(double fTolerance, d
 	delete fvptr;
 
 } //end test
+
+
+/**
+    N_AtFacetIntegrationPoint() and N_AtSectorIntegrationPoint() of surface elements in a 2D model
+    (quadrilaterals and triangles).
+
+    The interpolation functions must be those of the finite element at the r and s coordinates of the integration
+    point that the finite-volume stencil tabulates. Independent of the stencil, the position that they interpolate
+    from the node coordinates must be, for these affinely mapped elements,
+
+    - facet: half-way between the midpoint of the element edge that the facet cuts (inside node - outside node)
+      and the barycentre of the element; the facet connects these two points and its integration point is at
+      its centre (Paluszny, Matthai & Hohmeyer, Geofluids 7, 2007, equation 3 and table 1),
+    - sectors: such that their volume-weighted mean is the barycentre of the element.
+
+    Until December 2026 the s coordinate was read with the index 2 instead of 1, i.e. from beyond the [point][2]
+    array, which went unnoticed because no test called these functions.
+*/
+void FiniteVolumePolicy_Test::Test_InterpolationFunctionsAtIntegrationPoints2D()
+ {
+    const double tolerance{ 1.0e-12 };
+    for ( const bool triangles : { false, true } )
+      {
+         VSet<2U> vset;
+         if ( triangles ) create_TrianglePatch_VSet( vset );
+         else             create_Square_VSet( vset, 3, 1.5, false );
+         Model<2U> model( vset, "CSMP-variables.txt" );
+         model.InstantiateFiniteVolumes();
+         Region<2U>& domain( model.Region("Model") );
+         size_t tested_facets{0}, tested_sectors{0};
+
+         for ( auto eit=domain.CellsBegin(); eit!=domain.CellsEnd(); ++eit )
+           {
+              Element<2U>* const eptr{ *eit };
+              const uint32_t nodes{ static_cast<uint32_t>( eptr->Nodes() ) };
+              const Point<2U> barycentre( eptr->BaryCenter() );
+              std::vector<double> N( nodes, 0. ), N_expected( nodes, 0. );
+
+              // 1. facets
+              for ( uint32_t f{0U}; f<eptr->FV()->Facets(); ++f ) {
+                   const Point<2U> rs( eptr->FV()->FacetIntegrationPoint( f, 0U ) );
+                   eptr->FE()->Nrs( rs[0], rs[1], N_expected );
+                   eptr->N_AtFacetIntegrationPoint( f, 0U, N );   // into the vector passed
+                   eptr->N_AtFacetIntegrationPoint( f, 0U );      // into FE()->NRST
+                   double sum{0.}, x{0.}, y{0.};
+                   for ( uint32_t i{0U}; i<nodes; ++i ) {
+                        _equal( N[i], N_expected[i], tolerance );
+                        _equal( eptr->FE()->NRST[i], N_expected[i], tolerance );
+                        sum += N[i];
+                        x   += N[i] * eptr->N(i)->Coordinate()[0];
+                        y   += N[i] * eptr->N(i)->Coordinate()[1];
+                     }
+                   _equal( sum, 1., tolerance );
+                   const Point<2U> inside(  eptr->N( eptr->FV()->InsideNode(f) )->Coordinate() );
+                   const Point<2U> outside( eptr->N( eptr->FV()->OutsideNode(f) )->Coordinate() );
+                   _equal( x, 0.5 * ( 0.5 * ( inside[0] + outside[0] ) + barycentre[0] ), tolerance );
+                   _equal( y, 0.5 * ( 0.5 * ( inside[1] + outside[1] ) + barycentre[1] ), tolerance );
+                   ++tested_facets;
+                }
+
+              // 2. sectors
+              double volume{0.}, x_mean{0.}, y_mean{0.};
+              for ( uint32_t i{0U}; i<nodes; ++i ) {
+                   const Point<2U> rs( eptr->FV()->SectorIntegrationPoint( i, 0U ) );
+                   eptr->FE()->Nrs( rs[0], rs[1], N_expected );
+                   eptr->N_AtSectorIntegrationPoint( i, 0U );     // into FE()->NRST
+                   N = eptr->FE()->NRST;
+                   const double sector_volume{ eptr->SectorVolume(i) };
+                   double sum{0.};
+                   for ( uint32_t k{0U}; k<nodes; ++k ) {
+                        _equal( N[k], N_expected[k], tolerance );
+                        sum    += N[k];
+                        x_mean += sector_volume * N[k] * eptr->N(k)->Coordinate()[0];
+                        y_mean += sector_volume * N[k] * eptr->N(k)->Coordinate()[1];
+                     }
+                   _equal( sum, 1., tolerance );
+                   _test( N[i] > 0.5 ); // the sector belongs to node i
+                   volume += sector_volume;
+                   ++tested_sectors;
+                }
+              _equal( volume, eptr->Volume(), tolerance );
+              _equal( x_mean / volume, barycentre[0], tolerance );
+              _equal( y_mean / volume, barycentre[1], tolerance );
+           }
+         _test( tested_facets > 0 && tested_sectors > 0 );
+      }
+ }
 
 
 } // end csmp

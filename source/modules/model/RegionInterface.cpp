@@ -405,6 +405,9 @@ Removes named Region object and (optionally) its elements and nodes.
 
 @attention to delete underlying elements, the MeshManager had to be called upon.
 
+@attention if the elements are erased, the region 'Model' is only flagged for a rebuild (it still refers to the deleted elements):
+call UpdateRegions() before 'Model' is used again; references to the region 'Model' obtained earlier become invalid by that call.
+
 @attention this call in itself is not enough to remove the elements defining a regiion, but its perimeter elements need to be disconnected from their
 neighbors and deleted. These tasks are done by the MeshManager:
 
@@ -442,6 +445,10 @@ void RegionInterface<dim, REGION_COMPLEX>::RemoveRegion( const char* regionName,
   if ( erase_elmts_and_update_connectivity )
     // if the region is valid, the mesh manager can be asked to delete elements and nodes and fix up the connectivity
     regionComplex.Mesh().DeleteElementsAfterDisconnectingRemainingOnes( region.CellVector().begin(), region.CellVector().end() );
+
+  // the region 'Model' still refers to the deleted elements, so it is flagged for the rebuild by UpdateRegions()
+  if ( erase_elmts_and_update_connectivity && string( regionName ) != "Model" && ContainsRegion( "Model" ) )
+    this->Region( "Model" ).ScheduleForRebuild();
 
   // finding the region in the corresponding map
   typename map<string, csmp::Region<dim> >::iterator
@@ -765,19 +772,19 @@ which uses the less<> functional to order the names alphabetically. If
 the set is not empty, it will be erased before the region names are
 stored within it.
 
-@section implementation Implementation
+@section RegionInterface_cpp_implementation Implementation
 
 Thus far, the method only handles scalar variables. Since there is always
 just one property value per element, the regions will be unique.
 
-@section application Application
+@section RegionInterface_cpp_application Application
 
 RegionsFromPropertyValues() is useful if the desired subregions of a model
 coincide with changes of a specific property. Clearly, one does not want
 to apply this method on a continuously changing property, since it might
 produce as many Regions as there are finite-elements in the mesh.
 
-@section messages Messages
+@section RegionInterface_cpp_messages Messages
 
 The method is interactive and will prompt the user for the names of the
 regions which are created in the course of its execution.
@@ -1079,13 +1086,13 @@ the initialized PropertyConstraints object which must contain the
 ranges of the variables that shall be used to discriminate elements
 that shall be accumulated into the region.
 
-@section application Application
+@section RegionInterface_cpp_application_2 Application
 
 To form regions from dynamic criteria like the combined pressure and
 temperature ranges that get computed via Algorithms or other criteria
 that are not known at the onset of a computation.
 
-@section messages Messages
+@section RegionInterface_cpp_messages_2 Messages
 
 The method reports an INFO if no values fall into the target ranges and
 a FATAL_ERROR if the region cannot be created because the name is already
@@ -1167,14 +1174,14 @@ points or elements in the region lie at the region boundary or inside of
 the region. Elements are assigned a boundary flag if at least one of
 their faces coincides with the region boundary.
 
-@section arguments Input Arguments
+@section RegionInterface_cpp_arguments Input Arguments
 
 The newly formed region of finite elements will have a name specified
 by the first method argument. The selection criterion is that values of
 the physical variable identified by the second argument, are within the
 open interval given by [min,max].
 
-@section implementation Implementation
+@section RegionInterface_cpp_implementation_2 Implementation
 
 Once all member elements of the new region have been identified, the region
 analyzes which elements, nodes, and constraint points lie at its boundary.
@@ -1185,11 +1192,11 @@ Inn this and other region-forming methods Regions are first added to the
 region map before they are filled, avoiding a costly copy construction
 of non-empty regions.
 
-@section application Application
+@section RegionInterface_cpp_application_3 Application
 
 To form regions on the basis of characteristic material properties.
 
-@section messages Messages
+@section RegionInterface_cpp_messages_3 Messages
 
 A warning is issued if a region with the same name already exists or if no
 elements with the desired properties were found.
@@ -1328,24 +1335,24 @@ size_t RegionInterface<dim, REGION_COMPLEX>::FormRegionFrom( const char* newRegi
 
   @note the material IDs may later be overwritten by rocktypes.
 
-  @section arguments Input Arguments
+  @section RegionInterface_cpp_arguments_2 Input Arguments
 
   The method takes the information on the basis of which the regions
   are formed from a model topology object via const reference.
 
-  @section implementation Implementation
+  @section RegionInterface_cpp_implementation_3 Implementation
 
   The assumption is made that a master Region already exists.
   The method uses the region interface 'AccumulateElements()'.
 
-  @section application Application
+  @section RegionInterface_cpp_application_4 Application
 
   When a model is build and external topological information is available,
   such as subvolume names etc., this method provides a convenient and
   rapid way to form computational domains in a Model on the basis
   of the supplied information.
 
-  @section messages Messages
+  @section RegionInterface_cpp_messages_4 Messages
 
   The method reports which regions are being formed.
 
@@ -1439,18 +1446,18 @@ size_t RegionInterface<dim, REGION_COMPLEX>::FormRegionsFrom( const ModelTopolog
       @return The method returns the number of contiguous subdomains which it
       created.
 
-      @section implementation Implementation
+      @section RegionInterface_cpp_implementation_4 Implementation
 
       The method uses the element neighbor information to perform floodfills
       as required until all member elements are partitioned.
 
-      @section application Application
+      @section RegionInterface_cpp_application_5 Application
 
       To automatically partition regions that consist of a multitude of
       non-contiguous model subdomains so that the latter can be addressed
       individually in computations.
 
-      @section messages Messages
+      @section RegionInterface_cpp_messages_5 Messages
 
       The method will report if the region is already contiguous in which
       case no changes are made.
@@ -1562,19 +1569,19 @@ non-unique regions storage.
 
 @param region The name of the region that may be non-contiguous.
 
-@section implementation Implementation
+@section RegionInterface_cpp_implementation_5 Implementation
 
 The method uses the union-find algorithm, using element neighbours to determine
 which parts of it are contiguous.
 
 @attention this method is implemented using UnionFind  as opposed to standard floodfill operations. This might cause performance issues.
 
-@section application Application
+@section RegionInterface_cpp_application_6 Application
 
 To  partition regions  into contiguous subdomains such as fractures so that these 
 can be processed one-by-one by various algorithms. 
 
-@section messages Messages
+@section RegionInterface_cpp_messages_6 Messages
 
 The method will report if the region is  contiguous to start with. In this case no subregions will be created.
 
@@ -1702,12 +1709,12 @@ all subregions in the current Model object will be removed.
 
 @param region The name of the master region, the subregions of which shall be removed.
 
-@section application Application
+@section RegionInterface_cpp_application_7 Application
 
 To save memory by removing excessive region subdivisions as can be created
 via the method PartitionRegionIntoContiguousSubRegions().
 
-@section messages Messages
+@section RegionInterface_cpp_messages_7 Messages
 
 The method will report the names of the subregions that were removed.
 
@@ -1817,25 +1824,25 @@ points or elements in the region lie at the region boundary or inside of
 the region. Elements are assigned a boundary flag if at least one of
 their faces coincides with the region boundary.
 
-@section arguments Input Arguments
+@section RegionInterface_cpp_arguments_3 Input Arguments
 
 Assigns the finite elements that are located in a rectangular region that
 is given by the double arguments (x = horizontal, y = vertical) as
 members of a new region with the name char* (first argument).
 
-@section implementation Implementation
+@section RegionInterface_cpp_implementation_6 Implementation
 
 The method works only for two-dimensional models and it calls the method
 AccumulateRectangularRegion() of the Region class.
 
-@section application Application
+@section RegionInterface_cpp_application_8 Application
 
 With FormAndAddRectangularRegion() regions to monitor changing properties
 in a model can be defined at exact positions. Using property minimum
 and maximum values in such regions, one can also measure property
 gradients at positions of interest.
 
-@section messages Messages
+@section RegionInterface_cpp_messages_8 Messages
 
 If the region cannot be formed because no elements in the desired
 coordinate range can be found or because another region with the same
@@ -1950,7 +1957,7 @@ both regions after the operation is complete.
 
 @param region_to_add The names of the first region that shall be added to the second region.
 
-@section messages Messages
+@section RegionInterface_cpp_messages_9 Messages
 
 ERRORs are reported if either the first or the second region does
 not exist.
@@ -1988,11 +1995,11 @@ void RegionInterface<dim, REGION_COMPLEX>::AssimilateRegion( const char* region_
 shall be merged into the
 @param ensemble_region result region (second argument).
 
-@section application Application
+@section RegionInterface_cpp_application_9 Application
 
 To join dynamically created regions during a simulation.
 
-@section messages Messages
+@section RegionInterface_cpp_messages_10 Messages
 
 If the set of regions is empty or if one of the specified regions does not
 exist, an error or an info message is reported.
@@ -2106,12 +2113,12 @@ contains all elements of a second region.
 @return The method return either 'true' or 'false' depending on whether the first
 region contains the second region or not.
 
-@section application Application
+@section RegionInterface_cpp_application_10 Application
 
 RegionIncludes() is one of a set of boolean algebraic operations which are
 supported for Region objects.
 
-@section messages Messages
+@section RegionInterface_cpp_messages_11 Messages
 
 An error will be reported, if one of the evaluated regions does not
 exist.
@@ -2144,19 +2151,19 @@ bool RegionInterface<dim, REGION_COMPLEX>::RegionIncludes( const char* groupa, c
 RegionUnion() will create a new region, defined as the union of two existing
 regions.
 
-@section arguments Input Arguments
+@section RegionInterface_cpp_arguments_4 Input Arguments
 
 The names of the two existing regions are supplied as first and second
 method arguments. The third argument specifies the name of the new region
 which will contain both the first and the second region.
 
-@section application Application
+@section RegionInterface_cpp_application_11 Application
 
 To build regions on the basis of complex criteria, for instance, one could
 form the union of a region which includes all elements that are hotter than
 670oC with a region representing a granite melt in the model.
 
-@section messages Messages
+@section RegionInterface_cpp_messages_12 Messages
 
 If either one of the regions is empty or does not exist or if the target
 region cannot be formed an error is reported.
@@ -2231,13 +2238,13 @@ first and a second region and forms a third region from them.
 Method returns true if there is an intersection and false if none
 can be found.
 
-@section arguments Input Arguments
+@section RegionInterface_cpp_arguments_5 Input Arguments
 
 The names of the two existing regions are supplied as first and second
 method arguments. The third argument specifies the name of the new region
 which will contain some members of the first and of the second region.
 
-@section application Application
+@section RegionInterface_cpp_application_12 Application
 
 RegionIntersection() allows the user to define regions on the basis of
 multiple property criteria. For instance, the user may form a region of
@@ -2245,7 +2252,7 @@ elements which represent granite above a temperature of 500oC. This would
 be achieved by intersecting a 'granite' region with an 'above-500oC'
 region.
 
-@section messages Messages
+@section RegionInterface_cpp_messages_13 Messages
 
 If either the first or the second region does not exist or if the
 desired intersection region would have zero elements, an error is
@@ -2309,18 +2316,18 @@ region.
 
 If the difference does not exist false is returned.
 
-@section arguments Input Arguments
+@section RegionInterface_cpp_arguments_6 Input Arguments
 
 The names of the two existing regions are supplied as first and second
 method arguments. The third argument specifies the name of the new region.
 
 
-@section application Application
+@section RegionInterface_cpp_application_13 Application
 
 To identify for instance what distinguishes a first from a second
 region.
 
-@section messages Messages
+@section RegionInterface_cpp_messages_14 Messages
 
 If either the first or the second region does not exist or if the
 desired distinction region would have zero elements, an error is
@@ -2391,17 +2398,17 @@ RegionSymmetricDifference() forms a new region which will contain those finite
 elements of a first and a second region, which are not contained in both
 regions.
 
-@section arguments Input Arguments
+@section RegionInterface_cpp_arguments_7 Input Arguments
 
 The names of the two existing regions are supplied as first and second
 method arguments. The third argument specifies the name of the new region.
 
 
-@section application Application
+@section RegionInterface_cpp_application_14 Application
 
 To identify for instance what two regions do not have in common.
 
-@section messages Messages
+@section RegionInterface_cpp_messages_15 Messages
 
 If either the first or the second region does not exist or if the
 desired distinction region would have zero elements, an error is

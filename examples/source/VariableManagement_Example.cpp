@@ -25,7 +25,9 @@ void VariableManagement_Example::Specifications()
     SetDifficulty( 1 );
     SetCategory( "Software Functionality" );
     AddAuthor( "SKM" );
-    AddDescription( "How to selectively read and store variables in existing CSMP binary" );
+    AddDescription( "How to selectively read and store variables in existing CSMP binary files" );
+    AddDescription( "builds a small 2D mesh patch in code, saves it as VariableManagement_Example_model, reloads it with a variable subset," );
+    AddDescription( "adds variables (-> ..._model1), switches to CSMP-1phase-variables.txt (-> ..._model2) and writes the header file VariableManagement_Example_variable_set" );
     AddDescription( "source in: VariableManagement_Example.cpp" );
     //AddRequirement( "file set: 'LeftRight'");
     AddRequirement( "Minimum-variables.txt, CSMP-1phase-variables.txt");
@@ -56,7 +58,9 @@ void VariableManagement_Example::Run()
      throw std::runtime_error(error_message);
    }
 
-    // 1. building a complete model with boundaries and the variables 'node number' and 'element number'
+    // 1. building a complete model with boundaries and the variables 'node number' and 'element number' (Minimum-variables.txt);
+    //    the VSet created in code also contains 'element variable', which is not in the database: the user is asked
+    //    whether it should be added ([y/n/?] prompt)
     //   (NOTE: only those variables for which there is a previous definition in the PropertyDatabase
     //    can be read because the specification of variables in the VSet is incomplete)
     {
@@ -80,11 +84,12 @@ void VariableManagement_Example::Run()
    {
       Model<2U> model( string("VariableManagement_Example_model") );
       model.Database().FlushToScreen();
-      // creating new variables
+      // creating new variables (NOTE: without further arguments the placement defaults to NODE,
+      // so despite its name 'my element variable' is a nodal variable)
       model.CreateProperty("my element variable", "mev", "none" );
       // full specifications
       /*
-      Model<dim>::CreateProperty( const char* new_prop, const char* unit,
+      Model<dim>::CreateProperty( const char* new_prop, const char* notation, const char* unit,
                                VARIABLE_TYPE type = SCALAR, PLACEMENT place = NODE,
                                uint32_t vsize = 1, double vmin = -1.0e+30, double vmax = 1.0e+30,
                                std::string usage = "???" );

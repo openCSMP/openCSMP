@@ -147,7 +147,7 @@ total velocity. This may lead to a too tight constraint but is safe
 for the case where CFL is computed only once at the onset of series
 of advection steps with an explicit scheme.   
 
-@section arguments Input Arguments 
+@section TimeStepEvaluator_cpp_arguments Input Arguments 
 
 First, a const reference to the current model, a reference to the 
 TwoPhaseModel used (this will be a subclass), and, third, the maximum
@@ -155,18 +155,18 @@ time-increment imposed by external constraints.
 
 @return  The CFL criterion.
 
-@section implementation Implementation
+@section TimeStepEvaluator_cpp_implementation Implementation
 
 The criterion is computed sector by sector for all the finite
 elements in the entire model.  
 
-@section application Application
+@section TimeStepEvaluator_cpp_application Application
 
 Method has been designed primarily to give stability to an explicit
 transport scheme but it also serves as a guide for the timestepping
 using an implicit approach.
 
-@section messages Messages 
+@section TimeStepEvaluator_cpp_messages Messages 
 
 The method alerts the user to the case where CFL is larger than the
 input max_time_increment which may be the case if there is no flow at all

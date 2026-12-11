@@ -30,7 +30,7 @@ are 'unspecified'.
 object. Use the Model method Database() to obtain
 this reference. 
 
-@section application Application
+@section Interrelation_cpp_application Application
 
 Is called inside each interrelation subclass. 
 */
@@ -69,7 +69,7 @@ While one can input arbitrary names it will be easier to detect errors
 which may arise, if the name is exactly identical to the name of the 
 Interrelation subclass. 
 
-@section application Application
+@section Interrelation_cpp_application_2 Application
 
 Assign a name to an interrelation subclass inside of its constructor. 
 */
@@ -92,17 +92,17 @@ physical variable registered in the PropertyDatabase.
 @return A reference to an Operand which is stored inside an Operand map inside
 of the Interrelation object. 
 
-@section implementation Implementation
+@section Interrelation_cpp_implementation Implementation
 
 Looks for existing property in the database and assigns it to an
 Operand by storing the two as a pair in an Operand map.  
 
-@section application Application
+@section Interrelation_cpp_application_3 Application
 
 Call inside of the constructor of an Interrelation subclass to initialize
 the corresponding Operand reference.  
 
-@section messages Messages
+@section Interrelation_cpp_messages Messages
 
 Errors will be reported if the target property is unknown to the 
 PropertyDatabase or if the Operand already exists in the Operand map. 
@@ -141,19 +141,19 @@ calculation has been performed.
 @param var the name of the physical variable which shall be modified by the
 calculation. 
 
-@section implementation Implementation
+@section Interrelation_cpp_implementation_2 Implementation
 
 Method defines which Operand is associated with the result property of 
 the calculation and sets the application level accordingly, ie. if the 
 result property is an element variable the target level will be the 
 element and so forth. 
 
-@section application Application
+@section Interrelation_cpp_application_4 Application
 
 Call inside of the constructor of the Interrelation subclass to define
 which property shall be modified by the Interrelation. 
 
-@section messages Messages
+@section Interrelation_cpp_messages_2 Messages
 
 Errors will be reported if the target property is unknown to the 
 PropertyDatabase or if the Operand already exists in the Operand map. 
@@ -187,11 +187,11 @@ is associated with the output variable
 to the Model and where the flag differs from the local variable 
 flag and output is therefore prohibited. 
 
-@section implementation Implementation
+@section Interrelation_cpp_implementation_3 Implementation
 
 Calls the Operand class interface OutputCondition(). 
 
-@section application Application
+@section Interrelation_cpp_application_5 Application
 
 OutputCondition() must be called inside the constructor of the 
 Interrelation subclass. 
@@ -599,7 +599,7 @@ value is inside the legitimate range.
 @param gref a pointer to the target group to which the interrelation shall be
 applied to. 
 
-@section implementation Implementation
+@section Interrelation_cpp_implementation_4 Implementation
 
 A few restrictions apply with regard to the placement of the output 
 variable and the placement of the variables which can be employed in an 
@@ -636,12 +636,12 @@ from element properties.
 Finally, since each element knows its neighbors, mesh sweeps may be 
 instrumentalized via visitor objects if so desired. 
 
-@section application Application
+@section Interrelation_cpp_application_6 Application
 
 Is called by the Model when the interrelation is passed to it using 
 the Apply() interface. 
 
-@section messages Messages
+@section Interrelation_cpp_messages_3 Messages
 
 Apply() will report an error if the target group cannot be accessed (it may
 not have been defined in this case) or if the output variable of the 

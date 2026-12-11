@@ -59,14 +59,14 @@ Appends file extension ( by default: '.txt') to the supplied file name before it
 If successful the method returns true and initializes the argument file stream;
 else it returns false.
 
-@section arguments Input Arguments
+@section TextFileIO_cpp_arguments Input Arguments
 
 The name of the file that shall be opened.
 
 @return The file stream argument. This will be a reference to the beginning of
 the input file if it could be opened successfully.
 
-@section messages Messages
+@section TextFileIO_cpp_messages Messages
 
 An error is reported if the input file cannot be opened.
 */
@@ -233,7 +233,7 @@ string  withoutSpaces( std::string str )
 /** The method reads the ASCII file headline and echoes it to the
 screen. The correctly read string is returned.
 
-@section arguments Input Arguments
+@section TextFileIO_cpp_arguments_2 Input Arguments
 
 The method reads from an initialized file stream.
 
@@ -376,7 +376,7 @@ bool readKeywordsAndParameters( std::ifstream& ifs, char* text_line, size_t line
 
 
 /**
-@section arguments Input Arguments
+@section TextFileIO_cpp_arguments_3 Input Arguments
 
 The method acts on the input character string.
 
@@ -385,8 +385,9 @@ The method acts on the input character string.
 bool isBlankLine( const char* str )
 {
    const size_t strlength = strlen( str );
+   // isspace() rather than isblank(): a line from a file with Windows line ends (CRLF) still contains '\r'
    for ( auto i{0U}; i<strlength; ++i )
-     if ( !isblank( str[i] ) ) return false;
+     if ( !isspace( static_cast<unsigned char>(str[i]) ) ) return false;
 
    return true;
 }
@@ -417,7 +418,7 @@ Also if any of these signs are encountered anywhere within the
 string reading is terminated there and an end-of-string '\0'
 terminator is inserted.
 
-@section arguments Input Arguments
+@section TextFileIO_cpp_arguments_4 Input Arguments
 
 The method acts on the input character string.
 
@@ -682,7 +683,7 @@ expected, respectively. and dim and dim x dim in any other dimension.
 @param sc The correctly parsed data is returned into the variable that forms
 the method argument.
 
-@section messages Messages
+@section TextFileIO_cpp_messages_2 Messages
 
 The method will issue an error if the variable cannot be parsed correctly.
 
@@ -1165,7 +1166,7 @@ void readPropertyStatusOfFlaggedArray( size_t depth, bool& digit, uint32_t& posi
 Writes any basic CSMP variable to screen in a more compact format than
 is achieved by the Out() interface.
 
-@section arguments Input Arguments
+@section TextFileIO_cpp_arguments_5 Input Arguments
 
 A CSMP ScalarVariable, VectorVariable, TensorVariable, ArrayVariable, FlaggedArrayVariable objects.
 */
@@ -1229,7 +1230,7 @@ template void printPropertyValue<3U>( const TensorVariable<3U>& );
 Echoes the supplied arguments to screen so that the user gets a feedback
 whether all boundary condition values have been read correctly.
 
-@section arguments Input Arguments
+@section TextFileIO_cpp_arguments_6 Input Arguments
 
 Strings that specify the name of the property its SI unit, and its
 lower and upper bound, i.e.  physically meaningful range as specified
@@ -1577,7 +1578,7 @@ bool doesVariableFileExist( const std::string& filename_prefix )
 Parses the supplied ASCII text line to read the point name, its
 coordinates and the a users-specified number of scalar data.
 
-@section arguments Input Arguments
+@section TextFileIO_cpp_arguments_7 Input Arguments
 
 The second argument gives the number of scalar data that shall be
 retrieved from the text string (third method argument).
@@ -1588,7 +1589,7 @@ by the point name.
 The method returns true if the reading process was successful, i.e.
 the correct number of scalar data could be read.
 
-@section messages Messages
+@section TextFileIO_cpp_messages_3 Messages
 
 The method reports problems during the reading process.
 
@@ -1676,7 +1677,7 @@ accumulated into the intended region. Importantly, the variable that
 is used to form the region must be an element property because any
 region must have at least one element.
 
-@section arguments Input Arguments
+@section TextFileIO_cpp_arguments_8 Input Arguments
 
 The method takes a reference to the Model object in which the
 region shall be created and the textline which contains the data on
@@ -1688,12 +1689,12 @@ third argument.
 The method also returns the boolean variable true if the attempt to build
 the region was successful.
 
-@section implementation Implementation
+@section TextFileIO_cpp_implementation Implementation
 
 The region is created directly so that it can be accessed immediately
 after the method is called provided that the call was successful.
 
-@section messages Messages
+@section TextFileIO_cpp_messages_4 Messages
 
 The method provides feedback on the intended operation.
 */
@@ -1836,23 +1837,23 @@ the boundary condition flag specified earlier in the line in the
 case where the property is a vector or tensor variable the individual
 components of which should be treatable separately.
 
-@section arguments Input Arguments
+@section TextFileIO_cpp_arguments_9 Input Arguments
 
 The method takes a reference to the Model representing the box
 shaped model to which the boundary condition shall be applied to.
 
-@section implementation Implementation
+@section TextFileIO_cpp_implementation_2 Implementation
 
 Thus far assignments can only be made for scalar and vector type
 CSP basic variables.
 
-@section application Application
+@section TextFileIO_cpp_application Application
 
 Only for box-shaped models or models with an irregular top surface. In
 this latter case TOP must not be used but the boundary can be accessed
 if was properly assigned an IRREGULAR flag instead.
 
-@section messages Messages
+@section TextFileIO_cpp_messages_5 Messages
 
 The method reports potential errors that may occur if the input textline
 contains errors or imcomplete variable specifications.
@@ -2379,12 +2380,12 @@ BOUNDARY3 	(tab)		interior	(tab) 	fluid pressure 	(tab) 	Dirichlet
 The target flag is the one that will be assigned to variables of the
 target type in the boundary identified by name.
 
-@section arguments Input Arguments
+@section TextFileIO_cpp_arguments_10 Input Arguments
 
 A reference to the current Model object and the line of text
 that contains the boundary property flag information.
 
-@section messages Messages
+@section TextFileIO_cpp_messages_6 Messages
 
 The method reports the data that are read from file to stdout and
 reports any possible parsing errors.
@@ -2515,12 +2516,12 @@ well 	(tab)		interior	(tab) 	fluid pressure 	(tab) 	Dirichlet
 The target flag is the one that will be assigned to variables of the
 target type in the region identified by name.
 
-@section arguments Input Arguments
+@section TextFileIO_cpp_arguments_11 Input Arguments
 
 A reference to the current Model object and the line of text
 that contains the region property flag information.
 
-@section messages Messages
+@section TextFileIO_cpp_messages_7 Messages
 
 The method reports the data that are read from file to stdout and
 reports any possible parsing errors.
@@ -2888,7 +2889,7 @@ a different number of values are expected as input. This number also
 depends on the spatial dimension of the model (a vector has 2 components
 in 2D, but 3 in 3D, a 2D tensor is 2 x 2 and a 3D one 3 x 3 in size).
 
-@section arguments Input Arguments
+@section TextFileIO_cpp_arguments_12 Input Arguments
 
 The method takes a reference to the Model object which contains the
 region in which the variable values shall be modified.
@@ -2897,7 +2898,7 @@ The regionname, type of assignment (interior, boundary, or complete),
 variable name and property value(s) are extracted from the supplied
 character string.
 
-@section messages Messages
+@section TextFileIO_cpp_messages_8 Messages
 
 The method attempts to correctly identify parsing errors that may
 occur when the textline is interpreted.
@@ -3145,13 +3146,13 @@ a different number of values are expected as input. This number also
 depends on the spatial dimension of the model (a vector has 2 components
 in 2D, but 3 in 3D, a 2D tensor is 2 x 2 and a 3D one 3 x 3 in size).
 
-@section arguments Input Arguments
+@section TextFileIO_cpp_arguments_13 Input Arguments
 
 The method assigns the correctly parsed property value to its first
 argument - a Model object. The second argument is character string
 that should contain the tab-separated variable name and value(s).
 
-@section messages Messages
+@section TextFileIO_cpp_messages_9 Messages
 
 The method reports potential parsing errors and echoes the values that
 it reads to the screen.
@@ -3287,7 +3288,7 @@ the material properties.
 This type of data effectively constitutes an additional data block
 (Block 6).
 
-@section arguments Input Arguments
+@section TextFileIO_cpp_arguments_14 Input Arguments
 
 The first argument must be a file stream that points to the beginning
 of a computational settings data block of the form:
@@ -3305,7 +3306,7 @@ settings datablock.
 
 @return The method returns true if the data was read successfully.
 
-@section messages Messages
+@section TextFileIO_cpp_messages_10 Messages
 
 Any reading problems are reported.
 */

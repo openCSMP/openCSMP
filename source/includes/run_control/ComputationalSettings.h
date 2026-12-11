@@ -97,33 +97,33 @@ class ComputationalSettings {
 
 /**
  
-@class ComputationalSettings ComputationalSettings "utilities/CommandLineParser.h"
+@class csmp::ComputationalSettings ComputationalSettings.h "run_control/ComputationalSettings.h"
 @author S.K. Matthaei
 @date 2003
  
-@section motivation Motivation
+@section ComputationalSettings_h_motivation Motivation
  
 Record run configuration and parameters for later use to steer the 
 simulation as it runs.  
  
  
-@section design Design Intent
+@section ComputationalSettings_h_design Design Intent
 
 To have everything that concerns the time-stepping control for a 
 run in a single object.  
  
  
-@section applicability Applicability
+@section ComputationalSettings_h_applicability Applicability
 
 Any CSMP model.
  
  
-@section consequences Consequences
+@section ComputationalSettings_h_consequences Consequences
 
 You can inherit from this baseclass.
  
  
-@section examples Application Examples
+@section ComputationalSettings_h_examples Application Examples
 
 Set the object up from an input file and use it to control the 
 time stepping and output of data from a run:  

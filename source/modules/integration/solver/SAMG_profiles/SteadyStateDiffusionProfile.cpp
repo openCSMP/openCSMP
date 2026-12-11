@@ -119,7 +119,7 @@ bool SteadyStateDiffusionProfile<dim>::AdjustSolverSettings()
 
 /** Reconfiguration of SAMG solver settings after completing first solver call
 
-    @section arguments Input Arguments
+    @section SteadyStateDiffusionProfile_cpp_arguments Input Arguments
 
     Under provision of a separate SAMG instance (SAMG_MULTIPLE_INSTANCES) or applicaton of the IMPES solution
     scheme the below defined SAMG input parameters are re-adjusted to gain additional solver performance.

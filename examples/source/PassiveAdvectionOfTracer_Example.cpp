@@ -19,7 +19,7 @@
 #include "ModelTopology.h"
 #include "VTK_Interface.h"
 
-// integration od PDEs and post-processing
+// integration of PDEs and post-processing
 #include "SteadyStateDiffusor.h"
 #include "VelocityAndVolumeFlux.h"
 
@@ -46,6 +46,12 @@ void PassiveAdvectionOfTracer_Example::Specifications()
     SetCategory( "Simulation of Physical Processes" );
     AddAuthor( "SKM" );
     AddDescription( "3D passive tracer advection, choice of different advection schemes" );
+    AddDescription( "steady-state pressure ∇·((k/μ) ∇p) + Q = 0 (FEM, μ = 10⁻³ Pa·s), v = −(k/μ) ∇p, then node-centred" );
+    AddDescription( "finite-volume advection φ ∂c/∂t + ∇·(vc) = 0 (prism_test: p = 2 MPa LEFT, 1.5 MPa RIGHT, c = 3 on LEFT)" );
+    AddDescription( "prompts: model name (ENTER = 'prism_test'), transport method 1–8, region restriction (methods 1, 3)," );
+    AddDescription( "advection time [s] and (implicit methods) Courant multiplier; method 3 runs 5 substeps of time/5" );
+    AddDescription( "the run time scales with advection time / (Courant increment × multiplier); for prism_test the" );
+    AddDescription( "Courant increment is ≈ 14 s and the fastest pore velocity ≈ 6.5·10⁻³ m/s over the 10 m model" );
     AddRequirement( "source files: 'PassiveAdvectionOfTracer_Example.cpp' and '*.h'" );
     AddRequirement( "prism_test (csmp binary files), -configuration.txt, variables(example25.txt)");
   }
@@ -53,16 +59,22 @@ void PassiveAdvectionOfTracer_Example::Specifications()
 
 /** 
     Illustration of the  NodeCenteredFiniteVolumeTransport  scheme based family of transport schemes.
-    Explicit vs implicit, first- vs. second-order accurate in space and time.
-    With and without fluid volume sources.
-    
-    3D passive tracer advection combining finite elements (for pressure) with finite volumes (for advection of concentration profile)
+    Explicit vs implicit, first- vs. second-order accurate in space (the method choosing
+    second order in time, AdvectVariableSecondOrderImplicitSecondOrderInTime, is not offered in the menu).
+
+    3D passive tracer advection combining finite elements (for pressure, ∇·((k/μ) ∇p) + Q = 0)
+    with finite volumes (for advection of concentration profile, φ ∂c/∂t + ∇·(vc) = 0)
+
+    Menu: 1 = explicit O(1) (CFL multiplier fixed to 0.1), 2 = explicit O(2), 3 = implicit O(1)
+    (5 substeps, VTK output concentration1…5), 4 = implicit O(2) in space, 5 = like 4 (the
+    bijective-mapping flag is only reported, not used), 6, 7 = tests of finite-volume flux
+    balance, 8 = test of all NodeCenteredFiniteVolumeTransport methods.
 
     User can test degree of CFL overstepping that the model can cope with
     and what the consequences are for the shape of the advection front.
 
-    Use models 'hex2_3', 'prism_test' or 'fracs2000' (csmp binary files, -configuration.txt)
-    as input file suites.
+    Use model 'prism_test' (csmp binary files, prism_test-configuration.txt, example25.txt)
+    as input file suite; other native models need their own '<model>-configuration.txt'.
 */
 void PassiveAdvectionOfTracer_Example::Run()
 {
@@ -101,7 +113,7 @@ void PassiveAdvectionOfTracer_Example::Run()
  // 2. checking model and mesh quality
  // ------------------------------------------------------------
   printModelDimensions( model3D, true );
-  // different ways of printing what a model actually consists off
+  // different ways of printing what a model actually consists of
   model3D.Out();
   model3D.RegionsOut();
   model3D.BoundariesOut();
@@ -143,7 +155,7 @@ void PassiveAdvectionOfTracer_Example::Run()
 
 
  // -----------------------------------------------------------------------
- // 4. hydraulic conductivity and other interrelations
+ // 4. 'conductivity' K = k/μ and other interrelations
  // -----------------------------------------------------------------------
   const double  fluid_viscosity(1.0e-03);
   ConstantFactor<3U,divides>  conductivity( model3D.Database(),
@@ -156,7 +168,7 @@ void PassiveAdvectionOfTracer_Example::Run()
 
 
  // -----------------------------------------------------------------------
- // 5. computing a steady-state fluid pressure distribution in the model
+ // 5. computing a steady-state fluid pressure distribution in the model, ∇·(K ∇p) + Q = 0
  // -----------------------------------------------------------------------
   SteadyStateDiffusor<3U,Element> steady_state_pressure( model3D,
                                                         "conductivity", "fluid pressure",
@@ -168,7 +180,7 @@ void PassiveAdvectionOfTracer_Example::Run()
   // the calculation of fluid pressure
   steady_state_pressure.ComputeSteadyState( model3D.Region("Model") );
 
-  // results: the pore velocity is the Darcy velocity divided by the porosity
+  // results: the pore velocity is the Darcy velocity divided by the porosity, v_p = v/φ
   printRangeOfVariable( model3D, stdio, "fluid pressure" );
   printRangeOfVariable( model3D, stdio, "velocity" );
   printRangeOfVariable( model3D, stdio, "pore velocity" );
@@ -203,7 +215,7 @@ void PassiveAdvectionOfTracer_Example::Run()
                string group_name;
                cout <<"\nmain: Enter name of model region: ";
                cin >> group_name;
-               AdvectVariableExplicit( model3D, group_name.c_str() );
+               AdvectVariableExplicit( model3D, group_name.c_str(), false /* second order=false */ );
                vtk_output.OutputDataToVTK( model3D, group_name.c_str(), "new-concentration", "new concentration", 1, true );
             }
          break;
@@ -394,7 +406,7 @@ void PassiveAdvectionOfTracer_Example::AdvectVariableFirstOrderImplicit( Model<3
   cin >> time_interval >> Courant_multiplier;
 
   cout <<"\n\tMeasuring the time required to solve the advection problem."<< endl;
-  clock_t ticks = clock(); //         fluxbalancecorrection=true, updateporevols=false
+  clock_t ticks = clock(); //         fluxbalancecorrection=false, updateporevols=false
   advector.AdvectVariable( time_interval, Courant_multiplier, false, false );
   ticks = clock() - ticks;
   cout <<"\n\n\tCPU clock ticks used for advection step: "<< ticks << endl;

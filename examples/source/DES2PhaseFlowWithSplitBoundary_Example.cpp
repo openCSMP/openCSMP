@@ -53,9 +53,11 @@ void DES2PhaseFlowWithSplitBoundary_Example::Specifications()
   SetCategory( "Simulation of Physical Processes" );
   AddAuthor( "Qi Shao" );
   AddDescription( "Two phase slightly compressible flow simulation with splitboundaries, using discrete event simulation (DES) or time-driven simulation (TDS).");
-  AddDescription( "Output is written to to VTK files");
+  AddDescription( "Pressure (FE, re-solved each time step): 0 = ∇·(λ_t k ∇p) + S [+ gravity term], λ_t = k_rw/μ_w + k_rn/μ_n;");
+  AddDescription( "optionally, split boundaries are created between all unique regions (manifold nodes sorted by entry pressure).");
+  AddDescription( "60 days, Δt = 0.5 day; output every 3 days to VTU files plus region-monitor text files.");
   AddRequirement( "source files: 'DES2PhaseFlowWithSplitBoundary_Example.cpp' and '*.h'" );
-  AddRequirement( "box2d_fault (CSMP native binary files), box2d_fault-configuration.txt, DES_2phase_variables.txt");
+  AddRequirement( "box2d_fault (CSMP native binary files), box2d_fault(DES_2phase_splitbdy)-configuration.txt, DES_2phase_variables.txt");
 } 
 
 
@@ -63,23 +65,33 @@ void DES2PhaseFlowWithSplitBoundary_Example::Specifications()
     Two phase slightly compressible flow simulation with splitboundaries via CSMP's DES transport method
     combining finite elements (for pressure) with finite volumes (for advection of non-wetting phase)
 
-    Use models 'box2d_fault' (CSMP native binary files, -configuration.txt) as input file suites.
+    Default model 'box2d_fault' (CSMP native binary files, box2d_fault(DES_2phase_splitbdy)-configuration.txt,
+    DES_2phase_variables.txt). The configuration file name is always <model name>(DES_2phase_splitbdy)-configuration.txt.
+    The default model is 'box2d_fault' (2D only); a 3D run requires entering a 3D model name (there is no default 3D model).
 */
 
 void DES2PhaseFlowWithSplitBoundary_Example::Run()
   {
     // reading in a csmp native format model, first determining whether it will be 2 or 3 dimensional.
     uint32_t dimension;
-    cout << "\nPlease enter the dimension of the model (2 for 2D (default), 3 for 3D):" << endl;
+    cout << "\nPlease enter the dimension of the model (2 for 2D, 3 for 3D):" << endl;
     cin >> dimension;
     if (dimension != 2U and dimension != 3U)
       throw csmp::Exception(ERROR, "input dimension of model", "must be 2 or 3");
 
     string model_name;
-    cout<< "\nPlease enter the name of input model, or press ENTER to use the default model 'box2d_fault':"<<endl;
+    if ( dimension == 2U )
+      cout<< "\nPlease enter the name of input model, or press ENTER to use the default model 'box2d_fault':"<<endl;
+    else
+      cout<< "\nPlease enter the name of the 3D input model (there is no default 3D model with split boundaries):"<<endl;
     cin.ignore();
     getline(cin, model_name);
-    if (model_name.length() == 0) model_name = "box2d_fault";
+    if ( model_name.length() == 0 ) {
+         if ( dimension == 2U ) model_name = "box2d_fault";
+         else throw csmp::Exception( ERROR, "DES2PhaseFlowWithSplitBoundary_Example::Run",
+                                     "no default 3D model: enter the name of a 3D CSMP native model that has a "
+                                     "'<model>(DES_2phase_splitbdy)-configuration.txt'" );
+      }
 
     //find the name of current example source file
     string file_name = GetExampleFileName(__FILE__);
@@ -169,10 +181,10 @@ void DES2PhaseFlowWithSplitBoundary_Example::RunSimulation( Model<dim>& model )
 
     // 3. RELATIVE PERMEABILITY & CAPILLARY PRESSURE MODEL
     // ---------------------------------------------------
-    // flow functions (Brooks Corey)
+    // flow functions (FlowFunctionsModule1: Brooks–Corey saturation functions)
     FlowFunctionsModule1<dim> flowfunctions(model.Database(), model.Read( model.Database().StorageKey("acceleration gravity") ));
 
-    // solve static pressure before split boundaries are created
+    // solve static pressure 0 = ∇·(λ_t k ∇p) + ∇·(g-term) + S before split boundaries are created
     Compute2PhaseFlowProperties(model, flowfunctions, with_gravity_forces, with_tensor_permeability);
     /*
     if constexpr (dim == 2U )
@@ -187,11 +199,11 @@ void DES2PhaseFlowWithSplitBoundary_Example::RunSimulation( Model<dim>& model )
     if( with_split_boundaries ) {
       //create splitboundaries for all interfaces
       size_t n_split_boundaries = model.SeparateUniqueRegionsBySplitBoundaries();
-      cout<<"number of splitboundafies = "<<n_split_boundaries<<endl;
+      cout<<"number of split boundaries = "<<n_split_boundaries<<endl;
       model.SplitBoundariesOut();
 
       // using 'nodal variable' to visualise which nodes are manifolds
-      Region<dim>  model_domain = model.Region("Model");
+      Region<dim>&  model_domain = model.Region("Model");
       if(!model.Database().IsDefined("number of collocated nodes"))
         model.CreateProperty( "number of collocated nodes", "n_nd", "uint", SCALAR, NODE, 1, 0, 100);;
 
@@ -379,7 +391,7 @@ void DES2PhaseFlowWithSplitBoundary_Example::RunSimulation( Model<dim>& model )
         if (DES) {
           std::string runtime_file_name(model_name + "-DES_runtime_output");
           vtu.OutputDataToVTU(runtime_file_name, output_properties, "Model", time);
-          vtu.OutputDataToVTU(runtime_file_name, output_properties, "SAND", time);
+          vtu.OutputDataToVTU(runtime_file_name, output_properties, "SAND", time);  // only written if the model has a region 'SAND' (box2d_fault has none)
         } else {
           std::string runtime_file_name(model_name + "-TDS_runtime_output");
           vtu.OutputDataToVTU(runtime_file_name, output_properties, "Model", output_count);
@@ -424,7 +436,7 @@ void DES2PhaseFlowWithSplitBoundary_Example::RunSimulation( Model<dim>& model )
     const size_t v( (dim==1u) ? 0u : 1u );
 
     //static const Region<dim>& mref = mdl.Region("Model");
-    auto mref = mdl.Region("Model");
+    auto& mref = mdl.Region("Model");
     // keys to properties
     static Index  sw_key(mdl.Database().StorageKey("saturation aqueous phase"));
     static Index  snw_key(mdl.Database().StorageKey("saturation carbonic phase"));
@@ -445,7 +457,7 @@ void DES2PhaseFlowWithSplitBoundary_Example::RunSimulation( Model<dim>& model )
 
     const double gravity_acceleration = mdl.Read( mdl.Database().StorageKey("acceleration gravity") );
 
-    // 1. Computing the saturation of water = 1 - So
+    // 1. Computing the saturation of water S_w = 1 − S_n (S_n = saturation carbonic phase)
     for ( auto nit = mref.NodesBegin(); nit != mref.NodesEnd(); nit++ )
     {
       if( (*nit)->Status(sw_key) != DIRICH ) {
@@ -454,7 +466,9 @@ void DES2PhaseFlowWithSplitBoundary_Example::RunSimulation( Model<dim>& model )
       }
     }
 
-    // 2. Computing the multiphase flow properties
+    // 2. Computing the multiphase flow properties (element averages at the barycentre)
+    //    λ_t k = k·t·(k_rw/μ_w + k_rn/μ_n)   (t = thickness, 1 if undefined)
+    //    gravity term = g·k·t·(k_rw ρ_w/μ_w + k_rn ρ_n/μ_n)·|d_y|·d   (d = dip vector)
     if(!with_tensor_k) { //scalar k
       static Index  k_key(mdl.Database().StorageKey("permeability"));
       static Index  mobt_key(mdl.Database().StorageKey("total mobility permeability product"));
@@ -494,8 +508,8 @@ void DES2PhaseFlowWithSplitBoundary_Example::RunSimulation( Model<dim>& model )
 
         //compute element mobilities
         double e_lw(0.), e_ln(0.), e_lt(0.);
-        if(e_sw > e_swr) e_lw = e_k * thickness * flowfunctions.krw_at(eptr, e_sw) / e_muw; //krw/muw
-        if(e_sn > e_snr) e_ln = e_k * thickness * flowfunctions.krn_at(eptr, e_sw) / e_mun; //krn/mun
+        if(e_sw > e_swr) e_lw = e_k * thickness * flowfunctions.krw_at(eptr, e_sw) / e_muw; // k_rw/μ_w
+        if(e_sn > e_snr) e_ln = e_k * thickness * flowfunctions.krn_at(eptr, e_sw) / e_mun; // k_rn/μ_n
         e_lt = e_lw + e_ln;
         eptr->Store( mobt_key, makeScalar(PLAIN, e_lt) );
 
@@ -518,7 +532,7 @@ void DES2PhaseFlowWithSplitBoundary_Example::RunSimulation( Model<dim>& model )
         }
 
         /*
-        // total system compressibility (weighted average approach)
+        // total system compressibility (weighted average approach): c_t = (1 − φ) c_R + φ (S_w c_w + S_n c_n)
         const double e_cR = eptr->Read( cR_key );
         double e_phi = eptr->Read(phi_key); //porosity
         double e_ct = (1. - e_phi) * e_cR + e_phi * (e_sw * e_cw + (1.-e_sw) * e_cn);
@@ -567,8 +581,8 @@ void DES2PhaseFlowWithSplitBoundary_Example::RunSimulation( Model<dim>& model )
 
         //compute element mobilities
         double e_lw(0.), e_ln(0.), e_lt(0.);
-        if(e_sw > e_swr) e_lw = thickness * flowfunctions.krw_at(eptr, e_sw) / e_muw; //krw/muw
-        if(e_sn > e_snr) e_ln = thickness * flowfunctions.krn_at(eptr, e_sw) / e_mun; //krn/mun
+        if(e_sw > e_swr) e_lw = thickness * flowfunctions.krw_at(eptr, e_sw) / e_muw; // k_rw/μ_w
+        if(e_sn > e_snr) e_ln = thickness * flowfunctions.krn_at(eptr, e_sw) / e_mun; // k_rn/μ_n
         e_lt = e_lw + e_ln;
         eptr->Read( kk_key, kk );
         kk *= e_lt;
@@ -598,7 +612,7 @@ void DES2PhaseFlowWithSplitBoundary_Example::RunSimulation( Model<dim>& model )
         }
 
         /*
-        // total system compressibility (weighted average approach)
+        // total system compressibility (weighted average approach): c_t = (1 − φ) c_R + φ (S_w c_w + S_n c_n)
         const double e_cR = eptr->Read( cR_key );
         double e_phi = eptr->Read(phi_key); //porosity
         double e_ct = (1. - e_phi) * e_cR + e_phi * (e_sw * e_cw + (1.-e_sw) * e_cn);
@@ -816,7 +830,7 @@ void computeGravityDipVectors( Model<dim>& model )
         Point<dim> line_vector2( (*it)->N( 1 )->Coordinate() - (*it)->N( 2 )->Coordinate() );
         Point<dim> surface_normal( crossProduct( line_vector1, line_vector2 ) );
 
-        // finding the gravity direction from the cross-product of the hor izontal surface vector and the gravity direction
+        // finding the gravity direction from the cross-product of the horizontal surface vector and the gravity direction
         Point<dim> gravity_projection_on_surface( crossProduct( surface_normal, crossProduct( surface_normal, gravity_direction ) ) );
         gravity_projection_on_surface.NormalizeLengthTo( 1. );
 
@@ -891,7 +905,7 @@ void computeSpillPointSaturation( Model<dim>& model, const std::string& region_n
     // (porosity is ignored in this geometric analysis)
     // (the approximate diameter of the finite volume is used 2R), see notes in MS Word.
     // ---------------------------------------------------------------------------------
-    // V_wedge = 1/2 Pi r^2 (h1 + h2) -> h1=0, h2 = 'vertical extent'
+    // V_wedge = ½ π r² (h₁ + h₂) → h₁ = 0, h₂ = 'vertical extent'
     VectorVariable<dim> dip_vec, flat_vec;
     
     for ( auto nit=subdomain.NodesBegin(); nit!=subdomain.NodesEnd(); ++nit ) {
@@ -1003,7 +1017,7 @@ void lowerDimensionalLayerDiagnostics( Model<dim>& model, const string& region_n
                }
              static_assert( dim != 1U, "lowerDimensionalLayerDiagnostics: method cannot be applied in 1D" );
            }
-         // is 'minimum_thickness' >= vertical extent
+         // is 'minimum_thickness' ≥ vertical extent
          if ( minimum_thickness < FV_vertical_extent )
            (*nit)->Store( fvdi_key, makeScalar(ANY,NOT_THICK_ENOUGH) );
 

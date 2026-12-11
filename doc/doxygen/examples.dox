@@ -1,0 +1,10 @@
+@defgroup openCSMP_examples Examples
+
+The examples, grouped like the menu of `openCSMP-examples` (see the list at the end of this page). Open an example to
+read what it does and which inputs it needs, then read its source file of the same name in `examples/source`.
+
+The rest of this overview is the README of the examples (`examples/README.md`).
+
+@examples_readme
+
+@example_groups

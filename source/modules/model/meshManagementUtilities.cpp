@@ -187,6 +187,8 @@ size_t detectDuplicateCells( typename vector<CELL<dim>*>::const_iterator first,
                if ( first_issue ) cout <<"\n"<<"detectDuplicateCells: cell "<< cell_counter <<"=nullptr";
                else cout <<" cell "<< cell_counter <<"=nullptr "<< endl;
                first_issue = false;
+               first++;        // without this increment, a nullptr entry stalled the loop forever
+               cell_counter++;
                continue;
            }
          // creating cell keys from their node pointers
@@ -312,7 +314,7 @@ contiguous model region is returned.
 
 The method depends on correct neighbor information.
 
-@section arguments Input Arguments
+@section meshManagementUtilities_cpp_arguments Input Arguments
 
 Input element range iterator: In this region it proceeds to identify
 a contiguous domain.
@@ -321,7 +323,7 @@ a contiguous domain.
 those elements forming the first contiguous domain that
 it was able to reach from the supplied iterator.
 
-@section application Application
+@section meshManagementUtilities_cpp_application Application
 
 To break regions into contiguous subdomains.
 
@@ -1149,7 +1151,7 @@ contiguous model region is returned.
 
 The method depends on correct neighbor information.
 
-@section arguments Input Arguments
+@section meshManagementUtilities_cpp_arguments_2 Input Arguments
 
 Input element range iterator: In this region it proceeds to identify
 a contiguous domain.
@@ -1158,7 +1160,7 @@ a contiguous domain.
 those elements forming the first contiguous domain that
 it was able to reach from the supplied iterator.
 
-@section application Application
+@section meshManagementUtilities_cpp_application_2 Application
 
 To break regions into contiguous subdomains.
 
@@ -2089,7 +2091,7 @@ size_t parentElementsSharingMultipleEdgeNodes( const vector<Node<3U>*>&  edge_no
 Returns the ID (0..n-1) of any node which is located within the tolerance of the
 target coordinates. If the node cannot be found it returns max() of index type.
 
-@section arguments Input Arguments
+@section meshManagementUtilities_cpp_arguments_3 Input Arguments
 
 The current model that shall be searched for the node, the node
 coordinates, and the tolerance which shall be applied in comparing the
@@ -2099,7 +2101,7 @@ supplied coordinates with those of the actual node points.
 (if this node does not exist) will
 be returned.
 
-@section application Application
+@section meshManagementUtilities_cpp_application_3 Application
 
 The method is used to retrieve point locations from the mesh in order to
 identify points that cannot be grouped into individual families using
@@ -2350,14 +2352,13 @@ void backupNeighborConnectivity( typename std::vector<CELL<dim>*>::const_iterato
  {
     nbor_pointers.clear();
     nbor_pointers.reserve( static_cast<size_t>(distance(first,last)) );
-    assert( nbor_pointers.capacity() > 1 );
     
     while ( first != last ) {
          const size_t n_nbors{ (*first)->Neighbors() };
+         // positional copy: entry i holds neighbor i (or nullptr), so that the backup can be compared and restored
          vector<CELL<dim>*>  nbors( n_nbors, nullptr );
          for ( auto i{0U}; i<n_nbors; ++i )
-           if ( (*first)->Neighbor(i) != nullptr )
-             nbors.push_back( (*first)->Neighbor(i) );
+           nbors[i] = (*first)->Neighbor(i);
          nbor_pointers.emplace_back( nbors );
          first++;
       }
@@ -2873,6 +2874,7 @@ bool interPenetrating( const Element<dim>* const elmt1, const Element<dim>* cons
     if constexpr ( dim == 2 )
       if ( !elmt1->IsSurface() || !elmt2->IsSurface() ) {
            cerr <<"\ninterPenetrating<2>: only works for equidimensional (surface) elements.\n";
+           return false;
         }
 
     if constexpr ( dim == 1 ) {
@@ -2896,7 +2898,7 @@ bool interPenetrating( const Element<dim>* const elmt1, const Element<dim>* cons
     bctr = elmt2->BaryCenter();
     elmt1->N_AtGlobalPoint( elmt1->FE()->NRST, bctr.Coordinates() );
     is_contained = true;
-    for ( const auto& ni : elmt2->FE()->NRST )
+    for ( const auto& ni : elmt1->FE()->NRST ) // was elmt2: wrong values whenever the two elements differ in type
       if ( ni < 0. ) {
           is_contained = false;
           break;

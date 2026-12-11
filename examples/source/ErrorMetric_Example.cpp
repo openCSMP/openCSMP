@@ -16,6 +16,7 @@
 
 // outputting
 #include "VTK_Interface.h"
+#include "VTU_Interface.h"
 
 // implicit scheme
 #include "InputDataManager.h"
@@ -32,7 +33,13 @@ void ErrorMetric_Example::Specifications()
   AddAuthor( "SKM" );
   AddDescription( "fluid pressure computation and evaluation of the discretization error" );
   AddDescription( "source in: ErrorMetric_Example.cpp" );
-  AddRequirement( "file set: 'prism_test', prism_test-configuration.txt, example25.txt(variable file)");
+  AddDescription( "solves −∇·((k/μ)∇p) = Q_v for steady-state fluid pressure (μ = 10⁻³ Pa·s), computes velocity," );
+  AddDescription( "the Hessian H of p, its largest |eigenvalue| ('maximum curl', i.e. curvature) and an element-wise" );
+  AddDescription( "interpolation error estimate e = maxᵢ dᵢ²|λᵢ|/8 (Pa) with its error metric tensor M = Σ (dᵢ²|λᵢ|/8) vᵢvᵢᵀ;" );
+  AddDescription( "results also in <model>_error_metric*.vtu (show M with ParaView's Tensor Glyph filter)" );
+  AddRequirement( "CSMP native format model 'prism_test' (prompted, default) in csmp_native_format_models," );
+  AddRequirement( "  prism_test-configuration.txt and example25.txt (variable file) in variables_and_configuration_files" );
+  AddRequirement( "  (model must contain regions 'Model', 'FRAC_VOLUMES' and 'MATRIX')" );
 }
 
 
@@ -40,8 +47,23 @@ void ErrorMetric_Example::Specifications()
 
    3D fluid pressure computation and evaluation of the discretization error incurred.
 
-   Use models 'prism_test' or 'fracs4' (binary files, -configuration.txt)
-   as input file suites.
+   Steady-state pressure equation solved with FEM:
+        −∇·( (k/μ) ∇p ) = Q_v ,   μ = 1.0×10⁻³ Pa·s
+   followed by velocity/volume flux post-processing, the Hessian H = ∇(∇p),
+   the largest |eigenvalue| of H per node ("maximum curl", the maximum curvature of p)
+   and a per-element estimate of the linear interpolation error
+        eᵢ = dᵢ²·|λᵢ| / 8 ,   e = maxᵢ eᵢ   (Pa)
+   along the eigenvectors vᵢ of the (symmetrised) Hessian, dᵢ being the element length in
+   direction vᵢ (1D bound: |p − Πp| ≤ h²/8 · max|p''|). The positive semi-definite error metric
+   tensor M = Σ eᵢ vᵢvᵢᵀ is stored in "discretization error" for visualisation (ellipsoid glyphs),
+   e in "discretization error magnitude" and e/(p_max − p_min) in "relative discretization error".
+
+   Default input: CSMP native model 'prism_test' (binary files) with
+   prism_test-configuration.txt and variable file example25.txt.
+   Output (VTK): fluid-pressure1, velocity1, volume-flux1, hessian1 (+ FRAC_VOLUMES_/MATRIX_),
+   curl1 (+ FRAC_VOLUMES_), discretization-error1, discretization-error-magnitude1 (+ FRAC_VOLUMES_).
+   Output (VTU): <model>_error_metric (fluid pressure, velocity, maximum curl, discretization error,
+   discretization error magnitude, relative discretization error) for region 'Model'.
 
   **************************************************************************************** */
 void ErrorMetric_Example::Run()
@@ -82,7 +104,7 @@ void ErrorMetric_Example::Run()
 
 
    // -----------------------------------------------------------------------
-   // 1. hydraulic conductivity and other interrelations
+   // 1. "conductivity" = k/μ (mobility, m²/(Pa·s)) and other interrelations
    // -----------------------------------------------------------------------
     const double fluid_viscosity(1.0e-03);
     ConstantFactor<3U,divides>  conductivity( model.Database(),
@@ -93,7 +115,7 @@ void ErrorMetric_Example::Run()
 
 
    // -----------------------------------------------------------------------
-   // 2. steady-state fluid pressure
+   // 2. steady-state fluid pressure: −∇·((k/μ)∇p) = Q_v
    // -----------------------------------------------------------------------
     SteadyStateDiffusor<3U,Element> steady_state_pressure( model, "conductivity", "fluid pressure",
                                                                         "fluid volume source" );
@@ -115,6 +137,7 @@ void ErrorMetric_Example::Run()
 
    // -----------------------------------------------------------------------
    // 3. Computing the error metric for the FEM solution of fluid pressure
+   //    (Hessian H = ∇(∇p) obtained by differentiating the extrapolated gradient twice)
    // -----------------------------------------------------------------------
     model.CopyGradientOfProperty_A_To_B( "fluid pressure", "fluid pressure gradient" );
     model.ExtrapolateCellToNodeProperty("fluid pressure gradient","nodal fluid pressure gradient");
@@ -131,13 +154,27 @@ void ErrorMetric_Example::Run()
     vtk_output.OutputDataToVTK( model, "curl", "maximum curl", 1, true );
     vtk_output.OutputDataToVTK( model, "FRAC_VOLUMES", "curl", "maximum curl", 1, true );
 
-    discretizationError3D( model, "fluid pressure gradient2", "discretization error", "discretization error magnitude" );
+    // relative error e/(p_max − p_min) is not in the variable file: create it here
+    model.CreateProperty( "relative discretization error", "EDR", "X", SCALAR, ELEMENT, 1, 0., 1.0e+10 );
+
+    discretizationError3D( model, "fluid pressure gradient2", "discretization error",
+                           "discretization error magnitude", "relative discretization error" );
 
     printRangeOfVariable( model, "discretization error magnitude" );
+    printRangeOfVariable( model, "relative discretization error" );
     vtk_output.OutputDataToVTK( model, "discretization-error", "discretization error", 1, true );
     vtk_output.OutputDataToVTK( model, "FRAC_VOLUMES", "discretization-error", "discretization error", 1, true );
     vtk_output.OutputDataToVTK( model, "discretization-error-magnitude", "discretization error magnitude", 1, true );
     vtk_output.OutputDataToVTK( model, "FRAC_VOLUMES", "discretization-error-magnitude", "discretization error magnitude", 1, true );
+
+    // all error-metric related results in one VTU file: in ParaView, apply 'Tensor Glyph' to
+    // "discretization error" (ellipsoids: axes along the eigenvectors of H, length ∝ eᵢ) and
+    // colour by "discretization error magnitude" or "relative discretization error"
+    VTU_Interface<3U>  vtu_output( model );
+    const list<string> error_metric_props{ "fluid pressure", "velocity", "maximum curl",
+                                           "discretization error", "discretization error magnitude",
+                                           "relative discretization error" };
+    vtu_output.OutputDataToVTU( model_name + "_error_metric", error_metric_props, string("Model"), static_cast<long>(1) );
 
     filesystem::current_path("../../example_inputs/");
 
@@ -145,7 +182,7 @@ void ErrorMetric_Example::Run()
 
 
 
-/// computes eigenvectors and values of tensorvariable and puts largest eigenvalue in scalar output variable
+/// computes eigenvalues of a nodal tensor variable and puts the largest absolute eigenvalue max|λᵢ| in the scalar output variable
 void ErrorMetric_Example::assignLargestEigenValueOfTo( Model<3U>& sg, const char* of_var, const char* to_var )
  {
     csmp::Index  hes_key = sg.Database().StorageKey(of_var);
@@ -177,7 +214,22 @@ void ErrorMetric_Example::assignLargestEigenValueOfTo( Model<3U>& sg, const char
  } // end assignLargestEigenValueOfTo
 
 
-void ErrorMetric_Example::discretizationError3D( Model<3U>& sg, const char* hessian_var, const char* error_var, const char* sc_err_var )
+/**
+   Element-wise estimate of the linear interpolation error from the Hessian H of the pressure.
+
+   For each element the Hessian is symmetrised, H_s = ½(H + Hᵀ), and decomposed into eigenvalues λᵢ
+   and unit eigenvectors vᵢ. With dᵢ the element length in direction vᵢ, the interpolation
+   error in that direction is estimated as (1D bound |p − Πp| ≤ h²/8 · max|p''|)
+
+        eᵢ = dᵢ² · |λᵢ| / 8      (Pa)
+
+   Stored results:
+   - error_var   (tensor):  M = Σ eᵢ vᵢvᵢᵀ, positive semi-definite error metric (ellipsoid glyphs)
+   - sc_err_var  (scalar):  e = maxᵢ eᵢ, the largest directional interpolation error (Pa, ≥ 0)
+   - rel_err_var (scalar):  e / (p_max − p_min), relative to the pressure range of the model
+*/
+void ErrorMetric_Example::discretizationError3D( Model<3U>& sg, const char* hessian_var, const char* error_var,
+                                                 const char* sc_err_var, const char* rel_err_var )
  {
     csmp::Index  hes_key = sg.Database().StorageKey(hessian_var);
     assert( hes_key.type  == TENSOR );
@@ -188,46 +240,53 @@ void ErrorMetric_Example::discretizationError3D( Model<3U>& sg, const char* hess
     csmp::Index  srr_key = sg.Database().StorageKey(sc_err_var);
     assert( srr_key.type  == SCALAR );
     assert( srr_key.place == ELEMENT );
-    TensorVariable<3U>   ts, evecs;
+    csmp::Index  rel_key = sg.Database().StorageKey(rel_err_var);
+    assert( rel_key.type  == SCALAR );
+    assert( rel_key.place == ELEMENT );
+
+    // pressure range for the relative error
+    double  p_min{0.}, p_max{0.};
+    sg.MinMaxOf( "fluid pressure", p_min, p_max );
+    const double p_range = ( p_max > p_min ) ? p_max - p_min : 1.;
+
+    TensorVariable<3U>   ts, hs, evecs, metric;
     VectorVariable<3U>   vc, evals;
-    ScalarVariable       emag;
+    ScalarVariable       emag( PLAIN, 0. ), erel( PLAIN, 0. );
     Region<3>&  sgref(sg.Region("Model"));
 
     for ( auto eit=sgref.CellsBegin(); eit!=sgref.CellsEnd(); eit++ )
       {
          (*eit)->Read( hes_key, ts );
 
-         // computing eigenvalues and vectors, normalization is applied
-         ts.Eigen( evals, evecs, true );
+         // symmetrised Hessian H_s = ½(H + Hᵀ) (the recovered Hessian is not exactly symmetric)
+         hs = ts;
+         for ( auto i=0U; i<3U; i++ )
+           for ( auto j=0U; j<3U; j++ )
+             hs(i,j) = 0.5 * ( ts(i,j) + ts(j,i) );
 
-         // computing the element length in the directions of the eigenvectors
-        vc(0) = evecs(0,0); vc(1) = evecs(0,1); vc(2) = evecs(0,2);
-         const double  d1 = (*eit)->LengthInDirection( vc );
-        vc(0) = evecs(1,0); vc(1) = evecs(1,1); vc(2) = evecs(1,2);
-         const double  d2 = (*eit)->LengthInDirection( vc );
-        vc(0) = evecs(2,0); vc(1) = evecs(2,1); vc(2) = evecs(2,2);
-         const double  d3 = (*eit)->LengthInDirection( vc );
+         double e[3]{ 0., 0., 0. };
+         // eigenvalues λᵢ and unit eigenvectors vᵢ (returned row by row); false if H_s = 0
+         if ( hs.Eigen( evals, evecs, true ) )
+           for ( auto i=0U; i<3U; i++ ) {
+                vc(0) = evecs(i,0); vc(1) = evecs(i,1); vc(2) = evecs(i,2);
+                const double d = (*eit)->LengthInDirection( vc );   // element length along vᵢ
+                e[i] = d * d * fabs( evals(i) ) / 8.;               // eᵢ = dᵢ²|λᵢ|/8
+             }
 
-         // computing e = vT |H| v
-         vc(0) = d1; vc(1) = d2; vc(2) = d3;
-         //    |H|    v
-         ts = evecs * vc;
-         //   vT  (|H| v)
-         vc = vc * ts;
+         // error metric tensor M = Σ eᵢ vᵢvᵢᵀ (positive semi-definite)
+         metric = ts;
+         for ( auto j=0U; j<3U; j++ )
+           for ( auto k=0U; k<3U; k++ )
+             metric(j,k) = e[0]*evecs(0,j)*evecs(0,k) + e[1]*evecs(1,j)*evecs(1,k) + e[2]*evecs(2,j)*evecs(2,k);
 
-         // error metric for visualisation
-         for ( auto j=0U; j<3U; j++ )  {
-              evecs(0,j) *= d1 * evals(0);
-              evecs(1,j) *= d2 * evals(1);
-              evecs(2,j) *= d3 * evals(2);
-           }
-
-         // getting the largest discretization error
-         emag() = std::max( d1 * evals(0), std::max( d2 * evals(1), d3 * evals(2)) );
+         // largest directional interpolation error and its value relative to the pressure range
+         emag() = std::max( e[0], std::max( e[1], e[2] ) );
+         erel() = emag() / p_range;
 
          // storing the results
-         (*eit)->Store( err_key, evecs ); // discretization error visualized
-         (*eit)->Store( srr_key, emag ); // error magnitude
+         (*eit)->Store( err_key, metric ); // error metric tensor (visualisation)
+         (*eit)->Store( srr_key, emag );   // error magnitude (Pa)
+         (*eit)->Store( rel_key, erel );   // relative error
       }
 
  } // end discretizationError3D

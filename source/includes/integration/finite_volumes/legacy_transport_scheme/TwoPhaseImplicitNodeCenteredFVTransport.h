@@ -201,7 +201,7 @@ class TwoPhaseImplicitNodeCenteredFVTransport : public NodeCenteredFiniteVolumeT
 @date 2002
  
 
-@section motivation Motivation
+@section TwoPhaseImplicitNodeCenteredFVTransport_h_motivation Motivation
 
 The TwoPhaseImplicitNodeCenteredFVTransport module is provided to allow users
 to perform passive advection and advection of a single non-wetting 
@@ -215,13 +215,13 @@ boundaries is not modified and governs what gets transported into
 the model domain.  
 
  
-@section design Design Intent
+@section TwoPhaseImplicitNodeCenteredFVTransport_h_design Design Intent
 
 The scheme has been designed to capitalize on the new generic polytype
 CVFE technology that is part of CSMP.  
  
 
-@section applicability Applicability
+@section TwoPhaseImplicitNodeCenteredFVTransport_h_applicability Applicability
 
 Use the scheme if the transport velocity field is rapidly changing or
 invalidated by the transport itself. In this case the scheme is faster
@@ -234,7 +234,7 @@ model length in the direction of the flow. In this case the computations
 would be prohibitively slow.
  
 
-@section structure Structure
+@section TwoPhaseImplicitNodeCenteredFVTransport_h_structure Structure
 
 The user will only interact with the TwoPhaseImplicitNodeCenteredFVTransport module,
 but the FiniteVolumeAlgorithm is used to manage the accumulation
@@ -245,12 +245,12 @@ can proceed on an element by element basis and no FV mesh needs to be
 stored.
  
  
-@section collaboration Collaboration
+@section TwoPhaseImplicitNodeCenteredFVTransport_h_collaboration Collaboration
 
 The scheme collaborates with the finite elements of the current model.
  
  
-@section consequences Consequences
+@section TwoPhaseImplicitNodeCenteredFVTransport_h_consequences Consequences
 
 This implementation of the scheme cannot be restricted to Regions, but 
 always needs to be applied to the entire model, i.e. Model.  

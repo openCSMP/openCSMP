@@ -35,9 +35,7 @@ class Integral_NT_lhsop_N_dV : public MathOperatorLHS<dim,CELL> {
 
 
 
-/**
 
-copyright (c) 1999 by Dr. Stephan K. Matthaei & Stephen G. Roberts */
 
 
 } // csmp

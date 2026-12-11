@@ -20,7 +20,7 @@ that forms part of their HDF data file storage.
 @author Stephen G. Roberts
 @date 1996
 
-@section motivation Motivation
+@section VData_h_motivation Motivation
 
 Mesh connectivity usually termed as VData typically consists of lists
 of (1) node and constraint-point coordinates (constraint points can be nodes
@@ -34,13 +34,13 @@ values apply to these nodes.
 The class VData brings all these datasets together into an object 
 which holds the information to build this V-type mesh connectivity.
 
-@section applicability Applicability
+@section VData_h_applicability Applicability
 
 VData can be used as isolated object but it is also integrated into
 the VSet which also holds property data which are assigned to the 
 mesh.
  
-@section structure Structure
+@section VData_h_structure Structure
  
 The VData object contains coordinate objects, deques of
 vectors to store the connectivity and maps to hold the boundary flags
@@ -361,18 +361,17 @@ class VData {
     /// remove any gaps in the numbering of nodes and elements
     bool   CheckFix();
 
-    /// aligns potential line elements in a 2D mesh, those at boundary are given the same orientation as the surface-element boundary faces
+    /// makes chains and loops of line elements in a 2D mesh head-to-tail consistent; those on exterior or hole boundaries are given the same orientation as the surface-element boundary faces
     void CreateConsistentLineElementOrientations2D();
-    void CreateConsistentLineElementOrientations2D_AI(); // TODO: test and replace 2D method that fails occassionally
     
-    /// angle between line elements in degrees
+    /// angle (0..180 degrees) between the node0->node1 direction vectors of two line elements
     double AngleBetweenLineElements2D( size_t elmt1, size_t elmt2 );
     double AngleBetweenLineElements3D( size_t elmt1, size_t elmt2 );
     
     /// computes the unit normals to the surfaces and then returns the angle between them
     double AngleBetweenSurfaceElements3D( size_t elmt1, size_t elmt2 );
     
-    /// reconnects triangular elements with 3 nodes on the model boundary by switching nodes with their only neighbor; @note needs valid 'pfverts'
+    /// reconnects triangular elements with 3 nodes on the model boundary by switching nodes with their only neighbor; throws if a line element is co-located with the shared face; @note needs valid 'pfverts'
     size_t SwitchCornerTriangles2D();
     
     /// implementation of the BREP node topology flagging method
@@ -407,7 +406,7 @@ class VData {
 
 // RELATED FUNCTIONS
 
-/// TODO: fails: converts corner tetrahedron and its neighbor into 3 tetrahedral cells, each with a face on the sides of the box
+/// converts corner tetrahedron and its neighbor into 3 tetrahedral cells, each with a face on the sides of the box
 void splitCornerTetrahedron( VData&, size_t cnr, size_t only_neighbor );
 
 /// returns the 3D bounding box of the element

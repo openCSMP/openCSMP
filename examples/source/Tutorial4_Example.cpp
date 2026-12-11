@@ -18,7 +18,7 @@
 #include "NumIntegral_NT_lhsop_N_dV.h"
 #include "NumIntegral_NT_op_N_dS.h"
 
-#include "LinearSolver.h"
+#include "EigenSolver.h"
 
 // interfaces
 #include "VTU_Interface.h"
@@ -40,27 +40,81 @@ void Tutorial4_Example::Specifications()
   SetDifficulty( 3 );
   SetCategory( "Tutorials (composite functionality)" );
   AddAuthor( "Sebastian Geiger. Edited by Luat and Hani" );
-  AddDescription( "A CSMP main file that uses an solves the coupled Stokes equation in a 2D geometry representing" );
-  AddDescription( "pores and grains in a carbonate rock. The solution of the Stokes equation provides the pressure" );
-  AddDescription( "and velocity fields inside the connected pore scale. Note that special SAMG settings are needed" );
-  AddDescription( "for solving the Stokes equation using a standard FE method. Furthermore, a stabilisation parameter" );
-  AddDescription( "is introduced to allow the discretisation of velocity and pressure in the Stokes equation using" );
-  AddDescription( "the same FE basis functions." );
+  AddDescription( "A CSMP main file that solves the coupled Stokes equations, −μ∇²u + ∇p = 0 and ∇·u = 0, in a 2D geometry representing" );
+  AddDescription( "pores and grains in a rock (model 'pores', scaled to ≈ 1.5 mm × 1 mm). The solution of the Stokes equation provides the pressure" );
+  AddDescription( "and velocity fields inside the connected pore space. Velocity and pressure use the same (linear) finite elements," );
+  AddDescription( "which is only stable with a pressure stabilisation term in the continuity equation (Brezzi-Pitkaranta);" );
+  AddDescription( "its parameter is computed from the element size. The coupled saddle-point system is solved with a direct" );
+  AddDescription( "solver. Flow is driven by a traction of 200 Pa on LEFT; output: PoreScaleVariables_PORES_(REGION).vtu" );
   AddRequirement( "source code in: 'Tutorial4_Example.cpp'" );
-  AddRequirement( "model 'pores' binary files, stokes_variables.txt, no need of configuration" );
+  AddRequirement( "CSMP native model 'pores' binary files, stokes_variables.txt, no need of configuration" );
 }
 
 
-/** 
+/**
 
 Stokes (lubrication) equation (no inertia, incompressible, viscous flow)
 
-A CSMP main file that uses an solves the coupled Stokes equation in a 2D geometry representing
-pores and grains in a carbonate rock. The solution of the Stokes equation provides the pressure
-and velocity fields inside the connected pore scale. Note that special SAMG settings are needed
-for solving the Stokes equation using a standard FE method. Furthermore, a stabilisation parameter
-is introduced to allow the discretisation of velocity and pressure in the Stokes equation using
-the same FE basis functions.
+      −μ∇²u + ∇p = 0,     ∇·u = 0     in region PORES
+
+A CSMP main file that solves the coupled Stokes equations in a 2D geometry representing pores and grains in a
+rock. The solution provides the pressure and velocity fields inside the connected pore space.
+
+@section t4_discretisation Discretisation
+
+Velocity (u_x, u_y) and pressure p are approximated with the same finite elements. Such equal-order elements do
+not satisfy the inf-sup (LBB) condition on their own and give oscillating pressures, so the continuity equation is
+stabilised with a pressure-Laplacian term (Brezzi–Pitkäranta stabilisation). With test functions v for the
+velocity and q for the pressure, the weak form is
+
+      ∫ μ ∇v:∇u dV − ∫ p ∇·v dV = ∫ v·t dS                (momentum, x and y)
+      ∫ q ∇·u dV + ∫ τ_s ∇q·∇p dV = 0                      (continuity, stabilised)
+
+The pressure term of the momentum equation is integrated by parts, so the boundary integral contains the full
+traction t = (μ∇u − pI)·n: prescribing tₓ = 200 Pa on LEFT and nothing on RIGHT drives the flow by a pressure
+difference of about 200 Pa between the two sides. In the code these terms are
+
+  - viscosity_matr_x, viscosity_matr_y:  ∫ μ ∇v·∇u dV               (NumIntegral_dNT_lhsop_dN_dV)
+  - gradient_x, gradient_y:              −∫ p ∂v/∂xᵢ dV              (NumIntegral_NT_dNi_dV_sc, multiplied by −1)
+  - divergence_x, divergence_y:          ∫ q ∂uᵢ/∂xᵢ dV              (NumIntegral_NT_dNi_dV_sc, transposed)
+  - stab_matrix:                         ∫ τ_s ∇q·∇p dV              (NumIntegral_dNT_lhsop_dN_dV)
+  - extpressure_x, extpressure_y:        ∫ v tᵢ dS on the boundaries (NumIntegral_NT_op_N_dS)
+
+The stabilisation parameter of each element is computed by StabilizationParameterVisitor as
+
+      τ_s = α h² / (12 μ),
+
+where h is the shortest edge of the element and α = 0.1 the stabilisation coefficient. The stabilisation term is not
+consistent with the Stokes equations: it adds an artificial, Darcy-like flux ∇·(τ_s∇p) whose size grows with α, so α
+is a compromise. For this model:
+
+      α       flow rate Q [m²/s]   variation of Q along PORES   pressure range [Pa]
+      0.005   1.90e-7              ±0.4 %                       −22 … 213   (pressure oscillates)
+      0.05    2.32e-7              ±0.4 %                       −1.3 … 202
+      0.1     2.40e-7              ±0.5 %                       −0.6 … 200.6   (used here)
+      2       3.07e-7              ±4 %                         −0.09 … 200.3
+      20      5.30e-7              ±15 %                        0 … 200.3
+
+Too small an α lets the pressure oscillate; too large an α overestimates the flow rate and violates mass
+conservation. α = 0.1 keeps the pressure overshoot below 0.3 % of the applied 200 Pa and the flow rate constant
+along PORES to within ±0.5 %. The error decreases with the element size h, so a finer mesh reduces it for any α.
+
+@section t4_solver Linear solver
+
+The discrete system is a saddle-point problem (the pressure has no diagonal block of its own apart from the small
+stabilisation term). Iterative solvers need special treatment for such systems, so the example uses the direct
+solver csmp::EigenSolver, which is available in every openCSMP build and solves the ≈ 100'000 unknowns of this
+model in a few seconds. (Earlier versions used SAMG with Uzawa smoothing; with the current SAMG settings it did not
+converge, and the velocities were only correct near the inlet.)
+
+A simple check of the result: the flow rate through any vertical cross-section of PORES must be the same, as the
+fluid is incompressible and TOP, BOTTOM and the grains are impermeable.
+
+@section t4_model Model
+
+CSMP native model 'pores' (regions PORES and GRAINS) scaled by 1/20000 to ≈ 1.5 mm × 1 mm;
+μ = 10⁻³ Pa·s; no-slip (u = 0) on TOP, BOTTOM and in GRAINS; traction tₓ = 200 Pa on LEFT; RIGHT traction-free.
+Output: 'fluid pressure' and 'nodal velocity' in PoreScaleVariables_PORES_(REGION).vtu.
 
 For details on the numerical scheme see Zaretskiy, Geiger, Sorbie and Foerster
 Advances in Water Resources (2010), doi:10.1016/j.advwatres.2010.08.008
@@ -94,16 +148,16 @@ void Tutorial4_Example::Run()
     //reads model from CSMP's native binary files, but creating (additional) storage based on supplied variable file
     Model<2U>  model(input_file, variable_file);
 #endif
-    // scaling model to sub-mm scale
+    // scaling model to mm scale (≈ 1.5 mm × 1 mm)
     scaleRegion( model, 20000.0 ); // scale the model size by 1/value
     printModelDimensions( model, true );
 
 
-  // ------------------------------------
-  // 2.0 Boundary and initial conditions
-  // ------------------------------------
+  // ------------------------------------------------------------
+  // 2.0 Material properties, boundary and initial conditions
+  // ------------------------------------------------------------
   // input material and fluid properties
-  const double viscosity{ 0.001 }; // in Pa sec
+  const double viscosity{ 0.001 }; // μ in Pa·s
   model.InputPropertyValue( "viscosity", makeScalar( PLAIN, viscosity ) );
   model.InputPropertyValue( "porosity", makeScalar( PLAIN, 1.0 ) );
   model.InputPropertyValue( "zero", makeScalar( PLAIN, 0.0 ) ); // dummy variable needed to close coupled FE algorithm
@@ -112,8 +166,12 @@ void Tutorial4_Example::Run()
   model.InputPropertyValue( "fluid pressure", makeScalar( PLAIN, 0.0 ) );
   model.InputPropertyValue( "nodal velocity x", makeScalar( PLAIN, 0.0 ) );
   model.InputPropertyValue( "nodal velocity y", makeScalar( PLAIN, 0.0 ) );
-  model.InputPropertyValue( "Neumann traction x", makeScalar( PLAIN, 0.0 ) );
-  model.InputPropertyValue( "Neumann traction y", makeScalar( PLAIN, 0.0 ) );
+  // the tractions are placed on the Faces of the Boundary objects (the boundary integral only takes Faces
+  // whose own value is flagged NEUMANN into account)
+  for ( auto bit = model.BoundariesBegin(); bit != model.BoundariesEnd(); ++bit ) {
+       (*bit).second.InputPropertyValue( "Neumann traction x", makeScalar( PLAIN, 0.0 ) );
+       (*bit).second.InputPropertyValue( "Neumann traction y", makeScalar( PLAIN, 0.0 ) );
+    }
 
   // Dirichlet (no-slip) conditions for velocity at horizontal model boundaries
   model.InputBoundaryValue( TOP, "nodal velocity x", makeScalar( DIRICH, 0.0 ) );
@@ -125,17 +183,18 @@ void Tutorial4_Example::Run()
   model.Region( "GRAINS" ).ChangePropertyStatus( "nodal velocity x", DIRICH );
   model.Region( "GRAINS" ).ChangePropertyStatus( "nodal velocity y", DIRICH );
 
-  // Neumann condition for traction term
-  model.InputBoundaryValue( LEFT, "Neumann traction x", makeScalar( NEUMANN, 200.0 ) );
-  model.InputBoundaryValue( LEFT, "Neumann traction y", makeScalar( NEUMANN, 0.0 ) );
+  // Neumann condition for traction term (tₓ = 200 Pa on LEFT; RIGHT stays traction-free)
+  model.Boundary( "LEFT" ).InputPropertyValue( "Neumann traction x", makeScalar( NEUMANN, 200.0 ) );
+  model.Boundary( "LEFT" ).InputPropertyValue( "Neumann traction y", makeScalar( NEUMANN, 0.0 ) );
 //  model.InputBoundaryValue( RIGHT, "Neumann traction x", makeScalar( NEUMANN, -200.0 ) ); FAIL
 //  model.InputBoundaryValue( RIGHT, "Neumann traction y", makeScalar( NEUMANN, 0.0 ) ); FAIL
 //  model.InputBoundaryValue( RIGHT, "fluid pressure", makeScalar( DIRICH, 1.0325e+5 ) );
 //  model.InputBoundaryValue( RIGHT, "fluid pressure", makeScalar( DIRICH, 1.0325e+5 ) );
 
-  // visitor for calculation of the stabilization parameter, which is needed to compute
+  // visitor for calculation of the stabilization parameter τ_s = α h² / (12 μ), which is needed to compute
   // Stokes flow using FEs which have the same basis functions for velocity and pressure
-  StabilizationParameterVisitor<2U> stabpar_visitor( model, viscosity, 2.0, "stabilization parameter" );
+  const double stabilization_coefficient{ 0.1 }; // α: see the documentation of Run() for this choice
+  StabilizationParameterVisitor<2U> stabpar_visitor( model, viscosity, stabilization_coefficient, "stabilization parameter" );
   model.Accept( stabpar_visitor );
   printRangeOfVariable( model, "stabilization parameter" );
 
@@ -143,28 +202,12 @@ void Tutorial4_Example::Run()
   // 3.0 Coupled FE algorithm for solving Stokes equation
   // ------------------------------------------------------------
 
-#ifdef CSMP_WITH_SAMG_SOLVER
-  // custom SAMG settings for multi-variable solution as identified by Malte Foerster
-  SAMG_Settings settings;
-
-  // nsolve
-  settings.Set_napproach( 2 ); // coupled system approach, set nsys>1: interpolation separate for each unknown
-  settings.Set_nxtyp( 9 );     // Uzawa smoothing is best option for saddle-point problems like this Stokes p,u one
-  settings.Set_igam(1);     // 1 = standard V-cycle approach
-  // ncycle
-  settings.Set_ncgrad( 3 ); // for GMRES
-  settings.Set_nkdim( 9 );
-  settings.Set_ncycle( 50 );
- 
-  // FE algorithm with specialised SAMG settings
-  SAMG_Solver  solver( &settings );
+  // direct solver for the saddle-point system (see "Linear solver" in the documentation of Run())
+  EigenSolver  solver;
   PDE_Integrator<2U,Element>  stokes_flow( solver );
-#else
-  CSMP_DEFAULT_LINEAR_SOLVER  solver;
-  PDE_Integrator<2U,Element>  stokes_flow( solver );
-#endif
 
-  // Stokes lubrication equation
+  // momentum (x, y):  ∫ μ ∇v·∇uᵢ dV − ∫ p ∂v/∂xᵢ dV = ∫ v tᵢ dS  → viscosity matrices, pressure terms, traction integrals
+  // continuity:        ∫ q ∇·u dV + ∫ τ_s ∇q·∇p dV = 0           → divergence terms and stabilization matrix
   const PropertyDatabase<2U>& p_ref(model.Database());
 
   // LHS operators                                        operand       basic function      test function
@@ -217,13 +260,13 @@ void Tutorial4_Example::Run()
   // ----------------------------------------------------------------------------------
   clock_t start( clock() );
 
-  // solve the Stokes equation and release memory (model is needed tgo get boundary integral right)
+  // solve the Stokes equation and release memory (model is needed to get the boundary integral right)
   stokes_flow.IntegrateOver( model, model.Region("PORES") );
   stokes_flow.Reset();
 
   // record timing of the simulation
   clock_t end( clock() );
-  cerr << "\n\nmain: CPU time was " << static_cast<double>((end - start) / CLOCKS_PER_SEC) << " seconds " << endl << endl;
+  cerr << "\n\nmain: CPU time was " << static_cast<double>(end - start) / CLOCKS_PER_SEC << " seconds " << endl << endl;
 
   // output resulting variable ranges
   printRangeOfVariable( model, "nodal velocity x" );
@@ -252,8 +295,9 @@ void Tutorial4_Example::Run()
 
 
   /**
-  Quick hack that loops over a 2D boundary, reads in a nodal source term and scales it by 0.5 of the length
-  of the edges of the connected FEs wich lie at the model boundary (here it is the LEFT boundary)
+  Quick hack that loops over a 2D boundary, reads in a nodal source term and scales it by 1/(number of nodes) of the length
+  of the edges of the connected FEs which lie at the model boundary (here it is the LEFT boundary).
+  @note not called by Run()
   */
 void Tutorial4_Example::assignFluxToPointSource( Model<2U>& mdl, const char* flux )
 {
@@ -298,7 +342,7 @@ void Tutorial4_Example::assignFluxToPointSource( Model<2U>& mdl, const char* flu
 
 
 
-/// simple combine x and y component of computed velocities into a vector and saves it to the grod
+/// simply combines the x and y components of the computed velocities into the vector 'nodal velocity' and stores it at the nodes
 void Tutorial4_Example::constructVelocityVector( Model<2U>& mdl )
 {
   const csmp::Index vx_key( mdl.Database().StorageKey( "nodal velocity x" ) ),

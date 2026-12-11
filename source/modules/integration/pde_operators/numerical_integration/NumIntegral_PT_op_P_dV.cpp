@@ -51,7 +51,7 @@ integral is naturally 1 as well.
 in the special case, the integral of the testfunction products must be used
 
 
-@section application Application
+@section NumIntegral_PT_op_P_dV_cpp_application Application
 
 Use this operator to compute capacitance, storage capacity etc. matrices.
  */

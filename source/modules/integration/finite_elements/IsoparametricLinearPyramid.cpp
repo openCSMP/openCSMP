@@ -14,7 +14,6 @@ namespace csmp {
 
 /// @todo (3) Check streched PYRS? - PhysicalToParametric fails???
 /// @note Barycenter of pyramid?
-
 IsoparametricLinearPyramid::IsoparametricLinearPyramid( uint32_t integrationPoints )
   // CSMP_FEM_TYPE, isoparametric(y/n), uses_local_coordinates(y/n), order_of_shape_functions
   : FiniteElement( ISOPARAMETRIC_LINEAR_PYRAMID, true, true, 1U ),
@@ -81,8 +80,8 @@ IsoparametricLinearPyramid::IsoparametricLinearPyramid( uint32_t integrationPoin
         GenerateIntegrationPoints(IP,W);
     else
     {
-        cerr<<"IsoparametricLinearPyramid::IsoparametricLinearHexahedron: Number of integration points should be 1 or 8"<<endl;
-        throw std::range_error("***ERROR: IsoparametricLinearPyramid::IsoparametricLinearHexahedron: N of integration points should be 1 or 8");
+        cerr<<"IsoparametricLinearPyramid(ctor): Number of integration points should be 5 or 8"<<endl;
+        throw std::range_error("***ERROR: IsoparametricLinearPyramid(ctor): N of integration points should be 5 or 8");
     }
 
 }
@@ -94,7 +93,7 @@ IsoparametricLinearPyramid::IsoparametricLinearPyramid( uint32_t integrationPoin
 /** Returns the value of the element interpolation functions at the point 'rst'
 in local coordinates.
 
-@section arguments Input Arguments
+@section IsoparametricLinearPyramid_cpp_arguments Input Arguments
 
 The floating point coordinates 'r', 's' and 't' of the point at which the
 interpolation shall be carried out.
@@ -102,11 +101,11 @@ interpolation shall be carried out.
 @param N The fourth method argument is the vector into which the values of the
 n=nodes interpolation functions at the point 'rst' will be returned.
 
-@section implementation Implementation
+@section IsoparametricLinearPyramid_cpp_implementation Implementation
 
 See in source code header file.
 
-@section application Application
+@section IsoparametricLinearPyramid_cpp_application Application
 
 Method is used to compute property values at the integration points of
 the element.
@@ -189,7 +188,7 @@ void IsoparametricLinearPyramid::Nrst( double r,
 This method and the complementary method dNs() compute the shape function
 derivates with respect to the local coordinate axis 'r', and 's'.
 
-@section arguments Input Arguments
+@section IsoparametricLinearPyramid_cpp_arguments_2 Input Arguments
 
 The method takes the local coordinates of the point at which the
 shape function derivatives shall be evaluated as third argument.
@@ -201,11 +200,11 @@ The shape function derivatives are returned into the second method
 argument which is a floating point vector of the size n=nodes
 per element.
 
-@section implementation Implementation
+@section IsoparametricLinearPyramid_cpp_implementation_2 Implementation
 
 see inlined source code in the header file.
 
-@section application Application
+@section IsoparametricLinearPyramid_cpp_application_2 Application
 
 The shape function derivatives are needed in most integration
 procedures for elements.
@@ -224,13 +223,6 @@ void IsoparametricLinearPyramid::dNr ( double,
         DNR[2] = 0.25*( 1.-t+s)/(1.-t);
         DNR[3] =-0.25*( 1.-t+s)/(1.-t);
         DNR[4] = 0.;
-        /* text book
-        DNR[0] = -0.25 * (1. - s) / (1. - t);
-        DNR[1] =  0.25 * (1. - s) / (1. - t);
-        DNR[2] =  0.25 * (1. + s) / (1. - t);
-        DNR[3] = -0.25 * (1. + s) / (1. - t);
-        DNR[4] =  0.;
-        */
      }
    else {//t==1
         DNR[0] =-0.25;
@@ -238,25 +230,7 @@ void IsoparametricLinearPyramid::dNr ( double,
         DNR[2] = 0.25;
         DNR[3] =-0.25;
         DNR[4] = 0.;
-        /*
-        DNR[0] = 0.;
-        DNR[1] = 0.;
-        DNR[2] = 0.;
-        DNR[3] = 0.;
-        DNR[4] = 0.;
-        */
      }
-
-//   // alternative approximation
-//   const double sPlus(1.0+s);
-//   const double sMinus(1.0-s);
-//   const double tMinus(1.-t);
-
-//   DNR[0] = -0.25*sMinus*tMinus;
-//   DNR[1] =  0.25*sMinus*tMinus;
-//   DNR[2] =  0.25*sPlus *tMinus;
-//   DNR[3] = -0.25*sPlus *tMinus;
-//   DNR[4] =  0.0;
 
 }
 
@@ -274,13 +248,6 @@ void IsoparametricLinearPyramid::dNs(
         DNS[2] = 0.25*( 1.-t+r)/(1.-t);
         DNS[3] =-0.25*(-1.+t+r)/(1.-t);
         DNS[4] = 0.;
-        /*
-        DNS[0] = -0.25 * (1. - r) / (1. - t);
-        DNS[1] = -0.25 * (1. + r) / (1. - t);
-        DNS[2] =  0.25 * (1. + r) / (1. - t);
-        DNS[3] =  0.25 * (1. - r) / (1. - t);
-        DNS[4] =  0.;
-        */
    }
    else {//t==1
         DNS[0] =-0.25;
@@ -288,25 +255,8 @@ void IsoparametricLinearPyramid::dNs(
         DNS[2] = 0.25;
         DNS[3] = 0.25;
         DNS[4] = 0.0;
-        /*
-        DNS[0] = 0.;
-        DNS[1] = 0.;
-        DNS[2] = 0.;
-        DNS[3] = 0.;
-        DNS[4] = 0.;
-        */
    }
 
-//   // alternative approximation
-//   const double rPlus(1.+r);
-//   const double rMinus(1.-r);
-//   const double tMinus(1.-t);
-
-//   DNS[0] = -0.25*rMinus*tMinus;
-//   DNS[1] = -0.25*rPlus *tMinus;
-//   DNS[2] =  0.25*rPlus *tMinus;
-//   DNS[3] =  0.25*rMinus*tMinus;
-//   DNS[4] =  0.0;
 
 }
 
@@ -327,13 +277,6 @@ void IsoparametricLinearPyramid::dNt(
        DNT[2] = -0.25+0.25*RST;
        DNT[3] = -0.25-0.25*RST;
        DNT[4] =  1.;
-       /*
-       DNT[0] = -0.25 * (1. - r) / (1. - s);
-       DNT[1] = -0.25 * (1. + r) / (1. - s);
-       DNT[2] = -0.25 * (1. + r) / (1. + s);
-       DNT[3] = -0.25 * (1. - r) / (1. + s);
-       DNT[4] =  1.;
-       */
    }
    else { //t==1
        DNT[0] =-0.25;
@@ -341,26 +284,7 @@ void IsoparametricLinearPyramid::dNt(
        DNT[2] =-0.25;
        DNT[3] =-0.25;
        DNT[4] = 1.0;
-       /*
-       DNT[0] = 0.;
-       DNT[1] = 0.;
-       DNT[2] = 0.;
-       DNT[3] = 0.;
-       DNT[4] = 1.;
-       */
     }
-
-//   // alternative approximation
-//   const double rPlus(1.+r);
-//   const double sPlus(1.+s);
-//   const double rMinus(1.-r);
-//   const double sMinus(1.-s);
-
-//   DNT[0] = -0.25*rMinus*sMinus;
-//   DNT[1] = -0.25*rPlus *sMinus;
-//   DNT[2] = -0.25*rPlus *sPlus;
-//   DNT[3] = -0.25*rMinus*sPlus;
-//   DNT[4] =  1.0;
 
 }
 
@@ -510,10 +434,11 @@ uint32_t IsoparametricLinearPyramid::NodesPerFace( uint32_t face_id ) const noex
         case 2: return 3U;
         case 3: return 3U;
         case 4: return 4U;
+      default:
+          cerr << "\nIsoparametricLinearPyramid::NodesPerFace: face " << face_id << " does not exist.";
+          return npf;
       }
-    cerr <<"\nIsoparametricLinearPyramid::NodesPerFace: face "<< face_id <<" does not exist.";
-    return npf;
- }
+  }
 
 
 
@@ -523,7 +448,7 @@ vector<uint32_t>  IsoparametricLinearPyramid::NodesOfFace( uint32_t face_id ) co
         case 0: return vector<uint32_t>{0,1,4};
         case 1: return vector<uint32_t>{1,2,4};
         case 2: return vector<uint32_t>{2,3,4};
-        case 3: return vector<uint32_t>{0,4,3};
+        case 3: return vector<uint32_t>{3,0,4};
         case 4: return vector<uint32_t>{0,3,2,1};
       }
     cerr <<"\nIsoparametricLinearPyramid::NodesOfFace: face "<< face_id <<" does not exist.";
@@ -635,51 +560,25 @@ For degenerate configurations?
                      0=>2  1=>0  2==1
 
 @warning Coordinate axes mapped, but work for cube at COFC?? */
-double
-IsoparametricLinearPyramid::VolumeOfTetra(
-                            uint32_t verticeIndex1,
-                            uint32_t verticeIndex2,
-                            uint32_t verticeIndex3,
-                            uint32_t verticeIndex4
-                            )
+double IsoparametricLinearPyramid::VolumeOfTetra(
+                            uint32_t i,
+                            uint32_t j,
+                            uint32_t k,
+                            uint32_t l
+                            ) const noexcept
 {
-
-    uint32_t i=verticeIndex1,j=verticeIndex2,k=verticeIndex3,l=verticeIndex4;
-
-    double d1Times1=	 XY(j,2)*XY(k,0)*XY(l,1)-XY(j,2)*XY(k,1)*XY(l,0)-XY(j,0)*XY(k,2)*XY(l,1)+
-                         XY(j,0)*XY(k,1)*XY(l,2)+XY(j,1)*XY(k,2)*XY(l,0)-XY(j,1)*XY(k,0)*XY(l,2);
-
-    if(d1Times1<0.0) cout<<" IsoparametricLinearPyramid::VolTetra d1 <0.0 "<<endl;
-    //if(d1Times1<0.0)	throw std::range_error(" LinearHexahedron::VolTetra d1 <0.0 ");
-
-    double d2TimesXYi0=	-XY(i,2)*XY(k,0)*XY(l,1)+XY(i,2)*XY(k,1)*XY(l,0)+XY(i,2)*XY(j,0)*XY(l,1)-
-                         XY(i,2)*XY(j,0)*XY(k,1)-XY(i,2)*XY(j,1)*XY(l,0)+XY(i,2)*XY(j,1)*XY(k,0);
-
-    if(d2TimesXYi0<0.0)	cout<<" IsoparametricLinearPyramid::VolTetra d2TimesXYi0 <0.0"<<endl;
-    //if(d2TimesXYi0<0.0) throw std::range_error(" LinearHexahedron::VolTetra d2TimesXYi0 <0.0");
-
-    double d3TimesXYi1= -XY(i,1)*XY(k,2)*XY(l,0)+XY(i,1)*XY(k,0)*XY(l,2)+XY(i,1)*XY(j,2)*XY(l,0)-
-                         XY(i,1)*XY(j,2)*XY(k,0)-XY(i,1)*XY(j,0)*XY(l,2)+XY(i,1)*XY(j,0)*XY(k,2);
-
-    if(d3TimesXYi1<0.0) cout<<" IsoparametricLinearPyramid::VolTetra D3TimesXYi1 <0.0"<<endl;
-    // throw std::range_error(" LinearHexahedron::VolTetra D3TimesXYi1 <0.0");
-
-    double d4TimesXYi2= -XY(i,1)*XY(k,2)*XY(l,0)+XY(i,1)*XY(k,0)*XY(l,2)+XY(i,1)*XY(j,2)*XY(l,0)-
-                         XY(i,1)*XY(j,2)*XY(k,0)-XY(i,1)*XY(j,0)*XY(l,2)+XY(i,1)*XY(j,0)*XY(k,2);
-
-    if(d4TimesXYi2<0.0) cout<< " IsoparametricLinearPyramid::VolTetra d4TimesXYi2 <0.0"<<endl;
-    //if(d4TimesXYi2<0.0) throw std::range_error(" LinearHexahedron::VolTetra d4TimesXYi2 <0.0");
-
-    double volume =fabs(d1Times1) + fabs(d2TimesXYi0) + fabs(d3TimesXYi1) + fabs(d4TimesXYi2);
-
-    return volume/6.0;
+    // V = |det[b-a, c-a, d-a]| / 6
+    const double ax = XY(j,0)-XY(i,0), ay = XY(j,1)-XY(i,1), az = XY(j,2)-XY(i,2);
+    const double bx = XY(k,0)-XY(i,0), by = XY(k,1)-XY(i,1), bz = XY(k,2)-XY(i,2);
+    const double cx = XY(l,0)-XY(i,0), cy = XY(l,1)-XY(i,1), cz = XY(l,2)-XY(i,2);
+    return std::fabs( ax*(by*cz - bz*cy)
+                    - ay*(bx*cz - bz*cx)
+                    + az*(bx*cy - by*cx) ) / 6.0;
 }
 
 
-
 /// @warning Not applicable for irregular pyramid
-double
-IsoparametricLinearPyramid::VolumeOfPyramid()
+double IsoparametricLinearPyramid::VolumeOfPyramid()
 {
     //double volume= VolumeOfTetra(0,1,2,4)+VolumeOfTetra(0,2,3,4);
     double volume= VolumeOfTetra(0,1,2,4)+VolumeOfTetra(3,0,2,4);
@@ -695,7 +594,7 @@ IsoparametricLinearPyramid::VolumeOfPyramid()
 Compute derivatives of shape functions at corresponding nodes with
 respect to the global coordinate system.
 
-@section arguments Input Arguments
+@section IsoparametricLinearPyramid_cpp_arguments_3 Input Arguments
 
 The element is used to obtain the global shape of the triangle and the
 interpolation function derivatives at each node are returned into the
@@ -751,7 +650,7 @@ IsoparametricLinearPyramid::dN( DenseMatrix<DM_MIN>& DN5 )
 Computes derivatives of shape functions at a point XY given in global coordinates
 within the element (also given in global coordinates).
 
-@section arguments Input Arguments
+@section IsoparametricLinearPyramid_cpp_arguments_4 Input Arguments
 
 The element is used to obtain the global shape of the triangle and the
 interpolation function derivatives at the point XY are returned into the
@@ -822,7 +721,7 @@ point.
 the global interpolation function derivative matrix at the
 point i (i=0...i=gauss points-1).
 
-@section arguments Input Arguments
+@section IsoparametricLinearPyramid_cpp_arguments_5 Input Arguments
 
 The first argument is a reference to the parent Element object,
 the second argument is the result matrix, the third argument indicates
@@ -1011,10 +910,9 @@ IsoparametricLinearPyramid::PhysicalToParametric(
                 (rstHatK[0]<rstHatK[2]-1.0) || (rstHatK[0]>1.0-rstHatK[2]) ||
                 (rstHatK[1]<rstHatK[2]-1.0) || (rstHatK[1]>1.0-rstHatK[2])  )
             {
-                rstHatK[2] = 0.0;
-                rstHatK[2] = 0.0;
+                rstHatK[0] = 0.0;
+                rstHatK[1] = 0.0;
                 rstHatK[2] = 2.0;
-
                 break;
             }
 
@@ -1180,7 +1078,7 @@ void  IsoparametricLinearPyramid::UnitNormalToFace( uint32_t face, std::vector<d
 /** Computes the element aspect ratio as the ratio between the longest
 and the shortest boundary segment.
 
-@section arguments Input Arguments
+@section IsoparametricLinearPyramid_cpp_arguments_6 Input Arguments
 
 The Element is consulted for its global coordinates.
 */
@@ -1211,7 +1109,7 @@ double  IsoparametricLinearPyramid::AspectRatio()
 @param len The lengths of the 12 segments will be returned into the vector which is
 the second method argument.
 
-@section implementation Implementation
+@section IsoparametricLinearPyramid_cpp_implementation_3 Implementation
 
 The segment lengths are computed as simple Euclidian distance between corner
 vertices of the edge.
@@ -1296,7 +1194,7 @@ IsoparametricLinearPyramid::Volume()
 /** Computes the interpolation function values at the specified integration
 point 'ip'.
 
-@section arguments Input Arguments
+@section IsoparametricLinearPyramid_cpp_arguments_7 Input Arguments
 
 A reference to the parent Element, the number of the integration point.
 
@@ -1323,7 +1221,7 @@ node coordinates to obtain the Jacobian matrix, J.
 the global interpolation function derivative matrix at the gauss
 point i (i=0...i=gauss points-1).
 
-@section arguments Input Arguments
+@section IsoparametricLinearPyramid_cpp_arguments_8 Input Arguments
 
 The first argument is a reference to the parent Element object,
 the second argument is the result matrix, the third argument indicates
@@ -1401,12 +1299,9 @@ This method attempts to calculate the inner radius of the curved-sided
 quad by talking 1/2 of the perimeter and dividing this measure by
 the area of the quad.
 
-The procedure is empirically based giving a good match if the quadss
-are relatively even-sided and have straight edges. Requires further check
-for the case of the hexahedron, as it is directly borrowed from the
-Tetrahedron
-
-@section arguments Input Arguments
+The procedure is empirically based giving a good match if the quad is
+are relatively even-sided and have straight edges.
+@section IsoparametricLinearPyramid_cpp_arguments_9 Input Arguments
 
 The parent element is queried for its node coordinates.
 
@@ -1440,7 +1335,6 @@ void
 IsoparametricLinearPyramid::MidSideNodes(std::vector<uint32_t>& ids) const
  {
     cerr<<"\nIsoparametricLinearPyramid::MidSideNodes WARNING: linear element has no MidSideNodes.\n"<<endl;
-    ids[0]=0;
  }
  
  
@@ -1453,7 +1347,7 @@ ordered local node numbers of the side of the element which lies at the
 indicated model boundary. If the element is not on the model boundary an
 error is reported and the vector is initialized to unspecified.
 
-@section arguments Input Arguments
+@section IsoparametricLinearPyramid_cpp_arguments_10 Input Arguments
 
 The parent Element, the target boundary of the the Model of elements,
 and a Meschach vector which will hold the the local indices of the identified
@@ -1461,12 +1355,12 @@ nodes (0...5).
 
 @param fnids The resulting local node id's are returned into the third method argument.
 
-@section implementation Implementation
+@section IsoparametricLinearPyramid_cpp_implementation_4 Implementation
 
 While only the element knows which nodes are located at the mode boundary,
 the FiniteElement knows in which order these appear.
 
-@section application Application
+@section IsoparametricLinearPyramid_cpp_application_3 Application
 
 To assign Neumann boundary conditions with a PDE operator for surface
 integrals.
@@ -1546,10 +1440,17 @@ const
    NVAR.resize( npe * nvars );
   // Define nodal values as bi-linear variation of the integration points values
   // See Zienkewitch, pp. 351, for example
-    for ( uint32_t i{0U}; i<npe; i++ )
-      for ( uint32_t k{0U}; k<nvars; k++ )
-        NVAR[i*nvars + k] = IVAR[k];
-
+    for ( uint32_t i{0U}; i<npe; i++ ) {
+        std::vector<double> Ni(npe);
+        Nrst( NXYZ(i,0), NXYZ(i,1), NXYZ(i,2), Ni );
+        for ( uint32_t k{0U}; k<nvars; k++ ) {
+            double val = 0.0;
+            for ( uint32_t ip{0U}; ip<gpe; ip++ )
+                val += Ni[ip] * IVAR[ip*nvars + k];
+            NVAR[i*nvars + k] = val;
+        }
+    }
+    
 } // end ExtrapolateIntegrationPointVariableToNodes (vectors)
 
 

@@ -92,13 +92,13 @@ namespace csmp
      @struct Fluidproperties Fluidproperties.h "eos/h2o_nacl/Fluidproperties.h"
 
      @author Thomas Driesner, ETH Zuerich
-     @section contact Contact 
+     @section Fluidproperties_h_contact Contact 
      thomas.driesner@erdw.ethz.ch
 
-     @section motivation Motivation
+     @section Fluidproperties_h_motivation Motivation
      Fluidproperties is essentially a container for all kinds of fluid properties used in simulations.
    
-     @section issues Known issues
+     @section Fluidproperties_h_issues Known issues
      This version is legacy that is still used but the design should be improved and made more flexible. The current version contains way too many variables and cannot be constructed with fewer or more arguments. Also, converting to a struct might be better.
 
   */

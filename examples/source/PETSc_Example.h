@@ -22,4 +22,4 @@ private:
 
 } // csmp
 
-#endif // CSMP_LINEAR_ELASTICITY_EXAMPLE_H
+#endif // CSMP_PETSC_EXAMPLE_H

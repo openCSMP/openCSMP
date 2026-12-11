@@ -6,6 +6,7 @@
 
 // for creating and changing directories etc.
 #include <filesystem>
+#include <memory>
 using namespace std::filesystem;
 
 // CSMP Interfaces
@@ -16,7 +17,8 @@ using namespace std::filesystem;
 #include "Quadrilaterator.h"
 #include "VSetConverter.h"
 #include "ModelTopology.h"
-#include "EclipseModel.h"
+#include "SKUA_InputCheck.h"
+#include "EclipseImport.h"
 #include "IntrepidInterface.h"
 #include "RhinoSurfaceReader.h"
 #include "Exception.h"
@@ -39,8 +41,11 @@ void Interfaces_Example::Specifications()
   AddAuthor( "Qi Shao" );
   AddDescription( "Build CSMP native format models (binary files) using various interfaces, including ANSYS, SKUA, ECLIPSE, RHINO, TRIANGLE, etc.");
   AddDescription( "These CSMP native format models are to be used in other examples");
-  AddRequirement( "source files: 'Interfaces_Example.cpp' and '*.h'" );
-  AddRequirement( "input mesh files that can be read by csmp.");
+  AddDescription( "Interactive menu: choose an interface and model, or 10 = build all models (GeoModeller models are" );
+  AddDescription( "excluded as they currently fail; Rhino only via option 9); optional region-id VTU output." );
+  AddDescription( "Native models (*.vset, *_boundaries.dat, *_regions.dat, *_variables.dat) are written to example_inputs/csmp_native_format_models/" );
+  AddRequirement( "input mesh files in example_inputs/input_meshes/ (ANSYS .asc/.dat, Triangle .node/.ele/..., SKUA, .grdecl, .mesh, .raw, pixel images)" );
+  AddRequirement( "initial-variables.txt and SKUA_model-variables.txt in example_inputs/input_meshes/" );
 } 
 
 
@@ -52,7 +57,7 @@ void Interfaces_Example::Specifications()
     @attention To run the OpenCSMP examples, please copy the 'example_inputs/' directory to a location outside of the open-csmp repository
     as you do not want the repository to track your experimentation with the examples..
     Set this new directory as the working directory of your IDE (CLion, XCode, QT_Creator, MS Vis Studio etc.).
-    Look at the 3 sub directories of example_inputs/ after running the example. They should contain:
+    Look at the sub directories of example_inputs/ after running the example. They should contain:
 
 	- "input_meshes/" contains mesh files that can be read by OpenCSMP interfaces;
 
@@ -64,14 +69,19 @@ void Interfaces_Example::Specifications()
 
   @note Typically the name of these files represents the name of the model with an argument like '-variables.txt' of '-configuration.txt' see CSMP users guide.
 
-  Creating new subdirectories in your new working directory, this  Run() functions will:
+  Unlike the other examples, this Run() function does not create an 'example_outputs/<example_name>/' directory.
+  It will:
 
-	1) create an example directory from its name (i.e., 'example_outputs/example_name/');
+	1) change into 'example_inputs/input_meshes/' and read the selected mesh files there
+     (using 'initial-variables.txt', or 'SKUA_model-variables.txt' for SKUA models, from the same directory);
 
-	2) recover default input files from the 'example_inputs/' directory,
-     copy them into the example directory
+	2) write the native model files (<model>.vset, <model>_boundaries.dat, <model>_regions.dat, <model>_variables.dat)
+     to 'example_inputs/csmp_native_format_models/' (created if needed; existing files are overwritten);
 
-	3) produce all outputs in the created example directory (note: if an example directory already exists, it will be overwritten). 
+	3) optionally write '<model>-region_id_Model_(REGION).vtu' there to visualise the unique regions.
+
+  The other examples (e.g. ErrorMetric, LinearElasticity, ParallelPlateFracture, Geothermal) then create
+  'example_outputs/<example_name>/' and copy these native model files into it.
 
   @note to use your own inputs, please copy the input files into corresponding sub directories of 'example_inputs/'
   
@@ -86,7 +96,7 @@ void Interfaces_Example::Run()
       if(!is_directory("input_meshes")) {
         string message("\nInterfaces_Example::Run(): 'input_meshes/' directory is missing from your current working directory: '");
         message += (current_path()).string();
-        message += "'\n\nPlease ensure that working directory is set correctly to  new 'example_inputs/' directory \n\t (refer to open-csmp/examples/README.txt)\n";
+        message += "'\n\nPlease start the examples with  --workspace <directory that contains example_inputs/>  or set the working directory to that 'example_inputs/' directory \n\t (refer to openCSMP/examples/README.md)\n";
         throw std::runtime_error(message);
       } else current_path("input_meshes");
     }
@@ -125,8 +135,9 @@ void Interfaces_Example::Run()
         cout << "      3.) 2000x1000_mesh" << endl;
         cout << "      4.) Jura-slope1" << endl;
         cout << "      5.) LeftRight" << endl;
-        cout << "      6.) build all above models" << endl;
-        cout << "      7.) specify another model name" << endl;
+        cout << "      6.) fractured_slate" << endl;
+        cout << "      7.) build all above models" << endl;
+        cout << "      8.) specify another model name" << endl;
         int sub_option(0U);
         cin >> sub_option;
         if (sub_option == 1) BuildFromANSYS2DModel("box2d_fault");
@@ -134,13 +145,15 @@ void Interfaces_Example::Run()
         else if (sub_option == 3) BuildFromANSYS2DModel("2000x1000_mesh");
         else if (sub_option == 4) BuildFromANSYS2DModel("Jura-slope1");
         else if (sub_option == 5) BuildFromANSYS2DModel("LeftRight");
-        else if (sub_option == 6) {
+        else if (sub_option == 6) BuildFromANSYS2DModel("fractured_slate");
+        else if (sub_option == 7) {
           BuildFromANSYS2DModel("box2d_fault");
           BuildFromANSYS2DModel("pores");
           BuildFromANSYS2DModel("2000x1000_mesh");
           BuildFromANSYS2DModel("Jura-slope1");
           BuildFromANSYS2DModel("LeftRight");
-        } else if (sub_option == 7) {
+          BuildFromANSYS2DModel("fractured_slate");
+        } else if (sub_option == 8) {
           cerr << "\n        Please type in a model name" << endl;
           string model_name;
           cin >> model_name;
@@ -163,8 +176,9 @@ void Interfaces_Example::Run()
         cout << "      4.) one_sphere_0.45_tetra" << endl;
         cout << "      5.) FracBox" << endl;
         cout << "      6.) 3D_box" << endl;
-        cout << "      7.) build all above models" << endl;
-        cout << "      8.) specify another model name" << endl;
+        cout << "      7.) tubes_quadra_linearized" << endl;
+        cout << "      8.) build all above models" << endl;
+        cout << "      9.) specify another model name" << endl;
         int sub_option(0U);
         cin >> sub_option;
         if (sub_option == 1) BuildFromANSYS3DModel("hex2_3");
@@ -173,14 +187,16 @@ void Interfaces_Example::Run()
         else if (sub_option == 4) BuildFromANSYS3DModel("one_sphere_0.45_tetra");
         else if (sub_option == 5) BuildFromANSYS3DModel("FracBox");
         else if (sub_option == 6) BuildFromANSYS3DModel("3D_box");
-        else if (sub_option == 7) {
+        else if (sub_option == 7) BuildFromANSYS3DModel("tubes_quadra_linearized");
+        else if (sub_option == 8) {
           BuildFromANSYS3DModel("hex2_3");
           BuildFromANSYS3DModel("prism_test");
           BuildFromANSYS3DModel("fracs4");
           BuildFromANSYS3DModel("one_sphere_0.45_tetra");
           BuildFromANSYS3DModel("FracBox");
           BuildFromANSYS3DModel("3D_box");
-        } else if (sub_option == 8) {
+          BuildFromANSYS3DModel("tubes_quadra_linearized");
+        } else if (sub_option == 9) {
           cerr << "\n        Please type in a model name" << endl;
           string model_name;
           cin >> model_name;
@@ -297,44 +313,38 @@ void Interfaces_Example::Run()
       do {
         cout << "\nPlease choose from the following SKUA models (-1 to get back)" << endl;
         cout << "      1.) SKUA_boundary_and_split_boundary" << endl;
-        cout << "      2.) SKUA_box_shaped_with_boundary" << endl;
-        cout << "      3.) SKUA_box_shaped_with_edges" << endl;
-        cout << "      4.) SKUA_box_shaped_with_split_boundary" << endl;
-        cout << "      5.) SKUA_cross_bedded_xsmall" << endl;
-        cout << "      6.) SKUA_intersecting_split_boundary_surfaces" << endl;
-        cout << "      7.) SKUA_model" << endl;
-        cout << "      8.) SKUA_split_boundary_layer" << endl;
-        cout << "      9.) SKUA_split_boundary_layer_with_well" << endl;
-        cout << "      10.) SKUA_split_boundary_surface" << endl;
-        cout << "      11.) SKUA_box_snowflake_split_boundaries" << endl;
-        cout << "      12.) build all above models" << endl;
-        cout << "      13.) specify another model name" << endl;
+        cout << "      2.) SKUA_box_shaped_with_split_boundary" << endl;
+        cout << "      3.) SKUA_cross_bedded_xsmall" << endl;
+        cout << "      4.) SKUA_intersecting_split_boundary_surfaces" << endl;
+        cout << "      5.) SKUA_model" << endl;
+        cout << "      6.) SKUA_split_boundary_layer" << endl;
+        cout << "      7.) SKUA_split_boundary_layer_with_well" << endl;
+        cout << "      8.) SKUA_split_boundary_surface" << endl;
+        cout << "      9.) SKUA_box_snowflake_split_boundaries" << endl;
+        cout << "      10.) build all above models" << endl;
+        cout << "      11.) specify another model name" << endl;
         int sub_option(0U);
         cin >> sub_option;
         if (sub_option == 1) BuildFromSKUAModel<3U>("SKUA_boundary_and_split_boundary");
-        else if (sub_option == 2) BuildFromSKUAModel<3U>("SKUA_box_shaped_with_boundary");
-        else if (sub_option == 3) BuildFromSKUAModel<3U>("SKUA_box_shaped_with_edges");
-        else if (sub_option == 4) BuildFromSKUAModel<3U>("SKUA_box_shaped_with_split_boundary");
-        else if (sub_option == 5) BuildFromSKUAModel<3U>("SKUA_cross_bedded_xsmall");
-        else if (sub_option == 6) BuildFromSKUAModel<3U>("SKUA_intersecting_split_boundary_surfaces");
-        else if (sub_option == 7) BuildFromSKUAModel<3U>("SKUA_model");
-        else if (sub_option == 8) BuildFromSKUAModel<3U>("SKUA_split_boundary_layer");
-        else if (sub_option == 9) BuildFromSKUAModel<3U>("SKUA_split_boundary_layer_with_well");
-        else if (sub_option == 10) BuildFromSKUAModel<3U>("SKUA_split_boundary_surface");
-        else if (sub_option == 11) BuildFromSKUAModel<3U>("SKUA_box_snowflake_split_boundaries");
-        else if (sub_option == 12) {
+        else if (sub_option == 2) BuildFromSKUAModel<3U>("SKUA_box_shaped_with_split_boundary");
+        else if (sub_option == 3) BuildFromSKUAModel<3U>("SKUA_cross_bedded_xsmall");
+        else if (sub_option == 4) BuildFromSKUAModel<3U>("SKUA_intersecting_split_boundary_surfaces");
+        else if (sub_option == 5) BuildFromSKUAModel<3U>("SKUA_model");
+        else if (sub_option == 6) BuildFromSKUAModel<3U>("SKUA_split_boundary_layer");
+        else if (sub_option == 7) BuildFromSKUAModel<3U>("SKUA_split_boundary_layer_with_well");
+        else if (sub_option == 8) BuildFromSKUAModel<3U>("SKUA_split_boundary_surface");
+        else if (sub_option == 9) BuildFromSKUAModel<3U>("SKUA_box_snowflake_split_boundaries");
+        else if (sub_option == 10) {
           BuildFromSKUAModel<3U>("SKUA_boundary_and_split_boundary");
-          BuildFromSKUAModel<3U>("SKUA_box_shaped_with_boundary");
-          BuildFromSKUAModel<3U>("SKUA_box_shaped_with_edges");
           BuildFromSKUAModel<3U>("SKUA_box_shaped_with_split_boundary");
           BuildFromSKUAModel<3U>("SKUA_cross_bedded_xsmall");
           BuildFromSKUAModel<3U>("SKUA_intersecting_split_boundary_surfaces");
           BuildFromSKUAModel<3U>("SKUA_model");
-          BuildFromSKUAModel<3U>("SKUA_split_boundary_layers");
+          BuildFromSKUAModel<3U>("SKUA_split_boundary_layer");
           BuildFromSKUAModel<3U>("SKUA_split_boundary_layer_with_well");
           BuildFromSKUAModel<3U>("SKUA_split_boundary_surface");
           BuildFromSKUAModel<3U>("SKUA_box_snowflake_split_boundaries");
-        } else if (sub_option == 13) {
+        } else if (sub_option == 11) {
           cout << "\n        Please type in a model name" << endl;
           string model_name;
           cin >> model_name;
@@ -399,7 +409,7 @@ void Interfaces_Example::Run()
         cout << "      2.) specify another Rhino model name" << endl;
         int sub_option(0U);
         cin >> sub_option;
-        if (sub_option == 1) BuildFromRhinoModel("example20.rawh");
+        if (sub_option == 1) BuildFromRhinoModel("example20");  // RhinoSurfaceReader appends ".raw"
         else if (sub_option == 2) {
           cout << "\n        Please type in a model name" << endl;
           string model_name;
@@ -420,6 +430,7 @@ void Interfaces_Example::Run()
       BuildFromANSYS2DModel("2000x1000_mesh");
       BuildFromANSYS2DModel("Jura-slope1");
       BuildFromANSYS2DModel("LeftRight");
+      BuildFromANSYS2DModel("fractured_slate");
 
       BuildFromANSYS3DModel("hex2_3");
       BuildFromANSYS3DModel("prism_test");
@@ -427,6 +438,7 @@ void Interfaces_Example::Run()
       BuildFromANSYS3DModel("one_sphere_0.45_tetra");
       BuildFromANSYS3DModel("FracBox");
       BuildFromANSYS3DModel("3D_box");
+      BuildFromANSYS3DModel("tubes_quadra_linearized");
 
       BuildFromTRIANGLEModel("well.1");
       BuildFromTRIANGLEModel("veins_20k.1");
@@ -441,8 +453,6 @@ void Interfaces_Example::Run()
       BuildFromQuadrilateratorModel("tutorial2_input_20x20", 20., 20.);
 
       BuildFromSKUAModel<3U>("SKUA_boundary_and_split_boundary");
-      BuildFromSKUAModel<3U>("SKUA_box_shaped_with_boundary");
-      BuildFromSKUAModel<3U>("SKUA_box_shaped_with_edges");
       BuildFromSKUAModel<3U>("SKUA_box_shaped_with_split_boundary");
       BuildFromSKUAModel<3U>("SKUA_cross_bedded_xsmall");
       BuildFromSKUAModel<3U>("SKUA_intersecting_split_boundary_surfaces");
@@ -452,11 +462,11 @@ void Interfaces_Example::Run()
       BuildFromSKUAModel<3U>("SKUA_split_boundary_surface");
       BuildFromSKUAModel<3U>("SKUA_box_snowflake_split_boundaries");
 
-// TODO:      BuildFromEclipseModel("NPD5"); // fails to build NPD5 in ConstructPillarsAndColumns()
+      BuildFromEclipseModel("NPD5");
 
 // TODO:      BuildFromGeoModellerModel("Mansfield_H8_NoOrphans.mesh"); // fails in MeshManager::Initialise()
 
-// TODO:      BuildFromRhinoModel("example20"); // fails in RhinoSurfaceReader::CreateNeighborPData() line 288 because it uses old VData where bflags was map!
+// TODO:      BuildFromRhinoModel("example20"); // works again via menu option 9 (CreateNeighborPData fixed); not yet part of 'build all'
 
       break;
     }
@@ -643,6 +653,9 @@ void Interfaces_Example::BuildFromSKUAModel(const string& model_name) {
   // Read ModelTopology file generated by SKUA
   ModelTopology model_topology(true);
   model_topology.InputFromTextFile( model_name.c_str() );
+  // terminates with diagnostics if the SKUA data are inconsistent (see SKUA_InputCheck.h)
+  CheckSKUAInputConsistency( vset, model_topology, model_name );
+  RepairSKUAInput( vset, model_topology, model_name );  // known deficiencies of SKUA adapter output
 
   // Build Model using variables file generated by SKUA
   //const string variables_file = "initial-variables.txt";
@@ -672,95 +685,22 @@ template void Interfaces_Example::BuildFromSKUAModel<3U>(const string&);
 void Interfaces_Example::BuildFromEclipseModel(const string& model_name) {
   cout<<"\nStart building Eclipse model '"<<model_name<<"'..."<<endl;
   stayInInputMeshes();
-  
-  // Setup mesh
-  std::string regions_file(model_name);
-  bool exclude_inactive_cells(true);
-  bool tetra_mesh(false);
-  const bool create_boundaries(false);
-  EclipseModelSettings settings(model_name);
-  settings.MeshSetup(regions_file,
-                     exclude_inactive_cells,
-                     tetra_mesh,
-                     create_boundaries);
-  // Setup properties
-  // porosity
-  std::string   porosity_name("porosity");
-  VARIABLE_TYPE porosity_type(SCALAR);
-  PLACEMENT     porosity_place(ELEMENT);
-  settings.PoroPropertySetup(porosity_name,porosity_type,porosity_place);
-  // permeability
-  std::string   permeability_name("tensor permeability");
-  VARIABLE_TYPE permeability_type(TENSOR);
-  PLACEMENT     permeability_place(ELEMENT);
-  std::string   permeability_unit("mD"); // other options m2,D
-  settings.PermPropertySetup(permeability_name,permeability_type,
-                             permeability_place,permeability_unit);
-  // rock type
-  std::string   rocktype_name("rock type");
-  VARIABLE_TYPE rocktype_type(SCALAR);
-  PLACEMENT     rocktype_place(ELEMENT);
-  settings.RockNumPropertySetup(rocktype_name,rocktype_type,rocktype_place);
 
-  const string variables_file = "initial-variables.txt";
-  EclipseModel modelOut(settings, model_name, variables_file);
-
-  // Get Fault Regions
-  std::vector<std::string> faults;
-  modelOut.GetFaults(faults);
-
-  // Get Well Regions
-  std::vector<std::string> wells;
-  modelOut.GetWells(wells);
-
-  // We are in the process of rewriting the Eclipse interface, and the
-  // following part is not yet fully ported.  - AJB
-
-  auto&  model_domain(modelOut.Region("Model"));
-  modelOut.Region("Model").UpdateMemberIndexes();
-
-  // 3. eliminating any potentially dysfunctional elements / cells from the model
-  // ----------------------------------------------------------------------------
-  // elements that have a negative Jacobian determinant are assumed to be degenerate and flagged for deletion
-  vector<size_t> degenerate_elements;
-  int volume_e_removed(0U), surface_e_removed(0U), line_e_removed(0U);
-  for (auto it = model_domain.CellsBegin(); it != model_domain.CellsEnd(); ++it) {
-    // find broken elements
-    // (an element is regarded as broken if the determinant of its Jacobian inverse is negative at least
-    //  at one of the integration points
-    bool broken_elmt(false);
-    for (uint32_t ipoint = 0U; ipoint<(*it)->IntegrationPoints(); ++ipoint)
-      if ((*it)->det_J_AtIntegrationPoint(ipoint) <= 0.) {
-        broken_elmt = true;
-        break;
-      }
-    if (broken_elmt) {
-      if ((*it)->IsVolume()) volume_e_removed++;
-      else if ((*it)->IsSurface()) surface_e_removed++;
-      else if ((*it)->IsLine()) line_e_removed++;
-      degenerate_elements.push_back((*it)->Idx());
-      auto eclipseCoord = modelOut.EclipseCoordinates(*it);
-      std::cerr << "Broken element at " << eclipseCoord.i << ' ' << eclipseCoord.j << ' ' << eclipseCoord.k << ' '
-                << parseFiniteElementType((*it)->FE()->ElementType())
-                << '\n';
-#if 0
-      for (auto nit = (*it)->NodesBegin(); nit != (*it)->NodesEnd(); ++nit) {
-					std::cerr << (*nit)->Coordinate() << '\n';
-				}
-				std::cerr << "Done\n";
-#endif
-    }
-  }
-  if (volume_e_removed > 0 || surface_e_removed > 0 || line_e_removed > 0) {
-    cout << "\nread_and_configure_ECLIPSE_model: removing degenerate elements:\n";
-    cout << "\n\tvolume elements removed:  " << volume_e_removed;
-    cout << "\n\tsurface elements removed: " << surface_e_removed;
-    cout << "\n\tline elements removed:    " << line_e_removed;
-  }
+  // eclipse::EclipseImporter: PORO -> "porosity", PERMX/Y/Z -> "tensor permeability" (mD -> m², 1 mD = 1e-15 m²),
+  // ROCKNUM -> "rock type"; one region per well and per fault; elements with det J <= 0 are left out and counted
+  eclipse::ImportSettings settings(eclipse::ImportSettings::Defaults());
+  settings.create_boundaries = false;
+  // initial-variables.txt does not define "tensor permeability" and "rock type", which the import writes
+  const string variables_file = "../variables_and_configuration_files/CSMP_Eclipse_example-variables.txt";
+  eclipse::ImportReport report;
+  const std::unique_ptr<Model<3U>> model(eclipse::EclipseImporter(settings).BuildModel(model_name + ".grdecl", variables_file, &report));
+  if (report.removed_degenerate_elements > 0)
+    cout << "\nInterfaces_Example: " << report.removed_degenerate_elements << " elements with det J <= 0 were left out" << endl;
+  cout << "\nInterfaces_Example: " << report.wells.size() << " well regions, " << report.faults.size() << " fault regions" << endl;
 
   createAndMoveToNativeBinaryFileDirectory();
-  modelOut.OutputToBinaryFile( model_name.c_str() );
-  if(output_vtu_) OutputRegionIDToVTU(modelOut);
+  model->OutputToBinaryFile( model_name.c_str() );
+  if(output_vtu_) OutputRegionIDToVTU(*model);
   cout<<"\nEclipse model '"<<model_name<<"' saved to disk"<<endl;
   current_path("../");
 }

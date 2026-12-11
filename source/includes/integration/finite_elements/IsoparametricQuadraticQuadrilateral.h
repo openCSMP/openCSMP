@@ -103,7 +103,7 @@ public:
 @author S.K. Matthaei
 @author S. Geiger
 
-@section motivation Motivation
+@section IsoparametricQuadraticQuadrilateral_h_motivation Motivation
 
 Quadratic Quadrilateral finite-element with local interpolation function
 and Jacobian transformation capability. Element numbering:
@@ -124,7 +124,7 @@ coordinates of the integration points are stored in the array objects 'ri'
 and 'si'.
 
 
-@section implementation Implementation
+@section IsoparametricQuadraticQuadrilateral_h_implementation Implementation
 
 Since the quadratic triangle uses local shape functions, the integration
 procedure is as follows.

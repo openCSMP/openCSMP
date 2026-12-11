@@ -25,16 +25,16 @@ class SAMG_Settings;
 Provide a base class for transient algorithms which involve an iterative
 solution algorithm on every time-step. 
 
-@section design Design Intent
+@section IterativeIntegrator_h_design Design Intent
 
 Make it easier to derive special iterative schemes. Basically, only the
 method Residual needs to be overwritten.
  
-@section participants Participants
+@section IterativeIntegrator_h_participants Participants
 
 The PDE_Integrator base class.
  
-@section collaboration Collaboration
+@section IterativeIntegrator_h_collaboration Collaboration
 
 Models, Visitors and Interrelations. Calculations on single Region
 objects is not supported.  

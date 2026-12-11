@@ -319,12 +319,12 @@ however work also, if the grid is smaller than the finite-element mesh.
 In this case only some of the finite-elements will be assigned values 
 from the grid. 
 
-@section arguments Input Arguments 
+@section TransportVisitor2D_cpp_arguments Input Arguments 
 
 The name of the input property and the FiniteDifferenceGrid object from
 which the property shall be input. 
 
-@section implementation Implementation
+@section TransportVisitor2D_cpp_implementation Implementation
 
 InputPropertyFromGrid() works only for two-dimensional CSMP models. 
 
@@ -338,7 +338,7 @@ In this case you can create temporary scalar variables for each dimension
 and assign these to the different components of a vector or tensor 
 variable through a newly defined Interrelation subclass. 
 
-@section application Application
+@section TransportVisitor2D_cpp_application Application
 
 InputPropertyFromGrid() was designed to meet two objectives. Firstly, CSP model 
 properties need to be transferred to and from regular grids for visualization
@@ -348,7 +348,7 @@ the thresholded and manipulated image data (see for instance NIH Image
 documentation to get an idea of what one can do). There may be a need to
 map such data onto a mesh. 
 
-@section messages Messages 
+@section TransportVisitor2D_cpp_messages Messages 
 
 If any of the grid dimensions are larger than the dimensions of the 
 finite-element mesh, the simulation will be terminated by the C assert 
@@ -424,19 +424,19 @@ depends on a FiniteDifferenceGrid which is fine enough to allow at least
 one grid point to be assigned to each element. Also the grid must be 
 smaller or of the same size as the finite-element mesh.  
 
-@section arguments Input Arguments 
+@section TransportVisitor2D_cpp_arguments_2 Input Arguments 
 
 The names of the input property and the FiniteDifferenceGrid object to
 which the property shall be output. 
 
-@section implementation Implementation
+@section TransportVisitor2D_cpp_implementation_2 Implementation
 
 WritePropertyToGrid() works only for two-dimensional CSP models. 
 
 The method uses a FemToGridVisitor class object to map the physical 
 variable to the grid. 
 
-@section application Application
+@section TransportVisitor2D_cpp_application_2 Application
 
 If one depends on a regular-gridded dataset for the visualization of a
 variable (as is the case if one uses Spyglass Transform or other similar 
@@ -448,7 +448,7 @@ Another application is the mapping of variables onto a grid on which the
 latter can then be advected using a finite difference method or a 
 TransportVisitor class object.  
 
-@section messages Messages 
+@section TransportVisitor2D_cpp_messages_2 Messages 
 
 The method reports if the grid is too small or if an erratic attempt
 is made to write a 3D model to the two-dimensional grid.  

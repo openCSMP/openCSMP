@@ -1,0 +1,33 @@
+’Mansfield_H8-configuration.txt' test model Intrepid
+
+# (2) global material properties
+thermal conductivity			3.0
+temperature				15.
+heat source				0.
+basal heat flow				0.
+
+# (3) local material properties (of the fractures)
+# basement
+Region Tetrahedra 1	complete	heat source		3.0e-6
+# (meta)sediment just above basement (in syncline)
+Region Tetrahedra 2	complete	thermal conductivity	2.8
+# (meta)sediment above lowest layer 
+Region Tetrahedra 3	complete	thermal conductivity	2.4
+# top sediment layer in syncline = river valley
+Region Tetrahedra 4	complete	thermal conductivity	2.2
+
+# (4) essential conditions on model boundaries
+
+# (5) essential conditions for regions
+
+# (6) boundary conditions for arbitrary shaped regions
+# The IntrepidInterface converts the coordinates to the CSMP convention (x east, y elevation, z south) and identifies
+# the sides of the model, which become the boundaries LEFT, RIGHT, BOTTOM, TOP, BACK and FRONT. TOP is the earth
+# surface (in the file: Region Triangles 15 to 18), BOTTOM the base of the model at an elevation of -2000 m
+# (Region Triangles 14).
+# earth surface
+TOP	complete	Dirichlet	temperature		15.
+# bottom surface of the model
+BOTTOM	complete	Dirichlet	temperature		240.
+# alternative for the bottom: heat flow, needs a boundary integral in the example
+# BOTTOM	complete	Neumann	basal heat flow	0.05

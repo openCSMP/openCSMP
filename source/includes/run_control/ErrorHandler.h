@@ -7,9 +7,10 @@
 
 #include "GenericSingleton.h"
 #include "Exception.h"
-#include "BE_Time.h"
 #include <string>
 #include <map>
+#include <utility>
+#include <vector>
 
 namespace csmp {
 
@@ -23,7 +24,7 @@ platform-specific message capabilities like error
 windows or specific options that can be specified for core-dumps etc. 
 The error handler further documents the progression of issues that occur during
 a run so that warnings etc. leading up to an error can be examined in the 
-runtime.log file. Thus, the aim is
+'Runtime.log' file. Thus, the aim is
 to provide diagnostics of when and under what conditions an
 error arose.  
 
@@ -31,36 +32,43 @@ error arose.
 @author Stephen G. Roberts
 @date 1999
 
-@section messages Messages 
+@section ErrorHandler_h_messages Messages 
 
-The ErrorHandler classifies (by enumeration),
+The ErrorHandler classifies (by the enumeration CSMP_MESSAGE in Exception.h),
 the different messages that are sent to it as INFOs, WARNINGs, ERRORs, and
 FATAL_ERRORs: 
 
 @code
-enum csmp_error{ INFO, EXCEPTION, WARNING, ERROR, FATAL_ERROR };
+enum CSMP_MESSAGE : std::int8_t { INFO=0, EXCEPTION=-1, WARNING=-2, ERROR=-3, FATAL_ERROR=-4 };
 @endcode
 
-If a FATAL_ERROR is reported, the ErrorHandler will terminate
-the run. This role is given to the error handler with its future role as
-exception handler in mind. Present FATAL_ERRORs will become recoverable
-once exception handling is consistently implemented throughout CSMP.
- 
-@section design Design Intent
+Every message is printed (unless the reporting level is SILENT) and recorded as
 
-The ErrorHandler logs information strings to 'cout' / 'cerr' and to the log
-file 'ErrorHandler.log'. To be able to trace a message to its source, a string
+@code
+WARNING: Class::Method: message
+@endcode
+
+If a FATAL_ERROR or an EXCEPTION is reported, the ErrorHandler writes the
+messages so far to 'ErrorHandler.log' and throws a csmp::Exception, which ends
+the run unless it is caught. The same happens when the number of ERRORs reaches
+MaximumNumberOfErrors().
+ 
+@section ErrorHandler_h_design Design Intent
+
+The ErrorHandler prints messages to 'cout' and records them; at the end of the
+program its destructor writes them to the log file 'Runtime.log' in the working
+directory. To be able to trace a message to its source, a string
 that consists of the class and method name from which the message originated
-must be supplied as first message argument. In case of an overloaded method
-additional information is included in braces which identifies the called
+must be supplied as the second argument of Note(). In case of an overloaded method
+additional information may be included in parentheses which identifies the called
 method uniquely, for example:
 
 @code
-ErrorHandler::Notice(char*, char*):
+ErrorHandler::Note(CSMP_MESSAGE, string, string, string)
 @endcode
 
-Messages which are written to file, are automatically preceded by a time
-string which tells the user when the message originated. Since messages
+Messages which are written to file, are automatically preceded by the time
+(with milliseconds) at which the message originated. Since messages
 may also contain numerical data in the description of the error message
 the ErrorHandler interface is overloaded to accept std::string arguments
 (std::string has overloaded operators that allow the method writer to convert 
@@ -75,7 +83,7 @@ state at a later time, when the error condition has been properly
 diagnosed.
  
  
-@section applicability Applicability
+@section ErrorHandler_h_applicability Applicability
 
 The ErrorHandler is used inside high-level CSMP objects like the
 Model etc.. Only those which carry enough information so that it makes sense
@@ -84,50 +92,51 @@ Atomic generic classes report errors directly to the
 'cerr' stream.
  
 
-@section structure Structure
+@section ErrorHandler_h_structure Structure
 
 ErrorHandler is a base-level class using STL maps to store the
 different types of error messages.
  
  
-@section participants Participants
+@section ErrorHandler_h_participants Participants
 
 A singleton instance(static) is created upon loading the csmp core library.
  
  
-@section collaborations Collaborations
+@section ErrorHandler_h_collaborations Collaborations
 
 ErrorHandler uses the functionality of STL maps and the std::string class.
 The Standard_IO_Handler is used in dialogs with a console user.
-The object BE_Time is contained to log the time at which errors occur.
+Each message is recorded with the local time at which it occurred.
  
  
-@section consequences Consequences
+@section ErrorHandler_h_consequences Consequences
 
 The consequent usage of the ErrorHandler turns it into an 'Observer'
 object the functionality of which may be widely extended in future
-implementations. For the time being, the user can use the '*.log' file
+implementations. For the time being, the user can use the 'Runtime.log' file
 and the screen output to obtain a detailed progress report for his/her
 CSMP run. Interaction with the run, however, is still very limited.
  
  
-@section implementation Implementation
+@section ErrorHandler_h_implementation Implementation
 
 The ErrorHandler stores the message strings in 3 maps corresponding
 to the message types: INFO, WARNING, ERROR. Since only a single FATAL_ERROR
 can occur before the run is terminated, it is lumped into the ERROR
-map. In the log file, all messages are logged sequentially. 
+map. A fourth container records all messages in the order of their occurrence,
+each with its time; in the log file, all messages are logged in this order. 
 
 The error log file is written by the destructor of the error handler. Because
 the destructor of a global object is called last, this assures that all
 messages that arise in the destruction process are logged as well. 
  
  
-@section application Application Examples
+@section ErrorHandler_h_application Application Examples
 
 The ErrorHandler is implemented as a Singleton pattern (GoF).
 
-A reference to the ErrorHanlder instance is acquired as such
+A reference to the ErrorHandler instance is acquired as such
 
 @code
 #include "ErrorHandler.h"
@@ -182,7 +191,7 @@ class ErrorHandler : public GenericSingleton<ErrorHandler> {
                const std::string& source,
                const std::string& message );
   
-    /// 4 argument version of notice
+    /// 4 argument version of Note(): the two message strings are joined with a blank
     void Note( CSMP_MESSAGE err_type,
                const std::string& source,
                const std::string& message1,
@@ -195,10 +204,10 @@ class ErrorHandler : public GenericSingleton<ErrorHandler> {
     /// returns how many errors are allowed before program termination is triggered
     size_t MaximumNumberOfErrors() const;
   
-    /// writes the content of message containers stored by the handler to file
+    /// writes the messages so far in chronological order to file; called before a run is ended by a FATAL_ERROR, an EXCEPTION or too many errors
     void WriteErrorsToFile( const char* err_file="ErrorHandler.log" );
 
-    /// writes contents of contained maps to file
+    /// prints the number of messages of each type and all messages in chronological order to 'cerr'
     void Out() const;
 
   private:
@@ -207,7 +216,6 @@ class ErrorHandler : public GenericSingleton<ErrorHandler> {
 
   private:
 
-    BE_Time            timer_;        ///< for the reporting of errors using time formatted to ascii strings
     CSMP_OUTPUT_LEVEL  verbose_;      ///< CSMP_OUTPUT_LEVEL stored as a short enumeration (see csmp::Exception)
     long               errors_;       ///< errors incurred where something actually went wrong as opposed to a problem with- or without consequences
     long               warnings_;     ///< problems incurred
@@ -218,8 +226,8 @@ class ErrorHandler : public GenericSingleton<ErrorHandler> {
     std::multimap<std::string,std::string>  minfos_;          ///< log of info messages
     std::multimap<std::string,std::string>  mwarnings_;       ///< log of warnings
     std::multimap<std::string,std::string>  merrors_;         ///< log of errors
-    //  time       message
-    std::map<std::string,std::string>       error_sequence_;  ///< chronological sequence of messages
+    //          time         message
+    std::vector<std::pair<std::string,std::string> >  error_sequence_;  ///< all messages in the order of their occurrence
  }; 
  
 } // csmp

@@ -47,23 +47,25 @@ void DESAdvectionDiffusion2D_Example::Specifications()
   SetDifficulty( 3 );
   SetCategory( "Simulation of Physical Processes" );
   AddAuthor( "Qi Shao" );
-  AddDescription( "A steady state pressure diffusion equation solved using a fully" );
-  AddDescription( "implicit FE discretisation and computes the velocity field averwards. This velocity field is" );
-  AddDescription( "then used to compute the advection of a non-reacting chemical species with both the " );
-  AddDescription( "discrete event simulation (DES) and the time-driven simulation (TDS)." );
-  AddDescription( "Their outputs are written to VTK files and and their efficiency are compared." );
-  AddDescription( "A simple quadrilateral FE mesh is generated automatically in CSMP from which the Model is built." );
+  AddDescription( "The steady-state pressure equation 0 = ∇·((k/μ)∇p) + S is solved with a fully" );
+  AddDescription( "implicit FE discretisation and the Darcy velocity field is computed afterwards. This velocity field is" );
+  AddDescription( "then used to compute the advection of a non-reacting chemical species, either with" );
+  AddDescription( "discrete event simulation (DES) or with time-driven simulation (TDS) (user choice at run time)." );
+  AddDescription( "Outputs are written to VTK files every 36 h over 720 h; the CPU time of the chosen method is printed." );
+  AddDescription( "The 2D quadrilateral model 'tutorial2_input_20x20' (20 m × 20 m) is read from CSMP native binary files." );
   AddRequirement( "tutorial2_input_20x20 (CSMP native binary files), DES_variables.txt");
 } // Initialize()
 
 // **********************************************************************************************
 //
-// A CSMP main file that first solves the steady state pressure diffusion equation using a fully
-// implicit FE discretisation and computes the velocity field averwards. This velocity field is
-// then used to compute the advection of a non-reacting chemical species with both,
-// discrete event simulation (DES, asynchronous) and (standard global-CFL controlled) time-driven simulation (TDS).
-// Outputs are written to VTK files and and simulation accuracy and efficiency are compared.
-// A simple quadrilateral FE mesh is generated automatically in CSMP from which the Model is built.
+// A CSMP main file that first solves the steady-state pressure diffusion equation using a fully
+// implicit FE discretisation and computes the velocity field afterwards. This velocity field is
+// then used to compute the advection of a non-reacting chemical species with either
+// discrete event simulation (DES, asynchronous) or (standard global-CFL controlled) time-driven simulation (TDS),
+// selected by the user. Outputs are written to VTK files and the CPU time of the run is printed,
+// so that accuracy and efficiency of DES and TDS can be compared by running the example twice.
+// The quadrilateral model 'tutorial2_input_20x20' is read from CSMP native binary files
+// (the Quadrilaterator header is included but not used).
 //
 // **********************************************************************************************
 
@@ -93,14 +95,14 @@ void DESAdvectionDiffusion2D_Example::Run()
     // --------------------------------------------
     // assigning material properties
     model.InputPropertyValue( "porosity",         makeScalar(PLAIN,0.1) );     // always as a fraction
-    model.InputPropertyValue( "diffusivity",      makeScalar(PLAIN,1.0e-06) ); // solute diffusivity (units m2 s-1)
+    model.InputPropertyValue( "diffusivity",      makeScalar(PLAIN,1.0e-06) ); // solute diffusivity (units m²/s)
 
     // assigning initial conditions
     model.InputPropertyValue( "fluid pressure",        makeScalar(PLAIN,1.0e+07) );  // always in Pascal
-    model.InputPropertyValue( "fluid volume source",   makeScalar(PLAIN,0.0) );      // no sources/sinks (units m3 m-2 s-1)
-    model.InputPropertyValue( "concentration",         makeScalar(PLAIN,1.0) );      // initially one (units kg m-3)
+    model.InputPropertyValue( "fluid volume source",   makeScalar(PLAIN,0.0) );      // no sources/sinks (units m³ m⁻² s⁻¹)
+    model.InputPropertyValue( "concentration",         makeScalar(PLAIN,1.0) );      // initially one (units kg/m³)
     model.InputPropertyValue( "new concentration",     makeScalar(PLAIN,0.0) );
-    model.InputPropertyValue( "nodal concentration source",  makeScalar(PLAIN,0.0) );      // no sources/sinks for solute (units kg m-3 s-1)
+    model.InputPropertyValue( "nodal concentration source",  makeScalar(PLAIN,0.0) );      // no sources/sinks for solute (units kg m⁻³ s⁻¹)
 
     // assigning boundary conditions such that flow is from LEFT to RIGHT and solute
     // transport occurs in the same direction
@@ -116,18 +118,18 @@ void DESAdvectionDiffusion2D_Example::Run()
     string region_name("CENTRAL_REGION");
     cout << "\nmain: Forming the Region '" << region_name << "': " << endl;
 
-    // all elements in permeability range 1.0e-21 to 1.0e-19 (Color value 0 and 236 to 255) are collected in the Region CENTRAL REGION
-    // NB: Other color values of 128 corresponds to permeability of 1.0e-15
+    // all elements in permeability range 10⁻²¹ to 10⁻¹⁹ m² (Color value 0 and 236 to 255) are collected in the Region CENTRAL REGION
+    // NB: Other color values of 128 corresponds to permeability of 10⁻¹⁵ m²
     model.FormRegionFrom( region_name.c_str(), "permeability", 1.0e-21, 1.0e-19 );
 
-    // Change the porosity to 0.3 and permeability 1.0e-13 to everywhere in the Region
+    // Change the porosity to 0.3 and permeability to 10⁻¹³ m² everywhere in the Region
     model.Region(region_name.c_str()).InputPropertyValue( "porosity", makeScalar(PLAIN,0.3) );
     model.Region(region_name.c_str()).InputPropertyValue( "permeability", makeScalar(PLAIN,1.0e-13) );
 
     // -----------------------------------------------------------------------------------------
     // 4.0 Interrelation to compute hydraulic conductivity from permeability and fixed viscosity
     // -----------------------------------------------------------------------------------------
-    ConstantFactor<2U,divides>  conductivity( model.Database(), "conductivity", "permeability", 0.001 ); // viscosity 1 cp = 0.001 Pa s
+    ConstantFactor<2U,divides>  conductivity( model.Database(), "conductivity", "permeability", 0.001 ); // K = k/μ with viscosity μ = 1 cP = 0.001 Pa·s
 
     // calculate values
     model.Apply( conductivity );
@@ -136,9 +138,9 @@ void DESAdvectionDiffusion2D_Example::Run()
     printRangeOfVariable( model, "conductivity" );
 
     // ------------------------------------------------------------------------------------------
-    // 5.0 Setting up an FE algorithm to solve the diffusion equation 0 = div(K grad p) + S
+    // 5.0 Setting up an FE algorithm to solve the diffusion equation 0 = ∇·(K ∇p) + S
     //     p = fluid pressure
-    //     K = k/mu = hydraulic conductivity (from above)
+    //     K = k/μ = hydraulic conductivity (from above)
     //     S = volumetric source term
     //
     //     We solve the discretised equation full implict as
@@ -147,7 +149,7 @@ void DESAdvectionDiffusion2D_Example::Run()
     //
     // ------------------------------------------------------------------------------------------
 
-    // create the CSMP FE Algorithm with SAMG solver
+    // create the CSMP FE Algorithm with the SAMG solver (if available) or the default linear solver
 #ifdef CSMP_WITH_SAMG_SOLVER
     SAMG_Solver  samg_solver;
     PDE_Integrator<2U,Element>  fluid_pressure(samg_solver);
@@ -186,7 +188,7 @@ void DESAdvectionDiffusion2D_Example::Run()
     // -----------------------------
     // 6.0 Output initial conditions
     // -----------------------------
-    // output to vtk and matlab
+    // output to VTK
     VTK_Interface<2U>     vtk_output;
 
 
@@ -197,7 +199,7 @@ void DESAdvectionDiffusion2D_Example::Run()
     vtk_output.OutputDataToVTK( model, "volume_flux",    "volume flux",    0 );
 
     // -------------------------------------------------------------
-    // 7.0 Construct the finite volume grid and transport algorithms
+    // 7.0 Read the CFL multiplier for the transport algorithm (constructed in step 9/10)
     // -------------------------------------------------------------
     Standard_IO_Handler  stdio;
     double cfl_multiplier; // for explicit transport, CFL should be mulitplied by 0.5
@@ -212,7 +214,7 @@ void DESAdvectionDiffusion2D_Example::Run()
     double	hours = 720.0;
     double	max_time=hours*hour;    
     double	time_increment(2.0*hour); // timestep 2 hours
-    const long	save_frequency(hours/40);  // write results to file
+    const long	save_frequency(hours/40);  // write results every 18 time steps (= 36 h)
     
     double	model_time(0.);	// global time for simulated runtime
     size_t	save_counter(1), time;     
@@ -229,6 +231,8 @@ void DESAdvectionDiffusion2D_Example::Run()
     cerr <<"\n\nmain: Starting DES simulation: "<<endl;
     clock_t T_begin= clock();    
     DESAdvectionDiffusion<2U> DES_transport(model, "Model", cfl_multiplier, PEP_factor, false);
+    // fluid fluxes that balance over the finite volumes also in non-simplex elements (needed for mass conservation)
+    DES_transport.UseConservativeFacetFluxes( "fluid pressure", "conductivity" );
    
     while ( model_time < max_time )
     {
@@ -267,10 +271,12 @@ void DESAdvectionDiffusion2D_Example::Run()
     cerr <<"\n\nmain: Starting TDS simulation: "<<endl;
     clock_t	T_begin= clock();   
     DESAdvectionDiffusion<2U> TDS_transport(model, "Model", cfl_multiplier, PEP_factor, false);
+    // fluid fluxes that balance over the finite volumes also in non-simplex elements (needed for mass conservation)
+    TDS_transport.UseConservativeFacetFluxes( "fluid pressure", "conductivity" );
     
     while ( model_time < max_time )
     {
-         // compute advection of solute with DES
+         // compute advection of solute with TDS
          TDS_transport.AdvectVariable_TDS( time_increment, n_threads);
                  
          // increment time

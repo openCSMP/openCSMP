@@ -127,7 +127,7 @@ namespace csmp
     n->Read(xCl_key, xCl);
     n->Read(xCv_key, xCv);
 
-    // transport magmatic and copper variables LHS
+    // transport magmatic variables LHS
     if (with_magma)
       {
         n->Read(m_ml_key, m_ml);
@@ -265,7 +265,7 @@ namespace csmp
     n->Read(xml_key, xml);
     n->Read(xmv_key, xmv);
 
-    // transport magmatic and copper variables
+    // transport magmatic variables
     if (with_magma)
     {
         n->Read(m_mml_key, m_mml);
@@ -303,7 +303,7 @@ namespace csmp
     xCl() /= pore_volume_change_factor();
     xCv() /= pore_volume_change_factor();
 
-    // transport magmatic and copper variables LHS
+    // transport magmatic variables LHS
     if (with_magma)
       {
         m_ml() /= pore_volume_change_factor();
@@ -330,7 +330,7 @@ namespace csmp
     xml() /= pore_volume_change_factor();
     xmv() /= pore_volume_change_factor();
 
-    // transport magmatic and copper variables RHS
+    // transport magmatic variables RHS
     if (with_magma)
     {
         m_mml() /= pore_volume_change_factor();
@@ -360,7 +360,7 @@ namespace csmp
     n->Store(xCl_key, xCl);
     n->Store(xCv_key, xCv);
 
-    // transport magmatic and copper variables LHS
+    // transport magmatic variables LHS
     if (with_magma)
       {
         n->Store(m_ml_key, m_ml);
@@ -476,12 +476,12 @@ namespace csmp
 
     if (with_lithium)
     {
-        liCl_key = model.Database().StorageKey("li content liquid");               //LHS,
-        liCv_key = model.Database().StorageKey("li content vapor");                //LHS,
-        liCf_key = model.Database().StorageKey("li content fluid");               //"LHS" = cCl+cCv, probably useless to scale
+        liCl_key = model.Database().StorageKey("lithium content liquid");               //LHS,
+        liCv_key = model.Database().StorageKey("lithium content vapor");                //LHS,
+        liCf_key = model.Database().StorageKey("lithium content fluid");               //"LHS" = cCl+cCv, probably useless to scale
 
-        liml_key = model.Database().StorageKey("liquid li mobility");
-        limv_key = model.Database().StorageKey("vapor li mobility");
+        liml_key = model.Database().StorageKey("liquid lithium mobility");
+        limv_key = model.Database().StorageKey("vapor lithium mobility");
     }
 
   }

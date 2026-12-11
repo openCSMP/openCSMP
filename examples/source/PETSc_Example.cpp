@@ -70,22 +70,37 @@ void PETSc_Example::Specifications()
   SetDifficulty( 3 );
   SetCategory( "Numerical Methods" );
   AddAuthor( "SKM" );
-  AddDescription( "Linear elasticity in model with fracture void; demonstration of PETSc_Solver application." );
-  AddDescription( "Example shows both, the solution of a vector (displacement) and a scalar (fluid pressure) variable problem." );
+  AddDescription( "Linear elasticity in model with a soft (low E) fracture interior; demonstration of PETSc_Solver application" );
+  AddDescription( "(KSP cg, PC gamg, rel. tol. 10⁻⁸; falls back to CSMP_DEFAULT_LINEAR_SOLVER without PETSc)." );
+  AddDescription( "Example shows both, the solution of a vector (displacement) and a scalar (fluid pressure) variable problem:" );
+  AddDescription( "−∇·((k/μ)∇p) = Q_v, then ∇·(σ' − p I) + ρg = 0 (plane stress) on the whole model; results written for region 'rock'." );
+  AddDescription( "No interactive choices. NOTE: the boundary stress line in blunt30deg.1-configuration.txt is commented out," );
+  AddDescription( "so the boundary-stress term currently applies no load." );
   AddDescription( "source in: PETSc_Example.cpp" );
-  AddRequirement( "default input file set (Triangle mesher): 'blunt30deg.1', blunt30deg.1-configuration.txt, PETSc_Example-variables.txt");
+  AddRequirement( "CSMP native format model 'blunt30deg.1' (fixed) in csmp_native_format_models" );
+  AddRequirement( "  (generated from the Triangle files input_meshes/blunt30deg.1.* by 'Build CSMP native format models using various interfaces')" );
+  AddRequirement( "blunt30deg.1-configuration.txt and PETSc_Example-variables.txt in variables_and_configuration_files" );
 }
 
 
 
 /** *****************************************************************************************
 
-   Solves 'fluid pressure' everywhere and linear elasticity problem within the model subregion region 'rock'
-   Pore pressure is taken into account assuming a  Biot coupling coefficient of 1.
-   
-   The PETSc_Solver  is demonstrated here for separate scalar and vector primary (solution) variables and combined boundary conditions
- 
+   Solves 'fluid pressure' everywhere,
+        −∇·( (k/μ) ∇p ) = Q_v ,   μ = 1.0×10⁻³ Pa·s ,
+   and then the linear elasticity problem on the whole model (restricted_to_rock = false),
+        ∇·(σ' − α p I) + f = 0 ,   σ' = D : ε(u) ,
+   in plane stress, with body forces f = ρg ("gravity force"), boundary stresses ("Neumann stress"),
+   volume strains ("dilatation") and pore pressure, assuming a Biot coupling coefficient α = 1.
+   Results (displacement, strain, stress, mean stress, stress-xy, dilatation, fluid pressure, area, velocity)
+   are written on the deformed mesh for region 'rock' only (VTU, file set 'blunt30deg.1', time step 1).
+
+   The PETSc_Solver is demonstrated here for separate scalar and vector primary (solution) variables and combined boundary conditions
+
    Example uses model 'blunt30deg.1'  an inclined blunt-tip fracture in the calculation
+
+   Note: with the current blunt30deg.1-configuration.txt the only Neumann stress line (RIGHT) is commented out,
+   so the boundary-stress term applies zero traction; 'dilatation' is initialised to 0.
 
    *****************************************************************************************
 
@@ -139,7 +154,7 @@ void PETSc_Example::Run()
   // ---------------------------------------------------------------------------------------
     Region<2U>& model_domain(model.Region("Model"));
     double  initial_area = model_domain.Volume();
-    cout <<"\nmain: The model has an initial area of: "<< initial_area<<" m^2."<< endl;
+    cout <<"\nmain: The model has an initial area of: "<< initial_area<<" m²."<< endl;
 
   // ---------------------------------------------------------------------------------------
   // 3. Material properties, groups etc. & initial & essential conditions
@@ -147,7 +162,7 @@ void PETSc_Example::Run()
     Standard_IO_Handler  stdio;
     bool  restricted_to_rock      =  false; // stdio.RecordLogicalChoice("Would you like to restrict computation to group 'rock'");
     bool  with_plane_stress       =  true; // stdio.RecordLogicalChoice("Would you like to model 'plane stress'");
-    bool  with_boundary_stresses  =  true; // (load on top boundary) stdio.RecordLogicalChoice("Would you like to model 'boundary stresses'");
+    bool  with_boundary_stresses  =  true; // (Neumann stress from configuration file; currently none is set) stdio.RecordLogicalChoice("Would you like to model 'boundary stresses'");
     bool  with_body_forces        =  true; // (action of gravity on rock mass) stdio.RecordLogicalChoice("Would you like to model 'body forces'");
     bool  with_pore_pressure(true);
     bool  with_volume_strains(true);
@@ -160,7 +175,7 @@ void PETSc_Example::Run()
 
 
   // ---------------------------------------------------------------------------------------
-  // 5. Computing fluid pressure
+  // 4. Computing fluid pressure: −∇·((k/μ)∇p) = Q_v, with "conductivity" = k/μ
   // ---------------------------------------------------------------------------------------
   // interrelation demontrating the use of STL unary functions
     if ( with_pore_pressure ) {
@@ -177,7 +192,7 @@ void PETSc_Example::Run()
 
 
   // ---------------------------------------------------------------------------------------
-  // 4. Defining and computing linear elastic response
+  // 5. Defining and computing linear elastic response: ∇·(σ' − p I) + f = 0
   //    (result is the vector variable "displacement" which requires specific solution approach)
   // ---------------------------------------------------------------------------------------
 #if defined(CSMP_WITH_PETSC_SOLVER)
@@ -230,7 +245,7 @@ void PETSc_Example::Run()
         
         // solving the mechanics problem on whole model
         // ============================================
-        deformation.IntegrateOver( model_domain );
+        deformation.IntegrateOver( model, model_domain ); // the model is needed for the boundary integrals (boundary stresses)
       }
     else {
         // printing the variable values that enter the equations for the whole model domain
@@ -269,8 +284,8 @@ void PETSc_Example::Run()
   // ---------------------------------------------------------------------------------------
     model.MoveNodeCoordinatesBy("displacement");
     double  final_area = model_domain.Volume();
-    cout <<"\nmain: The model now has an area of: "<< final_area <<" m^2."<< endl;
-    cout <<" Its area changed by "<< final_area - initial_area <<" m2"<< endl;
+    cout <<"\nmain: The model now has an area of: "<< final_area <<" m²."<< endl;
+    cout <<" Its area changed by "<< final_area - initial_area <<" m²"<< endl;
 
 
   // ---------------------------------------------------------------------------------------
@@ -296,8 +311,8 @@ void PETSc_Example::Run()
 
 /**
    For the pressure applied at the model TOP and BOTTOM boundary, this
-   method computes the pore pressure in the region of interest.
-   Subsequently, the Darcy velocity is computed in a post-processing step.
+   method computes the steady-state pore pressure −∇·((k/μ)∇p) = Q_v over the whole model.
+   Subsequently, the Darcy velocity q = −(k/μ)∇p is computed in a post-processing step.
 */
 void PETSc_Example::SteadyStatePressure( Model<2U>& model )
  {
@@ -326,7 +341,7 @@ void PETSc_Example::SteadyStatePressure( Model<2U>& model )
     VelocityAndVolumeFlux<2U>       postpro( model, "conductivity", "porosity", "fluid pressure" );
 
     pressure.Add( &conductance );        // conductance matrix
-    pressure.Add( &source );             // mass matrix
+    pressure.Add( &source );             // source term (right-hand side)
     pressure.AddPostProcess( &postpro ); // velocity and volume flux post-processing
 
     model.Apply( pressure );

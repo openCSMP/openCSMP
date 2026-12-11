@@ -141,10 +141,12 @@ void EigenSolver::SolveMatrixEquation( CompressedRowMatrix& A,
 {
     ErrorHandler& csmp_error( ErrorHandler::Instance() );
 
-    // 0. initial checks
+    // 0. a note for large systems: the direct solver is reliable, but its cost grows quickly with the system size
     if ( b.size() >= 20000U )
-      csmp_error.Note( WARNING, "EigenSolver::SolveMatrixEquation",
-                       "default setting is a direct solver and system has more than 20k DOF; solution may take time, consider using iterative solver");
+      csmp_error.Note( INFO, "EigenSolver::SolveMatrixEquation",
+                       "solving " + to_string( b.size() ) + " unknowns with the direct sparse LU solver of Eigen. "
+                       "This is reliable, but time and memory grow quickly with the number of unknowns; if a much larger "
+                       "system becomes too slow, use an iterative solver (PETSc, or SAMG if you have a licence)." );
 
     // 1. convert sparse matrix to eigen sparse matrix
     // generic eigen sparse matrix is used

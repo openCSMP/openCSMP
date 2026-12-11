@@ -12,13 +12,13 @@ namespace csmp {
 
 /** Area center of mass of a planar, closed, convex quadrilateral defined by vecPoints.
 
-@section arguments Input Arguments 
+@section AP_algebraUtilities_cpp_arguments Input Arguments 
 
 The four vertices defining the quadrilateral. 
 
 @param vecCenter The center of area.
 
-@section implementation Implementation
+@section AP_algebraUtilities_cpp_implementation Implementation
 
 Algorithm: 
 -suppose the quadrilateral has vertices: p0,p1,p2,p3 
@@ -26,7 +26,7 @@ Algorithm:
 -suppose center of mass (p3,p0,p1)=c3; center of mass (p1,p3,p2)=c4 
 The area centroid of mass will be the intersection between c1c2 and c3c4; 
 
-@section application Application
+@section AP_algebraUtilities_cpp_application Application
 
 The main idea is to calculate the center of the area of the given quadrilateral.
 */
@@ -57,7 +57,7 @@ template void areaCenterOfMass( const vector<Point<3U> >&, Point<3U>& );
 
 /** Calculates the intersection of two lines in 3D.
 
-@section arguments Input Arguments 
+@section AP_algebraUtilities_cpp_arguments_2 Input Arguments 
 
 Four delimiting point of the intersecting lines. Pt1 and pt2 delimit the first 
 line while pt3 and pt4 delimit the second line.
@@ -65,13 +65,13 @@ line while pt3 and pt4 delimit the second line.
 @return true if the lines do intersect, false if they are parallel or equal.
 If intersecting, it returns the point where they intersect.
 
-@section implementation Implementation
+@section AP_algebraUtilities_cpp_implementation_2 Implementation
 
 Based on Goldman 1990 - Mathworld Line-Line Intersection 
 Finds the inetrsection between the two lines, defined each by
 the given pair of 3d coordinates.
 
-@section application Application
+@section AP_algebraUtilities_cpp_application_2 Application
 
 Determine the point where two lines intersect.
 */

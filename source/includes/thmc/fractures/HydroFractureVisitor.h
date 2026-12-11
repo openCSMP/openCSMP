@@ -45,9 +45,7 @@ class HydroFractureVisitor : public Visitor<dim> {
 
 #endif
 
-/*
 
-copyright (c) 1999 by Dr. Stephan K. Matthaei & Stephen G. Roberts */
 
 
 

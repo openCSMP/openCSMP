@@ -23,7 +23,7 @@ namespace csmp {
 /** Computes the 2D material property matrix for plane strain
 computations, see Cook et al. p. 21.  
 
-@section arguments Input Arguments 
+@section mechanics_cpp_arguments Input Arguments 
 
 Young's modulus and  Poisson's ratio as double variables and a 
 Meschach matrix into which the result is returned.  
@@ -300,7 +300,7 @@ first and second term in the equation,
  respectively, using Cauchy's formula. For description see 
  Pollard & Fletcher, p. 215.  
 
-@section arguments Input Arguments 
+@section mechanics_cpp_arguments_2 Input Arguments 
 
 The first argument is a tensor of the Cartesian stresses (as opposed to
 the principal stresses). The second argument is the outward-pointing unit

@@ -48,17 +48,17 @@ namespace csmp
      @class CriticalPointH2O CriticalPointH2O.h "eos/h2o_nacl/CriticalPointH2O.h"                                              
                                                                                                                       
      @author Thomas Driesner, ETH Zuerich                                                                             
-     @section contact Contact                                                                                         
+     @section TriplePointNaCl_h_contact Contact                                                                                         
      thomas.driesner@erdw.ethz.ch                                                                                     
     
-     @section motivation Motivation                                                                                   
+     @section TriplePointNaCl_h_motivation Motivation                                                                                   
      TriplePointNaCl contains the triple point parameters (temperature, pressure, and composition) of the pure NaCl phase halite, liquid, and vapor at its triple point according to the fits obtained in the paper
 
      Driesner T. and Heinrich C.A. (2007): The system H2O-NaCl. Part I: Correlation formulae for phase relations in temperature-pressure-composition space from 0 to 1000oC, 0 to 5000 bar, and 0 to 1 XNaCl. Geochimica et Cosmochimica Acta 71, 4880-4901.
 
-     @section dependencies Dependencies                                                                               
+     @section TriplePointNaCl_h_dependencies Dependencies                                                                               
 
-     @section testing Testing                                                                                         
+     @section TriplePointNaCl_h_testing Testing                                                                                         
   */
     
 

@@ -9,6 +9,10 @@
 
 namespace csmp {
 
+/**
+   Reads a 'Triangle' mesh (e.g. blunt30deg.1), configures the Model from file and exports it to UG4's ProMesh (.ugx),
+   VTU and CSMP native binary format.
+ */
 class  UG4_ProMeshOutput_Example : public Example {
 public:
   virtual void Run();

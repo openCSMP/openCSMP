@@ -9,6 +9,7 @@
 
 namespace csmp {
 
+/// basic operations with the csmp variable types ScalarVariable, VectorVariable and TensorVariable (scaling, ×, −, v·T)
 class  VariablesBasic_Example : public Example{
 public:
   virtual void Run();

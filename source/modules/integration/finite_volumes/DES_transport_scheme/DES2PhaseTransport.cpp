@@ -8,7 +8,7 @@
 #include "CSMP_mathUtilities.h"
 #include "FlowFunctionsModule.h"
 #include "VTU_Interface.h"
-#if defined(OPENMP)
+#if defined(_OPENMP)
 #include "omp.h"
 #endif
 
@@ -39,6 +39,7 @@ DES2PhaseTransport<dim,FLOW_FUNCTIONS>::DES2PhaseTransport(  Model<dim>& m,
     rate_count_(0U), update_count_(0U),
     T_RateOfChange_(0.), T_Schedule_(0.), T_InsertToHeap_(0.), T_Update_(0.), T_Synchronize_(0.), T_RemoveFromHeap_(0.), T_AdvectVariable_(0.)
 {
+    if( with_gravity_forces_ ) synchronization_fraction_ = 0.03; // see SetSynchronizationFraction()
     InitializeBasicVariablsAndKeys();
     sg_.InstantiateFiniteVolumes();
     InitializeFiniteVolumeProperties();

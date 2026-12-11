@@ -28,12 +28,12 @@ namespace csmp {
 @author G. Roberts
 @date 2001
 
-@section motivation Motivation
+@section SAMG_Settings_h_motivation Motivation
 
 Factoring out SAMG tuning parameters in a separate class so that they
 can be changed independently of the solver object.
 
-@section design Design Intent
+@section SAMG_Settings_h_design Design Intent
 
 SAMG_Settings objects store SAMG tuning parameters. These tuning parameters
 are divided into switches and their subswitches.

@@ -74,13 +74,13 @@ std::ostream& operator<< (std::ostream& os, const CommandLineParser& parser);
 @author A. Burri
 @date 2003
 
-@section motivation Motivation
+@section CommandLineParser_h_motivation Motivation
  
 Command line parser which allows for type-safe Unix-like command line
 parsing. 
 
  
-@section design Design Intent
+@section CommandLineParser_h_design Design Intent
  
 The command line parser makes command line parsing safer and easier.
 Beside alleviating the need to do error-prone string parsing it offers
@@ -102,18 +102,18 @@ are forced to use the end of options marker if you want to pass non-
 option arguments after a flag. 
 
  
-@section applicability Applicability
+@section CommandLineParser_h_applicability Applicability
  
 Parsing of command lines in the main function of a program. 
 
-@section implementation Implementation
+@section CommandLineParser_h_implementation Implementation
  
 Stand-alone class. Member template methods used. The command line is
 parsed in the constructor and the items can be retrieved using get
 functions. 
 
  
-@section examples Application Examples
+@section CommandLineParser_h_examples Application Examples
 
 @code
 int main(int argc, char** argv) {

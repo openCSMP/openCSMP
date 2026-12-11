@@ -118,7 +118,7 @@ mtrl * volume integral (NT nmult NT op) dNi
 Here, the op (Operand) is the fluid density and 'nmult' is the nodal
 property which is used as material multiplier.  
 
-@section arguments Input Arguments 
+@section NumIntegral_dNT_v_dV_cpp_arguments Input Arguments 
 
 A reference to the finite-element from which the contribution is 
 computed.  

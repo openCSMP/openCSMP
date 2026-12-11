@@ -4,6 +4,7 @@
 
 #include "SplitBoundaryInterface.h"
 
+#include <algorithm>
 #include <ranges>
 
 #include "ModelTopology.h"
@@ -1613,6 +1614,14 @@ pair<string,bool>  SplitBoundaryInterface<dim, SPLITBOUNDARY_COMPLEX>::CreateSpl
              // flagging outside region for rebuild because it has new nodes
              region2.ScheduleForRebuild();
              modelComplex->UpdateRegions();
+             // the region 'Model' and any other non-unique region that contains elements on the outside
+             // have new nodes as well, so their node vectors are rebuilt
+             for ( auto rit=modelComplex->RegionsBegin(); rit!=modelComplex->RegionsEnd(); ++rit ) {
+                  csmp::Region<dim>& region = (*rit).second;
+                  if ( any_of( halo_elements.begin(), halo_elements.end(),
+                               [&region]( const Element<dim>* const eptr ) { return region.Contains( eptr ); } ) )
+                    region.RebuildSubDomainAfterChangeOfNodeVector();
+               }
              // all done
              return make_pair(split_boundary_name,true);
           }

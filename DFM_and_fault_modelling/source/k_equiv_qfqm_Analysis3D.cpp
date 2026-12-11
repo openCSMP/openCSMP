@@ -339,7 +339,6 @@ static int k_equiv_qfqm_Analysis3D( const char* model_name, bool with_vtk_output
   const bool verbose(false);
 
   cout <<"\n\nCSMP++ FRACTURE - MATRIX EQUIVALENT PERMEABILITY & FRACTURE-MATRIX FLUX RATIO ANALYZER"<< endl;
-  cout <<"copyright (c) Stephan K. Matthai (2013)."<< endl << endl;
   printSpecifications();
 
   Standard_IO_Handler    stdio( model_name );

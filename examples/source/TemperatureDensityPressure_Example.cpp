@@ -43,7 +43,10 @@ void TemperatureDensityPressure_Example::Specifications()
   AddDescription( "vertical (1D) temperature - fluid density - fluid pressure distribution" );
   AddDescription( "this example also illustrates the output of text files and Maple plots to paste into worksheets" );
   AddDescription( "source in: 'TemperatureDensityPressure_Example.cpp'" );
-  AddRequirement( "variable file (example17.txt)");
+  AddDescription( "4 km tall column of 4000 linear bar elements: steady-state temperature ∇·(λ∇T) + H = 0 (λ = 2.2 W/(m·K)), then hydrostatic pressure ∇·(K(∇p − ρ_f g)) = 0 with IAPWS ρ_f(p,T), 6 fixed iterations; p = 101325 Pa at the top" );
+  AddDescription( "prompts: top and bottom temperature (°C) and heat source (W/m³); acceleration of gravity (m/s²); total dissolved solids (ppm = g/t)" );
+  AddDescription( "output: temperature0.txt, fluid-pressure0.txt, fluid-density0.txt and Maple files *_maple_dataset0.mpl" );
+  AddRequirement( "variable file (example17.txt); no mesh files (the 1D mesh is built in the code)");
 
 }
 
@@ -62,10 +65,13 @@ void TemperatureDensityPressure_Example::Specifications()
     1. First a vertical (1D) temperature profile is computed. This can be done in a single
        step because it is essentially independent on fluid density.
        
-    2. Using an initial guess of the water density of 1000 kg/m3 an iterative process
-       is started where rho(p,T) is adjusted incrementally using the new pressure estimates.
-       If no further change occurs (within a given tolerance), 
-       the (Picard) iteration is stopped.
+    2. Starting from p = 101325 Pa everywhere, water density ρ_f(p,T) is computed
+       (IAPWS), and the hydrostatic pressure ∇·(K(∇p − ρ_f g)) = 0 is solved; ρ_f(p,T)
+       is then updated using the new pressure estimate. This (Picard) iteration is
+       carried out a fixed number of 6 times (no convergence test).
+
+    3. For comparison, an "analytic" profile p = p_top + Σ ρ g Δz (element fluid density incl. dissolved solids, entered g)
+       is integrated top-down element by element ("fluid pressure analytic").
         
    @attention Use Maple or Excel to visualize '*.mpl' and '*.txt' output files, respectively.
  
@@ -160,7 +166,7 @@ void TemperatureDensityPressure_Example::Run()
     csmp::Index     pfa_key  = model.Database().StorageKey("fluid pressure analytic");
     ScalarVariable  pf_top(DIRICH,101325.); // 1 bar
     // the last node (id=n_nodes) is located at the top of the model (by anology with the Y-axis)
-    model.InputBoundaryValue( CNR1, "fluid pressure", pf_top );
+    model.InputBoundaryValue( CNR2, "fluid pressure", pf_top );  // 1 bar at the top (CNR2, where T_top is set)
     model.InputBoundaryValue( CNR2, "fluid pressure analytic", pf_top );
   
 
@@ -181,7 +187,7 @@ void TemperatureDensityPressure_Example::Run()
 
     NumIntegral_dNT_lhsop_dN_dV<1U>  hydrostatic_conductance( model.Database(), "conductivity",  "fluid pressure", "fluid pressure" );
 
-    cout <<"\nmain: enter the acceleration of gravity (kg/m.s2): in the area of interest: ";
+    cout <<"\nmain: enter the acceleration of gravity (m/s²) in the area of interest: ";
     double acc_gravity(9.81);
     cin >> acc_gravity;
     // unless specified otherwise, in a 1D model, gravity will automatically act in the x-direction
@@ -193,18 +199,18 @@ void TemperatureDensityPressure_Example::Run()
 
 
     // 8. Compute the initial hydrostatic pressure. Since fluid properties will change after the pressure was computed
-    //     recompute the fluid properties and fluid pressure 3 times such that fluid pressure and fluid properties converge
+    //     recompute the fluid properties and fluid pressure 6 times such that fluid pressure and fluid properties converge
     // --------------------------------------------------------------------------------------------------------------------
     // fluid salinity is accounted for in the crudest fashion: the weight of the
     // total dissolved solids is simply added to the fluid density
     cout <<"\nmain: Enter the amount of total dissolved solids (ppm = g/tonne; normal seawater=35000 g/t): ";
-    double total_dissolved_solids(12000./1000.); // g->kg (157500-ppm = 157kg salt)
+    double total_dissolved_solids(12000./1000.); // value is overwritten by the user input below (157500 ppm ≈ 157 kg salt per tonne)
     cin >> total_dissolved_solids;
-    total_dissolved_solids /= 1000.; // gets kg/m3
+    total_dissolved_solids /= 1000.; // g/t → kg/t ≈ kg/m³
     printRangeOfVariable( model, "element fluid density" );
     PropertyHandle<1U>  rhof( model, "element fluid density", SCALAR, ELEMENT );
     rhof.OutputCondition(ANY);
-    rhof += total_dissolved_solids/1000.;
+    rhof += total_dissolved_solids;
     printRangeOfVariable( model, "element fluid density" );
 
     cout << "\n\n\nmain: Iterating fluid pressure to find correct fluid properties... " << endl;
@@ -219,20 +225,20 @@ void TemperatureDensityPressure_Example::Run()
       }
 
 
-    // 9. top down integration over density
+    // 9. top down integration over density: p = p_top + Σ ρ g Δz, with the element fluid density
+    //    (including the dissolved solids) and the entered acceleration of gravity
     // -------------------------------------------
     Region<1U>& model_domain = model.Region("ROCK");
     Element<1U>* eptr = (*model_domain.CellVector().rbegin()); // top-most element
-    const csmp::Index rhon_key  = model.Database().StorageKey("fluid density");
     ScalarVariable pf_analytic = pf_top;
     while(eptr->Neighbor(1))
       {
-          pf_analytic += eptr->Volume()*eptr->Read(rhon_key) * 9.8;
+          pf_analytic += eptr->Volume()*eptr->Read(rhow_key) * acc_gravity;
           eptr->N(0)->Store(pfa_key, pf_analytic);
           eptr=eptr->Neighbor(1);
       }
     // first node of first element
-    pf_analytic += eptr->Volume()*eptr->Read(rhon_key)*9.8;
+    pf_analytic += eptr->Volume()*eptr->Read(rhow_key)*acc_gravity;
     eptr->N(0)->Store(pfa_key, pf_analytic);
 
 

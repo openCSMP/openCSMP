@@ -21,7 +21,6 @@ template<uint32_t> class Node;
 \version   0a
 \date      6/12/2017
 \pre       base class for matrix operators
-\copyright The University of Melbourne
 
 */
 template<uint32_t dim>

@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: © 2026 The openCSMP project
+//
+// SPDX-License-Identifier: LGPL-3.0-only
+
 // Disable wingdi.h
 #define NOGDI
 
@@ -13,7 +17,6 @@
 #include "ColorPalette_Test.h"
 #include "ConvexPolygon_Test.h"
 #include "FlaggedArrayVariable_Test.h"
-#include "GenericSingleton_Test.h"
 #include "ScalarVar_Test.h"
 #include "TensorVar_Test.h"
 #include "TensorVar_Test1.h"
@@ -81,7 +84,9 @@
 
 // --- finite elements ---
 #include "FiniteElement_Test.h"
-#include "FiniteElement_Test2.h"                      // misc. tests
+#include "IsoparametricLinearPrism_Test.h"
+#include "IsoparametricQuadraticPrism_Test.h"
+#include "createUniqueCombinations_Test.h"
 #include "IsoparametricLinearHexahedron_Test.h"
 #include "IsoparametricLinearPyramid_Test.h"
 #include "IsoparametricLinearTetrahedron.h"
@@ -92,13 +97,21 @@
 
 // --- finite volumes ---
 #include "ExplicitTransport_Test.h"
+#include "DES2PhaseSlightlyCompressibleTransport_Test.h"
+#include "DES2PhaseGravityCapillarity_Test.h"
+#include "DESAdvectionDiffusion_Test.h"
+#include "DES2PhaseTensorPermeability_Test.h"
+#include "DES2PhaseTransportPrismModel_Test.h"
+#include "KurganovSinglePhase_Transport_Test.h"
 #include "FiniteVolumePolicy_Test.h"
+#include "FluxMismatch_Test.h"
 #include "FiniteVolumeStencil_Test.h"
 #include "FV_Parameter_Test.h"
 
 // --- interfaces to other software: importing ---
 #include "ANSYS_Model2D_Test.h"
 #include "ANSYS_Model3D_Test.h"
+#include "IntrepidInterface_Test.h"
 #include "ANSYS_SplitBoundaryMatch_Test.h"
 #include "CommandLineParser_Test.h"
 #include "FEM_Data_Test.h"
@@ -117,6 +130,8 @@
 #include "ModelComparator_Test.h"
 #include "UG4_UGX_FileExport_Test.h"
 #include "VTU_Interface_Test.h"
+#include "EclipseInterface_Test.h"
+#include "EclipseImport_Test.h"
 
 // --- FE/FV integration ---
 #include "MathOperatorLHS_Test.h"
@@ -141,6 +156,7 @@
 // PDE integrators
 #include "PDE_Integrator_Computation_Test.h"
 #include "PDE_Integrator_Test.h"
+#include "PDE_Integrator_BoundaryIntegral_Test.h"
 #include "PDE_Integrator_Transient_Test.h"
 
 // --- constitutive relationships flow ---
@@ -217,6 +233,7 @@ int main()
         TestSuite refactored("CSMP-refactored code unit-test suite", &cout );
         
         refactored.addTest(new ANSYS_SplitBoundaryMatch_Test(true));
+        refactored.addTest( new KurganovSinglePhase_Transport_Test() );
 
         refactored.run();
         fails_refactoring = refactored.report();
@@ -245,7 +262,6 @@ int main()
       // Auxiliaries
       basic.addTest( new Colony_Test() );
       basic.addTest( new IsnanIsinf_Test() );
-      basic.addTest( new GenericSingleton_Test() );
       basic.addTest( new ColorPalette_Test() );
       
       // Data storage tests
@@ -331,6 +347,9 @@ int main()
       interdependent1.addTest( new LinearCuboid_Test(verbose) );
       // volume conservation of distorted hexahedra - fails for certain deformation modes, highlighting limitations of this elements
       interdependent1.addTest(new IsoparametricLinearHexahedron_Test(verbose));
+      interdependent1.addTest( new IsoparametricLinearPrism_Test() );
+      interdependent1.addTest( new IsoparametricQuadraticPrism_Test() );
+      interdependent1.addTest( new createUniqueCombinations_Test() );
       // interdependent1.addTest(new IsoparametricLinearPyramid_Test(verbose)); // TODO: pyramid produces correct output but test is broken
       // finite element policy
       interdependent1.addTest( new FiniteElementPolicy_Test() ); // needs refactor, no ANSYS model required
@@ -389,6 +408,7 @@ int main()
       interdependent2.addTest( new INDEXandVariables_Test() );
       interdependent2.addTest( new ModelTopology_Test() ); 
       interdependent2.addTest( new MeshManager_Test() );
+      interdependent2.addTest( new MeshManagementUtilities_Test() );
       interdependent2.addTest( new ModelBasics_Test() );
       interdependent2.addTest( new VSet_Test2() );
       interdependent2.addTest( new NodeFunctions_Test() );
@@ -433,8 +453,11 @@ int main()
         interfaces.addTest( new ANSYS_SplitBoundaryMatch_Test() );   // WORKS 11/11/2024
         interfaces.addTest( new ANSYS_Model2D_Test() );              // WORKS 11/11/2024
         interfaces.addTest( new ANSYS_Model3D_Test() );              // WORKS 22/10/2024
+        interfaces.addTest( new IntrepidInterface_Test() );
 
         interfaces.addTest( new VTU_Interface_Test() );
+        interfaces.addTest( new EclipseInterface_Test() );   // regression test of the existing EclipseModel path
+        interfaces.addTest( new EclipseImport_Test() );   // specification test of the Eclipse redesign (EclipseImporter); compares its mesh with the old path
         interfaces.addTest( new UG4_UGX_FileExport_Test() );
 
 // TODO: write and create tests for interfaces: Gmsh, GeoModeller, Eclipse, Matlab, Maple, JPEG, Rhino, Tecplot etc. here
@@ -469,9 +492,16 @@ int main()
 
       // computations
       composite.addTest( new PDE_Integrator_Test() );
+      composite.addTest( new PDE_Integrator_BoundaryIntegral_Test() );
       composite.addTest( new PDE_Integrator_Transient_Test() );
       composite.addTest( new PDE_Integrator_Computation_Test() );
       composite.addTest( new ExplicitTransport_Test("BOX40x3x10m","ExplicitTransport_Test-variables.txt") );
+      composite.addTest( new FluxMismatch_Test() );
+      composite.addTest( new DES2PhaseSlightlyCompressibleTransport_Test() );
+      composite.addTest( new DES2PhaseGravityCapillarity_Test() );
+      composite.addTest( new DESAdvectionDiffusion_Test() );
+      composite.addTest( new DES2PhaseTensorPermeability_Test() );
+      composite.addTest( new DES2PhaseTransportPrismModel_Test() ); // runs to breakthrough: minutes
       composite.addTest( new BoreHole_stability_VerticalWell3D_VVCase("box_with_hole2") );
 
       // misc

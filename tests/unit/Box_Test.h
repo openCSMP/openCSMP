@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: © 2026 The openCSMP project
+//
+// SPDX-License-Identifier: LGPL-3.0-only
+
 #ifndef BOX_TEST_H
 #define BOX_TEST_H
 
@@ -18,6 +22,9 @@ class Box_Test : public Test
     virtual void run();
     
     void TestParsingOfFlags();
+
+    /// precedence of the BOX_BOUNDARY flags where boundaries meet: corner > edge > side > IRREGULAR > INTERNAL > NOT
+    void TestMostSpecificBoundaryFlag();
   
     bool TestBoundaryFlagAssigment2D();
     

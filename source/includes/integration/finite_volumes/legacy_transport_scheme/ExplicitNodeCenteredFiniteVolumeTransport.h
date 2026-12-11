@@ -115,7 +115,7 @@ class ExplicitNodeCenteredFiniteVolumeTransport : public NodeCenteredFiniteVolum
 @author S.K. Matthaei
 @date 2002
 
-@section motivation Motivation
+@section ExplicitNodeCenteredFiniteVolumeTransport_h_motivation Motivation
 
 The ExplicitNodeCenteredFiniteVolumeTransport module is provided to allow users
 to perform passive advection and advection of a single non-wetting 
@@ -129,13 +129,13 @@ boundaries is not modified and governs what gets transported into
 the model domain.  
 
  
-@section design Design Intent
+@section ExplicitNodeCenteredFiniteVolumeTransport_h_design Design Intent
 
 The scheme has been designed to capitalize on the new generic polytype
 CVFE technology that is part of CSMP.  
  
  
-@section applicability Applicability
+@section ExplicitNodeCenteredFiniteVolumeTransport_h_applicability Applicability
 
 Use the scheme if the transport velocity field is rapidly changing or
 invalidated by the transport itself. In this case the scheme is faster
@@ -148,7 +148,7 @@ model length in the direction of the flow. In this case the computations
 would be prohibitively slow.
  
  
-@section structure Structure
+@section ExplicitNodeCenteredFiniteVolumeTransport_h_structure Structure
 
 The explicit advection scheme consists out of the three modules:  
  
@@ -166,12 +166,12 @@ can proceed on an element by element basis and no FV mesh needs to be
 stored.
  
  
-@section collaboration Collaboration
+@section ExplicitNodeCenteredFiniteVolumeTransport_h_collaboration Collaboration
 
 The scheme collaborates with the finite elements of the current model.
  
 
-@section consequences Consequences
+@section ExplicitNodeCenteredFiniteVolumeTransport_h_consequences Consequences
 
 This implementation of the scheme cannot be restricted to Regions, but 
 always needs to be applied to the entire model, i.e. Model.  
@@ -181,7 +181,7 @@ still be done if the mesh consists entirely of surface elements in
 3D space. 
 
  
-@section implementation Implementation
+@section ExplicitNodeCenteredFiniteVolumeTransport_h_implementation Implementation
 
 The flux-balances are computed for all finite volumes including those 
 which are located on the boundaries of the Region or Model to 
@@ -189,7 +189,7 @@ which the transport scheme is applied. They are compensated for also
 on all domain boundaries.  
 
  
-@section examples Application Examples
+@section ExplicitNodeCenteredFiniteVolumeTransport_h_examples Application Examples
 
 This is an example of how the second order accurate scheme is applied:
 
@@ -287,7 +287,7 @@ Diffusion is only taken into account if second-order is chosen, because
 the first-order scheme already is so diffusive that adding an extra
 diffusion term makes little sense.   
 
-@section arguments Input Arguments 
+@section ExplicitNodeCenteredFiniteVolumeTransport_h_arguments Input Arguments 
 
 The ExplicitNodeCenteredFiniteVolumeTransport gains access via reference to the 
 model to which it is applied to. The user needs to specify the piecewise
@@ -296,7 +296,7 @@ as must be defined in the CSP_variables.txt file. The transported
 variable must be nodal since this explicit transport scheme is based
 on node-centered finite volumes.  
 
-@section implementation Implementation
+@section ExplicitNodeCenteredFiniteVolumeTransport_h_implementation_2 Implementation
 
 The constructor creates minor storage array for repetitively used
 variables like the finite (pore) volumes, the flux balance for each
@@ -306,13 +306,13 @@ always updated before the first advection step, when the CFL criterion
 is computed. This vector<double> will become redundant when the generic FV scheme
 has been optimized for speed.  
 
-@section application Application
+@section ExplicitNodeCenteredFiniteVolumeTransport_h_application Application
 
 Use ExplicitNodeCenteredFiniteVolumeTransport as constructed with this particular
 constructor for the passive advection of tracers in a rapidly evolving
 flow field that necessitates frequent updates of the velocity fields.  
 
-@section messages Messages 
+@section ExplicitNodeCenteredFiniteVolumeTransport_h_messages Messages 
 
 The memory that is consumed during the construction process is reported.  
 */
@@ -462,7 +462,7 @@ Single-phase transport in a non-divergent flow. The method is either
 first- or second-order accurate depending on the boolean flag that 
 was set when the 'ExplicitNodeCenteredFiniteVolumeTransport' object was constructed.
 
-@section arguments Input Arguments 
+@section ExplicitNodeCenteredFiniteVolumeTransport_h_arguments_2 Input Arguments 
 
 The method acts on the supplied Model object and advects the 
 transport variable in the current velocity field for the time interval
@@ -471,13 +471,13 @@ that the user specifies as second method argument.
 @return The advected transport variable is written back to the Model
 object.  
 
-@section implementation Implementation
+@section ExplicitNodeCenteredFiniteVolumeTransport_h_implementation_3 Implementation
 
 The CFL_FACTOR is a multiplier that represents the maximum factor by
 which the diameter of the idealized spherical FV can be multiplied
 while the transport scheme is stable.  
 
-@section messages Messages 
+@section ExplicitNodeCenteredFiniteVolumeTransport_h_messages_2 Messages 
 
 For each completed advection increment the method writes a dot on the
 screen as a progress monitor.
@@ -645,19 +645,19 @@ values of the advected variable to compose the solution in the result
 vector<double> managed by the ExplicitFiniteVolumeAlgorithm which performs 
 a range check and writes the RESULT back to the Model.  
 
-@section arguments Input Arguments 
+@section ExplicitNodeCenteredFiniteVolumeTransport_h_arguments_3 Input Arguments 
 
 Reference to the current model and the ExplicitFiniteVolumeAlgorithm as
 well as the time_increment for the transport step. This increment must 
 fulfill the CFL criterion.  
 
-@section implementation Implementation
+@section ExplicitNodeCenteredFiniteVolumeTransport_h_implementation_4 Implementation
 
 The method uses the ExplicitFiniteVolumeProcessor object in the 
 accumulation of the finite-volume stencils, when it loops over the 
 elements.  
 
-@section application Application
+@section ExplicitNodeCenteredFiniteVolumeTransport_h_application_2 Application
 
 Since it costs almost the same to compute the second-order accurate 
 explicit solution, there is not much rational to use this method.  
@@ -719,19 +719,19 @@ to compose the solution into the result vector<double> as managed by the
 ExplicitFiniteVolumeAlgorithm. The latter performs a range check before 
 the RESULT are written back to the Model.  
 
-@section arguments Input Arguments 
+@section ExplicitNodeCenteredFiniteVolumeTransport_h_arguments_4 Input Arguments 
 
 Reference to the current model and the ExplicitFiniteVolumeAlgorithm as
 well as the time_increment for the transport step. This increment must 
 fulfill the CFL criterion.  
 
-@section implementation Implementation
+@section ExplicitNodeCenteredFiniteVolumeTransport_h_implementation_5 Implementation
 
 The method uses the ExplicitFiniteVolumeProcessor object in the 
 accumulation of the finite-volume stencils, when it loops over the 
 elements.  
 
-@section application Application
+@section ExplicitNodeCenteredFiniteVolumeTransport_h_application_3 Application
 
 This method is speediest way to get a second-order accurate solution
 to the transport equation. However, the CFL constraint applies. Thus
@@ -877,7 +877,7 @@ Computes the values of the transported variable at the new time-level
 fluxes at Model or region boundaries as well as poroelastic sources 
 are also taken care off by consideration of FLUX_BALANCE vector.  
 
-@section arguments Input Arguments 
+@section ExplicitNodeCenteredFiniteVolumeTransport_h_arguments_5 Input Arguments 
 
 The method needs access to the current transport model and two vectors
 which store the pore volume of each finite volume cell and the flux
@@ -888,10 +888,10 @@ the advection step needs to be specified in order to compose the
 solution. This time increment must satisfy the CFL condition, because 
 this is an explicit transport scheme.  
 
-@section implementation Implementation
+@section ExplicitNodeCenteredFiniteVolumeTransport_h_implementation_6 Implementation
 
 
-@section application Application
+@section ExplicitNodeCenteredFiniteVolumeTransport_h_application_4 Application
 
 For the passive advection of tracers.  
 */
@@ -1016,7 +1016,7 @@ void ExplicitNodeCenteredFiniteVolumeTransport<dim,STP>::AccumulateFluxUpwindPro
 /** Where the condition flag is not DIRICH, results are mapped from solution
 vector<double> back to finite volume cells after performing a range cheque.
 
-@section messages Messages
+@section ExplicitNodeCenteredFiniteVolumeTransport_h_messages_3 Messages
 
 If the result is out of range at more than 10 nodes, an error message
 is returned. If errors occur at more than 2 per cent of the nodes, an

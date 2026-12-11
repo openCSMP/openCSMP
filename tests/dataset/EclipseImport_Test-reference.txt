@@ -1,0 +1,60 @@
+# EclipseImport_Test reference meshes (EclipseImport_Test::TestReferenceMesh): fingerprints of the meshes the
+# old path (EclipseModel) builds, which the new importer must reproduce. Lines: <case> | <key> | <value>.
+# Counts and hashes compare exactly, sums with a relative tolerance of 1e-12. Written with
+# CSMP_WRITE_ECLIPSE_REFERENCE=<file>; settings: regions SATNUM and FACIES, Boundary objects, no fault surfaces.
+EclipseInterface_Test / Exclude | boundaries hash | 2318999872066845456
+EclipseInterface_Test / Exclude | elements | 13
+EclipseInterface_Test / Exclude | elements hash | 11572940217735502678
+EclipseInterface_Test / Exclude | node flags hash | 3176243647681946606
+EclipseInterface_Test / Exclude | nodes | 44
+EclipseInterface_Test / Exclude | regions hash | 13791684702374133160
+EclipseInterface_Test / Exclude | volume | 1099999.9999999956
+EclipseInterface_Test / Exclude | weighted kxx (mD) | 1606.5078208205236
+EclipseInterface_Test / Exclude | weighted kyy (mD) | 1606.5078208205236
+EclipseInterface_Test / Exclude | weighted kzz (mD) | 1606.5078208205236
+EclipseInterface_Test / Exclude | weighted porosity | 3.5244500000000003
+EclipseInterface_Test / Exclude | weighted volume | 1585499.9999999937
+EclipseInterface_Test / Exclude | weighted x | 11011.900000000001
+EclipseInterface_Test / Exclude | weighted y | -798.72499999999991
+EclipseInterface_Test / Exclude | weighted z | 6370.4000000000005
+EclipseInterface_Test / Include | boundaries hash | 7823555942824734275
+EclipseInterface_Test / Include | elements | 14
+EclipseInterface_Test / Include | elements hash | 12090384615621520456
+EclipseInterface_Test / Include | node flags hash | 834497259337959348
+EclipseInterface_Test / Include | nodes | 45
+EclipseInterface_Test / Include | regions hash | 17767435580260096166
+EclipseInterface_Test / Include | volume | 1199999.9999999965
+EclipseInterface_Test / Include | weighted kxx (mD) | 1615.4244218198112
+EclipseInterface_Test / Include | weighted kyy (mD) | 1615.4244218198112
+EclipseInterface_Test / Include | weighted kzz (mD) | 1615.4244218198112
+EclipseInterface_Test / Include | weighted porosity | 3.6070800000000003
+EclipseInterface_Test / Include | weighted volume | 1722599.9999999963
+EclipseInterface_Test / Include | weighted x | 10991.100000000002
+EclipseInterface_Test / Include | weighted y | -817.93500000000006
+EclipseInterface_Test / Include | weighted z | 6727.6000000000004
+EclipseInterface_Test / Crop | boundaries hash | 18401298477688390915
+EclipseInterface_Test / Crop | elements | 8
+EclipseInterface_Test / Crop | elements hash | 14694559879598164555
+EclipseInterface_Test / Crop | node flags hash | 12174185928079009180
+EclipseInterface_Test / Crop | nodes | 36
+EclipseInterface_Test / Crop | regions hash | 9274385461148567489
+EclipseInterface_Test / Crop | volume | 799999.99999999709
+EclipseInterface_Test / Crop | weighted kxx (mD) | 1145.7830613584663
+EclipseInterface_Test / Crop | weighted kyy (mD) | 1145.7830613584663
+EclipseInterface_Test / Crop | weighted kzz (mD) | 1145.7830613584663
+EclipseInterface_Test / Crop | weighted porosity | 2.5704000000000002
+EclipseInterface_Test / Crop | weighted volume | 1130799.9999999965
+EclipseInterface_Test / Crop | weighted x | 5435.3000000000002
+EclipseInterface_Test / Crop | weighted y | -661.26499999999987
+EclipseInterface_Test / Crop | weighted z | 5361.8000000000011
+NPD5 / Exclude | boundaries hash | 9511689776098901239
+NPD5 / Exclude | elements | 88938
+NPD5 / Exclude | elements hash | 736384396261221792
+NPD5 / Exclude | node flags hash | 9731106911929138280
+NPD5 / Exclude | nodes | 100498
+NPD5 / Exclude | regions hash | 2148678285715998750
+NPD5 / Exclude | volume | 725401180463.19751
+NPD5 / Exclude | weighted volume | 1087705108657.916
+NPD5 / Exclude | weighted x | -3726338804.5968843
+NPD5 / Exclude | weighted y | -128242337.34058262
+NPD5 / Exclude | weighted z | -3004011524.0919385

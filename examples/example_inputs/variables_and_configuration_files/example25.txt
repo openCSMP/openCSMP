@@ -15,5 +15,5 @@ nodal fluid pressure gradient		NGPF	Pa m-1	2	-1.00E+10	1.00E+10	node
 fluid pressure gradient2		GPF2	Pa m-2	3	-1.00E+10	1.00E+10	element
 nodal fluid pressure gradient2	GPF2	Pa m-2	3	-1.00E+10	1.00E+10	node
 maximum curl				MC	Pa m-2	1	-1.00E+10	1.00E+10	node
-discretization error			ED	X		3	-1.00E+10	1.00E+10	element
-discretization error magnitude	EDM	X		1	-1.00E+10	1.00E+10	element
+discretization error			ED	Pa		3	-1.00E+10	1.00E+10	element
+discretization error magnitude	EDM	Pa		1	0.00E+00	1.00E+10	element

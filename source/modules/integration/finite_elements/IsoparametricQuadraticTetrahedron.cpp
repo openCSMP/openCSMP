@@ -317,7 +317,7 @@ void IsoparametricQuadraticTetrahedron::QuadratureRules_45Points()
 /** Computes the interpolation function values at the specified integration
 point 'ip'.
 
-@section arguments Input Arguments
+@section IsoparametricQuadraticTetrahedron_cpp_arguments Input Arguments
 
 A reference to the parent Element, the number of the integration point.
 
@@ -390,13 +390,13 @@ as is also present in library.
 The nodes of each face are numbered counter-clockwise, looking from the
 outside of the tetrahedron at each face.
 
-@section arguments Input Arguments
+@section IsoparametricQuadraticTetrahedron_cpp_arguments_2 Input Arguments
 
 The number of the desired face (0...3, 0-n-1).
 
 Local node numbers are returned into the unsigned integer vector 'fnids'.
 
-@section application Application
+@section IsoparametricQuadraticTetrahedron_cpp_application Application
 
 When boundary conditions shall be applied it is necessary to determine
 the properties associated with the nodes of that element face.
@@ -604,7 +604,7 @@ corner node 1 and so forth.
 The lengths of the 6 segments will be returned into the vector which is
 the second method argument.
 
-@section implementation Implementation
+@section IsoparametricQuadraticTetrahedron_cpp_implementation Implementation
 
 The segment lengths are computed as the sum of the straight line
 segments which make up the element face.
@@ -686,7 +686,7 @@ and the shortest boundary segment. This rule differs from that presented
 for the straight-sided triangle which is is discussed in the
 LinearTriangle subclass.
 
-@section arguments Input Arguments
+@section IsoparametricQuadraticTetrahedron_cpp_arguments_3 Input Arguments
 
 The Element is consulted for its global coordinates.
 */
@@ -719,7 +719,7 @@ the area of the triangle.
 The procedure is empirically based giving a good match if the triangles
 are relatively even-sided and have straight edges.
 
-@section arguments Input Arguments
+@section IsoparametricQuadraticTetrahedron_cpp_arguments_4 Input Arguments
 
 The parent element is queried for its node coordinates.
 */
@@ -978,7 +978,7 @@ void IsoparametricQuadraticTetrahedron::PhysicalToParametric(
 /** Returns the value of the element interpolation functions at the points
 'rst' in local coordinates.
 
-@section arguments Input Arguments
+@section IsoparametricQuadraticTetrahedron_cpp_arguments_5 Input Arguments
 
 The floating point coordinates 'r', 's' and 't' of the point at which the
 interpolation shall be carried out.
@@ -986,11 +986,11 @@ interpolation shall be carried out.
 @param IPOL The third method argument is the vector into which the values of the
 n=nodes interpolation functions at the point 'rst' will be returned.
 
-@section implementation Implementation
+@section IsoparametricQuadraticTetrahedron_cpp_implementation_2 Implementation
 
 See source code header file.
 
-@section application Application
+@section IsoparametricQuadraticTetrahedron_cpp_application_2 Application
 
 Method is used to compute property values at the integration points of
 the element.
@@ -1038,7 +1038,7 @@ void IsoparametricQuadraticTetrahedron::Nrst( double L2, double L3, double L4,
 /** This method and the complementary method dNs() compute the shape function
 derivates with respect to the local coordinate axis.
 
-@section arguments Input Arguments
+@section IsoparametricQuadraticTetrahedron_cpp_arguments_6 Input Arguments
 
 The method takes the local coordinates of the point at which the
 shape function derivatives shall be evaluated as third argument.
@@ -1047,11 +1047,11 @@ shape function derivatives shall be evaluated as third argument.
 argument which is a Meschpp floating point vector of the size n=nodes
 per element.
 
-@section implementation Implementation
+@section IsoparametricQuadraticTetrahedron_cpp_implementation_3 Implementation
 
 see inlined source code in the header file.
 
-@section application Application
+@section IsoparametricQuadraticTetrahedron_cpp_application_3 Application
 
 The shape function derivatives are needed in most integration
 procedures for elements.
@@ -1121,7 +1121,7 @@ void IsoparametricQuadraticTetrahedron::dNt( double r, double s, double t,
 /** Compute derivatives of shape functions at corresponding nodes with
 respect to the global coordinate system.
 
-@section arguments Input Arguments
+@section IsoparametricQuadraticTetrahedron_cpp_arguments_7 Input Arguments
 
 The element is used to obtain the global shape of the tetrahedron and the
 interpolation function derivatives at each node are returned into the
@@ -1172,7 +1172,7 @@ void IsoparametricQuadraticTetrahedron::dN( DenseMatrix<DM_MIN>& DN10 )
 /** Computes derivatives of shape functions at a point XY given in global coordinates
 within the element (also given in global coordinates).
 
-@section arguments Input Arguments
+@section IsoparametricQuadraticTetrahedron_cpp_arguments_8 Input Arguments
 
 The element is used to obtain the global shape of the element and the
 interpolation function derivatives at the point XY are returned into the
@@ -1227,7 +1227,7 @@ gives a meaningful volume if the element boundaries are curved. For a
 description of numerical integration  of isoparametric quadratic
 triangular elements, refer to Cook et al. (1989) 3rd Ed., p. 183.
 
-@section arguments Input Arguments
+@section IsoparametricQuadraticTetrahedron_cpp_arguments_9 Input Arguments
 
 The finite element which supplies the nodal coordinates from which
 the area is computed.
@@ -1276,7 +1276,7 @@ Note, that the use of global shape functions implies that the method
 only gives highly accurate results if the element boundaries are
 not curved.
 
-@section arguments Input Arguments
+@section IsoparametricQuadraticTetrahedron_cpp_arguments_10 Input Arguments
 
 The parent Element, the vector which will hold the shape function
 values, and the coordinate vector 'xy' in the global coordinate system.
@@ -1287,14 +1287,14 @@ will no longer add to one and the interpolation will then be erroneous.
 The second method argument, the vector FN, will hold the shape function
 values as computed at the point 'xy'.
 
-@section implementation Implementation
+@section IsoparametricQuadraticTetrahedron_cpp_implementation_4 Implementation
 
 The inverse of the Jacobian matrix is found for the global point 'xy'.
 Then 'xy' transposed is pre-multiplied with the Jacobian to find the
 local coordinate pair 'rs' corresponding to 'xy'. Using these local
 coordinates the shape function values are found.
 
-@section application Application
+@section IsoparametricQuadraticTetrahedron_cpp_application_4 Application
 
 To interpolate a property value withing the quadratic triangular
 element.
@@ -1328,7 +1328,7 @@ node coordinates to obtain the Jacobian matrix, J.
 the global interpolation function derivative matrix at the gauss
 point i (i=0...i=gauss points-1).
 
-@section arguments Input Arguments
+@section IsoparametricQuadraticTetrahedron_cpp_arguments_11 Input Arguments
 
 The first argument is a reference to the parent Element object,
 the second argument is the result matrix, the third argument indicates
@@ -1386,7 +1386,7 @@ point.
 the global interpolation function derivative matrix at the
 point i (i=0...i=gauss points-1).
 
-@section arguments Input Arguments
+@section IsoparametricQuadraticTetrahedron_cpp_arguments_12 Input Arguments
 
 The first argument is a reference to the parent Element object,
 the second argument is the result matrix, the third argument indicates
@@ -1471,7 +1471,7 @@ ordered local node numbers of the side of the element which lies at the
 indicated model boundary. If the element is not on the model boundary an
 error is reported and the vector is initialized to unspecified.
 
-@section arguments Input Arguments
+@section IsoparametricQuadraticTetrahedron_cpp_arguments_13 Input Arguments
 
 The parent Element, the target boundary of the the Model of elements,
 and a Meschach vector which will hold the the local indices of the identified
@@ -1479,12 +1479,12 @@ nodes (0...5).
 
 @param fnids The resulting local node id's are returned into the third method argument.
 
-@section implementation Implementation
+@section IsoparametricQuadraticTetrahedron_cpp_implementation_5 Implementation
 
 While only the element knows which nodes are located at the mode boundary,
 the FiniteElement knows in which order these appear.
 
-@section application Application
+@section IsoparametricQuadraticTetrahedron_cpp_application_5 Application
 
 To assign Neumann boundary conditions with a PDE operator for surface
 integrals.
@@ -1513,19 +1513,19 @@ void  IsoparametricQuadraticTetrahedron::ConsecutiveNodesAtBoundary( const vecto
  
 Element gets displayed as  VTK_QUADRATIC_TETRAHEDRON=24
  
-@section arguments Input Arguments
+@section IsoparametricQuadraticTetrahedron_cpp_arguments_14 Input Arguments
 
 The parent element, the output file name to which the extension ".vtk"
 will be appended automatically, the name of the variable,
 a data matrix which will contain n-colums=nodes and n-rows = dimensions
 of data (n-rows=1 = scalar data, n-rows=3 = vector data etc.).
 
-@section application Application
+@section IsoparametricQuadraticTetrahedron_cpp_application_6 Application
 
 Single elements are output to VTK as polygons in order to test the
 quality of interpolation and the computed properties directly.
 
-@section messages Messages
+@section IsoparametricQuadraticTetrahedron_cpp_messages Messages
 
 The method will indicate if there is a problem in opening the output
 file.
@@ -1633,7 +1633,7 @@ functions are linear and the distance between the integration points and
 the nodes (in the local coordinate system which is used) is small, the
 extrapolation is exact to numerical precision.
 
-@section arguments Input Arguments
+@section IsoparametricQuadraticTetrahedron_cpp_arguments_15 Input Arguments
 
 The first argument specifies how many variable values are supplied by
 the IVAR vector for each integration point. This allows, for instance,
@@ -1648,7 +1648,7 @@ extrapolated values for each node. Thus, its size should be
 @param NVAR the extrapolated values for each node of the element are returned into
 the third method argument NVAR.
 
-@section application Application
+@section IsoparametricQuadraticTetrahedron_cpp_application_7 Application
 
 Property values calculated at integration points are exact 
 in contrast to those calculated at nodes. Since the element

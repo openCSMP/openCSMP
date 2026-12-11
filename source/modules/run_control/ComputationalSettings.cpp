@@ -60,7 +60,7 @@ the user-defined timestepping approach; options are:
 
 pedantic, conservative, moderate=normal, aggressive, daring, prescribed  
 
-@section arguments Input Arguments 
+@section ComputationalSettings_cpp_arguments Input Arguments 
 
 The strategy chosen by the user with the options:
 
@@ -389,7 +389,7 @@ is returned. The variables "volume flux" and "previous volume flux" are compared
 and must be computed by the user in the main program. The velocity change is only
 computed if the velocity is below a minimum threshold (1.0e-15 m/s).  
 
-@section arguments Input Arguments 
+@section ComputationalSettings_cpp_arguments_2 Input Arguments 
 
 - The allowed velocity change (in log units)
 

@@ -26,9 +26,8 @@ void SplitBoundary_Example::Specifications()
      SetCategory( "Software Functionality" );
      AddAuthor( "SKM" );
      AddDescription( "source in: SplitBoundary_Example.cpp" );
-     AddDescription( "TBA" );
-     AddRequirement( "none" );
-     AddRequirement( "no predefined model or variables file" );
+     AddDescription( "Converts the ANSYS model BoxHalfs2D to CSMP native format, flags the perimeters of regions MATRIX_LEFT and MATRIX_RIGHT (VTU output 'region-flag'), creates a SplitBoundary between them and inserts lower-dimensional elements (material ID 8) into it" );
+     AddRequirement( "ANSYS input file set: BoxHalfs2D, BoxHalfs2D-regions file, THMC_shear_zone-variables.txt (with 'test variable')" );
   }
 
 // OTHER RELATIONSHIPS
@@ -37,14 +36,12 @@ void SplitBoundary_Example::Specifications()
 void printNeigboursOfPerimeterElements( const PropertyDatabase<2>& pbase, const Region<2>& domain );
 
 /**
-     Put CSMP code that you would like to test here and run it as part of the
-     example suite.
-     
-     Systems Modelling and Design model that calculates the effective stress in a dam,
-     using the gravitational loading and the plane stress assumption.
-     
+     Demonstrates the creation of a SplitBoundary (internal interface) between two
+     regions of a 2D model and the insertion of lower-dimensional regions into it.
+
      input models:
-     - slope_model1
+     - BoxHalfs2D (ANSYS file set, regions MATRIX_LEFT and MATRIX_RIGHT)
+     - THMC_shear_zone-variables.txt
 */
 void SplitBoundary_Example::Run()
 {
@@ -94,7 +91,7 @@ void SplitBoundary_Example::Run()
   // getting a reference to the newly created region
   Region<2>  detached_surface( model.Region( (*newly_created_regions.begin()) ) );
 
-  cout <<"\nExperimental_Example: That's it!\n";
+  cout <<"\nSplitBoundary_Example: That's it!\n";
   
 } // end Run
 

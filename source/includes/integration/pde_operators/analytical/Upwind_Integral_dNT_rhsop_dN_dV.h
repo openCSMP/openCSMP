@@ -51,7 +51,7 @@ class Upwind_Integral_dNT_rhsop_dN_dV : public MathOperatorRHS<dim,CELL> {
 PDE-operator for off-diagonal terms on the right hand side of a matrix
 equation.
  
-@section motivation Motivation
+@section Upwind_Integral_dNT_rhsop_dN_dV_h_motivation Motivation
  
 In transient coupled problems, the following matrix formulation is seen
 often:
@@ -70,12 +70,12 @@ vector! Since Integral_NT_op_N_dV cannot deal with that, I wrote this
 animal here...
  
 
-@section applicability Applicability
+@section Upwind_Integral_dNT_rhsop_dN_dV_h_applicability Applicability
  
 Only in transient problems 
  
  
-@section structure Structure
+@section Upwind_Integral_dNT_rhsop_dN_dV_h_structure Structure
  
 Additional variable "basic" compared to other classes derived from
 MathOperatorRHS. Corresponds to the u1 variable mentioned in the example

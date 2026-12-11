@@ -12,6 +12,15 @@
 /// a specific CSMP capability. Add new examples here in alphabetical order.
 ///
 /// @note ReadingBinaries_Example.h is deprecated and excluded.
+///
+// CSMP for beginners
+#include "CplusplusInCSMP_Example.h"
+#include "BuildingACSMPModel_Example.h"
+#include "CSMP_PhysicalVariables_Example.h"
+#include "SteadyStateHeatConduction_Example.h"
+#include "MeshConvergence_Example.h"
+#include "InputDataManager_Example.h"
+#include "AtmosphericPressureDiffusion_Example.h"
 
 #include "Averaging_Example.h"                                  ///< averaging of distributed variables
 #include "CuriouslyRecurringTemplate_Example.h"                 ///< C++ CRTP technique
@@ -21,7 +30,6 @@
 #include "DES2PhaseSlightlyCompressibleFlow_Example.h"          ///< two-phase slightly compressible flow
 #include "DenseMatrix_Example.h"                                ///< illustration of dense matrix features
 #include "EclipseMeshInterface_Example.h"                       ///< Eclipse mesh import and export
-#include "EffectiveStressDilatation2D_Example.h"                ///< effective stress and dilatation in 2D
 #include "ErrorMetric_Example.h"                                ///< 3D fluid pressure error metric
 #include "Experimental_Example.h"                               ///< experimental / work-in-progress features
 #include "Geothermal_Example.h"                                 ///< geothermal flow simulation
@@ -70,7 +78,7 @@
 #include "Variables_Example.h"                                  ///< general variable operations
 #include "VariablesBasic_Example.h"                             ///< basic variable operations
 #include "Visitor_Example.h"                                    ///< use and implementation of the visitor pattern
-#include "CVFEM_fault_well_lithium_example.h"
-#include "CVFEM_topo_magma_air_example.h"
-#include "CVFEM_geothermal_cooling_magma_chamber_example.h"
+#include "CVFEM_FaultWellLithium_Example.h"
+#include "CVFEM_TopographyAir_Example.h"
+#include "CVFEM_GeothermalCoolingMagmaChamber_Example.h"
 #endif

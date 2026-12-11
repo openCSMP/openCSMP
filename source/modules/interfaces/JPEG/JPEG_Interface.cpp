@@ -38,7 +38,7 @@ options, the file can be output in greyscale and / or the the square root
 of the variable values can be displayed in order to have a better visual
 resolution of variables whose values vary over many orders of magnitude. 
 
-@section arguments Input Arguments 
+@section JPEG_Interface_cpp_arguments Input Arguments 
 
 The first argument specifies the name of the output file to which the 
 extension '.jpg' will be appended automatically. The second argument 
@@ -53,7 +53,7 @@ actual variable values.
 @return If OutputDataToJPG() successfully creates the JPEG file it will return
 the boolean variable 'true', else it returns 'false'.
 
-@section implementation Implementation
+@section JPEG_Interface_cpp_implementation Implementation
 
 The method first maps the distributed variable onto a FiniteDifferenceGrid
 in order to obtain regular-gridded data for the image. The 
@@ -68,7 +68,7 @@ palette color dataset.
 
 @note OutputDataToJPG() only works for two-dimensional models.
 
-@section application Application
+@section JPEG_Interface_cpp_application Application
 
 OutputDataToJPG() is an attractive option to directly obtain image data 
 from a run. Also, the resulting JPEG images, are very small even for
@@ -78,7 +78,7 @@ can be used to conviniently monitor a variable over the duration of a run.
 Also, the JPEG images can be strung together later into a movie, using 
 one of the standard JPEG to MPEG converters. 
 
-@section messages Messages 
+@section JPEG_Interface_cpp_messages Messages 
 
 If the model is not two-dimensional, the variable 'inner radius' is not
 defined or the variable is a not a scalar, an error is reported and the 
@@ -151,7 +151,7 @@ color spectrum will be mapped to. If the actual values are outside of the
 user-specified range, the method will adopt to the range given by the 
 values to prevent missing a part of the spectrum.  
 
-@section arguments Input Arguments 
+@section JPEG_Interface_cpp_arguments_2 Input Arguments 
 
 As above, except for 2 double arguments permitting the user to 
 specify the output range.  

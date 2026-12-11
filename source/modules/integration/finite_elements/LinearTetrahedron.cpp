@@ -120,7 +120,7 @@ B = dN1dy dN2dy dN3dy dN4dy
     dN1dz dN2dz dN3dz dN4dz
 
 
-@section arguments Input Arguments
+@section LinearTetrahedron_cpp_arguments Input Arguments
 
 The parent Element and the matrix to hold the shape function derivatives.
 
@@ -152,7 +152,7 @@ void LinearTetrahedron::dN( DenseMatrix<DM_MIN>& B )
 
 /** Outputs the volume of the current tetrahedron.
 
-@section arguments Input Arguments
+@section LinearTetrahedron_cpp_arguments_2 Input Arguments
 
 A reference to the parent element.
 

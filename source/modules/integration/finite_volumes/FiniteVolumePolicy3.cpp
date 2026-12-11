@@ -20,7 +20,7 @@ namespace csmp {
 
 /** Default constructor of the traits class.
 
-@section application Application
+@section FiniteVolumePolicy3_cpp_application Application
 
 The Traits constructor is called numerous times, it must not allocate memory or do expensive things.
 It initialises the private variable of the class, associated with the element and MemoryManager and
@@ -204,7 +204,7 @@ void FiniteVolumePolicy<3U,CELL>::N_AtSectorIntegrationPoint( uint32_t iSector, 
 /** The method gets parametric derivatives of interpolation functions at given
 parametric coordinates.
 
-@section application Application
+@section FiniteVolumePolicy3_cpp_application_2 Application
 
 Normally the method is called in connection with all the operations, using
 the transformation from parametric to physical space and back. For that
@@ -340,7 +340,7 @@ double FiniteVolumePolicy<3U,CELL>::dN_At( const Point<3U>& rst,
 @param ip index (No) of the integration point on the facet
 @param prop_key key of the property name
 
-@section application Application
+@section FiniteVolumePolicy3_cpp_application_3 Application
 
 For current implementation index ip is constrained to 0 only, i.e-> the
 FVPEM method is working with 1 facet integration point only.
@@ -387,7 +387,7 @@ volumetric sector of FE, composing FV.
 @param ip index (No) of the integration point on the facet;
 @param prop_key key of the property name;
 
-@section application Application
+@section FiniteVolumePolicy3_cpp_application_4 Application
 
 For current implementation index ip is constrained to 0 only, i.e-> the
 FVPEM method is working with 1 volume sector integration point only.
@@ -557,7 +557,7 @@ finite volume sector.
 @param iSector index (No) of the target sector of the FE;
 @param prop_key key of the integrated property name;
 
-@section application Application
+@section FiniteVolumePolicy3_cpp_application_5 Application
 
 As the method calculates the value of the surface integral for given property and
 facet, the value is returned by the method.
@@ -604,7 +604,7 @@ volume sector of finite element.
 @param iSector index (No) of the internal sector inside the FE;
 @param prop_key key of the integrated property name;
 
-@section application Application
+@section FiniteVolumePolicy3_cpp_application_6 Application
 
 As the method calculates the value of the volume integral for the given property and
 volume sector, the value is returned by the method.
@@ -658,7 +658,7 @@ double  FiniteVolumePolicy<3U,CELL>::SectorIntegral( uint32_t iSector,
 of the topologically quadrilateral facet from parametric
 space of that surface to physical space;
 
-@section application Application
+@section FiniteVolumePolicy3_cpp_application_7 Application
 
 This overloaded method defines the normal to the facet in physical space, using standard
 FE methodology of normal definition, fitting the quadrilateral patch to the
@@ -699,7 +699,7 @@ double  FiniteVolumePolicy<3U,CELL>::ProjectionOnFacetNormal(
 of the topologically quadrilateral facet from parametric
 space of that surface to physical space;
 
-@section application Application
+@section FiniteVolumePolicy3_cpp_application_8 Application
 
 The method defines the normal to the facet in physical space, using standard
 FE methodology of normal definition, fitting the quadrilateral patch to the
@@ -768,7 +768,7 @@ Method calculates the volume for the given volumetric sector.
 
 @param iSector index (No) of the internal facet isnside the FE;
 
-@section application Application
+@section FiniteVolumePolicy3_cpp_application_9 Application
 
 Method automatically takes into account composite nature of the sector at the apex of
 the pyramid.
@@ -801,7 +801,7 @@ double  FiniteVolumePolicy<3U,CELL>::SectorVolume( uint32_t iSector ) const
 
 @param iFacet index (No) of the internal facet inside the FE;
 
-@section application Application
+@section FiniteVolumePolicy3_cpp_application_10 Application
 This method takes the tabulated facet points, converts them to physical space,
 and then calculates the area of the given facet.
 If the element is a surface element, then only two points describe the facet,
@@ -847,7 +847,7 @@ at integration point (=facet area).
 
 @return Point containing physical normal coordinates.
 
-@section application Application
+@section FiniteVolumePolicy3_cpp_application_11 Application
 
 This  method defines the normal to the facet in physical space, using standard
 FE methodology of normal definition, fitting the quadrilateral patch to the
@@ -1082,7 +1082,7 @@ finite element.
 
 @param iFacet index (No) of the internal facet isnside the FE;
 
-@section application Application
+@section FiniteVolumePolicy3_cpp_application_12 Application
 
 The method is applicable to the algorithm of the parametric calculation of fluxes.
 It should be used  together with the method  ParametricProjectionOnFacetNormal().
@@ -1112,7 +1112,7 @@ double  FiniteVolumePolicy<3U,CELL>::ParametricFacetArea( uint32_t iFacet ) cons
 
 @return reference to STL vector of the reference normal coordinates.
 
-@section application Application
+@section FiniteVolumePolicy3_cpp_application_13 Application
 
 Application of the method gives the reference normal. This reference normal is used to
 find outwards pointing normal to the facet, not taking care of the orientation of the

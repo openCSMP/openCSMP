@@ -5,11 +5,21 @@
 #ifndef ECLIPSE_INTERFACE_UOM_H
 #define ECLIPSE_INTERFACE_UOM_H
 
-#include "CornerPointCell.h"
 #include "CornerPointGrid.h"
 #include "Parameter.h"
 
 namespace csmp {
+
+/// faces of a corner-point cell as numbered by the old path (well paths, faults); moved here from the removed
+/// CornerPointCell.h (the redesign uses eclipse::CellFace)
+enum CORNER_POINT_CELL_FACE_INDEX {
+    CORNER_POINT_CELL_FACE_Xplus  = 4,
+    CORNER_POINT_CELL_FACE_Xminus = 2,
+    CORNER_POINT_CELL_FACE_Yplus  = 3,
+    CORNER_POINT_CELL_FACE_Yminus = 1,
+    CORNER_POINT_CELL_FACE_Zplus  = 0,
+    CORNER_POINT_CELL_FACE_Zminus = 5
+};
 
 class ModelTopology;
 template<uint32_t> class VSet;
@@ -138,6 +148,23 @@ struct EclipseFault
 
 
 
+/// what happens to inactive cells (ACTNUM = 0)
+enum class ECLIPSE_INACTIVE_CELLS : std::int8_t {
+  EXCLUDE,   ///< no elements (default); the outline of the model follows the active cells and may be stair-stepped
+  INCLUDE,   ///< elements with fill properties, collected in the region "INACTIVE_CELLS"; the model has the outline of the grid
+  CROP       ///< only the largest rectangle (in I and J) of columns whose cells are all active; the sides are planar
+};
+
+/// conversion settings beyond reading (see EclipseModelSettings)
+struct EclipseConversionOptions {
+  ECLIPSE_INACTIVE_CELLS   inactive_cells{ ECLIPSE_INACTIVE_CELLS::EXCLUDE };
+  double                   inactive_porosity{ 0.01 };          ///< INCLUDE: porosity of the inactive cells
+  double                   inactive_permeability_mD{ 1.e-6 };  ///< INCLUDE: isotropic permeability of the inactive cells (mD)
+  std::vector<std::string> region_keywords;                    ///< one region per value of these integer keywords, named <KEYWORD>_<value>
+  bool                     reject_fault_throws{ false };       ///< throw instead of accepting non-matching faces of neighbouring active cells
+};
+
+
 /**
 Contains the CornerPointGrid.
 */
@@ -159,6 +186,12 @@ public:
 
   /// assigns CSMP parameter specifications to the interface so that corresponding variables can be read
   void SetProperties( const std::map<int, csmp::Parameter>& );
+
+  /// conversion settings (inactive cells, regions from keywords, fault throws); call before ReadFile()
+  void SetConversionOptions( const EclipseConversionOptions& options ) { options_ = options; }
+
+  /// what the conversion of the cells did (twisted cells, removed elements, fault throw faces)
+  const CornerPointConversionReport& ConversionReport() const { return grid_.Report(); }
 
   /// inserts wells in the Eclipse data
   void AddWell();
@@ -264,6 +297,11 @@ private:
 
   void AssignGridDimensions();
 
+  void ApplyInactiveCellsOption();
+  void CreateRegionsFromKeywords();
+  void AddCellRegion( const std::string& name, const std::vector<size_t>& cells_by_element );
+  std::string CellName( size_t cell ) const;
+
 private:
 
   // reading process related
@@ -293,6 +331,10 @@ private:
   // local mesh block
   std::vector<uint32_t>       box_;
 #endif
+
+  EclipseConversionOptions    options_;
+  std::vector<uint8_t>        actnum_;          ///< ACTNUM as read (the grid's cell activity is changed by the inactive cells option)
+  std::map<std::string, std::vector<csmp::ScalarVariable>> region_arrays_;   ///< FACIES, ZONES
 
   // properties data
   std::map<int, csmp::Parameter>          properties_;
@@ -404,6 +446,18 @@ public:
                   bool tetra_mesh,
                   bool create_boundaries = true );
 
+  /// inactive cells (ACTNUM = 0): EXCLUDE (as MeshSetup(..., exclude_inactive_cells = true, ...)), INCLUDE with the given
+  /// porosity and isotropic permeability (mD) and region "INACTIVE_CELLS" (as exclude_inactive_cells = false), or CROP to the
+  /// largest rectangle of fully active columns
+  void InactiveCellsSetup( ECLIPSE_INACTIVE_CELLS mode, double porosity = 0.01, double permeability_mD = 1.e-6 );
+
+  /// one region per value of each of these integer keywords, named <KEYWORD>_<value>, e.g. { "SATNUM", "ZONES", "FACIES" };
+  /// keywords missing in the deck are reported and skipped
+  void RegionKeywordsSetup( const std::vector<std::string>& keywords );
+
+  /// faces of neighbouring active cells that do not match (fault throw) are accepted by default; reject = true throws instead
+  void FaultThrowSetup( bool reject );
+
   /// properties setup
   void SatNumPropertySetup( const std::string& prop_name = "satnum",
                             const ::csmp::VARIABLE_TYPE& prop_type = ::csmp::SCALAR,
@@ -463,6 +517,7 @@ public:
   std::set<std::string> regions_;                ///< name of regions to be used
   bool                  tetra_mesh_;             ///< tetrahedral mesh
   bool                  exclude_inactive_cells_; ///< do not consider inactive cells
+  EclipseConversionOptions conversion_;          ///< inactive cells, regions from keywords, fault throws
 
                                                  /// property settings
   std::map<int, csmp::Parameter>   properties_;  // eclipse properties ( porosity, permeability, transmissibility, etc. )

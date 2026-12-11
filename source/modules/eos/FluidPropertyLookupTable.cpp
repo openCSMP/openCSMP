@@ -158,18 +158,22 @@ void FluidPropertyLookupTable::ConvertFromFieldToSIUnits()
   {
     for(size_t i = 0;i < BOLookup.size();++i){
       for(size_t j = 0; j < BOLookup[0].size();++j){
-            if(i == 0) BOLookup[i][j] = BOLookup[i][j]*6894.757;
+            // row indices as built in LoadTableFromFile() and listed in the class documentation (14 rows)
+            constexpr double psi_to_Pa{ 6894.757 };
+            if(i == 0) BOLookup[i][j] = BOLookup[i][j]*psi_to_Pa;                 // PRES: psia to Pa
             else if(i == 1) /*GOR Do nothing for now*/;
             else if(i == 2) /*OFVF Do nothing for now*/;
-            else if(i == 3) BOLookup[i][j] = BOLookup[i][j]*0.001; //cP to Pa*s
-            else if(i == 4) BOLookup[i][j] = BOLookup[i][j]*16.0185;//lb/ft3 to kg/m3 is this true? or is it in API?
-            else if(i == 5) BOLookup[i][j] = BOLookup[i][j]*145.03774; //1/psi to 1/Pa ? is this correct?
+            else if(i == 3) BOLookup[i][j] = BOLookup[i][j]*0.001;                // OVIS: cP to Pa*s
+            else if(i == 4) BOLookup[i][j] = BOLookup[i][j]*16.0185;              // ODEN: lb/ft3 to kg/m3
+            else if(i == 5) BOLookup[i][j] = BOLookup[i][j]/psi_to_Pa;            // OCOM: 1/psi to 1/Pa
             else if(i == 6) /*GFVF Do nothing for now*/;
-            else if(i == 7) BOLookup[i][j] = BOLookup[i][j]*0.001; //cP to Pa*s
-            else if(i == 8) /*ZFAC Do nothing for now*/;
-            else if(i == 9) /*GDEN Do nothing for now*/;
-            else if(i == 10) /*CGR Do nothing for now*/;
-            else if(i == 11) /*VCGR Do nothing for now*/;
+            else if(i == 7) BOLookup[i][j] = BOLookup[i][j]*0.001;                // GVIS: cP to Pa*s
+            else if(i == 8) BOLookup[i][j] = BOLookup[i][j]*0.001;                // WVIS: cP to Pa*s
+            else if(i == 9) BOLookup[i][j] = BOLookup[i][j]/psi_to_Pa;            // WCOM: 1/psi to 1/Pa
+            else if(i == 10) /*ZFAC dimensionless*/;
+            else if(i == 11) BOLookup[i][j] = BOLookup[i][j]*16.0185;             // GDEN: lb/ft3 to kg/m3
+            else if(i == 12) /*CGR Do nothing for now*/;
+            else if(i == 13) /*VCGR Do nothing for now*/;
             else
             throw csmp::Exception( ERROR, "FluidPropertyLookupTable::ConvertFromFieldToSIUnits:",
                                   "look-up table row index case not handled yet.");
@@ -218,7 +222,9 @@ double FluidPropertyLookupTable::IntFluidProp(double p, size_t prop_index)
   {
       long close_p = FindClosestPressure(p);
       if(close_p > -1){
-        return BOLookup[prop_index][close_p-1]+(BOLookup[prop_index][close_p]-BOLookup[prop_index][close_p-1])/(p-BOLookup[0][close_p-1]);
+        // linear interpolation between the tabulated pressures BOLookup[0][close_p-1] < p <= BOLookup[0][close_p]
+        const double p0 = BOLookup[0][close_p-1], p1 = BOLookup[0][close_p];
+        return BOLookup[prop_index][close_p-1]+(BOLookup[prop_index][close_p]-BOLookup[prop_index][close_p-1])*(p-p0)/(p1-p0);
       }
       else if(close_p == -1){
         //Extrapolate to the pressure above the maximum value in the lookup table
@@ -239,10 +245,12 @@ double FluidPropertyLookupTable::IntFluidProp(double p, size_t prop_index)
 
 /// returns line index of closest pressure for interpolation
 long FluidPropertyLookupTable::FindClosestPressure(double& p){
-    auto it = std::lower_bound(pres.begin(),pres.end(),p);
-    long index = std::distance(pres.begin(), it);
-    if(it == pres.end()) return -1;
-    else if(it == pres.begin()) return -2;
+    // search in the pressures in SI units (BOLookup[0]), as p and the interpolation are in SI units
+    const std::vector<double>& pressures = BOLookup[0];
+    auto it = std::lower_bound(pressures.begin(),pressures.end(),p);
+    long index = std::distance(pressures.begin(), it);
+    if(it == pressures.end()) return -1;
+    else if(it == pressures.begin()) return -2;
     else return index;
   }
   

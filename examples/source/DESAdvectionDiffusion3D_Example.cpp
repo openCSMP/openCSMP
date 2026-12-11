@@ -19,7 +19,7 @@
 #include "ModelTopology.h"
 #include "VTK_Interface.h"
 
-// integration od PDEs and post-processing
+// integration of PDEs and post-processing
 #include "SteadyStateDiffusor.h"
 #include "VelocityAndVolumeFlux.h"
 
@@ -41,10 +41,11 @@ void DESAdvectionDiffusion3D_Example::Specifications()
     SetDifficulty( 3 );
     SetCategory( "Simulation of Physical Processes" );
     AddAuthor( "Qi Shao" );
-    AddDescription( "3D passive tracer advection by both discrete event simulation (DES) and time-driven simulation (TDS)." );
-    AddDescription( "Their outputs are written to VTK files and and their efficiency are compared." );
+    AddDescription( "3D passive tracer advection, by either discrete event simulation (DES) or time-driven simulation (TDS) (user choice)," );
+    AddDescription( "in the steady-state Darcy velocity field from 0 = ∇·((k/μ)∇p) + S (FE) on the fractured model 'fracs4'." );
+    AddDescription( "Outputs (20 snapshots) are written to VTK files and the CPU time of the chosen method is printed for comparison." );
     AddRequirement( "source files: 'DESAdvectionDiffusion3D_Example.cpp' and '*.h'" );
-    AddRequirement( "fracs4 (CSMP native binary files), frac4-configuration.txt, DES_variables.txt");
+    AddRequirement( "fracs4 (CSMP native binary files), fracs4(DES_tracer)-configuration.txt, DES_variables.txt");
   }
 
 
@@ -52,7 +53,9 @@ void DESAdvectionDiffusion3D_Example::Specifications()
     3D passive tracer advection via CSMP's DES transport method 
     combining finite elements (for pressure) with finite volumes (for advection of concentration profile)
 
-    Use model 'fracs4' (CSMP native binary files, frac4-configuration.txt, DES_variables.txt) as input file suites.
+    Use model 'fracs4' (CSMP native binary files, fracs4(DES_tracer)-configuration.txt, DES_variables.txt) as input file suites.
+    The user enters the total advection time (s) and the CFL multiplier and chooses DES or TDS; the advection time
+    is split into 20 equal output intervals.
 */
 void DESAdvectionDiffusion3D_Example::Run()
 {
@@ -83,7 +86,7 @@ void DESAdvectionDiffusion3D_Example::Run()
   double             vol_min, vol_max;
   mesh_check.ElementVolumeRange( model3D, vol_min, vol_max );
   cout <<"\nmain: element volume range: "<< vol_min <<" to "<< vol_max << endl;
-  cout <<"\tlarge element-volume range (>10^3) can pose problems for the linear solver.2\n";
+  cout <<"\tlarge element-volume range (>10³) can pose problems for the linear solver.\n";
 
 
  // ------------------------------------------------------------
@@ -97,7 +100,7 @@ void DESAdvectionDiffusion3D_Example::Run()
     ComputationalSettings  run_settings;
     model_configuration.ConfigureFromFile( model3D,
                                            config_file.c_str(),
-                                           false, 
+                                           false,  // 1) region specifications (not read)
                                            true,   // 2) default prop.values
                                            true,   // 3) group prop.values
                                            true,   // 4) essential box-boundary conditions
@@ -105,7 +108,7 @@ void DESAdvectionDiffusion3D_Example::Run()
                                            true,   // 6) boundary conditions
                                            run_settings );
 
-    model3D.InputPropertyValue( "nodal concentration source",  makeScalar(PLAIN,0.0) );      // no sources/sinks for solute (units kg m-3 s-1)
+    model3D.InputPropertyValue( "nodal concentration source",  makeScalar(PLAIN,0.0) );      // no sources/sinks for solute (units kg m⁻³ s⁻¹)
     
     Standard_IO_Handler  stdio;
     printRangeOfVariable( model3D, stdio, "permeability" );
@@ -139,10 +142,10 @@ void DESAdvectionDiffusion3D_Example::Run()
   VelocityAndVolumeFlux<3U>  postpro0( model3D, "conductivity", "porosity", "fluid pressure" );
   steady_state_pressure.AddPostProcess( &postpro0 );
 
-  // the calculation of fluid pressure
+  // the calculation of fluid pressure: 0 = ∇·(K ∇p) + S, K = k/μ
   steady_state_pressure.ComputeSteadyState( model3D.Region("Model") );
 
-  // results: the pore velocity is the Darcy velocity divided by the porosity
+  // results: the pore velocity is the Darcy velocity divided by the porosity, v = q/φ
   printRangeOfVariable( model3D, stdio, "fluid pressure" );
   printRangeOfVariable( model3D, stdio, "velocity" );
   printRangeOfVariable( model3D, stdio, "pore velocity" );
@@ -181,6 +184,8 @@ void DESAdvectionDiffusion3D_Example::Run()
   cerr <<"\n\nmain: Starting DES simulation: "<<endl; 
   clock_t	T_begin= clock();
   DESAdvectionDiffusion<3U>	DES_advector( model3D, "Model", Courant_multiplier, PEP_factor, false);
+  // fluid fluxes that balance over the finite volumes also in non-simplex elements (needed for mass conservation)
+  DES_advector.UseConservativeFacetFluxes( "fluid pressure", "conductivity" );
   
   for ( int i=0; i<20; ++i ) {
       DES_advector.AdvectVariable_DES( model_time+time_interval/20., n_threads);
@@ -202,6 +207,8 @@ void DESAdvectionDiffusion3D_Example::Run()
   cerr <<"\n\nmain: Starting TDS simulation: "<<endl; 
   clock_t	T_begin= clock();
   DESAdvectionDiffusion<3U>	TDS_advector( model3D, "Model", Courant_multiplier, PEP_factor, false); 
+  // fluid fluxes that balance over the finite volumes also in non-simplex elements (needed for mass conservation)
+  TDS_advector.UseConservativeFacetFluxes( "fluid pressure", "conductivity" );
 
   for ( int i=0; i<20; ++i ) {
       TDS_advector.AdvectVariable_TDS( time_interval/20., n_threads);

@@ -18,13 +18,13 @@ namespace csmp {
 variables and methods.
 
 
-@section motivation Motivation
+@section Attorney_h_motivation Motivation
 
 Unit tests may require access to internal variables and methods to test the
 basic internal works of a class.
 
 
-@section design Design Intent
+@section Attorney_h_design Design Intent
 
 This version is templated to
      1. avoid friend declaration in the class being tested. Cluttering a class
@@ -35,7 +35,7 @@ This version is templated to
      version requires explicit declaration of which members become accessible.
 
 
-@section example Application Example
+@section Attorney_h_example Application Example
 
 Declare an Attorney of the class to be tested and declare members and methods to
 be made accessible like so:

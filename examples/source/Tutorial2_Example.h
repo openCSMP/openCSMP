@@ -9,7 +9,7 @@
 
 namespace csmp {
 
-/// Classic advection - diffusion equation (ADE) solver
+/// Classic advection - diffusion equation (ADE) tutorial: steady pressure ∇·(k/μ ∇p) + S = 0, then FV advection φ ∂c/∂t + ∇·(c v) = Q_c (diffusion not included)
 class  Tutorial2_Example : public Example
 {
 

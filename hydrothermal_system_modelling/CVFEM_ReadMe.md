@@ -58,7 +58,7 @@ For every test case, three data snapshots are provided, each split into `boundar
 
 Each case has a `test-XXX-configuration.txt` defining the setup (i.e., initial values and boundary conditions).
 
-**How to use them:** build and run `CVFEM_tests_main` (requires `-DCSMP_WITH_CVFEM_HYDROTHERMAL:BOOL=ON` to build with CVFEM). The executable will prompt you interactively for:
+**How to use them:** build and run `CVFEM_tests_main` (requires `-DCSMP_BUILD_CVFEM_TESTS:BOOL=ON`). The executable will prompt you interactively for:
 1. **Benchmark data path** — the path to `data-tests_CVFEM/` (the folder containing `1D_Benchmarks/` and `2D_Benchmarks/`). This is located in `/tests/data-tests_CVFEM/` per default but could be moved to a different directory.
 2. **Suite** — `0` for 1D tests, `1` for 2D tests.
 3. **Test type** — `0` (QUICK: checks model initialization and the first-iteration output only) or `1` (EXTENDED: runs the full simulation and compares the Initial, First-iteration, and Final states; slower but gives a more detailed comparison against the benchmark data).
@@ -70,25 +70,23 @@ Each requested test is added to a `TestSuite`, run, and checked against the corr
 ## Examples
 
 ```
-examples/source/CVFEM_geothermal_cooling_magma_chamber_example_.cpp / .h
-examples/source/CVFEM_fault_well_lithium_example.cpp / .h
-examples/source/CVFEM_topo_magma_air_example.cpp / .h
+examples/source/CVFEM_GeothermalCoolingMagmaChamber_Example.cpp / .h
+examples/source/CVFEM_FaultWellLithium_Example.cpp / .h
+examples/source/CVFEM_TopographyAir_Example.cpp / .h
 ```
 
-`CVFEM_fault_well_lithium_example` demonstrates how to configure and run a simulation with a fault combined with injection and production wells. The fault is represented as a split-boundary object and a LithiumModel is applied to simulate metal transport via the brine. It reads the following input files:
-- `examples/example_inputs/CVFEM_examples/CVFEM_fault_well_lithium_example-wells.txt` — configuration of wells.
-- `examples/example_inputs/CVFEM_examples/CVFEM_fault_well_lithium_example_mesh.dat / .asc` — unstructured grid.
-- `examples/example_inputs/CVFEM_examples/CVFEM_fault_well_lithium_example-regions.txt` — list of regions within the model.
-- `examples/example_inputs/CVFEM_examples/PhysicalVariables.txt` — list of physical variables.
+`CVFEM_FaultWellLithium_Example` demonstrates how to configure and run a simulation with a fault combined with injection and production wells. The fault is represented as a split-boundary object and a LithiumModel is applied to simulate metal transport via the brine. It reads the following input files:
+- `examples/example_inputs/CVFEM_fault_well_lithium_example-wells.txt` — configuration of wells.
+- `examples/example_inputs/CVFEM_fault_well_lithium_example_mesh.dat / .asc` — unstructured grid.
+- `examples/example_inputs/CVFEM_fault_well_lithium_example-regions.txt` — list of regions within the model.
 
-`CVFEM_topo_magma_air_example` demonstrates how to configure and run a simulation with unsaturated flow using a mesh with topography and magmatic intrusion. It reads the following input files:
-- `examples/example_inputs/CVFEM_examples/CVFEM_topo_magma_air_example_mesh.dat / .asc` — unstructured grid.
-- `examples/example_inputs/CVFEM_examples/CVFEM_topo_magma_air_example-regions.txt` — list of regions within the model.
-- `examples/example_inputs/CVFEM_examples/PhysicalVariables.txt` — list of physical variables.
+`CVFEM_TopographyAir_Example` demonstrates how to configure and run a simulation with unsaturated flow using a mesh with topography and magmatic intrusion. It reads the following input files:
+- `examples/example_inputs/CVFEM_topo_air_example_mesh.dat / .asc` — unstructured grid.
+- `examples/example_inputs/CVFEM_topo_air_example-regions.txt` — list of regions within the model.
 
-`CVFEM_geothermal_cooling_magma_chamber_example` demonstrates how to configure and run a simulation with a magmatic intrusion that drives hydrothermal convection. It reads the following input files:
-- `examples/example_inputs/CVFEM_examples/CVFEM_geothermal-configuration.txt` — configuration of initial values and boundary conditions.
-- `examples/example_inputs/CVFEM_examples/2D_intrusion.dat / .asc` — unstructured grid.
-- `examples/example_inputs/CVFEM_examples/2D_intrusion-regions.txt` — list of regions within the model.
+`CVFEM_GeothermalCoolingMagmaChamber_Example` demonstrates how to configure and run a simulation with a magmatic intrusion that drives hydrothermal convection. It reads the following input files:
+- `examples/example_inputs/CVFEM_geothermal-configuration.txt` — configuration of initial values and boundary conditions.
+- `examples/example_inputs/2D_intrusion.dat / .asc` — unstructured grid.
+- `examples/example_inputs/2D_intrusion-regions.txt` — list of regions within the model.
 
-These examples are built and run as part of the example suite (`examples/source/ExamplesMain.cpp`), and serve as a starting point for setting up hydrothermal system simulations with this codebase. CVFEM examples can be found in the `CVFEM Examples` category when running `ExamplesMain`. Please copy the required input files listed above into your working directory. Note that the working directory also need to include the `Lookup Tables`. 
+These examples are built and run as part of the example suite (`examples/source/ExamplesMain.cpp`), and serve as a starting point for setting up hydrothermal system simulations with this codebase. CVFEM examples can be found in the `Hydrothermal Systems (CVFEM)` category when running `ExamplesMain`. Please copy the required `examples/example_inputs` folder into your working directory. Start the examples with `./openCSMP-examples --workspace <your path that contains example_inputs>`. This will automatically create an `example_outputs` folder including a subfolder for every example selected to run. The subfolder includes all required input files as well as the created output files. Note that the `Lookup Tables` are also required to run CVFEM examples. Lookup Tables are calculated automatically during the first run, are copied into `example_inputs/H2O_NaCl_LookUpTables`, and symlinks are created in the working directory. If you have existing Lookup Tables from previous runs, you can copy them into `example_inputs/H2O_NaCl_LookUpTables` to avoid recalculating them. 

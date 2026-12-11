@@ -163,6 +163,10 @@ SplitBoundary<dim>::SplitBoundary( std::string splitboundaryname,
   // ---------------------------------------------------------------------------------------------------
   this->IdentifyPerimeter();
   this->cell_vec_.shrink_to_fit();
+  
+  // 4. building the vector of vectors of those faces of the interfaces that lie on the subdomain perimeter
+  // ------------------------------------------------------------------------------------------------------
+  this->BuildPerimeterFaceVector( this->InteriorCells() );
 
   // initialise TopoType information
   this->UpdateTopoTypeNodeFlags();
@@ -191,7 +195,9 @@ template<uint32_t dim>
 bool SplitBoundary<dim>::ValidVariable( const char* variableName ) const noexcept
 {
   const PLACEMENT p( this->pref_.Placement( variableName ) );
-  if ( p == NODE || p == INTER_FACE || p == SPLIT_BOUNDARY )
+  // variables of the split boundary's nodes and interfaces, including those at the integration points of the interfaces
+  if ( p == NODE || p == INTER_FACE || p == SPLIT_BOUNDARY ||
+       p == INTER_FACE_INTEGRATION_POINT || p == INTER_FACE_SECTOR_INTEGRATION_POINT || p == INTER_FACE_FACET_INTEGRATION_POINT )
     return true;
   return false;
 }
@@ -399,7 +405,7 @@ vector<NodeManifold<dim>*> SplitBoundary<dim>::NodeManifolds() const
     
     // creating the node index vector
     for ( auto& it : this->cell_vec_ )
-      for ( auto i{0U}; i<it->FE()->Nodes(); i++ )
+      for ( uint32_t i{0U}; i<it->FE()->Nodes(); i++ )
         if ( it->N(i)->IsManifold() )
           manifold_vec.push_back( it->N(i)->Manifold() );
     
@@ -619,9 +625,13 @@ size_t SplitBoundary<dim>::AccumulateByNumber( MeshManager<dim>& mesh,
        this->cell_vec_.push_back( ifptr );
     }
     
-  // NB: a SplitBoundary only has a cell vector, but not a node-pointer vector
+   // NB: a SplitBoundary only has a cell vector, but not a node-pointer vector
   this->IdentifyPerimeter();
+  this->cell_vec_.shrink_to_fit();
   
+  // building the vector of vectors of those faces of the interfaces that lie on the subdomain perimeter
+  this->BuildPerimeterFaceVector( this->InteriorCells() );
+
   return this->cell_vec_.size();
 
 } // end AccumulateByNumber
@@ -671,6 +681,10 @@ bool SplitBoundary<dim>::CreateFrom( const typename vector<InterFace<dim>*>::con
     // distinguishing interior from perimeter cells
   this->IdentifyPerimeter();
   this->cell_vec_.shrink_to_fit();
+
+  // building the vector of vectors of those faces of the interfaces that lie on the subdomain perimeter
+  // ---------------------------------------------------------------------------------------------------
+  this->BuildPerimeterFaceVector( static_cast<long>( this->InteriorCells()) );
 
   return true;
 }

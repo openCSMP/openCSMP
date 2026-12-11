@@ -23,12 +23,12 @@ variables. The system of equations is build.
 integrated by the solver. The equations are stored as STL maps inside
 of the 'SumOfProductsWithExponents' class objects. 
 
-@section implementation Implementation
+@section ODE_StiffSolver_cpp_implementation Implementation
 
 The constructor calls the private method AllocateSolverMemory() to 
 allocate the matrices and vectors. 
 
-@section application Application
+@section ODE_StiffSolver_cpp_application Application
 
 Standard constructor for the ODE solver. 
  */
@@ -102,11 +102,11 @@ determined by the solverinternal parameters 'dof' and 'KMAXX'. The first
 refers to the number of equations (degrees of freedom). The second 
 denotes how many intermediate steps of the solution shall be saved.   
 
-@section implementation Implementation
+@section ODE_StiffSolver_cpp_implementation_2 Implementation
 
 Method uses the Numerical Recipes functions dvector() and dmatrix().  
 
-@section application Application
+@section ODE_StiffSolver_cpp_application_2 Application
 
 Called  by the constructor of the ODE solver.  
 */
@@ -135,11 +135,11 @@ void ODE_StiffSolver::AllocateSolverMemory()
 
 /** De-allocates the temporary storage vectors and matrices used by the solver.
 
-@section implementation Implementation
+@section ODE_StiffSolver_cpp_implementation_3 Implementation
 
 Calls the Numerical Recipes functions free_dvector() and free_dmatrix(). 
 
-@section application Application
+@section ODE_StiffSolver_cpp_application_3 Application
 
 Called by the destructor of the ODE solver. 
 */
@@ -239,12 +239,12 @@ dependent variables in the system.
 @param dydx The second argument is a C-array into which the current sums over the ODEs
 will be returned. 
 
-@section implementation Implementation
+@section ODE_StiffSolver_cpp_implementation_4 Implementation
 
 The method calls the Sum() method of each of the SumOfProductsWithExponents
 objects which hold the ODEs. 
 
-@section application Application
+@section ODE_StiffSolver_cpp_application_4 Application
 
 Called at each step which the ODE solver takes. 
 */
@@ -268,7 +268,7 @@ row contains the derivatives of this ODE with regard to each
 dependent variable in the system in the same order as the differential
 equations describe these. See example in Numerical Recipes p. 742.  
 
-@section arguments Input Arguments
+@section ODE_StiffSolver_cpp_arguments Input Arguments
 
 The first and the second C-style array arguments supply the current 
 values of the dependent variable and the time-derivatives thereof to
@@ -276,12 +276,12 @@ jacobn(). The time derivatives are simply set to an initial guess of zero.
 
 @param dfdy The jacobian matrix is returned into the third C-style 2D array argument.
 
-@section implementation Implementation
+@section ODE_StiffSolver_cpp_implementation_5 Implementation
 
 Calls the DerivativeWithRespectTo() method of the SumOfProductsWithExponents
 class to obtain the specific derivative entries for the jacobian matrix. 
 
-@section application Application
+@section ODE_StiffSolver_cpp_application_5 Application
 
 Called at each step of the ODE solver. 
 */
@@ -306,16 +306,16 @@ void ODE_StiffSolver::jacobn( double y[], double dfdx[], double** dfdy )
 Performs an LU decomposition of the global solution matrix as is described
 in section 2.3 of Numerical Recipes (p. 43). 
 
-@section implementation Implementation
+@section ODE_StiffSolver_cpp_implementation_6 Implementation
 
 The method is described in detail in Numerical Recipes p. 46. 
 
-@section application Application
+@section ODE_StiffSolver_cpp_application_6 Application
 
 Is used together with lubksb() to invert the system of ODEs at each
 solution step. 
 
-@section messages Messages
+@section ODE_StiffSolver_cpp_messages Messages
 
 The method may print a warning if the solution matrix becomes singular
 in the diagonalization process. 
@@ -379,11 +379,11 @@ Returns the solution vector of the system Ax = b given an LU decomposition of
 the solution matrix A, a righthand vector b and an indicator whether an even 
 or an odd number of partial pivots were performed.  
 
-@section implementation Implementation
+@section ODE_StiffSolver_cpp_implementation_7 Implementation
 
 The method is documented in Numerical Recipes p. 47. 
 
-@section application Application
+@section ODE_StiffSolver_cpp_application_7 Application
 
 LU_BackSubstitution() is called once for each step of the solver. 
 */
@@ -440,7 +440,7 @@ user-specified period of time and returns the dependent variable values
 at the end of the timespan, as well as intermediate values if this is
 requested.  
 
-@section arguments Input Arguments
+@section ODE_StiffSolver_cpp_arguments_2 Input Arguments
 
 The first argument defines the timespan over which the system shall be 
 evolved and the second argument sets the size of the first timestep which
@@ -462,14 +462,14 @@ a solutions.
 found or not. The solution can be retrieved simply with the () operator
 of the ODE-solver object. 
 
-@section implementation Implementation
+@section ODE_StiffSolver_cpp_implementation_8 Implementation
 
 The method relies on the Numerical Recipes C functions odeint(), stifbs(),
 simpr(), and pzextr() as documented on p. 744ff in the book. The results
 will be saved into a file with the same name as the equation systems
 file but with the extension '.results'. 
 
-@section application Application
+@section ODE_StiffSolver_cpp_application_8 Application
 
 For practical purposes the initial step size and tolerance which can
 be obtained varies considerable with the type of OD equations which
@@ -487,7 +487,7 @@ Solve() arguments accordingly. This is best achieved by saving about
 100 steps and examining these with a plot program to understand 
 system behaviour. 
 
-@section messages Messages
+@section ODE_StiffSolver_cpp_messages_2 Messages
 
 Upon completion, the solver returns the number of successful and bad 
 solution steps which were performed. Other messages may include those
@@ -650,15 +650,15 @@ Numerical Recipes p. 721.
 @param nbad unecessary steps taken but fixed
  
 
-@section implementation Implementation
+@section ODE_StiffSolver_cpp_implementation_9 Implementation
 
 See numerical recipes pages 721 and 744ff. 
 
-@section application Application
+@section ODE_StiffSolver_cpp_application_9 Application
 
 Used by Solve() to evolve the system of ODEs. 
 
-@section messages Messages
+@section ODE_StiffSolver_cpp_messages_3 Messages
 
 The method will exit and issue a warning if the limit of steps has been
 reached without finding a solution. 
@@ -744,15 +744,15 @@ pages 742ff for documentation.
 New values of x(time) and y(derivatives) are returned into respective
 arguments. 
 
-@section implementation Implementation
+@section ODE_StiffSolver_cpp_implementation_10 Implementation
 
 See Numerical Recipes p. 742ff. 
 
-@section application Application
+@section ODE_StiffSolver_cpp_application_10 Application
 
 Called by odeint(). 
 
-@section messages Messages
+@section ODE_StiffSolver_cpp_messages_4 Messages
 
 If the stepsize reaches zero, the method has failed and a stepsize 
 underflow is reported. 
@@ -873,11 +873,11 @@ void ODE_StiffSolver::StiffBulirschStoer( double y[], double dydx[], size_t nv,
 Polynomial extrapolation method used by the stiff Burlisch-Stoer method. 
 See Numerical Recipes p. 731 for documentation. 
 
-@section application Application
+@section ODE_StiffSolver_cpp_application_11 Application
 
 See Numerical Recipes p. 731 for documentation. 
 
-@section application Application
+@section ODE_StiffSolver_cpp_application_12 Application
 
 Used by StiffBulirschStoer(). 
 */
@@ -919,11 +919,11 @@ void ODE_StiffSolver::pzextr( int32_t iest, double xest, double yest[],
 Performs semi-implicit midpoint-rule based timestepping inside of 
 odeint(). See documentation p. 743 in Numerical Recipes. 
 
-@section implementation Implementation
+@section ODE_StiffSolver_cpp_implementation_11 Implementation
 
 See documentation p. 743 in Numerical Recipes. 
 
-@section application Application
+@section ODE_StiffSolver_cpp_application_13 Application
 
 Called by odeint(). 
 */
@@ -1081,12 +1081,12 @@ stored as SumOfProductsWithExponents objects and the algebraic equations
 as SumOfProducts objects. The Out() methods of these classes are used
 to obtain the output.   
 
-@section implementation Implementation
+@section ODE_StiffSolver_cpp_implementation_12 Implementation
 
 Calls the Out() interfaces of the SumOfProductsWithExponents and
 SumOfProducts class objects. 
 
-@section application Application
+@section ODE_StiffSolver_cpp_application_14 Application
 
 To externalize the state of the solver to examine whether the system
 of equations has been correctly parsed from the input file. 
@@ -1120,7 +1120,7 @@ void ODE_StiffSolver::Out() const
 
 @param vec The template object to be printed.
 
-@section implementation Implementation
+@section ODE_StiffSolver_cpp_implementation_13 Implementation
 
 All of these output routines assume an indexing from 1...n. 
 */
@@ -1224,12 +1224,12 @@ the equation coefficients (4), and the equations themselves (5). Text
 after the blank line following the last equation is ignored. This gives
 the user the possibility to add comments. 
 
-@section implementation Implementation
+@section ODE_StiffSolver_cpp_implementation_14 Implementation
 
 The method uses STL functionality to parse the textfile and store the 
 interpreted equations into a vector of SumOfProductsWithExponents objects. 
 
-@section messages Messages
+@section ODE_StiffSolver_cpp_messages_5 Messages
 
 The method tries to analyze the reasons for parsing mistakes and reports
 corresponding messages to the user. Common mistakes include missing blank
@@ -1505,7 +1505,7 @@ indices giving their position in the differential equations (1), the names
 and equation-position indices for the dependent variables (2) and the 
 same for the independent variables (3). 
 
-@section implementation Implementation
+@section ODE_StiffSolver_cpp_implementation_15 Implementation
 
 The method uses STL functionality to parse the textfile and store the 
 interpreted equations into a vector of SumOfProductsWithExponents objects. 
@@ -1513,7 +1513,7 @@ interpreted equations into a vector of SumOfProductsWithExponents objects.
 Any previously defined system of equations is deleted before the new
 system is initialized. 
 
-@section messages Messages
+@section ODE_StiffSolver_cpp_messages_6 Messages
 
 The method tries to analyze the reasons for parsing mistakes and reports
 corresponding messages to the user. Common mistakes include missing blank
@@ -1933,12 +1933,12 @@ equations which was already defined earlier.
 the independent variables/coefficient, its position index in the equation
 and its numerical value. 
 
-@section implementation Implementation
+@section ODE_StiffSolver_cpp_implementation_16 Implementation
 
 The method first calls ResetIndependentProductTerms() and then re-assigns
 new values using STL vector assignment. 
 
-@section application Application
+@section ODE_StiffSolver_cpp_application_15 Application
 
 To change independent variables in equations without redefining the 
 system of equations. This may apply for instance if PT-dependent 
@@ -1971,7 +1971,7 @@ The individual products in the equations are identified by integers
 independent product coefficients (those that are not calculated by ODEs).
 The values correspond to the exponents of the terms. 
 
-@section implementation Implementation
+@section ODE_StiffSolver_cpp_implementation_17 Implementation
 
 The SumOfProductWithExpondents is defined as pairs of c.idx/coefficient 
 and e.idx/exponents. The method performs on all independent variables 
@@ -1983,7 +1983,7 @@ of this product, the coefficient will be modified. The correct index is
 abs(idx-1) since all independent var indices are set as negative (-1...-n). 
 The exponents stay untouched. 
 
-@section application Application
+@section ODE_StiffSolver_cpp_application_16 Application
 
 The method is called inside of odeint() if independent variables are part
 of the system of differential equations. The capability to change 
@@ -2051,7 +2051,7 @@ ResetIndependentProductTerms() necessitates a reavaluation of the
 product terms as done in derivs(). EvaluateIndependentProductTerms()
 was written for this purpose and is called inside odeint().  
 
-@section arguments Input Arguments
+@section ODE_StiffSolver_cpp_arguments_3 Input Arguments
 
 The methods requires the values of the dependent variables as first 
 argument. 
@@ -2059,18 +2059,18 @@ argument.
 @param vals the new derivatives (righthand sides of the ODEs) are returned into the
 STL vector which is supplied as second argument. 
 
-@section implementation Implementation
+@section ODE_StiffSolver_cpp_implementation_18 Implementation
 
 The righthand side values are calculated using the Sum() method of 
 the SumOfProducts class object. The terms are added in the output vector 
 at the locations 1...n. 
 
-@section application Application
+@section ODE_StiffSolver_cpp_application_17 Application
 
 The method is called inside of odeint(), after ResetIndependentProductTerms(),
 if and only if independent parameters were modified between solution steps. 
 
-@section messages Messages
+@section ODE_StiffSolver_cpp_messages_7 Messages
 
 Currently, the method reports the calculated values for each product term. 
 */

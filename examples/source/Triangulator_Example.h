@@ -10,7 +10,8 @@
 namespace csmp {
 
 /**
-   Use Triangulator to make 2D mesh and perform a simple pressure diffusion computation on it.
+   Use Triangulator to make a 2D linear triangle mesh from a 256-color-coded image text file (e.g. granite_model1)
+   and perform a steady-state fluid pressure computation, −∇·(k/μ ∇p) = Q, on it.
 */
 class  Triangulator_Example : public Example {
 public:

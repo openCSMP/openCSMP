@@ -59,8 +59,8 @@ void SlopeMechanics_Example::Specifications()
      SetCategory( "Simulation of Physical Processes" );
      AddAuthor( "Stephan Matthai" );
      AddDescription( "source in: SlopeMechanics_Example.cpp" );
-     AddDescription( "Empty example for the user to experiment with" );
-     AddRequirement( "Input file suite: Jura-slope1, CSMP_field_scale_mechanics_variables.txt" );
+     AddDescription( "2D cross-section of a Jura hill slope (plane stress): steady-state temperature, iterated hydrostatic fluid pressure with IAPWS water properties, hydraulic head and Darcy velocity, then gravitational loading of the rock skeleton with Biot pore-pressure coupling and strain-induced pore-pressure change" );
+     AddRequirement( "Input file suite: Jura-slope1 (CSMP native format), Jura-slope1-configuration.txt, CSMP_field_scale_mechanics_variables.txt" );
   }
 
 
@@ -68,13 +68,20 @@ void SlopeMechanics_Example::Specifications()
 
 
 /**
-     Put CSMP code that you would like to test here and run it as part of the
-     example suite.
- 
-     Systems Modelling and Design model that calculates the effective stress in a dam,
-     using the gravitational loading and the plane stress assumption.
- 
-     input models:
+     Computes the pore pressure and the stress distribution in a 2D cross-section of a
+     hill slope, using gravitational loading and the plane stress assumption.
+
+     Steps:
+      1. load the CSMP native model 'Jura-slope1' and configure it from Jura-slope1-configuration.txt
+      2. steady-state heat conduction ∇·(λ∇T) + H = 0 with T = 15 °C on TOP
+      3. hydrostatic fluid pressure ∇·((k/μ)(∇p − ρ_f g)) = 0, iterated 3× with IAPWS ρ_f(p,T), μ(p,T);
+         RIGHT boundary: Dirichlet pressure integrated top-down from p_atm
+      4. hydraulic head h = p/(ρ_f g) + z and Darcy velocity from its gradient
+      5. linear elastic displacement with dry-rock gravity load and Biot term α·p,
+         followed by the strain-induced pore-pressure change Δp = −ε_v/c_f
+
+     input models: Jura-slope1 (CSMP native format), Jura-slope1-configuration.txt,
+                   CSMP_field_scale_mechanics_variables.txt
       
      Exercise: extend this example:
                 
@@ -168,7 +175,7 @@ void SlopeMechanics_Example::Run()
   printRangeOfVariable( model, "fluid density");
   printRangeOfVariable( model, "fluid viscosity");
 
-  // hydraulic conductivity K = k/mu
+  // "conductivity" K = k/μ (mobility; stored under the name "conductivity")
   const csmp::Index perm_key(model.Database().StorageKey("permeability"));
   const csmp::Index visc_key(model.Database().StorageKey("fluid viscosity"));
   const csmp::Index cond_key(model.Database().StorageKey("conductivity"));
@@ -207,12 +214,12 @@ vtu_output.OutputDataToVTU( string(model.Name()) + "_initial_conductivity", "con
   hydrostatic_pressure.Add( &hydrostatic_conductance );
   hydrostatic_pressure.Add( &fluid_gravity );
 
-  // total dissolved solids (ppm = g/tonne; normal seawater=12000 g/t are just added to the fluid density
-  double total_dissolved_solids(0.); // g->kg (157500-ppm = 157kg salt)
-  total_dissolved_solids /= 1000.; // gets kg/m3
+  // total dissolved solids (ppm = g/tonne) are simply added to the fluid density; set to 0 here
+  double total_dissolved_solids(0.); // g/m³ (157500 ppm ≈ 157 kg salt)
+  total_dissolved_solids /= 1000.; // → kg/m³
 
-  // Apply Dirichlet (essential) boundary conditions to all sides of the model
-  // (irregular and left boundaries where already handled in config file)
+  // Apply Dirichlet (essential) gravity-equilibrated pressure to the RIGHT boundary
+  // (any other boundary conditions come from the configuration file)
   constexpr double p_atm = 100325.;
   /* auto bottom_pf = */ computeAndFreezeBoundaryPressure<DIM>( model, "RIGHT", p_atm, csmp::ACC_GRAVITY );
   // creates issue with pressure constraint on the left
@@ -229,7 +236,7 @@ vtu_output.OutputDataToVTU( string(model.Name()) + "_initial_conductivity", "con
   
   for ( uint32_t i=0; i<3U; i++ )
     {
-       // computing the element vector property "fluid body force": rho_f(node)_interpolated * g
+       // computing the element vector property "fluid body force": −(k/μ)·ρ_f·g (ρ_f interpolated to the barycentre)
        for ( auto& it : model_domain.CellVector() ) {
             assert( it->IsLine() == false );
             VectorVariable<DIM> vc( ANY, ANY, 0., -1. * csmp::ACC_GRAVITY * it->Read(K_key) * (it->PropertyValueAtBaryCenter(rhof_key) + total_dissolved_solids) );
@@ -267,7 +274,7 @@ vtu_output.OutputDataToVTU( string(model.Name()) + "_initial_conductivity", "con
   assignNodeCoordinatesTo( model, 'Y', "elevation" );
   vtu_output.OutputDataToVTU( string(model.Name()) + "_elevation", "elevation", string("Model"), static_cast<long>(0) );
   
-  // 4.1 computing the hydraulic head, h = pf/rho*g + z   from the fluid pressure distribution
+  // 4.1 computing the hydraulic head, h = p_f/(ρ_f g) + z, from the fluid pressure distribution
   const csmp::Index E_key(model.Database().StorageKey("elevation"));
   const csmp::Index h_key(model.Database().StorageKey("hydraulic head"));
   const csmp::Index vD_key(model.Database().StorageKey("Darcy velocity"));
@@ -280,13 +287,13 @@ vtu_output.OutputDataToVTU( string(model.Name()) + "_initial_conductivity", "con
   printRangeOfVariable( model, "hydraulic head" );
   vtu_output.OutputDataToVTU( string(model.Name()) + "_hydraulic-head", "hydraulic head", string("Model"), static_cast<long>(0) );
 
-  // 4.2 computing hydraulic head, its gradients and the ensuing Darcy velocity
+  // 4.2 computing the gradient of the hydraulic head and the ensuing "Darcy velocity"
+  //     v = −(k/μ) ρ_f g ∇h, with k/μ the element "conductivity" and ρ_f interpolated to the barycentre
   DenseMatrix<DM_MIN> DERIV;
   VectorVariable<DIM> velo;
-  // 4.3 computing ensuing fluid flow
   for ( auto& it : model_domain.CellVector() )
     {
-       const double K = it->Read( K_key );
+       const double K = it->Read( K_key ) * it->PropertyValueAtBaryCenter( rhof_key ) * csmp::ACC_GRAVITY;
        velo = 0.;
        it->dN_AtBaryCenter( DERIV, 1U );
        for ( uint32_t i=0U; i<it->Nodes(); i++ ) {
@@ -300,18 +307,18 @@ vtu_output.OutputDataToVTU( string(model.Name()) + "_initial_conductivity", "con
        it->Store( vD_key, velo );
     }
   printRangeOfVariable( model, "Darcy velocity" );
-  vtu_output.OutputDataToVTU( string(model.Name()) + "final-", "Darcy velocity", string("Model"), static_cast<long>(0) );
+  vtu_output.OutputDataToVTU( string(model.Name()) + "_Darcy-velocity", "Darcy velocity", string("Model"), static_cast<long>(0) );
   model.ExtrapolateCellToNodeProperty( "Darcy velocity", "Darcy velocity node" );
   printRangeOfVariable( model, "Darcy velocity node" );
-  vtu_output.OutputDataToVTU( string(model.Name()) + "_Darcy-velocity", "Darcy velocity", string("Model"), static_cast<long>(0) );
+  vtu_output.OutputDataToVTU( string(model.Name()) + "_Darcy-velocity-node", "Darcy velocity node", string("Model"), static_cast<long>(0) );
 
 
 
   // -----------------------------------------------------------
   // 5. initial rock effective stress due to gravitional loading
   // -----------------------------------------------------------
-  // mechanical properties are placed on the element integration points
-  // computes the increase in pore-pressure due to the gravitational loading
+  // ∇·σ' − ∇(α p) + ρ_dry g = 0 (linear elasticity, plane stress), followed by
+  // the increase in pore-pressure due to the gravitational loading (Δp = −ε_v/c_f)
 #ifdef CSMP_WITH_SAMG_SOLVER
     SAMG_Settings  samg_mechanics_settings;
     samg_mechanics_settings.Set_napproach(2); // sorts rhs vector [x1, y1, x2, y2, ..., xn, yn]
@@ -350,7 +357,6 @@ vtu_output.OutputDataToVTU( string(model.Name()) + "_initial_conductivity", "con
     deformation.Add( &bforces );  // force vector must always be there so that Dirichlet conditions are accumulated
     deformation.Add( &bodyforce );
     deformation.Add( &volstrain );
-    deformation.Add( &porepressure );
 
     //StressesAndStrains<DIM>  postpro( model, "Youngs modulus", "Poissons ratio", "displacement", principal_vectors );
     StressesAndStrains<DIM>  postpro( model, "Youngs modulus", "Poissons ratio", "displacement", plane_strain, principal_vectors );
@@ -407,13 +413,14 @@ vtu_output.OutputDataToVTU( string(model.Name()) + "_initial_conductivity", "con
     boundary of a 2D model and flags all boundary nodes as Dirichlet.
 
     Integration proceeds top-down using the trapezoidal rule, approximating
-    fluid density as the piecewise average between adjacent boundary nodes.
+    fluid density as the piecewise average between adjacent boundary nodes:
+    p₂ = p₁ + g·(ρ₁ + ρ₂)/2·Δz.
 
     @tparam  dim         Spatial dimension of the model (typically 2).
     @param  model       The CSMP model containing the boundary and database.
     @param  edge_boundary Name of the boundary on which pressure is set.
     @param  pressure_at_top Atmospheric (or other) pressure at the topmost node [Pa].
-    @param  acc_gravity Gravitational acceleration, positive magnitude [m/s^2].
+    @param  acc_gravity Gravitational acceleration, positive magnitude [m/s²].
     @return the maximum pressure found by the top-down integration
 
     @pre  "fluid density"  must be defined and initialised on boundary nodes.
@@ -681,7 +688,7 @@ void permeabilityPorosityCorrelation( Model<DIM>& model )
 
 
 /**
-    Computes the product of the Biot coefficient alpha with the pore pressure 
+    Computes the product α·p of the Biot coefficient α with the pore pressure p
     for assignment to the pre-stress term in the governing equation
     
     The result is returned into the scalar element variable 'Biot term'
@@ -706,7 +713,7 @@ void porePressureBiotAlphaProduct( Model<DIM>& model, const char* target_region 
       {
          const double alpha((*it)->Read( alpha_key ));
          if ( alpha < 0. or alpha > 1. ) {
-              cerr <<"\n\tBiot coefficient alpha (1 - K_dry/K_grain): "<< alpha;
+              cerr <<"\n\tBiot coefficient α = 1 − K_dry/K_grain: "<< alpha;
               throw csmp::Exception( ERROR, "porePressureBiotAlphaProduct:", "Biot coefficient alpha is out of range." );
            }
          (*it)->PropertyValueAtBaryCenter( pf_key, sc );
@@ -721,7 +728,8 @@ void porePressureBiotAlphaProduct( Model<DIM>& model, const char* target_region 
 
 
 /**
-    Computing the specific gravity force that acts on the rock skeleton from the "dry rock density"
+    Computing the specific gravity force ρ_dry·g (N/m³) that acts on the rock skeleton from the "dry rock density";
+    "gravity force" is reset to zero and ρ_dry·g is stored in its y component (positive sign)
 */
 void gravityForce( Model<DIM>& model, double acc_gravity )
  {

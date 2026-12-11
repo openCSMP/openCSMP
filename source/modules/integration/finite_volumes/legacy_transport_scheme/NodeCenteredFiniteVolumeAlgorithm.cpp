@@ -66,7 +66,7 @@ NodeCenteredFiniteVolumeAlgorithm<dim>::~NodeCenteredFiniteVolumeAlgorithm()
 /** Removes potential leftover entries from previous solution matrix or
 re-initializes the righthand vector<double> to zero.  
 
-@section arguments Input Arguments 
+@section NodeCenteredFiniteVolumeAlgorithm_cpp_arguments Input Arguments 
 
 The size of the computational problem = number of FVs.
 */
@@ -132,7 +132,7 @@ with the facet areas are multiplied with the upstream values of the
 transported variable at each facet integration point and accumulated into 
 the solution vector<double> as the upstream weighted first-order fluxes.  
 
-@section arguments Input Arguments 
+@section NodeCenteredFiniteVolumeAlgorithm_cpp_arguments_2 Input Arguments 
 
 To assign the higher order fluxes, the method needs access to the 
 current finite element and the associated FV stencil processor.  
@@ -179,7 +179,7 @@ The transport velocity values projected onto the facet normals and multiplied
 with the facet areas are multiplied with the (limited) 'isat' variable values 
 at each facet integration point to define the higher order fluxes.  
 
-@section arguments Input Arguments 
+@section NodeCenteredFiniteVolumeAlgorithm_cpp_arguments_3 Input Arguments 
 
 To assign the higher order fluxes, the method needs access to the 
 current finite element and the associated FV stencil processor.  
@@ -317,7 +317,7 @@ An upstream coupling is created by accumulating the fluxes that come
 into the finite-volumes sectors as off-diagonal elements. For each
 finite-volume facet, there are the nodes i (inside) and j(outside).  
 
-@section arguments Input Arguments 
+@section NodeCenteredFiniteVolumeAlgorithm_cpp_arguments_4 Input Arguments 
 
 The current Element and uptodate FiniteVolumeProcessor are used to 
 retrieve the variables of interest.  
@@ -532,7 +532,7 @@ Righthand side for Backward-Euler FD time stepping
 
     RHS = (FV-volume * sat_t0) / time-increment
 
-@section arguments Input Arguments 
+@section NodeCenteredFiniteVolumeAlgorithm_cpp_arguments_5 Input Arguments 
 
 The current Element and up-to-date FiniteVolumeProcessor are used to
 retrieve the variables of interest. The saturations from the current
@@ -583,7 +583,7 @@ minimized.
 
 The computed higher-order fluxes are subtracted from the righthand vector.
   
-@section arguments Input Arguments 
+@section NodeCenteredFiniteVolumeAlgorithm_cpp_arguments_6 Input Arguments 
 
 To compute the higher-order fluxes, the method requires access to
 the current Element and up-to-date finite volume processor object.  
@@ -592,9 +592,9 @@ The method requires the facet-fluxes and the slope-limited interpolated
 values of the transported variable at the facet integration points. The
 temporal limiter value, theta, is supplied as a 7th method argument.  
 
-@section implementation Implementation
+@section NodeCenteredFiniteVolumeAlgorithm_cpp_implementation Implementation
 
-@section application Application
+@section NodeCenteredFiniteVolumeAlgorithm_cpp_application Application
 
 In higher-order theta-limited transport scheme.  
 */
@@ -644,7 +644,7 @@ Add first-order Backward Euler solution to RHS (using upstream saturations).
 This integrates upstream sats over the segments by summing (flux * saturation) 
 products over faces.  
 
-@section arguments Input Arguments 
+@section NodeCenteredFiniteVolumeAlgorithm_cpp_arguments_7 Input Arguments 
 
 References to the current element, finite-volume stencil processor,
 and the fluxes integrated over the facets inside the current element.  
@@ -835,7 +835,7 @@ void NodeCenteredFiniteVolumeAlgorithm<dim>::SolveMatrixEquation()
 Where the condition flag is not DIRICH, results are mapped from solution
 vector<double> back to finite volume cells after performing a range cheque.  
 
-@section messages Messages 
+@section NodeCenteredFiniteVolumeAlgorithm_cpp_messages Messages 
 
 If the result is out of range at more than 10 nodes, an error message
 is returned. If errors occur at more than 2 per cent of the nodes, an
