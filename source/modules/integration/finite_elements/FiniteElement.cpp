@@ -390,36 +390,12 @@ void   FiniteElement::N_AtBaryCenter( vector<double>& N )
     throw invalid_argument("FiniteElement::N_AtBaryCenter");
  }
 
-void FiniteElement::Integral_dNT_K_dN( DenseMatrix<DM_MIN>& M, const DenseMatrix<DM3>& K )
+void FiniteElement::Integral_dNT_K_dN( DenseMatrix<DM_MIN>&, const DenseMatrix<DM3>& ) const
 {
-    if ( !UsesLocalCoordinates() || gpe == 0u ) {
-         InstructUser("FiniteElement::Integral_dNT_K_dN");
-         throw invalid_argument("FiniteElement::Integral_dNT_K_dN: element type has neither a closed-form integral nor integration points");
-      }
-    M.Resize( npe, npe );
-    M.Zero();
-    DenseMatrix<DM_MIN> B;
-    double KB[3][DM_MIN];
-    for ( uint32_t ip{0u}; ip<gpe; ++ip ) {
-         // derivatives in global coordinates, rows x npe, and the determinant of the Jacobian
-         const double detJ   = dN_AtIntegrationPoint( B, ip );
-         const double weight = WeightAtIntegrationPoint(ip) * detJ;
-         const uint32_t rows = B.Rows();
-         if ( rows > 3u || K.Rows() < rows || K.Cols() < rows )
-           throw invalid_argument("FiniteElement::Integral_dNT_K_dN: material tensor is smaller than the dimension of the derivatives");
-         for ( uint32_t a{0u}; a<rows; ++a )
-           for ( uint32_t j{0u}; j<npe; ++j ) {
-                double sum{0.};
-                for ( uint32_t b{0u}; b<rows; ++b ) sum += K(a,b) * B(b,j);
-                KB[a][j] = sum;
-             }
-         for ( uint32_t i{0u}; i<npe; ++i )
-           for ( uint32_t j{0u}; j<npe; ++j ) {
-                double sum{0.};
-                for ( uint32_t a{0u}; a<rows; ++a ) sum += B(a,i) * KB[a][j];
-                M(i,j) += weight * sum;
-             }
-      }
+    InstructUser("FiniteElement::Integral_dNT_K_dN");
+    throw invalid_argument( UsesLocalCoordinates()
+        ? "FiniteElement::Integral_dNT_K_dN: this element uses local coordinates and is integrated numerically; use a NumIntegral operator"
+        : "FiniteElement::Integral_dNT_K_dN: no closed-form integral is implemented for this element type" );
 }
 
 
@@ -933,6 +909,7 @@ CELL_SHAPE  parseFiniteElementDimension( CSMP_FEM_TYPE etype ) noexcept
         case ISOPARAMETRIC_QUADRATIC_HEXAHEDRON27:
         case ISOPARAMETRIC_CUBIC_HEXAHEDRON:
         case LINEAR_CUBOID:
+        case LINEAR_PYRAMID:
         case ISOPARAMETRIC_LINEAR_PRISM:
         case ISOPARAMETRIC_QUADRATIC_PRISM15:
         case ISOPARAMETRIC_QUADRATIC_PRISM18:
@@ -1048,6 +1025,10 @@ CSMP_FEM_TYPE  parseFiniteElementTypeEnum( int8_t etype ) noexcept
         case EXPERIMENTAL_ELEMENT:
             return static_cast<CSMP_FEM_TYPE>(etype);
 
+        // PYRAMID in global coordinates
+        case LINEAR_PYRAMID:
+            return static_cast<CSMP_FEM_TYPE>(etype);
+
         default:
             cerr << "\nparseFiniteElementTypeEnum: Could not identify element type: " 
                  << static_cast<int>(etype) << endl;
@@ -1073,11 +1054,12 @@ CSMP_FEM_TYPE parseFiniteElementType( const std::string& etype ) noexcept
 {
     using sv = std::string_view;
 
-    constexpr std::array<std::pair<sv, CSMP_FEM_TYPE>, 51> lookup {{
+    constexpr std::array<std::pair<sv, CSMP_FEM_TYPE>, 52> lookup {{
         // --- non-isoparametric ---
         { sv{"UNKNOWN"},                                          UNKNOWN                                        },
         { sv{"LINEAR_RECTANGLE"},                                 LINEAR_RECTANGLE                               },
         { sv{"LINEAR_CUBOID"},                                    LINEAR_CUBOID                                  },
+        { sv{"LINEAR_PYRAMID"},                                   LINEAR_PYRAMID                                 },
         { sv{"LINEAR_BAR"},                                       LINEAR_BAR                                     },
         { sv{"QUADRATIC_BAR"},                                    QUADRATIC_BAR                                  },
         { sv{"CUBIC_BAR"},                                        CUBIC_BAR                                      },
@@ -1159,6 +1141,7 @@ CSMP_FEM_TYPE parseFiniteElementType( const std::string& etype ) noexcept
         case UNKNOWN: return "UNKNOWN";
         case LINEAR_RECTANGLE: return "LINEAR_RECTANGLE";
         case LINEAR_CUBOID: return "LINEAR_CUBOID";
+        case LINEAR_PYRAMID: return "LINEAR_PYRAMID";
 
         case LINEAR_BAR: return "LINEAR_BAR";
         case QUADRATIC_BAR: return "QUADRATIC_BAR";
@@ -1239,6 +1222,7 @@ CSMP_FEM_TYPE parseFiniteElementType( const std::string& etype ) noexcept
 
         case LINEAR_RECTANGLE: return "RECT";
         case LINEAR_CUBOID: return "CUBOID";
+        case LINEAR_PYRAMID: return "PYR";
 
         case LINEAR_BAR: return "BAR";
         case QUADRATIC_BAR: return "BAR^2";
@@ -1355,10 +1339,39 @@ bool isHexahedral( CSMP_FEM_TYPE );
 */
 CSMP_FEM_TYPE finiteElementTypeOfSharedFace(CSMP_FEM_TYPE etype1, CSMP_FEM_TYPE etype2, bool isoparametric) noexcept
 {
+    // Elements integrated analytically in global coordinates: the answer is that for their isoparametric
+    // counterparts, with the face type translated back into this family. The two families are not mixed.
     if (!isoparametric) {
-        cerr << "\nfiniteElementTypeOfSharedFace: only isoparametric elements are handled so far.";
-        return UNKNOWN;
+        const auto counterpart = []( CSMP_FEM_TYPE etype ) noexcept {
+            switch (etype) {
+                case LINEAR_TETRAHEDRON: return ISOPARAMETRIC_LINEAR_TETRAHEDRON;
+                case LINEAR_CUBOID:      return ISOPARAMETRIC_LINEAR_HEXAHEDRON;
+                case LINEAR_PYRAMID:     return ISOPARAMETRIC_LINEAR_PYRAMID;
+                case LINEAR_TRIANGLE:
+                case LINEAR_TRIANGLE3D:  return ISOPARAMETRIC_LINEAR_TRIANGLE;
+                case LINEAR_RECTANGLE:   return ISOPARAMETRIC_LINEAR_QUADRILATERAL;
+                case LINEAR_BAR:         return ISOPARAMETRIC_LINEAR_BAR;
+                default:                 return UNKNOWN;
+            }
+        };
+        const CSMP_FEM_TYPE iso1( counterpart(etype1) ), iso2( counterpart(etype2) );
+        if ( iso1 == UNKNOWN || iso2 == UNKNOWN ) return UNKNOWN;
+        switch ( finiteElementTypeOfSharedFace( iso1, iso2, true ) ) {
+            case ISOPARAMETRIC_LINEAR_TRIANGLE:      return LINEAR_TRIANGLE3D;
+            case ISOPARAMETRIC_LINEAR_QUADRILATERAL: return LINEAR_RECTANGLE;
+            case ISOPARAMETRIC_LINEAR_BAR:           return LINEAR_BAR;
+            case ZERO_DIMENSIONAL_FACE:              return ZERO_DIMENSIONAL_FACE;
+            default:                                 return UNKNOWN;
+        }
     }
+    // isoparametric family requested: elements in global coordinates do not belong to it
+    for ( const CSMP_FEM_TYPE etype : { etype1, etype2 } )
+      switch (etype) {
+          case LINEAR_TETRAHEDRON: case LINEAR_CUBOID: case LINEAR_PYRAMID: case LINEAR_TRIANGLE:
+          case LINEAR_TRIANGLE3D: case LINEAR_RECTANGLE: case LINEAR_BAR:
+              return UNKNOWN;
+          default: break;
+      }
 
     // Handle line elements first
     if (isLineElement(etype1) || isLineElement(etype2)) return ZERO_DIMENSIONAL_FACE;
@@ -1421,6 +1434,13 @@ CSMP_FEM_TYPE finiteElementTypeOfSharedFace(CSMP_FEM_TYPE etype1, CSMP_FEM_TYPE 
     }
 
     return UNKNOWN;
+}
+
+
+CSMP_FEM_TYPE finiteElementTypeOfSharedFace( const FiniteElement& e1, const FiniteElement& e2 ) noexcept
+{
+    if ( e1.UsesLocalCoordinates() != e2.UsesLocalCoordinates() ) return UNKNOWN;
+    return finiteElementTypeOfSharedFace( e1.ElementType(), e2.ElementType(), e1.UsesLocalCoordinates() );
 }
 
 

@@ -220,6 +220,7 @@ CSMP_FEM_TYPE CSMP_ElementSpecifications::CSMP_TypeUsingLocalCoordinates( int8_t
     if ( etype == LINEAR_BAR ) return ISOPARAMETRIC_LINEAR_BAR;
     if ( etype == LINEAR_RECTANGLE ) return ISOPARAMETRIC_LINEAR_QUADRILATERAL;
     if ( etype == LINEAR_CUBOID ) return ISOPARAMETRIC_LINEAR_HEXAHEDRON;
+    if ( etype == LINEAR_PYRAMID ) return ISOPARAMETRIC_LINEAR_PYRAMID;
     if ( etype == BARYCENTRIC_LINEAR_TRIANGLE ) return ISOPARAMETRIC_BARYCENTRIC_LINEAR_TRIANGLE;
     return UNKNOWN;
     
@@ -282,6 +283,7 @@ bool  CSMP_ElementSpecifications::LinearElement( int8_t etype )
          etype == LINEAR_TRIANGLE ||
          etype == LINEAR_TRIANGLE3D ||
 		     etype == LINEAR_CUBOID ||
+		     etype == LINEAR_PYRAMID ||
 		     etype == LINEAR_RECTANGLE ||
          etype == BARYCENTRIC_LINEAR_TRIANGLE ||
          etype == LINEAR_TETRAHEDRON ||
@@ -615,6 +617,7 @@ void  CSMP_ElementSpecifications::VolumeElements( std::list<std::string>& vol_el
     vol_elements.push_back("BARYCENTRIC_QUADRATIC_TETRAHEDRON");
     vol_elements.push_back("CUBIC_TETRAHEDRON");
     vol_elements.push_back("LINEAR_CUBOID");
+    vol_elements.push_back("LINEAR_PYRAMID");
     // isoparametric elements
     vol_elements.push_back("ISOPARAMETRIC_LINEAR_TETRAHEDRON");
     vol_elements.push_back("ISOPARAMETRIC_QUADRATIC_TETRAHEDRON");
@@ -642,6 +645,7 @@ bool  CSMP_ElementSpecifications::VolumeElement( const std::string& etype )
  {
     if ( etype == "LINEAR_TETRAHEDRON" ||
 		     etype == "LINEAR_CUBOID" ||
+		     etype == "LINEAR_PYRAMID" ||
          etype == "QUADRATIC_TETRAHEDRON" ||
          etype == "BARYCENTRIC_QUADRATIC_TETRAHEDRON" ||
          etype == "CUBIC_TETRAHEDRON" ||
@@ -672,6 +676,7 @@ bool  CSMP_ElementSpecifications::VolumeElement( int8_t etype )
  {
     if ( etype == LINEAR_TETRAHEDRON ||
 		     etype == LINEAR_CUBOID ||
+		     etype == LINEAR_PYRAMID ||
          etype == QUADRATIC_TETRAHEDRON ||
          etype == BARYCENTRIC_QUADRATIC_TETRAHEDRON ||
          etype == CUBIC_TETRAHEDRON ||
@@ -774,7 +779,7 @@ uint32_t CSMP_ElementSpecifications::NodesPerElementOfType( int8_t etype )
         return 24U;
 
     // pyramid
-    if ( etype == ISOPARAMETRIC_LINEAR_PYRAMID )
+    if ( etype == ISOPARAMETRIC_LINEAR_PYRAMID || etype == LINEAR_PYRAMID )
         return 5U;
     if ( etype == ISOPARAMETRIC_QUADRATIC_PYRAMID13 )
         return 13U;
@@ -845,6 +850,7 @@ uint32_t CSMP_ElementSpecifications::SegmentsPerElementOfType( int8_t etype )
 
     // pyramid
     if ( etype == ISOPARAMETRIC_LINEAR_PYRAMID ||
+         etype == LINEAR_PYRAMID ||
          etype == ISOPARAMETRIC_QUADRATIC_PYRAMID13 ||
          etype == ISOPARAMETRIC_QUADRATIC_PYRAMID14 ||
          etype == ISOPARAMETRIC_CUBIC_PYRAMID )
@@ -913,6 +919,7 @@ uint32_t CSMP_ElementSpecifications::NeighborsPerElementOfType( int8_t etype )
 
     // pyramid
     if ( etype == ISOPARAMETRIC_LINEAR_PYRAMID ||
+         etype == LINEAR_PYRAMID ||
          etype == ISOPARAMETRIC_QUADRATIC_PYRAMID13 ||
          etype == ISOPARAMETRIC_QUADRATIC_PYRAMID14 ||
          etype == ISOPARAMETRIC_CUBIC_PYRAMID )
@@ -1052,7 +1059,7 @@ uint32_t CSMP_ElementSpecifications::NodesPerFaceForElementOfType( int8_t etype,
 
     // pyramid
     // -------
-    if ( etype == ISOPARAMETRIC_LINEAR_PYRAMID ) {
+    if ( etype == ISOPARAMETRIC_LINEAR_PYRAMID || etype == LINEAR_PYRAMID ) {
           assert( face < 5U );
           if ( face == 4U ) return 4U;
           return 3U;
@@ -1156,6 +1163,7 @@ std::pair<uint32_t,uint32_t>  CSMP_ElementSpecifications::CornerNodesPerSegmentF
             }
          // pyramids
          case ISOPARAMETRIC_LINEAR_PYRAMID:
+         case LINEAR_PYRAMID:
          case ISOPARAMETRIC_QUADRATIC_PYRAMID13:
          case ISOPARAMETRIC_QUADRATIC_PYRAMID14:
          case ISOPARAMETRIC_CUBIC_PYRAMID :
@@ -1714,7 +1722,7 @@ uint32_t CSMP_ElementSpecifications::FaceNodeForElementOfType( int8_t etype,
 
     // pyramid
     // -------
-    if ( etype == ISOPARAMETRIC_LINEAR_PYRAMID )
+    if ( etype == ISOPARAMETRIC_LINEAR_PYRAMID || etype == LINEAR_PYRAMID )
       {
           assert( face < 5U );
           if ( face==0U ) {

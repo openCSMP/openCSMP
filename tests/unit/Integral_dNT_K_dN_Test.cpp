@@ -97,6 +97,25 @@ constexpr Mat diagonal_tensor{{ {3.,0.,0.}, {0.,0.5,0.}, {0.,0.,7.} }};
 constexpr Mat full_tensor{{ {3.,0.4,-0.7}, {0.4,0.5,0.2}, {-0.7,0.2,7.} }};
 constexpr Mat unsymmetric_tensor{{ {3.,0.4,-0.7}, {0.1,0.5,0.2}, {0.3,-0.6,7.} }};
 
+/// reference: numerical integration of dN^T K dN with the integration points of an isoparametric element
+void numericalIntegral( FiniteElement& fe, uint32_t nodes, DenseMatrix<DM_MIN>& M, const DenseMatrix<DM3>& K )
+ {
+    M.Resize( nodes, nodes );
+    M.Zero();
+    DenseMatrix<DM_MIN> B;
+    for ( uint32_t ip{0u}; ip<fe.IntegrationPoints(); ++ip ) {
+         const double detJ   = fe.dN_AtIntegrationPoint( B, ip );
+         const double weight = fe.WeightAtIntegrationPoint(ip) * detJ;
+         for ( uint32_t i{0u}; i<nodes; ++i )
+           for ( uint32_t j{0u}; j<nodes; ++j ) {
+                double sum{0.};
+                for ( uint32_t a{0u}; a<B.Rows(); ++a )
+                  for ( uint32_t b{0u}; b<B.Rows(); ++b ) sum += B(a,i) * K(a,b) * B(b,j);
+                M(i,j) += weight * sum;
+             }
+      }
+ }
+
 double largest( const DenseMatrix<DM_MIN>& M, uint32_t n )
  {
     double m{0.};
@@ -114,7 +133,7 @@ void Integral_dNT_K_dN_Test::run()
     CuboidRotationInvariance();
     CuboidMisuse();
     CuboidOtherIntegrals();
-    HexahedronThroughBaseClass();
+    LocalCoordinateElementsAreRefused();
     RectangleAgainstQuadrilateral();
     RectangleMisuse();
     RectangleMassMatrix();
@@ -127,8 +146,7 @@ void Integral_dNT_K_dN_Test::CuboidAgainstHexahedron()
  {
     LinearCuboid cuboid;
     IsoparametricLinearHexahedron hexahedron;
-    FiniteElement& analytical = cuboid;   // as the element policy calls them
-    FiniteElement& numerical  = hexahedron;
+    const FiniteElement& analytical = cuboid;   // as the element policy calls it
     DenseMatrix<DM_MIN> A, N;
 
     const Vec sizes[3]  = { {1.,1.,1.}, {2.,0.5,3.}, {0.01,40.,7.} };
@@ -143,7 +161,7 @@ void Integral_dNT_K_dN_Test::CuboidAgainstHexahedron()
              setHexahedron( hexahedron, X );
              const DenseMatrix<DM3> T = tensor(K);
              analytical.Integral_dNT_K_dN( A, T );
-             numerical.Integral_dNT_K_dN( N, T );
+             numericalIntegral( hexahedron, 8u, N, T );
              _test( A.Rows() == 8u && A.Cols() == 8u && N.Rows() == 8u && N.Cols() == 8u );
              const double scale = largest( N, 8u );
              for ( uint32_t i{0u}; i<8u; ++i ) {
@@ -345,42 +363,23 @@ void Integral_dNT_K_dN_Test::CuboidOtherIntegrals()
  }
 
 
-void Integral_dNT_K_dN_Test::HexahedronThroughBaseClass()
+void Integral_dNT_K_dN_Test::LocalCoordinateElementsAreRefused()
  {
-    // a distorted hexahedron is integrated numerically; LinearCuboid refuses it
+    // elements that use local coordinates are not integrated through this method, so that the analytically
+    // integrated family and the numerically integrated one cannot be mixed by accident
     IsoparametricLinearHexahedron hexahedron;
-    FiniteElement& fe = hexahedron;
-    array<Vec,8> X = cuboidCorners( {2.,1.,1.5}, rotation(0.3), {0.,0.,0.} );
-    X[5][0] += 0.3; X[5][2] -= 0.2; X[0][1] += 0.15;
-    setHexahedron( hexahedron, X );
-    DenseMatrix<DM_MIN> N;
+    IsoparametricLinearQuadrilateral quadrilateral( 2U );
+    setHexahedron( hexahedron, cuboidCorners( {2.,1.,1.5}, identity, {0.,0.,0.} ) );
+    const double X[4][2] = { {0.,0.}, {2.,0.}, {2.,1.}, {0.,1.} };
+    for ( uint32_t i{0u}; i<4u; ++i )
+      for ( uint32_t d{0u}; d<2u; ++d ) quadrilateral.XYZ( i, d, X[i][d] );
+    DenseMatrix<DM_MIN> M;
     bool thrown{false};
-    try { fe.Integral_dNT_K_dN( N, tensor(full_tensor) ); } catch ( const exception& ) { thrown = true; }
-    _test( !thrown );
-    const double scale = largest( N, 8u );
-    _test( scale > 0. );
-    for ( uint32_t i{0u}; i<8u; ++i ) {
-         double row{0.};
-         for ( uint32_t j{0u}; j<8u; ++j ) {
-              row += N(i,j);
-              _equal( N(i,j), N(j,i), 1e-12*scale );
-           }
-         _equal( row, 0., 1e-11*scale );
-         _test( N(i,i) > 0. );
-      }
-    // a parallelepiped (constant Jacobian): the energy of a linear field is exact
-    X = cuboidCorners( {2.,1.,1.5}, identity, {0.,0.,0.} );
-    for ( uint32_t i{0u}; i<8u; ++i ) { X[i][0] += 0.4*X[i][1]; X[i][2] += 0.25*X[i][1]; }
-    setHexahedron( hexahedron, X );
-    fe.Integral_dNT_K_dN( N, tensor(full_tensor) );
-    const Vec g{ 0.3, -1.1, 0.6 };
-    double energy{0.};
-    for ( uint32_t i{0u}; i<8u; ++i )
-      for ( uint32_t j{0u}; j<8u; ++j )
-        energy += ( g[0]*X[i][0] + g[1]*X[i][1] + g[2]*X[i][2] ) * N(hexahedron_node[i],hexahedron_node[j]) * ( g[0]*X[j][0] + g[1]*X[j][1] + g[2]*X[j][2] );
-    const Vec Kg = apply( full_tensor, g );
-    const double expected = ( g[0]*Kg[0] + g[1]*Kg[1] + g[2]*Kg[2] ) * 3.;
-    _equal( energy, expected, 1e-10*fabs(expected) );
+    try { static_cast<const FiniteElement&>(hexahedron).Integral_dNT_K_dN( M, tensor(full_tensor) ); } catch ( const invalid_argument& ) { thrown = true; }
+    _test( thrown );
+    thrown = false;
+    try { static_cast<const FiniteElement&>(quadrilateral).Integral_dNT_K_dN( M, tensor( full_tensor, 2u ) ); } catch ( const invalid_argument& ) { thrown = true; }
+    _test( thrown );
  }
 
 
@@ -392,8 +391,7 @@ void Integral_dNT_K_dN_Test::RectangleAgainstQuadrilateral()
       for ( const auto& size : { array<double,2>{1.,1.}, array<double,2>{2.,0.5}, array<double,2>{0.02,30.} } ) {
            LinearRectangle rectangle( 2U );
            IsoparametricLinearQuadrilateral quadrilateral( 2U );
-           FiniteElement& analytical = rectangle;
-           FiniteElement& numerical  = quadrilateral;
+           const FiniteElement& analytical = rectangle;
            const double c = cos(angle), s = sin(angle);
            const double local[4][2] = { {0.,0.}, {size[0],0.}, {size[0],size[1]}, {0.,size[1]} };
            double X[4][2];
@@ -405,7 +403,7 @@ void Integral_dNT_K_dN_Test::RectangleAgainstQuadrilateral()
            for ( const Mat& K : { diagonal_tensor, full_tensor, unsymmetric_tensor } ) {
                 const DenseMatrix<DM3> T = tensor( K, 2u );
                 analytical.Integral_dNT_K_dN( A, T );
-                numerical.Integral_dNT_K_dN( N, T );
+                numericalIntegral( quadrilateral, 4u, N, T );
                 _test( A.Rows() == 4u && A.Cols() == 4u );
                 const double scale = largest( N, 4u );
                 for ( uint32_t i{0u}; i<4u; ++i ) {
@@ -604,7 +602,7 @@ void Integral_dNT_K_dN_Test::ElementsWithoutIntegral()
  {
     // analytically integrated elements other than cuboid and rectangle have no implementation
     LinearTriangle triangle;
-    FiniteElement& fe = triangle;
+    const FiniteElement& fe = triangle;
     DenseMatrix<DM_MIN> A;
     bool thrown{false};
     try { fe.Integral_dNT_K_dN( A, tensor( full_tensor, 2u ) ); } catch ( const invalid_argument& ) { thrown = true; }

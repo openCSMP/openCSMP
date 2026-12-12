@@ -208,7 +208,7 @@ csmp::CSMP_FEM_TYPE  CGNS_ElementSpecifications::CSMP_TypeFrom_CGNS_Type( int et
     if ( etype ==  CGNS_ENUMV( TETRA_4 ) )  return csmp::LINEAR_TETRAHEDRON;
     if ( etype ==  CGNS_ENUMV( TETRA_10 ) ) return csmp::QUADRATIC_TETRAHEDRON;
     // pyramids
-//    if ( etype ==  CGNS_ENUMV( PYRA_5 ) )  return csmp::LINEAR_PYRAMID;
+    if ( etype ==  CGNS_ENUMV( PYRA_5 ) )  return csmp::LINEAR_PYRAMID;
 //    if ( etype ==  CGNS_ENUMV( PYRA_14 ) ) return csmp::QUADRATIC_PYRAMID14;
 //    if ( etype ==  CGNS_ENUMV( PYRA_13 ) ) return csmp::QUADRATIC_PYRAMID13;
     // pentahedra
@@ -282,7 +282,7 @@ int  CGNS_ElementSpecifications::CGNS_TypeFrom_CSMP_Type( int etype  ) const
     if ( etype == csmp::ISOPARAMETRIC_LINEAR_PYRAMID ) return CGNS_ENUMV( PYRA_5 );
     if ( etype == csmp::ISOPARAMETRIC_QUADRATIC_PYRAMID14 ) return CGNS_ENUMV( PYRA_14 );
     if ( etype == csmp::ISOPARAMETRIC_QUADRATIC_PYRAMID13 ) return CGNS_ENUMV( PYRA_13 );
-//    if ( etype == csmp::LINEAR_PYRAMID ) return CGNS_ENUMV( PYRA_5 );
+    if ( etype == csmp::LINEAR_PYRAMID ) return CGNS_ENUMV( PYRA_5 );
 //    if ( etype == csmp::QUADRATIC_PYRAMID14 ) return CGNS_ENUMV( PYRA_14 );
 //    if ( etype == csmp::QUADRATIC_PYRAMID13) return CGNS_ENUMV( PYRA_13 );
 

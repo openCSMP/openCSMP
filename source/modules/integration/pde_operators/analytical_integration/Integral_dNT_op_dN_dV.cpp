@@ -58,6 +58,17 @@ void Integral_dNT_op_dN_dV<dim,CELL>::ComputeContribution( const CELL<dim>& e )
     // this integral is only for analytically integrated finite elements
     assert( e.FE()->UsesLocalCoordinates() == false );
 
+    // Elements whose derivatives vary over the element (cuboid, rectangle, pyramid) supply the integral in closed form.
+    if ( !e.FE()->GradientIsConstant() ) {
+         DenseMatrix<DM3> K(dim,dim);
+         for ( uint32_t i{0}; i<dim; ++i )
+           for ( uint32_t j{0}; j<dim; ++j )
+             K(i,j) = MathOperatorLHS<dim,CELL>::MTRL[0](i,j);
+         MathOperatorLHS<dim,CELL>::LHS.Resize(e.Nodes(),e.Nodes());
+         e.Integral_dNT_K_dN( MathOperatorLHS<dim,CELL>::LHS, K );
+         return;
+      }
+
     e.dN( DN );
     // transpose the shape function derivative matrix
     DNT.Resize(e.Nodes(),dim); 

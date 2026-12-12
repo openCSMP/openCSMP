@@ -28,6 +28,7 @@ class LinearRectangle final : public FiniteElement {
 		explicit LinearRectangle( uint32_t dim);
 
 		void IntegralNN( DenseMatrix<DM_MIN>& MASS_MATRIX ) override final;
+		bool GradientIsConstant() const noexcept override final { return false; }
 		double Volume() override final;
 		void   EdgeLengths(std::vector<double>& ) override final;
 		uint32_t CornerNodes() const noexcept override final { return 4U; }
@@ -39,7 +40,7 @@ class LinearRectangle final : public FiniteElement {
     std::vector<uint32_t>  NodesConnectedTo( uint32_t node_id ) const noexcept override final;
 		/// closed-form integral of dN^T K dN for a constant tensor K in global coordinates (dim x dim, may be full);
 		/// the rectangle may have any orientation; throws std::invalid_argument if the nodes are not the corners of a rectangle
-		void Integral_dNT_K_dN(DenseMatrix<DM_MIN>& M, const DenseMatrix<DM3>& K) override final;
+		void Integral_dNT_K_dN(DenseMatrix<DM_MIN>& M, const DenseMatrix<DM3>& K) const override final;
 		/// interpolation functions at a point in global coordinates (dim components)
 		void N(std::vector<double>& N, const std::vector<double>& xyz) override final;
 		/// derivatives in global coordinates (dim x 4) at the barycentre

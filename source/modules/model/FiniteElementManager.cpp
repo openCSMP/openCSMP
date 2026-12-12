@@ -13,6 +13,7 @@
 #include "LinearTriangle3D.h"
 #include "LinearTetrahedron.h"
 #include "LinearCuboid.h"
+#include "LinearPyramid.h"
 #include "LinearRectangle.h"
 #include "IsoparametricQuadraticTriangle.h"
 #include "IsoparametricQuadraticTetrahedron.h"
@@ -263,6 +264,7 @@ void FiniteElementManager::InitializeElements( uint32_t dim, uint32_t interpolat
                    tria_ptr = new LinearTriangle3D();
                    line_ptr = new LinearLineElement(3);
                    hexa_ptr = new LinearCuboid();
+                   pyra_ptr = new LinearPyramid();
                    quad_ptr = new LinearRectangle(3);
                 }
            }

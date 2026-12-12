@@ -25,6 +25,7 @@ namespace csmp {
 
 LinearCuboid::LinearCuboid() : FiniteElement(LINEAR_CUBOID,false,false,1U)
 	{
+		VolumeElement();
 		dim = 3;       /**< spatial dimension of element */
 		itp = 1;       /**< degree of interpolation */
 		npf = 4;       /**< nodes per face */
@@ -183,7 +184,7 @@ Integral of grad N_i . K grad N_j over the element for a constant tensor K in gl
 K is transformed to the local axes of the cuboid, K'(d,e) = axis_d . K axis_e, so that rotated cuboids and
 tensors with off-diagonal terms are integrated exactly. Each term is a product of 1D integrals.
 */
-void LinearCuboid::Integral_dNT_K_dN( DenseMatrix<DM_MIN>& M, const DenseMatrix<DM3>& K )
+void LinearCuboid::Integral_dNT_K_dN( DenseMatrix<DM_MIN>& M, const DenseMatrix<DM3>& K ) const
  {
     if ( K.Rows() != 3u || K.Cols() != 3u )
       throw invalid_argument("LinearCuboid::Integral_dNT_K_dN: the material tensor must be 3 x 3");

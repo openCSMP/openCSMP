@@ -2474,6 +2474,7 @@ uint32_t  VData::OrderOfFiniteElementInterpolationFunctions() const
      for ( vector<int8_t>::const_iterator
            it=PelmtBegin(); it!=PelmtEnd(); it++ ) {
 		  if ( (*it) == LINEAR_CUBOID ) return 1;
+		  if ( (*it) == LINEAR_PYRAMID ) return 1;
 		  if ( (*it) == LINEAR_RECTANGLE ) return 1;
           if ( (*it) == LINEAR_BAR ) return 1;
           if ( (*it) == QUADRATIC_BAR ) return 2; 

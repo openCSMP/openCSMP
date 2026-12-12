@@ -96,6 +96,8 @@
 #include "IsoparametricQuadraticTetrahedron_Test.h"
 #include "IsoparametricQuadraticTriangle.h"
 #include "LinearCuboid_Test.h"
+#include "LinearPyramid_Test.h"
+#include "Integral_dNT_K_dN_Test.h"
 
 // --- finite volumes ---
 #include "FiniteVolumePolicy_Test.h"
@@ -174,6 +176,7 @@
 #include "AccumulationSpeedProfiling_Test.h"
 #include "CSMP_VariableBenchmarking_Test.h"
 #include "ExactVersusNumericIntegrationSpeed_Test.h"
+#include "AnalyticElementFamilyDiffusion_Test.h"
 #include "FiniteVolumeStencilSpeed_Test.h"
 #include "JaggedArray3D_Comparison_Test.h"
 #include "PropertyStorageSpeed_Test.h"
@@ -386,6 +389,8 @@ refactored.addTest( new FiniteElementPolicy_Test() );
       // other elements
       // --------------
       interdependent1.addTest( new LinearCuboid_Test(verbose) );
+      interdependent1.addTest( new LinearPyramid_Test(verbose) );
+      interdependent1.addTest( new Integral_dNT_K_dN_Test(verbose) );
       // volume conservation of distorted hexahedra - fails for certain deformation modes, highlighting limitations of this elements
       interdependent1.addTest(new IsoparametricLinearHexahedron_Test(verbose));
       interdependent1.addTest( new IsoparametricLinearPyramid_Test() );
@@ -567,6 +572,9 @@ refactored.addTest( new FiniteElementPolicy_Test() );
       twoPhaseModelTests.run();
       composite.addTest( new TwoPhaseModelwithHysteresis_Test() );
       
+      // steady-state diffusion on a mesh of all analytically integrated element types (cuboid, pyramid, tetrahedron, ...)
+      composite.addTest( new AnalyticElementFamilyDiffusion_Test(verbose) );
+
       // speed tests (run only in the optimised RELEASE version of the code)
 #ifdef NDEBUG
       composite.addTest( new VariableStorageSpeed_Test() );

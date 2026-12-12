@@ -78,6 +78,7 @@ enum CSMP_FEM_TYPE : std::int8_t { UNKNOWN,
                     POLYGONAL_ELEMENT,
                     POLYHEDRAL_ELEMENT,
                     EXPERIMENTAL_ELEMENT,
+                    LINEAR_PYRAMID,                                     // analytically integrated, global coordinates; appended so that the values above keep their numbers
 };
 
 enum FV_FACET_TYPE : std::int8_t {
@@ -111,8 +112,15 @@ const char*     parseAbbreviated_FE_Type( int8_t etype ) noexcept;
 FV_FACET_TYPE   parseFacetType( const std::string& ftype ) noexcept;
 const char*     parseFacetType( int8_t ftype ) noexcept;
 
+/// Type of the face that two linear elements share: of the isoparametric family, or, with @a isoparametric false, of
+/// the family integrated analytically in global coordinates (LINEAR_TRIANGLE3D, LINEAR_RECTANGLE, LINEAR_BAR).
+/// Both element types must belong to the requested family, the two are never mixed.
 /// returns UNKNOWN if more information is required
 CSMP_FEM_TYPE   finiteElementTypeOfSharedFace( CSMP_FEM_TYPE csp_etype1, CSMP_FEM_TYPE csp_etype2, bool isoparametric = true ) noexcept;
+
+class FiniteElement;
+/// As above; the family follows from UsesLocalCoordinates() of the two elements, which must agree (else UNKNOWN).
+CSMP_FEM_TYPE   finiteElementTypeOfSharedFace( const FiniteElement&, const FiniteElement& ) noexcept;
 
 /// returns corresponding quadratic element type for supplied simplex element 
 CSMP_FEM_TYPE getQuadraticType( bool isoparametric, int8_t etype ) noexcept;
@@ -197,6 +205,11 @@ class FiniteElement {
   
     /// reports whether element is defined in a local (r,s,t) coordinate system; analytically integrated elements are not
     bool           UsesLocalCoordinates() const noexcept;
+    /// Whether the derivatives of the interpolation functions are constant over the element, as they are for the linear
+    /// simplex elements. Where they are not (LinearCuboid, LinearRectangle, LinearPyramid), an element matrix cannot
+    /// be formed from dN() and the volume; operators for elements in global coordinates then use the closed-form
+    /// integrals of the element, e.g. Integral_dNT_K_dN(). Meaningful for elements that work in global coordinates.
+    virtual bool   GradientIsConstant() const noexcept { return true; }
   
     /// returns the interpolation order of the shape functions as opposed to the interpolation (basis) functions
     uint32_t       OrderOfShapeFunctions() const noexcept;
@@ -348,12 +361,13 @@ class FiniteElement {
     
     /** @brief Element matrix M = integral of dN^T K dN over the element, for a constant material tensor K.
 
-    K is the dim x dim (at most 3 x 3) tensor in global coordinates; it may be full and need not be symmetric.
-    This default implementation integrates numerically over the integration points of the element. Only LinearCuboid
-    and LinearRectangle, for which the integral has a closed form, override it. Elements without integration points
-    that do not override it throw std::invalid_argument.
-    Expects the XY matrix to be initialised with the node coordinates. Not const because the Jacobian is updated. */
-    virtual   void    Integral_dNT_K_dN( DenseMatrix<DM_MIN>& M, const DenseMatrix<DM3>& K_material_property_matrix );
+    For the analytically integrated elements that work in global coordinates only. K is the dim x dim (at most
+    3 x 3) tensor in global coordinates; it may be full and need not be symmetric. Implemented by LinearCuboid and
+    LinearRectangle, whose derivatives are not constant over the element. All other elements throw
+    std::invalid_argument: elements that use local coordinates are integrated by the NumIntegral operators and
+    are deliberately not served through this method, so that the two families are not mixed.
+    Expects the XY matrix to be initialised with the node coordinates. */
+    virtual   void    Integral_dNT_K_dN( DenseMatrix<DM_MIN>& M, const DenseMatrix<DM3>& K_material_property_matrix ) const;
   
     /// 1D element interpolation functions N(r)
     virtual void  Nr(  double r, std::vector<double>& NRST ) const;
@@ -521,6 +535,7 @@ inline constexpr bool isQuadrilateral( CSMP_FEM_TYPE etype ) noexcept
     switch (etype) {
         case ISOPARAMETRIC_LINEAR_QUADRILATERAL:
         case LINEAR_QUADRILATERAL:
+        case LINEAR_RECTANGLE:
         case ISOPARAMETRIC_BARYCENTRIC_LINEAR_QUADRILATERAL:
 
         case ISOPARAMETRIC_QUADRATIC_QUADRILATERAL:
@@ -565,7 +580,6 @@ inline constexpr bool isHexahedral( CSMP_FEM_TYPE etype ) noexcept
     switch (etype)
     {
         case ISOPARAMETRIC_LINEAR_HEXAHEDRON:
-        case LINEAR_QUADRILATERAL:              // (assuming intentional)
         case ISOPARAMETRIC_QUADRATIC_HEXAHEDRON20:
         case ISOPARAMETRIC_QUADRATIC_HEXAHEDRON27:
         case ISOPARAMETRIC_CUBIC_HEXAHEDRON:
@@ -585,7 +599,6 @@ inline constexpr bool isPrism( CSMP_FEM_TYPE etype ) noexcept
         case ISOPARAMETRIC_QUADRATIC_PRISM15:
         case ISOPARAMETRIC_QUADRATIC_PRISM18:
         case ISOPARAMETRIC_CUBIC_PRISM:
-        case ISOPARAMETRIC_CUBIC_HEXAHEDRON: // assuming intentional
             return true;
         default:
             return false;
@@ -598,6 +611,7 @@ inline constexpr bool isPyramid( CSMP_FEM_TYPE etype ) noexcept
     switch (etype)
     {
         case ISOPARAMETRIC_LINEAR_PYRAMID:
+        case LINEAR_PYRAMID:
         case ISOPARAMETRIC_QUADRATIC_PYRAMID13:
         case ISOPARAMETRIC_QUADRATIC_PYRAMID14:
         case ISOPARAMETRIC_CUBIC_PYRAMID:

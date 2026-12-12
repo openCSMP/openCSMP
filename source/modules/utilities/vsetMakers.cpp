@@ -14,11 +14,17 @@
 #include "IsoparametricLinearTriangle.h"
 #include "IsoparametricLinearTetrahedron.h"
 #include "IsoparametricLinearQuadrilateral.h"
+#include "CSMP_ElementSpecifications.h"
+#include "FiniteElement.h"
 
 ///this variable controls the perturbation of the node when it is skewed, the smaller it is, the smaller the perturbation will be
 #define PERTURBATION 0.0001
 
 #include <random>
+#include <array>
+#include <cmath>
+#include <map>
+#include <set>
 
 namespace {
 
@@ -5084,6 +5090,240 @@ deque<vector<size_t> >  plist( 1872 );
   return topology;
 
 } // end create_FracBox
+
+
+
+/**
+    A folded layer that contains every type of finite element of the family that is integrated analytically, in global
+    coordinates: LinearCuboid, LinearPyramid and LinearTetrahedron as volumes, LinearRectangle and LinearTriangle3D
+    as surfaces, and the linear line element.
+
+    Three rectangular blocks of 3 x 3 x 4 cuboids each form an anticline, the axis of which is parallel to Z. The
+    blocks are rotated about this axis by +25, 0 and -25 degrees and share the hinge lines at the base of the layer,
+    so that wedge-shaped gaps open towards the top. Cuboids must stay rectangular, so the gaps are filled with the
+    transition elements: every gap cell gets a node at its centre, a pyramid on each of its rectangular faces
+    (those shared with the cuboids of the blocks, and those between and on top of the gap cells) and tetrahedra on
+    its triangular ends. A cuboid face is bilinear, as is the base of a pyramid, and its triangular faces are linear
+    like those of the tetrahedra: the mesh is conforming without any tetrahedron touching a cuboid.
+
+    Lower-dimensional elements: a "FAULT" on the plane in the middle of the Z extent, cutting the whole layer
+    (rectangles in the blocks, triangles in the gaps), a "WELL" of line elements along Z through the middle block,
+    and the two ends of the layer, "BOUNDARY1" (first block) and "BOUNDARY2" (last block), as rectangles.
+
+    Elements are stored volumes first: cuboids ("LAYER"), pyramids and tetrahedra ("HINGES"), then the surfaces and
+    finally the lines.
+
+    Axes follow the CSMP convention: X east, Y up, Z south.
+
+    @param isoparametric  build the same mesh with the isoparametric counterparts of the elements instead, which are
+                          integrated numerically in local coordinates; for comparisons.
+
+    @note the model is not box-shaped: the nodes on the hull are flagged IRREGULAR, those of the fault and the well
+          inside the model INTERNAL.
+*/
+ModelTopology create_FoldedLayerOfAnalyticElements( VSet<3U>& vset, bool isoparametric )
+ {
+    vset.Erase();
+
+    // DIMENSIONS
+    constexpr size_t blocks{3}, nx{3}, ny{3}, nz{4};
+    constexpr size_t fault_plane{2}; // index of the Z grid plane that carries the fault
+    constexpr double block_length{3.}, thickness{1.}, width{2.};
+    constexpr double fold_angle{ 25. * 3.14159265358979323846 / 180. };
+    constexpr double hx{ block_length/nx }, hy{ thickness/ny }, hz{ width/nz };
+
+    using P3 = array<double,3>;
+
+    // NODES, identified by their position
+    deque<double> px, py, pz;
+    map<array<long long,3>,size_t>  node_at;
+    auto node = [&]( const P3& p ) -> size_t {
+        const array<long long,3> key{ llround(p[0]*1.e8), llround(p[1]*1.e8), llround(p[2]*1.e8) };
+        auto [it, is_new] = node_at.insert( { key, px.size() } );
+        if ( is_new ) {
+             px.push_back(p[0]);
+             py.push_back(p[1]);
+             pz.push_back(p[2]);
+          }
+        return it->second;
+    };
+    auto xyz = [&]( size_t n ) -> P3 { return { px[n], py[n], pz[n] }; };
+    auto triple = [&]( size_t o, size_t a, size_t b, size_t c ) { // ( a-o ) x ( b-o ) . ( c-o )
+        const P3 O(xyz(o)), A(xyz(a)), B(xyz(b)), C(xyz(c));
+        const P3 u{A[0]-O[0],A[1]-O[1],A[2]-O[2]}, v{B[0]-O[0],B[1]-O[1],B[2]-O[2]}, w{C[0]-O[0],C[1]-O[1],C[2]-O[2]};
+        return (u[1]*v[2]-u[2]*v[1])*w[0] + (u[2]*v[0]-u[0]*v[2])*w[1] + (u[0]*v[1]-u[1]*v[0])*w[2];
+    };
+
+    // block frames: origin on the base at the start of the block, unit vectors along the layer and across it
+    array<P3,blocks+1> origin;
+    array<P3,blocks>   along, across;
+    origin[0] = { 0., 0., 0. };
+    for ( size_t b{0}; b<blocks; ++b ) {
+         const double angle = fold_angle * ( 0.5*(blocks-1) - static_cast<double>(b) );
+         along[b]    = { cos(angle), sin(angle), 0. };
+         across[b]   = { -sin(angle), cos(angle), 0. };
+         origin[b+1] = { origin[b][0] + block_length*along[b][0], origin[b][1] + block_length*along[b][1], 0. };
+      }
+    // node of block b at the grid position ( i, j, k )
+    auto block_node = [&]( size_t b, size_t i, size_t j, size_t k ) {
+        const double s( i*hx ), t( j*hy );
+        return node( { origin[b][0] + s*along[b][0] + t*across[b][0],
+                       origin[b][1] + s*along[b][1] + t*across[b][1], k*hz } );
+    };
+
+    deque<vector<size_t> > cuboids, pyramids, tetrahedra, fault_rectangles, fault_triangles,
+                           boundary1, boundary2, well;
+
+    // CUBOIDS
+    for ( size_t b{0}; b<blocks; ++b )
+      for ( size_t k{0}; k<nz; ++k )
+        for ( size_t j{0}; j<ny; ++j )
+          for ( size_t i{0}; i<nx; ++i )
+            cuboids.push_back( { block_node(b,i,j,k),     block_node(b,i,j,k+1),     block_node(b,i+1,j,k+1),   block_node(b,i+1,j,k),
+                                 block_node(b,i,j+1,k),   block_node(b,i,j+1,k+1),   block_node(b,i+1,j+1,k+1), block_node(b,i+1,j+1,k) } );
+
+    // TRANSITION ELEMENTS in the gaps between the blocks
+    auto add_pyramid = [&]( size_t n0, size_t n1, size_t n2, size_t n3, size_t apex ) {
+        // base counter-clockwise when seen from the apex
+        if ( triple( n0, n1, n3, apex ) > 0. ) pyramids.push_back( { n0, n1, n2, n3, apex } );
+        else                                   pyramids.push_back( { n0, n3, n2, n1, apex } );
+    };
+    auto add_tetrahedron = [&]( size_t n0, size_t n1, size_t n2, size_t n3 ) {
+        if ( triple( n0, n1, n2, n3 ) > 0. ) tetrahedra.push_back( { n0, n1, n2, n3 } );
+        else                                 tetrahedra.push_back( { n0, n2, n1, n3 } );
+    };
+    for ( size_t b{0}; b+1<blocks; ++b )
+      for ( size_t j{0}; j<ny; ++j )
+        for ( size_t k{0}; k<nz; ++k ) {
+             // corners of the gap cell at the two Z planes: on block b (A) and on block b+1 (B), lower (0) and upper (1)
+             array<size_t,2> A0, A1, B0, B1;
+             P3 centre{ 0., 0., 0. };
+             for ( size_t m{0}; m<2; ++m ) {
+                  A0[m] = block_node( b, nx, j, k+m );
+                  A1[m] = block_node( b, nx, j+1, k+m );
+                  B0[m] = block_node( b+1, 0, j, k+m );
+                  B1[m] = block_node( b+1, 0, j+1, k+m );
+                  for ( size_t n : { A0[m], A1[m], B0[m], B1[m] } ) {
+                       centre[0] += 0.125*px[n];
+                       centre[1] += 0.125*py[n];
+                       centre[2] += 0.125*pz[n];
+                    }
+               }
+             const size_t apex = node( centre );
+             add_pyramid( A0[0], A0[1], A1[1], A1[0], apex ); // on the cuboids of block b
+             add_pyramid( B0[0], B0[1], B1[1], B1[0], apex ); // on the cuboids of block b+1
+             add_pyramid( A1[0], A1[1], B1[1], B1[0], apex ); // top of the gap cell
+             if ( j > 0 )
+               add_pyramid( A0[0], A0[1], B0[1], B0[0], apex ); // towards the gap cell below
+             for ( size_t m{0}; m<2; ++m ) {
+                  // the cell that starts at the hinge line has triangular ends, the others are split along A0 - B1
+                  add_tetrahedron( A0[m], A1[m], B1[m], apex );
+                  if ( j > 0 ) add_tetrahedron( A0[m], B1[m], B0[m], apex );
+                  if ( k+m == fault_plane ) {
+                       if ( m == 0 ) { // once per gap cell
+                            fault_triangles.push_back( { A0[m], A1[m], B1[m] } );
+                            if ( j > 0 ) fault_triangles.push_back( { A0[m], B1[m], B0[m] } );
+                         }
+                    }
+               }
+          }
+
+    // FAULT in the blocks, the ends of the layer, and the WELL
+    for ( size_t b{0}; b<blocks; ++b )
+      for ( size_t j{0}; j<ny; ++j )
+        for ( size_t i{0}; i<nx; ++i )
+          fault_rectangles.push_back( { block_node(b,i,j,fault_plane),     block_node(b,i+1,j,fault_plane),
+                                        block_node(b,i+1,j+1,fault_plane), block_node(b,i,j+1,fault_plane) } );
+    for ( size_t k{0}; k<nz; ++k )
+      for ( size_t j{0}; j<ny; ++j ) {
+           boundary1.push_back( { block_node(0,0,j,k), block_node(0,0,j,k+1), block_node(0,0,j+1,k+1), block_node(0,0,j+1,k) } );
+           boundary2.push_back( { block_node(blocks-1,nx,j,k),     block_node(blocks-1,nx,j+1,k),
+                                  block_node(blocks-1,nx,j+1,k+1), block_node(blocks-1,nx,j,k+1) } );
+        }
+    for ( size_t k{0}; k<nz; ++k )
+      well.push_back( { block_node(blocks/2,nx/2,ny/2,k), block_node(blocks/2,nx/2,ny/2,k+1) } );
+
+    // ELEMENT TYPES and VSET
+    const CSMP_FEM_TYPE HEX   = isoparametric ? ISOPARAMETRIC_LINEAR_HEXAHEDRON    : LINEAR_CUBOID,
+                        PYR   = isoparametric ? ISOPARAMETRIC_LINEAR_PYRAMID       : LINEAR_PYRAMID,
+                        TET   = isoparametric ? ISOPARAMETRIC_LINEAR_TETRAHEDRON   : LINEAR_TETRAHEDRON,
+                        QUAD  = isoparametric ? ISOPARAMETRIC_LINEAR_QUADRILATERAL : LINEAR_RECTANGLE,
+                        TRIA  = isoparametric ? ISOPARAMETRIC_LINEAR_TRIANGLE      : LINEAR_TRIANGLE3D,
+                        LINE  = isoparametric ? ISOPARAMETRIC_LINEAR_BAR           : LINEAR_BAR;
+    ModelTopology topology( "FoldedLayer", isoparametric );
+
+    deque<vector<size_t> > plist;
+    deque<int8_t>          etypes;
+    auto add_domain = [&]( const char* name, const vector<pair<CSMP_FEM_TYPE,const deque<vector<size_t> >*> >& parts ) {
+        set<string>    type_names;
+        vector<size_t> cells;
+        for ( const auto& [type, elements] : parts ) {
+             type_names.insert( parseFiniteElementType( static_cast<int8_t>(type) ) );
+             for ( const auto& e : *elements ) {
+                  cells.push_back( plist.size() );
+                  plist.push_back( e );
+                  etypes.push_back( static_cast<int8_t>(type) );
+               }
+          }
+        topology.AddDomain( name, type_names, cells );
+    };
+    add_domain( "LAYER",     { { HEX, &cuboids } } );
+    add_domain( "HINGES",    { { PYR, &pyramids }, { TET, &tetrahedra } } );
+    add_domain( "FAULT",     { { QUAD, &fault_rectangles }, { TRIA, &fault_triangles } } );
+    add_domain( "BOUNDARY1", { { QUAD, &boundary1 } } );
+    add_domain( "BOUNDARY2", { { QUAD, &boundary2 } } );
+    add_domain( "WELL",      { { LINE, &well } } );
+
+    deque<uint32_t> npes, epes;
+    for ( const int8_t type : etypes ) {
+         npes.push_back( CSMP_ElementSpecifications::NodesPerElementOfType( type ) );
+         epes.push_back( CSMP_ElementSpecifications::NeighborsPerElementOfType( type ) );
+      }
+    const size_t nodes( px.size() );
+    vset.Resize( etypes, npes, epes, nodes, 0, 0 );
+    vset.AddElementTypes( etypes.begin(), etypes.end() );
+    vset.AddXYZ( px, py, pz );
+    vset.AddPlist( plist.begin(), plist.end() );
+
+    // BOUNDARY FLAGS: a node is on the hull if it belongs to a face of a volume element that has no counterpart
+    map<set<size_t>,int> face_count;
+    const size_t volume_elements( cuboids.size() + pyramids.size() + tetrahedra.size() );
+    for ( size_t e{0}; e<volume_elements; ++e )
+      for ( uint32_t f{0}; f<epes[e]; ++f ) {
+           set<size_t> face;
+           for ( uint32_t n{0}; n<CSMP_ElementSpecifications::NodesPerFaceForElementOfType( etypes[e], f ); ++n )
+             face.insert( plist[e][ CSMP_ElementSpecifications::FaceNodeForElementOfType( etypes[e], f, n ) ] );
+           ++face_count[face];
+        }
+    vector<int8_t> bflags( nodes, static_cast<int8_t>(NOT) );
+    for ( const auto& [face, count] : face_count )
+      if ( count == 1 )
+        for ( size_t n : face ) bflags[n] = static_cast<int8_t>(IRREGULAR);
+    // INTERNAL boundaries: fault and well
+    for ( size_t e{volume_elements}; e<plist.size(); ++e )
+      for ( size_t n : plist[e] )
+        if ( bflags[n] == NOT ) bflags[n] = static_cast<int8_t>(INTERNAL);
+    vset.AddBFlags( bflags.begin(), bflags.end() );
+
+    // neighbour connectivity and topology flags
+    vset.EstablishElementConnectivity3D();
+    vset.InitialiseNodeTopologyIdentifiers();
+
+    // MATERIALS: one per domain
+    vector<int32_t> pmtrl;
+    pmtrl.insert( pmtrl.end(), cuboids.size(), 1 );
+    pmtrl.insert( pmtrl.end(), pyramids.size() + tetrahedra.size(), 2 );
+    pmtrl.insert( pmtrl.end(), fault_rectangles.size() + fault_triangles.size(), 3 );
+    pmtrl.insert( pmtrl.end(), boundary1.size(), 4 );
+    pmtrl.insert( pmtrl.end(), boundary2.size(), 5 );
+    pmtrl.insert( pmtrl.end(), well.size(), 6 );
+    vset.AddPmtrl( pmtrl.begin(), pmtrl.end() );
+
+    cout <<"\n"<<"create_FoldedLayerOfAnalyticElements: "<< cuboids.size() <<" cuboids, "<< pyramids.size() <<" pyramids, "
+         << tetrahedra.size() <<" tetrahedra, "<< fault_rectangles.size() + boundary1.size() + boundary2.size()
+         <<" rectangles, "<< fault_triangles.size() <<" triangles, "<< well.size() <<" line elements, "<< nodes <<" nodes."<< endl;
+    return topology;
+ } // end create_FoldedLayerOfAnalyticElements
 
 
 

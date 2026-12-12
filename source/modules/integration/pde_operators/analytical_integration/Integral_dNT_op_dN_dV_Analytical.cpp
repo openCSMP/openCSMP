@@ -48,6 +48,18 @@ template<uint32_t dim, template<uint32_t> class CELL>
 void Integral_dNT_op_dN_dV_Analytical<dim, CELL>::ComputeContribution( const CELL<dim>& e )
   {
     MathOperatorLHS<dim,CELL>::LHS.Resize(e.Nodes(), e.Nodes());
+    // Simplex elements have constant derivatives: dN^T K dN times the volume.
+    if ( e.FE()->GradientIsConstant() ) {
+         DenseMatrix<DM_MIN> DN, DNT;
+         e.dN( DN );
+         DNT.Resize(e.Nodes(),dim);
+         DN.Transposed( DNT );
+         DNT *= MathOperatorLHS<dim,CELL>::MTRL[0];
+         DNT *= DN;
+         MathOperatorLHS<dim,CELL>::LHS = DNT;
+         MathOperatorLHS<dim,CELL>::LHS *= e.Volume();
+         return;
+      }
     DenseMatrix<DM3> TMP(dim,dim);
     for ( uint32_t i{0}; i<dim; ++i )
       for ( uint32_t j{0}; j<dim; ++j )

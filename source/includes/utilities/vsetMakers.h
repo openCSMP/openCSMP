@@ -173,6 +173,11 @@ namespace csmp {
 
     /// simplex mesh with tetra, triangles and line elements
     ModelTopology create_FracBox( VSet<3U>& );
+
+    /// folded layer with all element types of the analytically integrated family: three blocks of cuboids, the gaps
+    /// between them filled with pyramids and tetrahedra, a fault of rectangles and triangles, a well of line elements
+    /// and two boundaries; alternatively with the isoparametric counterparts of these elements
+    ModelTopology create_FoldedLayerOfAnalyticElements( VSet<3U>&, bool isoparametric=false );
 }
 
 #endif

@@ -731,6 +731,7 @@ VTK_TYPE parseElementType( CSMP_FEM_TYPE etype )
 //    if ( etype == BARYCENTRIC_QUADRATIC_TRIANGLE ) return VTK_POLYGON;
 //    if ( etype == CUBIC_TRIANGLE ) return VTK_POLYGON;
     if ( etype == LINEAR_TETRAHEDRON ) return VTK_TETRA;
+    if ( etype == LINEAR_PYRAMID ) return VTK_PYRAMID;
     if ( etype == QUADRATIC_TETRAHEDRON ) return VTK_QUADRATIC_TETRA;
 //    if ( etype == BARYCENTRIC_QUADRATIC_TETRAHEDRON ) return VTK_POLYGON;
     if ( etype == ISOPARAMETRIC_LINEAR_BAR ) return VTK_LINE;
@@ -1848,6 +1849,7 @@ void VTK_Interface<dim>::TransformPlist( const Region<dim>& sgref,
                    tdeque.push_back( (*it).second );
                 break;
 
+              case LINEAR_PYRAMID:
               case ISOPARAMETRIC_LINEAR_PYRAMID: // (vectors are just copied over)
                    geometric_primitives_VTK_.push_back(VTK_PYRAMID);
                    tdeque.push_back( (*it).second );

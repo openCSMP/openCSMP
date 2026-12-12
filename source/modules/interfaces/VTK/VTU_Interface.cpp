@@ -4106,6 +4106,7 @@ VTK_TYPE VTU_Interface<dim>::ElementType( const CELL<dim>* const elmt ) const
   case ISOPARAMETRIC_LINEAR_TETRAHEDRON:
   case LINEAR_TETRAHEDRON:              return VTK_TETRA;
                                         break;
+  case LINEAR_PYRAMID:
   case ISOPARAMETRIC_LINEAR_PYRAMID:    return VTK_PYRAMID;
                                         break;
   case ISOPARAMETRIC_LINEAR_PRISM:      return VTK_WEDGE;

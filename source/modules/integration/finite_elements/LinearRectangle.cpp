@@ -250,7 +250,7 @@ The local axes are the edges from node 0 to node 1 and from node 0 to node 3. K 
 so that rectangles of any size and orientation (in 2D, or in a plane in 3D) and tensors with off-diagonal terms
 are integrated exactly.
 */
-void LinearRectangle::Integral_dNT_K_dN(DenseMatrix<DM_MIN>& M, const DenseMatrix<DM3>& K)
+void LinearRectangle::Integral_dNT_K_dN(DenseMatrix<DM_MIN>& M, const DenseMatrix<DM3>& K) const
 	{
 		if ( K.Rows() < dim || K.Cols() < dim )
 			throw std::invalid_argument("LinearRectangle::Integral_dNT_K_dN: the material tensor is smaller than the dimension of the element");

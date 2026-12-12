@@ -120,9 +120,10 @@ void FiniteElementManager_Test::TestBasicFunctionality()
         _test( mgr.LinearTetrahedronElement()->ElementType() == LINEAR_TETRAHEDRON );
         _test( mgr.NodesOfElementType( LINEAR_CUBOID ) == 8u );
         _test( mgr.NodesOfElementType( LINEAR_TETRAHEDRON ) == 4u );
+        _test( mgr.NodesOfElementType( LINEAR_PYRAMID ) == 5u );
         list<CSMP_FEM_TYPE> etypes;
         mgr.CurrentElementTypes(etypes);
-        _test( etypes.size() == 5 ); // line, tria, quad, tet, hex
+        _test( etypes.size() == 6 ); // line, tria, quad, tet, hex, pyramid
         if ( verbose_ ) mgr.Out();
         // testing copy construction and assignment
         FiniteElementManager mgr2(mgr);

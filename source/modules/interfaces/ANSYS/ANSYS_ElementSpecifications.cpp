@@ -1000,7 +1000,7 @@ CSMP_FEM_TYPE  ANSYS_ElementSpecifications::CSMP_TypeFrom_ANSYS_Type( int8_t ety
 //    if ( etype ==  7 ) return QUADRATIC_HEXAHEDRON20;  // HEXA_20;
 //    if ( etype == 20 ) return QUADRATIC_HEXAHEDRON27;  // HEXA_27;
     // pyramids
-//    if ( etype == 18 ) return LINEAR_PYRAMID;          // PYRA_5;
+    if ( etype == 18 ) return LINEAR_PYRAMID;          // PYRA_5;
 //    if ( etype == 24 ) return QUADRATIC_PYRAMID13;     // PYRA_13;
 //    if ( etype == 22 ) return QUADRATIC_PYRAMID14;     // PYRA_14;
     // pentahedra
@@ -1092,7 +1092,7 @@ CSMP_FEM_TYPE  ANSYS_ElementSpecifications::CSMP_TypeFrom_ANSYS_TypeName( const 
 //    if ( etype == "HEXA_20" )  return QUADRATIC_HEXAHEDRON20;
 //    if ( etype == "HEXA_27" )  return QUADRATIC_HEXAHEDRON27;
     // pyramids
-//    if ( etype == "PYRA_5" )   return LINEAR_PYRAMID;
+    if ( etype == "PYRA_5" )   return LINEAR_PYRAMID;
 //    if ( etype == "PYRA_13" )  return QUADRATIC_PYRAMID13;
 //    if ( etype == "PYRA_14" )  return QUADRATIC_PYRAMID14;
     // pentahedra

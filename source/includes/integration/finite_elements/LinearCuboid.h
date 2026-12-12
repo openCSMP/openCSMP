@@ -26,6 +26,7 @@ class LinearCuboid final : public FiniteElement {
   public:
     LinearCuboid();
 
+    bool GradientIsConstant() const noexcept override final { return false; }
     double     Volume() override final;
     double     AspectRatio() override final;
     double     InnerRadius() override final;
@@ -50,7 +51,7 @@ class LinearCuboid final : public FiniteElement {
     /// derivatives of the interpolation functions in global coordinates (3 x 8) at a node; returns the volume
     double  dN_AtNode( DenseMatrix<DM_MIN>& B, uint32_t node ) override final;
     /// closed-form integral of dN^T K dN for a constant, full 3 x 3 tensor K given in global coordinates
-    void    Integral_dNT_K_dN( DenseMatrix<DM_MIN>& M, const DenseMatrix<DM3>& K ) override final;
+    void    Integral_dNT_K_dN( DenseMatrix<DM_MIN>& M, const DenseMatrix<DM3>& K ) const override final;
 
     CSMP_FEM_TYPE  ElementTypeOfSegment( uint32_t) const noexcept override final { return LINEAR_BAR; };
     CSMP_FEM_TYPE  ElementTypeOfFace( uint32_t) const noexcept override final { return LINEAR_RECTANGLE; };
