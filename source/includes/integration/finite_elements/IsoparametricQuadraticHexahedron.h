@@ -61,7 +61,7 @@ public:
 
     void OutputNodeDataToVTK( const char* file_name,
                               const char* var_name,
-                              DenseMatrix<DM_MIN>& DATA ) const;
+                              DenseMatrix<DM_MIN>& DATA ) const override;
   private:
 
     std::vector<double>   W;

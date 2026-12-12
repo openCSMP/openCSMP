@@ -306,10 +306,7 @@ bool WellModelPrototype<dim>::Apply(int well_solves_count) {
     wt_index = -1;
 
     //////////////////////////////////////
-    std::string filename("Well_segments_");
-    char Incr[200];
-    sprintf(Incr, "%ld", static_cast<long>(converged_count));
-    filename += Incr;
+    std::string filename = "Well_segments_" + std::to_string(converged_count);
     //////////////////////////////////////
 
     message = "";

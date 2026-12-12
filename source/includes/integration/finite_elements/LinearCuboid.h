@@ -71,7 +71,7 @@ class LinearCuboid final : public FiniteElement {
     /// derivatives in global coordinates at a point given in local coordinates
     static void  GlobalDerivatives( const Frame& f, const double xi[3], DenseMatrix<DM_MIN>& B );
 
-    void MidSideNodes(std::vector<uint32_t>& ids) const;
+    void MidSideNodes(std::vector<uint32_t>& ids) const override;
     void CenterOfFacePoints(DenseMatrix<DM_MIN>& XF) const;
     void MidSegmentPoints(DenseMatrix<DM_MIN>& XS) const;
 };
