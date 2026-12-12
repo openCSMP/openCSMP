@@ -122,6 +122,11 @@ class FiniteElement;
 /// As above; the family follows from UsesLocalCoordinates() of the two elements, which must agree (else UNKNOWN).
 CSMP_FEM_TYPE   finiteElementTypeOfSharedFace( const FiniteElement&, const FiniteElement& ) noexcept;
 
+/// As above, for the face @a face_of_first of the first element. The face number settles the cases that the element
+/// types alone leave open: two pyramids share either a triangle or a quadrilateral. The answer is ElementTypeOfFace()
+/// of that face if the second element has a face of this type; otherwise that of the two-element overload.
+CSMP_FEM_TYPE   finiteElementTypeOfSharedFace( const FiniteElement& first, uint32_t face_of_first, const FiniteElement& second );
+
 /// returns corresponding quadratic element type for supplied simplex element 
 CSMP_FEM_TYPE getQuadraticType( bool isoparametric, int8_t etype ) noexcept;
 

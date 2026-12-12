@@ -24,6 +24,8 @@ public:
 
     std::vector<uint32_t>  NodesOfFace( uint32_t face_id ) const override final;
     std::vector<uint32_t>  CornerNodesOfFace( uint32_t face_id ) const override final;
+    /// the faces of a line element are its two end points
+    CSMP_FEM_TYPE  ElementTypeOfFace( uint32_t face ) const noexcept override final;
     std::vector<uint32_t>  NodesConnectedTo( uint32_t node_id ) const override final;
     void        N_AtBaryCenter( std::vector<double>& N ) override final;
     void        CounterClockwiseNodes( std::vector<uint32_t>& ids ) const;

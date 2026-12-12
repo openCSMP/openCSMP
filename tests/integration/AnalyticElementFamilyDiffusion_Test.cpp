@@ -14,6 +14,7 @@
 #include "PDE_Integrator.h"
 #include "VTU_Interface.h"
 #include "FiniteElement.h"
+#include "IsoparametricQuadraticLineElement.h"
 #include "Integral_dNT_op_dN_dV.h"
 #include "Integral_dNT_op_dN_dV_Analytical.h"
 #include "NumIntegral_dNT_lhsop_dN_dV.h"
@@ -91,20 +92,29 @@ void AnalyticElementFamilyDiffusion_Test::MeshOfAllAnalyticElementTypes()
 
     // type of the faces shared by neighbours: of the same family, and as the elements themselves report it
     size_t shared_faces{0}, wrong_face_types{0};
+    map<CSMP_FEM_TYPE,size_t> pyramid_pairs;
     for ( auto it=all.CellsBegin(); it!=all.CellsEnd(); ++it ) {
          if ( !(*it)->IsVolume() ) continue;
          for ( uint32_t f{0}; f<(*it)->Faces(); ++f ) {
               const Element<3U>* const nbor = (*it)->Neighbor(f);
               if ( nbor == nullptr || !nbor->IsVolume() ) continue;
-              const CSMP_FEM_TYPE shared = finiteElementTypeOfSharedFace( *(*it)->FE(), *nbor->FE() );
               ++shared_faces;
-              // two pyramids can share either kind of face: more information required
-              if ( shared == UNKNOWN && isPyramid((*it)->FE_Type()) && isPyramid(nbor->FE_Type()) ) continue;
-              if ( shared != (*it)->FE()->ElementTypeOfFace(f) ) ++wrong_face_types;
+              // with the face number the answer is always definite, also between two pyramids
+              const CSMP_FEM_TYPE face_type = (*it)->FE()->ElementTypeOfFace(f);
+              if ( finiteElementTypeOfSharedFace( *(*it)->FE(), f, *nbor->FE() ) != face_type ) ++wrong_face_types;
+              if ( isPyramid((*it)->FE_Type()) && isPyramid(nbor->FE_Type()) ) {
+                   ++pyramid_pairs[ face_type ];
+                   // the element types alone leave this case open
+                   if ( finiteElementTypeOfSharedFace( *(*it)->FE(), *nbor->FE() ) != UNKNOWN ) ++wrong_face_types;
+                }
+              else if ( finiteElementTypeOfSharedFace( *(*it)->FE(), *nbor->FE() ) != face_type ) ++wrong_face_types;
            }
       }
     _test( shared_faces > 1000U );
     _test( wrong_face_types == 0U );
+    // pyramids meet on rectangles (between the gap cells) as well as on triangles (within a gap cell)
+    _test( pyramid_pairs[LINEAR_RECTANGLE] > 0U );
+    _test( pyramid_pairs[LINEAR_TRIANGLE3D] > 0U );
     _test( finiteElementTypeOfSharedFace( LINEAR_CUBOID, LINEAR_PYRAMID, false ) == LINEAR_RECTANGLE );
     _test( finiteElementTypeOfSharedFace( LINEAR_PYRAMID, LINEAR_TETRAHEDRON, false ) == LINEAR_TRIANGLE3D );
     _test( finiteElementTypeOfSharedFace( LINEAR_RECTANGLE, LINEAR_TRIANGLE3D, false ) == LINEAR_BAR );
@@ -112,6 +122,9 @@ void AnalyticElementFamilyDiffusion_Test::MeshOfAllAnalyticElementTypes()
     // the families are not mixed
     _test( finiteElementTypeOfSharedFace( LINEAR_CUBOID, ISOPARAMETRIC_LINEAR_PYRAMID, false ) == UNKNOWN );
     _test( finiteElementTypeOfSharedFace( LINEAR_CUBOID, LINEAR_PYRAMID, true ) == UNKNOWN );
+    // line elements end in points; the quadratic one used to throw here
+    _test( IsoparametricQuadraticLineElement(3).ElementTypeOfFace(0U) == ZERO_DIMENSIONAL_FACE );
+    _test( IsoparametricQuadraticLineElement(3).ElementTypeOfFace(1U) == ZERO_DIMENSIONAL_FACE );
     _test( isHexahedral(LINEAR_CUBOID) && !isHexahedral(LINEAR_QUADRILATERAL) && !isPrism(ISOPARAMETRIC_CUBIC_HEXAHEDRON) );
 
     // three blocks of 3 x 1 x 2 and two wedges with an opening angle of 25 degrees

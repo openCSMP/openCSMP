@@ -1444,6 +1444,20 @@ CSMP_FEM_TYPE finiteElementTypeOfSharedFace( const FiniteElement& e1, const Fini
 }
 
 
+CSMP_FEM_TYPE finiteElementTypeOfSharedFace( const FiniteElement& e1, uint32_t face_of_e1, const FiniteElement& e2 )
+{
+    if ( e1.UsesLocalCoordinates() != e2.UsesLocalCoordinates() ) return UNKNOWN;
+    if ( face_of_e1 >= e1.Faces() ) return UNKNOWN;
+
+    const CSMP_FEM_TYPE face_type( e1.ElementTypeOfFace( face_of_e1 ) );
+    for ( uint32_t f{0U}; f<e2.Faces(); ++f )
+      if ( e2.ElementTypeOfFace(f) == face_type ) return face_type;
+
+    // the second element has no such face (e.g. it is of lower dimension)
+    return finiteElementTypeOfSharedFace( e1, e2 );
+}
+
+
 
 /**
  * @brief Determines (for a Simplex element mesh consisting of straight line, triangle, and tetrahedral elements) the corresponding quadratic CSMP_FEM_TYPE for any given linear type.

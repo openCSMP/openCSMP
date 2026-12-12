@@ -239,6 +239,13 @@ vector<uint32_t>  IsoparametricQuadraticLineElement::NodesOfFace( uint32_t node_
   }
 
 
+
+CSMP_FEM_TYPE  IsoparametricQuadraticLineElement::ElementTypeOfFace( uint32_t ) const noexcept
+ {
+    return ZERO_DIMENSIONAL_FACE;
+ }
+
+
 vector<uint32_t>  IsoparametricQuadraticLineElement::CornerNodesOfFace( uint32_t face_id ) const
  {
     assert( face_id <= 1U );
