@@ -69,6 +69,9 @@ class ImplicitTransport_Test : public Test {
     /// TVD? - first-order scheme during transport in a const velocity field and out of model
     void  TestFlowThroughModel( const char* model = "BOX40x3x10m", bool prescribed_velocity=false );
   
+    /// transport on a region inside the model (BoxHalfs3D): halo stencils complete the finite volumes on its perimeter
+    void  TestSubRegionWithHaloStencils();
+
     /// helper method that establishes whether the tracer front has arrived at the target boundary
     bool TestForTracerArrival( const char* boundary, double threshold_value ) const;
   

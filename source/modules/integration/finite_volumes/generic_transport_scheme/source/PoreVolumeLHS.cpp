@@ -20,27 +20,23 @@ PoreVolumeLHS<dim>::PoreVolumeLHS( const INDEX<SCALAR,SECTOR_INTEGRATION_POINT>&
   
     
 template<uint32_t dim>
-void PoreVolumeLHS<dim>::AccumulateStencil( const Element<dim>& e, SparseMatrix& A ) const 
+void PoreVolumeLHS<dim>::AccumulateStencil( const Element<dim>& e, OperatorMatrix<dim>& A ) const 
  {
     assert( e.IntegrationPointsPerSector() == 1U );
     const size_t sector_ipoints(e.Sectors()); 
     
     for ( auto i{0U}; i <sector_ipoints; ++i ) {
         const double sector_pore_volume = e.Read( i, 0U, spv_key_ );
-        const size_t   idx = e.N(i)->Idx();
-        
-        A.Add( idx, idx, sector_pore_volume * this->Factor() );
+        A.Add( e.N(i), e.N(i), sector_pore_volume );
     }
 }
   
 
 template<uint32_t dim>
-void PoreVolumeLHS<dim>::AccumulateFiniteVolume( const Node<dim>& fv, SparseMatrix& A ) const 
+void PoreVolumeLHS<dim>::AccumulateFiniteVolume( const Node<dim>& fv, OperatorMatrix<dim>& A ) const 
  {
     const double fpv = fv.Read( fpv_key_ );
-    const size_t   idx = fv.Idx();
-    
-    A.Add( idx, idx, fpv * this->Factor() );
+    A.Add( &fv, &fv, fpv );
   }
 
 //template class PoreVolumeLHS<1U>;

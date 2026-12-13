@@ -30,15 +30,15 @@ SourceTermRHS<dim>::SourceTermRHS( const csmp::INDEX<SCALAR,ELEMENT>& source_var
 
 
 template<uint32_t dim>
-void SourceTermRHS<dim>::AccumulateFiniteVolume( const Node<dim>& n, std::vector<double>& rhs ) const
+void SourceTermRHS<dim>::AccumulateFiniteVolume( const Node<dim>& n, OperatorVector<dim>& rhs ) const
  {
-    rhs[ n.Idx() ] += n.Read( nsrc_key_ ) * n.Read( adv_key_ ) * this->Factor();
+    rhs.Add( &n, n.Read( nsrc_key_ ) * n.Read( adv_key_ ) );
  }
   
 
     /// accumulates distributed values of the source term on the finite volume
 template<uint32_t dim>
-void SourceTermRHS<dim>::AccumulateStencil( const Element<dim>& e, std::vector<double>& rhs ) const
+void SourceTermRHS<dim>::AccumulateStencil( const Element<dim>& e, OperatorVector<dim>& rhs ) const
  {
     double esource = e.Read( esrc_key_ );
     if ( fabs(esource) < numeric_limits<double>::epsilon() ) return;
@@ -46,7 +46,7 @@ void SourceTermRHS<dim>::AccumulateStencil( const Element<dim>& e, std::vector<d
     const size_t nodes = e.Nodes();
     esource /= static_cast<double>(nodes);
     for ( auto i{0U}; i<nodes; ++i )
-      rhs[ e.N(i)->Idx() ] += esource * e.N(i)->Read( adv_key_ ) * this->Factor();
+      rhs.Add( e.N(i), esource * e.N(i)->Read( adv_key_ ) );
  }
 
 template class SourceTermRHS<1U>;

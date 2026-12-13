@@ -32,9 +32,47 @@ ImplicitTransport<dim>::ImplicitTransport( Model<dim>& model, const std::string&
     const bool initialise_flux(false);
     initializeFiniteVolumeProperties( model, subdomain_, initialise_flux );
 
+    // cells outside the domain that complete the finite volumes on its perimeter
+    CollectHaloStencils();
+
     // volumetric flows through the facets and their balances for the current velocity field
     UpdateFluxesAndFluxBalances();
  }
+
+
+
+/**
+    Collects the halo cells: the cells outside the computational domain that have a node of its perimeter. Their
+    sectors complete the finite volumes of these nodes, so that the domain exchanges the transport variable with
+    the rest of the model through intact finite volumes.
+
+    Unlike ExplicitTransport, this includes the cells around perimeter nodes at the model boundary, whose finite
+    volumes are then truncated by the model boundary only.
+
+    The cells need their sector pore volumes, facet areas and facet normals. The latter two are initialised for
+    all cells around the perimeter nodes by initializeFiniteVolumeProperties(); the sector pore volumes are stored
+    here (porosity times thickness times sector volume, as for the cells of the domain).
+
+    @return number of halo cells; the vector is sorted and without duplicates
+*/
+template<uint32_t dim>
+size_t ImplicitTransport<dim>::CollectHaloStencils()
+ {
+    halo_cells_.clear();
+    const auto nodes_end(subdomain_.NodesEnd());
+    for ( auto nit=subdomain_.PerimeterNodesBegin(); nit!=nodes_end; ++nit )
+      for ( auto i{0U}; i<(*nit)->Parents(); ++i )
+        if ( !subdomain_.Contains( (*nit)->Parent(i) ) ) halo_cells_.push_back( (*nit)->Parent(i) );
+    sort( halo_cells_.begin(), halo_cells_.end() );
+    halo_cells_.erase( unique( halo_cells_.begin(), halo_cells_.end() ), halo_cells_.end() );
+
+    for ( Element<dim>* const cell : halo_cells_ ) {
+         const double phi( cell->Read( this->Notation.key_PHI ) * cell->Read( this->Notation.key_THI ) );
+         for ( uint32_t i{0U}; i<cell->Sectors(); ++i )
+           cell->Store( i, 0U, this->Notation.key_SPV, makeScalar( PLAIN, phi * cell->SectorVolume(i) ) );
+      }
+    return halo_cells_.size();
+ } // end CollectHaloStencils
   
   
 /**
@@ -44,7 +82,8 @@ template<uint32_t dim>
 void ImplicitTransport<dim>::UpdateFluxesAndFluxBalances()
  {
     this->VolumetricFlowAndTransportVariableFluxBalances( ComputationDomain(), halo_cells_ );
-
+    // the operators that depend on the volumetric flows are assembled again (once the system has been set up)
+    this->UpdateFlowOperators();
  } // end UpdateFluxesAndFluxBalances
  
   
@@ -210,8 +249,9 @@ void ImplicitTransport<dim>::AdvectVariable( double time_interval )
    size_t   substep(1);
    double time(0.);
    
-   // 2. setup matrix and vectors; initialise indices in subdomain
-   this->SetUp(); 
+   // 2. numbering of the unknowns, sparsity pattern and operators, unless they exist; call SetUp() to renew them
+   //    after the mesh, the computational domain or material properties have changed
+   if ( !this->IsSetUp() ) this->SetUp();
 
    // 3. time stepping loop
    while ( time < time_interval ) 
@@ -224,9 +264,8 @@ void ImplicitTransport<dim>::AdvectVariable( double time_interval )
         // assignment of initial and essential conditions, SAMG solution, postprocessing, solution verification and return of results
         this->IntegrateOver( time_increment );
        
+        // the volumetric flows do not change during this call, and neither does the time increment they allow
         time += time_increment;
-       
-        time_increment = TimeIncrementAndFluxBalance( this->MaxTimeIncrement() );
        
         substep++;
      }

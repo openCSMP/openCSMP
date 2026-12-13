@@ -32,7 +32,7 @@ PoreVolumeRHS<dim>::PoreVolumeRHS( const INDEX<SCALAR,SECTOR_INTEGRATION_POINT>&
  domain.
  */
 template<uint32_t dim>
-void PoreVolumeRHS<dim>::AccumulateStencil( const Element<dim>& e, std::vector<double>& rhs ) const
+void PoreVolumeRHS<dim>::AccumulateStencil( const Element<dim>& e, OperatorVector<dim>& rhs ) const
  {
     // assumptions
     assert( e.IntegrationPointsPerSector() == 1U );
@@ -45,7 +45,7 @@ void PoreVolumeRHS<dim>::AccumulateStencil( const Element<dim>& e, std::vector<d
          const double sector_pore_volume = e.Read( i, 0U, spv_key_ );
          const double advected_var_value = e.N(i)->Read( adv_key_ );
         
-         rhs[ e.N(i)->Idx() ] += sector_pore_volume * advected_var_value * this->Factor();
+         rhs.Add( e.N(i), sector_pore_volume * advected_var_value );
       }
   }
   
@@ -58,12 +58,12 @@ void PoreVolumeRHS<dim>::AccumulateStencil( const Element<dim>& e, std::vector<d
     domain.
 */
 template<uint32_t dim>
-void PoreVolumeRHS<dim>::AccumulateFiniteVolume( const Node<dim>& fv, std::vector<double>& rhs ) const
+void PoreVolumeRHS<dim>::AccumulateFiniteVolume( const Node<dim>& fv, OperatorVector<dim>& rhs ) const
  {
      const double pore_volume(fv.Read(fpv_key_));
      const double advected_var_value(fv.Read(adv_key_));
    
-     rhs[ fv.Idx() ] += pore_volume * advected_var_value * this->Factor();
+     rhs.Add( &fv, pore_volume * advected_var_value );
  }
 
 

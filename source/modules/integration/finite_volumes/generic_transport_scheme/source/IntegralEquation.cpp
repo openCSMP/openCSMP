@@ -46,8 +46,8 @@ IntegralEquation<dim,VARIABLE_SET>::IntegralEquation( const PropertyDatabase<dim
    mat_operators_.insert( make_pair( Operation("UpwindFluxLHS",csmp::ADD,1,mult_with_dt),
                                      std::shared_ptr<MatrixOperator<dim> >( new UpwindFluxLHS<dim>(Notation.key_ff))) );
                                      
-   vec_operators_.insert( make_pair( Operation("PoreVolumeRHS",csmp::ADD,1,false),
-                                     std::shared_ptr<VectorOperator<dim> >( new PoreVolumeRHS<dim>(Notation.key_SPV,Notation.key_FVPV,Notation.key_C0))) );
+   rhs_mat_operators_.insert( make_pair( Operation("PoreVolumeRHS",csmp::ADD,1,false),
+                                     std::shared_ptr<MatrixOperator<dim> >( new PoreVolumeLHS<dim>(Notation.key_SPV,Notation.key_FVPV))) );
 
    vec_operators_.insert( make_pair( Operation("SourceTermRHS",csmp::ADD,2,true),
                                      std::shared_ptr<VectorOperator<dim> >( new SourceTermRHS<dim>( Notation.key_QV,
@@ -97,8 +97,8 @@ IntegralEquation<dim,VARIABLE_SET>::IntegralEquation( const PropertyDatabase<dim
                    mat_operators_.insert( make_pair( Operation("UpwindFluxLHS",csmp::ADD,1,mult_with_dt),
                                      std::shared_ptr<MatrixOperator<dim> >( new UpwindFluxLHS<dim>(Notation.key_ff))) );
                                                      
-                   vec_operators_.insert( make_pair( Operation("PoreVolumeRHS",csmp::ADD,1,false),
-                                     std::shared_ptr<VectorOperator<dim> >( new PoreVolumeRHS<dim>(Notation.key_SPV,Notation.key_FVPV,Notation.key_C0))) );
+                   rhs_mat_operators_.insert( make_pair( Operation("PoreVolumeRHS",csmp::ADD,1,false),
+                                     std::shared_ptr<MatrixOperator<dim> >( new PoreVolumeLHS<dim>(Notation.key_SPV,Notation.key_FVPV))) );
                 }
               break;
             case FE_DIFFUSION:
@@ -151,6 +151,7 @@ IntegralEquation<dim,VARIABLE_SET>::IntegralEquation( const IntegralEquation& ot
    Notation(*this),
    mat_operators_(other.mat_operators_),
    vec_operators_(other.vec_operators_),
+   rhs_mat_operators_(other.rhs_mat_operators_),
    postpro_operators_(other.postpro_operators_)
  {
  }
@@ -182,6 +183,23 @@ void IntegralEquation<dim,VARIABLE_SET>::Add( const Operation& operation, Matrix
  }
  
  
+/**
+    A matrix operator of the righthand side multiplies the transport variable at the old time level, e.g. the pore
+    volume in the storage term. Like the operators of the lefthand side, it is assembled into a matrix that is kept.
+*/
+template<uint32_t dim, class VARIABLE_SET>
+void IntegralEquation<dim,VARIABLE_SET>::AddToRHS( const Operation& operation, MatrixOperator<dim>* mop )
+ {
+    ErrorHandler& error_handler( ErrorHandler::Instance() );
+    const bool inserted( rhs_mat_operators_.insert( make_pair(operation,std::shared_ptr<MatrixOperator<dim> >(mop)) ).second );
+    if ( !inserted ) {
+         operation.Out();
+         error_handler.Note( FATAL_ERROR, "IntegralEquation<dim,VARIABLE_SET>::AddToRHS", "unable to add operation & matrix (righthand) operator");
+      }
+ }
+
+
+
 template<uint32_t dim, class VARIABLE_SET>
 void IntegralEquation<dim,VARIABLE_SET>::Add( const Operation& operation, VectorOperator<dim>* vop )
  {
@@ -234,6 +252,14 @@ typename IntegralEquation<dim,VARIABLE_SET>::VectorOperatorConstIterator Integra
   { return vec_operators_.end(); }
     
 template<uint32_t dim, class VARIABLE_SET>
+typename IntegralEquation<dim,VARIABLE_SET>::MatrixOperatorConstIterator IntegralEquation<dim,VARIABLE_SET>::RHS_MatrixOperatorsBegin() const
+  { return rhs_mat_operators_.begin(); }
+
+template<uint32_t dim, class VARIABLE_SET>
+typename IntegralEquation<dim,VARIABLE_SET>::MatrixOperatorConstIterator IntegralEquation<dim,VARIABLE_SET>::RHS_MatrixOperatorsEnd() const
+  { return rhs_mat_operators_.end(); }
+
+template<uint32_t dim, class VARIABLE_SET>
 typename IntegralEquation<dim,VARIABLE_SET>::PostProcessingOperatorConstIterator IntegralEquation<dim,VARIABLE_SET>::PostProcessingOperatorsBegin() const
  { return postpro_operators_.begin(); }
  
@@ -254,6 +280,8 @@ void IntegralEquation<dim,VARIABLE_SET>::Out() const
          // (*it).second->Out();   
       }
 
+    cout <<"\n\tMatrix operators of the righthand side: \n";
+    for ( auto it=rhs_mat_operators_.begin(); it!=rhs_mat_operators_.end(); ++it ) (*it).first.Out();
     cout <<"\n\tVector operators: \n";
     for ( auto it=vec_operators_.begin(); it!=vec_operators_.end(); ++it ) {
          (*it).first.Out();

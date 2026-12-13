@@ -28,7 +28,7 @@ DiffusionLHS<dim>::DiffusionLHS( const INDEX<SCALAR,ELEMENT>& diffusivity_key,
 
 // NOT AVAILABLE
 template<uint32_t dim>
-void DiffusionLHS<dim>::AccumulateFiniteVolume( const Node<dim>&, SparseMatrix& ) const
+void DiffusionLHS<dim>::AccumulateFiniteVolume( const Node<dim>&, OperatorMatrix<dim>& ) const
  {
      throw csmp::Exception( ERROR, "DiffusionLHS<dim>::AccumulateStencil", "Use FEM diffusion operator instead!" );
  }
@@ -39,7 +39,7 @@ void DiffusionLHS<dim>::AccumulateFiniteVolume( const Node<dim>&, SparseMatrix& 
      accumulate it into the solution matrix A of Ax=b.
 */
 template<uint32_t dim>
-void DiffusionLHS<dim>::AccumulateStencil( const Element<dim>& fe, SparseMatrix& A ) const
+void DiffusionLHS<dim>::AccumulateStencil( const Element<dim>& fe, OperatorMatrix<dim>& A ) const
  {
     // assuming a scalar diffusivity
     const double  diffusion_coeff = fe.Read( diff_key_ );
@@ -68,12 +68,12 @@ void DiffusionLHS<dim>::AccumulateStencil( const Element<dim>& fe, SparseMatrix&
               RESULT_ = DNT_;
            }
          RESULT_  = DNT_;
-         RESULT_ *= fe.WeightAtIntegrationPoint(i) * detJ * this->Factor();
+         RESULT_ *= fe.WeightAtIntegrationPoint(i) * detJ;
 
          // assigning the matrix contribution to the solution matrix
          for ( uint32_t j{0U}; j<DNT_.Rows(); j++ )
            for ( uint32_t k{0U}; k<DNT_.Cols(); k++ )
-             A.Add( fe.N(j)->Idx(), fe.N(k)->Idx(), RESULT_(j,k) );
+             A.Add( fe.N(j), fe.N(k), RESULT_(j,k) );
       }
 
  } // end AccumulateStencil

@@ -20,11 +20,11 @@ class PoreVolumeLHS : public MatrixOperator<dim> {
     
     virtual ~PoreVolumeLHS() {}
 
-	  virtual void AccumulateFiniteVolume( const Node<dim>& nptr, SparseMatrix& A ) const;
+	  virtual void AccumulateFiniteVolume( const Node<dim>& nptr, OperatorMatrix<dim>& A ) const;
 
-    virtual void AccumulateStencil( const Element<dim>& eptr, SparseMatrix& A ) const;
-//    virtual void AccumulateStencil( const Face<dim>& eptr, SparseMatrix& A ) const;
-//    virtual void AccumulateStencil( const InterFace<dim>& eptr, SparseMatrix& A ) const;
+    virtual void AccumulateStencil( const Element<dim>& eptr, OperatorMatrix<dim>& A ) const;
+//    virtual void AccumulateStencil( const Face<dim>& eptr, OperatorMatrix<dim>& A ) const;
+//    virtual void AccumulateStencil( const InterFace<dim>& eptr, OperatorMatrix<dim>& A ) const;
 
 	private:
 	  const INDEX<SCALAR,SECTOR_INTEGRATION_POINT>  spv_key_;

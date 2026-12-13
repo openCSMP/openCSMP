@@ -3,9 +3,10 @@
 // SPDX-License-Identifier: LGPL-3.0-only
 
 #include "UpwindFluxLHS.h"
-#include "SparseMatrix.h"
 #include "Element.h"
 #include "Node.h"
+
+#include <cmath>
 
 using namespace std;
 
@@ -19,52 +20,40 @@ UpwindFluxLHS<dim>::UpwindFluxLHS( const csmp::INDEX<SCALAR,FACET_INTEGRATION_PO
 
 
 /**
-       Upwinded first-order in space and time.
+       Upwinded first-order in space and time: the volumetric flow through a facet leaves the finite volume of
+       the upstream node (its diagonal) and enters that of the downstream node with the value of the upstream node
+       (off-diagonal). 'facet flux' is the volumetric flow through the facet, area and thickness included, positive
+       from the inside to the outside node of the facet.
 */
 template<uint32_t dim>
-void UpwindFluxLHS<dim>::AccumulateStencil( const Element<dim>& fe, SparseMatrix& mat ) const
+void UpwindFluxLHS<dim>::AccumulateStencil( const Element<dim>& fe, OperatorMatrix<dim>& mat ) const
 {
     const auto facets(fe.Facets());
     for (uint32_t i(0); i < facets; ++i)
       {
-         const auto inside_node(fe.FV()->InsideNode(i));
-         const auto outside_node(fe.FV()->OutsideNode(i));
-         // 'facet flux' is the volumetric flow through the facet (area and thickness included); the facet
-         // integration weight of the stencil, an area in local coordinates, must not be applied to it
-         double facet_flux = fe.Read( i, 0U, ff_key_ );
-
-         // the direction of the flow decides which node is upstream; the factor of the operation (time increment,
-         // sign) applies to both directions
-         const bool towards_inside_node( facet_flux < 0. );
-         facet_flux *= this->Factor();
-         if ( towards_inside_node ) {
-             
-             // 1. fluxes coming into the sector (fluxes = negative since normals are pointing outward) are added
-             //    (outside node = upstream)
-             // -------------------------------------------------------------------------------------------------
-             mat.Add( fe.N(inside_node)->Idx(), fe.N(outside_node)->Idx(), facet_flux );  // incoming flux
-            
-             // 2. outgoing fluxes are added to the matrix diagonal
-             // ---------------------------------------------------
-             mat.Add( fe.N(outside_node)->Idx(), fe.N(outside_node)->Idx(), -facet_flux ); // outgoing flux
-        } else {
-             mat.Add( fe.N(outside_node)->Idx(), fe.N(inside_node)->Idx(), -facet_flux );  // incoming flux
-             mat.Add( fe.N(inside_node)->Idx(), fe.N(inside_node)->Idx(), facet_flux );  // outgoing flux
-        }   
-    }     
-     
+         const double facet_flux( fe.Read( i, 0U, ff_key_ ) );
+         const bool   towards_outside_node( facet_flux > 0. );
+         const Node<dim>* const upstream( fe.N( towards_outside_node ? fe.FV()->InsideNode(i) : fe.FV()->OutsideNode(i) ) );
+         const Node<dim>* const downstream( fe.N( towards_outside_node ? fe.FV()->OutsideNode(i) : fe.FV()->InsideNode(i) ) );
+         const double flow( std::fabs( facet_flux ) );
+         mat.Add( upstream,   upstream,  flow ); // outgoing flow
+         mat.Add( downstream, upstream, -flow ); // incoming flow
+      }
 } // end AccumulateStencil
 
 
 
-
+/**
+       The facets surrounding the finite volume of the node, in all its parent elements: only the row of this
+       finite volume is accumulated.
+*/
 template<uint32_t dim>
-void UpwindFluxLHS<dim>::AccumulateFiniteVolume( const Node<dim>& fv, SparseMatrix& mat ) const
+void UpwindFluxLHS<dim>::AccumulateFiniteVolume( const Node<dim>& fv, OperatorMatrix<dim>& mat ) const
  {
     const auto node_parent_elements(fv.Parents());
     for ( auto t=0U; t<node_parent_elements; t++ )
     {
-      const Element<dim>* const eptr(fv.Parent(t));   
+      const Element<dim>* const eptr(fv.Parent(t));
       const auto pnid(fv.ParentNodeNumber(t));
       const auto sector_facets(eptr->FV()->FacetsPerSector(pnid));
       for ( auto i{0U}; i<sector_facets; i++ )
@@ -72,31 +61,16 @@ void UpwindFluxLHS<dim>::AccumulateFiniteVolume( const Node<dim>& fv, SparseMatr
           const auto iFacet( eptr->FV()->FacetSurroundingSector(pnid,i) );
           const auto inside_node(eptr->FV()->InsideNode(iFacet));
           const auto outside_node(eptr->FV()->OutsideNode(iFacet));
-          double facet_flux = eptr->Read( iFacet, 0U, ff_key_ );
-          if (pnid != inside_node) facet_flux *= -1.;
-          
-          // the direction of the flow decides which node is upstream; the factor of the operation (time increment,
-          // sign) applies to both directions
-          const bool towards_inside_node( facet_flux < 0. );
-          facet_flux *= this->Factor();
-          if ( towards_inside_node ) {
-              
-              // 1. fluxes coming into the sector (fluxes = negative since normals are pointing outward) are added
-              //    (outside node = upstream)
-              // -------------------------------------------------------------------------------------------------
-              mat.Add( eptr->N(inside_node)->Idx(), eptr->N(outside_node)->Idx(), facet_flux );  // incoming flux
-            
-              // 2. outgoing fluxes are added to the matrix diagonal
-              // ---------------------------------------------------
-              mat.Add( eptr->N(outside_node)->Idx(), eptr->N(outside_node)->Idx(), -facet_flux ); // outgoing flux
-          } else {
-              mat.Add( eptr->N(outside_node)->Idx(), eptr->N(inside_node)->Idx(), -facet_flux );  // incoming flux
-              mat.Add( eptr->N(inside_node)->Idx(), eptr->N(inside_node)->Idx(), facet_flux );  // outgoing flux
-          }   
+          // flow out of the finite volume of the node (positive) or into it
+          double outflow( eptr->Read( iFacet, 0U, ff_key_ ) );
+          if ( pnid != inside_node ) outflow *= -1.;
+          if ( outflow > 0. ) mat.Add( &fv, &fv, outflow );
+          else                mat.Add( &fv, eptr->N( pnid == inside_node ? outside_node : inside_node ), outflow );
       }
-    } 
-
+    }
 } // end AccumulateFiniteVolume
+
+
 
 template class UpwindFluxLHS<1U>;
 template class UpwindFluxLHS<2U>;

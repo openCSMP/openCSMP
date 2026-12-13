@@ -28,12 +28,12 @@ class DiffusionLHS : public MatrixOperator<dim> {
     virtual ~DiffusionLHS() {}
   
     /// not available for this Element-based stencil
-    virtual void AccumulateFiniteVolume( const Node<dim>&, SparseMatrix& ) const;
+    virtual void AccumulateFiniteVolume( const Node<dim>&, OperatorMatrix<dim>& ) const;
   
     /// element-by-element accumulation of matrix terms
-    virtual void AccumulateStencil( const Element<dim>&, SparseMatrix& ) const;
-//    virtual void AccumulateStencil( const Face<dim>&, SparseMatrix& ) const;
-//    virtual void AccumulateStencil( const InterFace<dim>&, SparseMatrix& ) const;
+    virtual void AccumulateStencil( const Element<dim>&, OperatorMatrix<dim>& ) const;
+//    virtual void AccumulateStencil( const Face<dim>&, OperatorMatrix<dim>& ) const;
+//    virtual void AccumulateStencil( const InterFace<dim>&, OperatorMatrix<dim>& ) const;
   
   private:
     mutable DenseMatrix<DM_MIN>         DN_, DNT_, RESULT_;

@@ -67,6 +67,9 @@ class IntegralEquation : public VARIABLE_SET {
     /// the equation takes ownership of the operator
     void Add( const Operation&, MatrixOperator<dim>* );
     void Add( const Operation&, VectorOperator<dim>* );
+    /// adds a matrix operator to the righthand side, where it multiplies the transport variable at the old time
+    /// level; the equation takes ownership of the operator
+    void AddToRHS( const Operation&, MatrixOperator<dim>* );
     
     /// post-processing operations involving the solution variable (these will never have to be modified)
     void AddPostProcess( MatrixOperator<dim>* );
@@ -80,6 +83,8 @@ class IntegralEquation : public VARIABLE_SET {
     
     VectorOperatorConstIterator RHS_OperatorsBegin() const;
     VectorOperatorConstIterator RHS_OperatorsEnd()   const;
+    MatrixOperatorConstIterator RHS_MatrixOperatorsBegin() const;
+    MatrixOperatorConstIterator RHS_MatrixOperatorsEnd()   const;
     
     PostProcessingOperatorConstIterator PostProcessingOperatorsBegin() const;
     PostProcessingOperatorConstIterator PostProcessingOperatorsEnd() const;
@@ -90,6 +95,7 @@ class IntegralEquation : public VARIABLE_SET {
     // sequence number-operation type, operator
     std::map<Operation,std::shared_ptr<MatrixOperator<dim> > >   mat_operators_;
     std::map<Operation,std::shared_ptr<VectorOperator<dim> > >   vec_operators_;
+    std::map<Operation,std::shared_ptr<MatrixOperator<dim> > >   rhs_mat_operators_; ///< times the old transport variable
     std::map<std::string,std::shared_ptr<MatrixOperator<dim> > > postpro_operators_;
 };
 

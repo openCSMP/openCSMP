@@ -24,11 +24,14 @@ class UpwindFluxLHS : public MatrixOperator<dim> {
   
     virtual ~UpwindFluxLHS() {}
 
-    virtual void AccumulateFiniteVolume( const Node<dim>&, SparseMatrix& ) const;
+    /// depends on the volumetric flows through the facets
+    OPERATOR_DEPENDENCE Dependence() const override { return OPERATOR_DEPENDENCE::FLOW; }
+
+    virtual void AccumulateFiniteVolume( const Node<dim>&, OperatorMatrix<dim>& ) const;
     
-    virtual void AccumulateStencil( const Element<dim>&, SparseMatrix& ) const;
-//    virtual void AccumulateStencil( const Face<dim>&, SparseMatrix& ) const;
-//    virtual void AccumulateStencil( const InterFace<dim>&, SparseMatrix& ) const;
+    virtual void AccumulateStencil( const Element<dim>&, OperatorMatrix<dim>& ) const;
+//    virtual void AccumulateStencil( const Face<dim>&, OperatorMatrix<dim>& ) const;
+//    virtual void AccumulateStencil( const InterFace<dim>&, OperatorMatrix<dim>& ) const;
 
   private:
     const csmp::INDEX<SCALAR,FACET_INTEGRATION_POINT>  ff_key_; ///< reference to volumetric facet flux key

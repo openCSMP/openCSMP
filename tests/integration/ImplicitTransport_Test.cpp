@@ -26,6 +26,9 @@
 // is being tested
 #include "finiteVolumeAuxiliaryFunctions.h"
 
+#include <array>
+#include <map>
+#include <memory>
 using namespace std;
 
 namespace csmp {
@@ -144,6 +147,10 @@ void ImplicitTransport_Test::run()
     const bool prescribed_velocity(true);
     TestFlowThroughModel( "BOX40x3x10m", prescribed_velocity );
     TestFlowThroughModel( "BOX40x3x10m", false );
+
+    // test 4: computational domain that is a part of the model
+    // -------------------------------------------------------------------------
+    TestSubRegionWithHaloStencils();
  }
 
 
@@ -642,6 +649,122 @@ void  ImplicitTransport_Test::TestFlowThroughModel( const char* model, bool pres
     return;
 
  } // end TestFlowThroughModel
+
+
+
+/**
+    Model BoxHalfs3D: a box of tetrahedra from x = -10 to 10 with the regions MATRIX_LEFT (x < 0) and MATRIX_RIGHT
+    (x > 0), which share the nodes of the plane x = 0. Uniform flow in the x direction. Transport is computed on one
+    of the two regions only. The finite volumes of the nodes in the plane x = 0 extend into the other region: the
+    halo cells complete them, and their nodes outside the domain (external nodes) keep the concentration they have
+    in the model.
+
+    1. A constant concentration stays constant in either region.
+    2. Nothing changes outside the computational domain.
+    3. MATRIX_RIGHT receives its inflow through the halo. With the left half at a constant concentration, its
+       solution is that of the transport computed on the whole model.
+    4. MATRIX_LEFT loses the tracer through the halo; it is upstream, so that its solution is that of the whole
+       model as well, as long as the tracer has not reached the right half in quantity (what flows back through
+       facets that are oblique to the flow comes with the concentration of the external nodes, which do not change).
+
+    Both computations use the same time steps: with a very large step-size factor, each call advances by one step.
+*/
+void  ImplicitTransport_Test::TestSubRegionWithHaloStencils()
+ {
+    constexpr double porosity{ 0.25 }, velocity{ 1. }, inlet_concentration{ 3. };
+    constexpr int    steps{ 12 };
+    const double     time_interval( 3. * porosity / velocity ); // the fluid travels 3 m
+
+    auto create = [&]( double concentration_left_half, double concentration_inlet ) {
+        auto m = make_unique<ANSYS_Model3D>( "BoxHalfs3D", "BoxHalfs3D", "VariableSet_TracerTransfer-variables.txt" );
+        m->InputPropertyValue( "thickness", makeScalar(ANY,1.0) );
+        m->InputPropertyValue( "porosity", makeScalar(ANY,porosity) );
+        m->InputPropertyValue( "fluid volume source", makeScalar(ANY,0.) );
+        m->InputPropertyValue( "nodal fluid volume source", makeScalar(ANY,0.) );
+        m->InputPropertyValue( "velocity", VectorVariable<3U>(ANY,ANY,ANY,velocity,0.,0.) );
+        m->InputBoundaryValue( LEFT, "fluid pressure", makeScalar(DIRICH,2.e5) );
+        m->InputBoundaryValue( RIGHT, "fluid pressure", makeScalar(DIRICH,1.e5) );
+        m->InputPropertyValue( "concentration", makeScalar(ANY,0.) );
+        if ( concentration_left_half > 0. )
+          m->Region("MATRIX_LEFT").InputPropertyValue( "concentration", makeScalar(ANY,concentration_left_half) );
+        m->InputBoundaryValue( LEFT, "concentration", makeScalar(DIRICH,concentration_inlet) );
+        return m;
+      };
+    auto advect = [&]( Model<3U>& m, const char* region, size_t& halo_cells, size_t& external_nodes ) {
+        GoverningEquation<3U>  ADE( m.Database() );
+        ImplicitTransport<3U>  transport( m, region, ADE, false );
+        transport.Verbose( false );
+        transport.StepSizeReductionFactor( 1.e9 );
+        for ( int k{0}; k<steps; ++k ) transport.AdvectVariable( time_interval / steps );
+        halo_cells     = static_cast<size_t>( transport.HaloCellsEnd() - transport.HaloCellsBegin() );
+        external_nodes = transport.Unknowns().ExternalNodes().size();
+      };
+    // nodes are identified by their coordinates, since the two models number them independently
+    typedef array<long,3> Position;
+    auto position = []( const Node<3U>* n ) {
+        return Position{ lround( n->Coordinate()[0] * 1.e6 ), lround( n->Coordinate()[1] * 1.e6 ), lround( n->Coordinate()[2] * 1.e6 ) };
+      };
+
+    for ( const char* region : { "MATRIX_LEFT", "MATRIX_RIGHT" } )
+      {
+         const bool   right( string(region) == "MATRIX_RIGHT" );
+         const char*  other( right ? "MATRIX_LEFT" : "MATRIX_RIGHT" );
+         size_t       halo_cells, external_nodes, no_halo_cells, no_external_nodes;
+
+         // 1. a constant concentration stays constant
+         {
+            auto m = create( 2., 2. );
+            m->InputPropertyValue( "concentration", makeScalar(ANY,2.) );
+            m->InputBoundaryValue( LEFT, "concentration", makeScalar(DIRICH,2.) );
+            advect( *m, region, halo_cells, external_nodes );
+            _test( halo_cells > 0U );
+            _test( external_nodes > 0U );
+            double c_min, c_max;
+            m->Region(region).MinMaxOf( "concentration", c_min, c_max );
+            _equal( c_min, 2., 1.e-8 );
+            _equal( c_max, 2., 1.e-8 );
+         }
+
+         // reference: transport on the whole model; for the right half, the left half is kept at 2 by the inlet
+         const double c_left( right ? 2. : 0. ), c_inlet( right ? 2. : inlet_concentration );
+         auto whole = create( c_left, c_inlet );
+         advect( *whole, "Model", no_halo_cells, no_external_nodes );
+         _test( no_halo_cells == 0U );
+         _test( no_external_nodes == 0U );
+
+         auto part = create( c_left, c_inlet );
+         advect( *part, region, halo_cells, external_nodes );
+
+         const csmp::Index key_whole( whole->Database().StorageKey("concentration") ), key_part( part->Database().StorageKey("concentration") );
+         map<Position,double> reference;
+         const Region<3U>& domain_of_whole( whole->Region(region) );
+         for ( auto nit=domain_of_whole.NodesBegin(); nit!=domain_of_whole.NodesEnd(); ++nit ) reference[ position(*nit) ] = (*nit)->Read( key_whole );
+
+         const Region<3U>& domain( part->Region(region) );
+         double difference{0.}, c_min{ numeric_limits<double>::max() }, c_max{ -numeric_limits<double>::max() };
+         for ( auto nit=domain.NodesBegin(); nit!=domain.NodesEnd(); ++nit ) {
+              const double c( (*nit)->Read( key_part ) );
+              difference = max( difference, fabs( c - reference.at( position(*nit) ) ) );
+              c_min = min( c_min, c );
+              c_max = max( c_max, c );
+           }
+         // 2. nothing changes outside the domain
+         const Region<3U>& outside( part->Region(other) );
+         double change_outside{0.};
+         for ( auto nit=outside.NodesBegin(); nit!=outside.NodesEnd(); ++nit )
+           if ( !domain.Contains( *nit ) && (*nit)->Status( key_part ) != DIRICH )
+             change_outside = max( change_outside, fabs( (*nit)->Read( key_part ) - c_left * ( right ? 1. : 0. ) ) );
+
+         if ( verbose_ ) cout <<"\nImplicitTransport_Test::TestSubRegionWithHaloStencils: "<< region <<": "<< halo_cells <<" halo cells, "
+                              << external_nodes <<" external nodes; concentration "<< c_min <<" to "<< c_max
+                              <<"; largest difference to the solution on the whole model "<< difference << endl;
+         _test( change_outside == 0. );
+         _test( c_min >= -1.e-9 );
+         _test( c_max <= max( c_left, c_inlet ) + 1.e-9 );
+         // 3. and 4.
+         _test( difference < 1.e-3 );
+      }
+ } // end TestSubRegionWithHaloStencils
 
 
 

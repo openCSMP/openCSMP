@@ -51,6 +51,9 @@ class ImplicitTransport : public GoverningEquation<dim>,
     /// initialises transport class for current pressure/velocity/transport variable field
     void UpdateFluxesAndFluxBalances();
 
+    /// collects the cells outside the domain that complete the finite volumes on its perimeter; @return their number
+    size_t CollectHaloStencils();
+
     /// executes incremental time-stepping (a suitable time increment is computed by scheme) and writes the results back to model
     void AdvectVariable( double time_interval );
 

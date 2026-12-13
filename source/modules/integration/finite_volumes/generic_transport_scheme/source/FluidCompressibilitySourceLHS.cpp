@@ -3,7 +3,6 @@
 // SPDX-License-Identifier: LGPL-3.0-only
 
 #include "FluidCompressibilitySourceLHS.h"
-#include "SparseMatrix.h"
 #include "Element.h"
 #include "Node.h"
 
@@ -32,7 +31,7 @@ FluidCompressibilitySourceLHS<dim>::FluidCompressibilitySourceLHS( const csmp::I
     Element-wise accumulation of source term/
 */  
 template<uint32_t dim>
-void FluidCompressibilitySourceLHS<dim>::AccumulateStencil( const Element<dim>& e, SparseMatrix& mat ) const
+void FluidCompressibilitySourceLHS<dim>::AccumulateStencil( const Element<dim>& e, OperatorMatrix<dim>& mat ) const
   {
     const double phi = e.Read( key_PHI_ );
     const double ct  = e.Read( key_CT_ );
@@ -56,8 +55,7 @@ void FluidCompressibilitySourceLHS<dim>::AccumulateStencil( const Element<dim>& 
              pf0 = e.N(i)->Read( key_PF0_ );
              pf1 = e.N(i)->Read( key_PF1_ );
           }
-        const size_t node_idx = e.N(i)->Idx();
-        mat.Add( node_idx, node_idx, sector_PV * ct * (pf1-pf0) * this->Factor() );
+        mat.Add( e.N(i), e.N(i), sector_PV * ct * (pf1-pf0) );
      }
 
   } // end AccumulateStencil
@@ -71,7 +69,7 @@ void FluidCompressibilitySourceLHS<dim>::AccumulateStencil( const Element<dim>& 
         the pressure to the sector integration in order to capture the source term more accurately.
   */ 
   template<uint32_t dim>
-  void FluidCompressibilitySourceLHS<dim>::AccumulateFiniteVolume( const Node<dim>& fv, SparseMatrix& mat ) const
+  void FluidCompressibilitySourceLHS<dim>::AccumulateFiniteVolume( const Node<dim>& fv, OperatorMatrix<dim>& mat ) const
   {
     // getting properties from parent elements
     const auto parent_elements{fv.Parents()};
@@ -98,7 +96,7 @@ void FluidCompressibilitySourceLHS<dim>::AccumulateStencil( const Element<dim>& 
              pf1 = fv.Read( key_PF1_ );
           }
         // perform sector-by-sector accumulation
-        mat.Add( fv.Idx(), fv.Idx(), sector_PV * ct * (pf1 - pf0) * this->Factor()  );
+        mat.Add( &fv, &fv, sector_PV * ct * (pf1 - pf0) );
      }
 
   } // end AccumulateFiniteVolume

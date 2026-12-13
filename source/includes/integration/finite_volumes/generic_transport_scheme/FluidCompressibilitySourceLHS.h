@@ -28,11 +28,14 @@ class FluidCompressibilitySourceLHS : public MatrixOperator<dim> {
     
     virtual ~FluidCompressibilitySourceLHS() {}
   
-    virtual void AccumulateFiniteVolume( const Node<dim>&, SparseMatrix& ) const;
+    /// depends on the fluid pressure at two time levels
+    OPERATOR_DEPENDENCE Dependence() const override { return OPERATOR_DEPENDENCE::STATE; }
 
-    virtual void AccumulateStencil( const Element<dim>&, SparseMatrix& ) const;
-    // virtual void AccumulateStencil( const Face<dim>&, SparseMatrix& ) const;
-    // virtual void AccumulateStencil( const InterFace<dim>&, SparseMatrix& ) const;
+    virtual void AccumulateFiniteVolume( const Node<dim>&, OperatorMatrix<dim>& ) const;
+
+    virtual void AccumulateStencil( const Element<dim>&, OperatorMatrix<dim>& ) const;
+    // virtual void AccumulateStencil( const Face<dim>&, OperatorMatrix<dim>& ) const;
+    // virtual void AccumulateStencil( const InterFace<dim>&, OperatorMatrix<dim>& ) const;
 
   private:
     const csmp::INDEX<SCALAR,SECTOR_INTEGRATION_POINT>  key_SPV_; ///<  sector pore volume

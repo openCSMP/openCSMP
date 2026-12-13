@@ -8,223 +8,211 @@
 #include "Region.h"
 #include "ErrorHandler.h"
 
+#include <Eigen/Core>
+
 using namespace std;
 
 namespace csmp {
 
-
 /**
-  Should use information from equation to define computational problem (solution variables etc.)
+    Numbers the unknowns (nodes of the domain, then the external nodes of the halo cells), creates the sparsity
+    pattern that all matrices share, sizes the linear algebraic system and assembles all operators.
+
+    @attention to be called again when the mesh or the computational domain have changed
 */
 template<uint32_t dim, template<uint32_t> class USER>
-void Accumulator<dim,USER>::SetUp() 
+void Accumulator<dim,USER>::SetUp()
 {
-   // sizing the linear algebraic system
-   User()->ComputationDomain().UpdateMemberIndexes();
-   User()->LinearSystem().Resize( User()->ComputationDomain().Nodes() );
-   
-   // filling the solution vector with the current value of the transport variable
-   size_t node_counter(0U);
-   for ( typename vector<Node<dim>*>::const_iterator
-         nit=User()->ComputationDomain().NodesBegin(); nit!=User()->ComputationDomain().NodesEnd(); ++nit )
-     User()->LinearSystem().X[node_counter++] = (*nit)->Read( User()->Notation.key_C0 );
-   
+   const vector<Element<dim>*> halo_cells( User()->HaloCellsBegin(), User()->HaloCellsEnd() );
+   dofs_.SetUp( User()->ComputationDomain(), halo_cells );
+   pattern_ = dofs_.SparsityPattern( User()->ComputationDomain(), halo_cells );
+
+   User()->LinearSystem().Resize( dofs_.Size() );
+   User()->LinearSystem().LHS = pattern_;
+   old_values_.assign( dofs_.Size(), 0. );
+   work_.assign( dofs_.Size(), 0. );
+
+   // the operators of the equation, in the order of their operations
+   lhs_operators_.clear();
+   rhs_operators_.clear();
+   for ( auto et=User()->LHS_OperatorsBegin(); et!=User()->LHS_OperatorsEnd(); ++et )
+     lhs_operators_.push_back( AssembledOperator{ &(*et).first, (*et).second.get(), pattern_ } );
+   for ( auto et=User()->RHS_MatrixOperatorsBegin(); et!=User()->RHS_MatrixOperatorsEnd(); ++et )
+     rhs_operators_.push_back( AssembledOperator{ &(*et).first, (*et).second.get(), pattern_ } );
+
+   is_set_up_ = true;
+   Assemble( OPERATOR_DEPENDENCE::MESH );
+   UpdateFlowOperators();
 }
 
 
-/**
-   Builds the linear algebraic system A x = b for one time step from the operators of the equation.
 
-   Default equation (first-order upwind, implicit):
-
-     PV c1 + dt ( outflow c1 - inflow c1_upstream ) = PV c0 + dt source c0
-
-     1. pore volume into the diagonal of the matrix
-     2. upwinded flows times dt, coupling diagonal with off-diagonal and outgoing flows into the diagonal
-     3. pore volume times concentration into the righthand side
-     4. sources and sinks times dt into the righthand side
-
-   Matrix and righthand side are emptied first. The operators are accumulated stencil by stencil in the order of
-   their Operation (execution level, operation type, name), for the cells of the domain and its halo stencils.
-   The finite volumes truncated by the perimeter of the domain are balanced thereafter, see
-   BalanceFlowsThroughTruncatedBoundaryFiniteVolumes().
-*/
 template<uint32_t dim, template<uint32_t> class USER>
-void Accumulator<dim,USER>::Accumulate( double time_increment )
+void Accumulator<dim,USER>::UpdateFlowOperators()
  {
-    ErrorHandler& error_handler( ErrorHandler::Instance() );
-    SparseMatrix&   lhs( User()->LinearSystem().LHS );
-    vector<double>& rhs( User()->LinearSystem().RHS );
-    for ( size_t row{0U}; row<lhs.Rows(); ++row ) lhs.ZeroRow( row ); // SparseMatrix::Zero() would remove the rows as well
-    fill( rhs.begin(), rhs.end(), 0. );
+    if ( !is_set_up_ ) return;
+    Assemble( OPERATOR_DEPENDENCE::FLOW );
+    BalanceTruncatedFiniteVolumes();
+ }
 
-    // factor that imposes the operation on an operator; multiplication and division are not available
-    auto factor_of = [&error_handler,time_increment]( const Operation& operation, bool& skip ) {
-        double factor(1.);
-        skip = false;
-        switch( operation.OperationType() ) {
-             case SUBTRACT: factor = -1.;
-               break;
-             case MULTIPLY:
-             case DIVIDE:
-                  operation.Out();
-                  error_handler.Note( ERROR, "Accumulator<dim,USER>::Accumulate", "MULTIPLY and DIVIDE are not implemented; operator skipped" );
-                  skip = true;
-               break;
-             default: factor = 1.; // = ADD
-          }
-        if ( operation.MultiplyWithTimeIncrement() ) factor *= time_increment;
-        return factor;
-      };
 
-    // matrix operators
-    for ( typename GoverningEquation<dim>::MatrixOperatorConstIterator
-          et=User()->LHS_OperatorsBegin(); et!= User()->LHS_OperatorsEnd(); ++et ) {
-         bool skip;
-         const double factor( factor_of( (*et).first, skip ) );
-         if ( skip ) continue;
-         (*et).second->Factor( factor );
-         AccumulateByStencil( User()->ComputationDomain().CellsBegin(), User()->ComputationDomain().CellsEnd(),
-                              (*et).second.get(), lhs );
-         if ( User()->HasHaloStencils() )
-           AccumulateByStencil( User()->HaloCellsBegin(), User()->HaloCellsEnd(), (*et).second.get(), lhs );
+
+template<uint32_t dim, template<uint32_t> class USER>
+void Accumulator<dim,USER>::Assemble( OPERATOR_DEPENDENCE dependence )
+ {
+    for ( AssembledOperator& op : lhs_operators_ ) if ( op.matrix_operator->Dependence() == dependence ) Assemble( op );
+    for ( AssembledOperator& op : rhs_operators_ ) if ( op.matrix_operator->Dependence() == dependence ) Assemble( op );
+ }
+
+
+
+template<uint32_t dim, template<uint32_t> class USER>
+void Accumulator<dim,USER>::Assemble( AssembledOperator& op ) const
+ {
+    op.matrix.coeffs().setZero();
+    OperatorMatrix<dim> target( op.matrix, dofs_ );
+    const auto cells_end( User()->ComputationDomain().CellsEnd() );
+    for ( auto it=User()->ComputationDomain().CellsBegin(); it!=cells_end; ++it )
+      op.matrix_operator->AccumulateStencil( *(*it), target );
+    for ( auto it=User()->HaloCellsBegin(); it!=User()->HaloCellsEnd(); ++it )
+      op.matrix_operator->AccumulateStencil( *(*it), target );
+ }
+
+
+
+template<uint32_t dim, template<uint32_t> class USER>
+bool Accumulator<dim,USER>::Factor( const Operation& operation, double time_increment, double& factor ) const
+ {
+    switch( operation.OperationType() ) {
+         case ADD:      factor =  1.;
+           break;
+         case SUBTRACT: factor = -1.;
+           break;
+         default:
+              operation.Out();
+              ErrorHandler::Instance().Note( ERROR, "Accumulator<dim,USER>::Accumulate",
+                                             "MULTIPLY and DIVIDE are not implemented; operator skipped" );
+           return false;
       }
-
-    // vector operators
-    for ( typename GoverningEquation<dim>::VectorOperatorConstIterator
-          et=User()->RHS_OperatorsBegin(); et!= User()->RHS_OperatorsEnd(); ++et ) {
-         bool skip;
-         const double factor( factor_of( (*et).first, skip ) );
-         if ( skip ) continue;
-         (*et).second->Factor( factor );
-         AccumulateByStencil( User()->ComputationDomain().CellsBegin(), User()->ComputationDomain().CellsEnd(),
-                              (*et).second.get(), rhs );
-         if ( User()->HasHaloStencils() )
-           AccumulateByStencil( User()->HaloCellsBegin(), User()->HaloCellsEnd(), (*et).second.get(), rhs );
-      }
-
-    // boundary of solution domain
-    BalanceFlowsThroughTruncatedBoundaryFiniteVolumes( lhs, rhs, time_increment );
+    if ( operation.MultiplyWithTimeIncrement() ) factor *= time_increment;
+    return true;
  }
 
 
 
 /**
-    The finite volumes on the perimeter of the computational domain are truncated: of the flows through their
-    surface, only those through the facets inside the cells of the domain are in the matrix. Their balance b (net
-    outflow through these facets) is the flow that enters (b > 0) or leaves (b < 0) through the perimeter. It is
-    taken to carry the concentration of the finite volume at the new time level,
+   Combines the operators into the linear algebraic system A x = b of a time step.
 
-      A_ii -= dt b ,
+   Default equation (first-order upwind, implicit), with the pore volumes PV, the upwinded flows L and the sources q:
 
-    so that 1. an outflow through the perimeter removes the transport variable, 2. an inflow neither dilutes nor
-    concentrates (a prescribed inflow concentration is a Dirichlet condition, see
-    Integrator::AssignEssentialConditions()), and 3. a divergence of the flow at a no-flow boundary has no effect.
-    A constant concentration therefore stays constant.
+     ( PV + dt L ) c1 = PV c0 + dt q c0
 
-    Perimeter nodes off the model boundary are left alone if the domain has halo stencils, which complete their
-    finite volumes.
-
-    @attention uses the facet fluxes stored on the cells ('facet flux'), see UpdateFluxesAndFluxBalances()
+   The operators are not assembled here, except for those that depend on the state: their matrices exist and share
+   the sparsity pattern of A, so that A is a weighted sum of their coefficient arrays. The finite volumes truncated
+   by the model boundary are balanced thereafter, see BalanceFlowsThroughTruncatedBoundaryFiniteVolumes().
 */
 template<uint32_t dim, template<uint32_t> class USER>
-void Accumulator<dim,USER>::BalanceFlowsThroughTruncatedBoundaryFiniteVolumes( SparseMatrix& lhs,
-                                                                               vector<double>& rhs,
-                                                                               double time_increment )
+void Accumulator<dim,USER>::Accumulate( double time_increment )
  {
-    const auto& domain( User()->ComputationDomain() );
-    const auto  nodes_end( domain.NodesEnd() );
-    for ( auto nit=domain.PerimeterNodesBegin(); nit!=nodes_end; ++nit )
-      {
-         const Node<dim>* const node( *nit );
-         if ( node->AtBoundary() == NOT && User()->HasHaloStencils() ) continue;
+    if ( !is_set_up_ ) SetUp();
+    Assemble( OPERATOR_DEPENDENCE::STATE );
 
-         double balance(0.);
-         for ( auto t=0U; t<node->Parents(); ++t ) {
-              const Element<dim>* const parent( node->Parent(t) );
-              if ( !domain.Contains( parent ) ) continue; // no flux was computed for cells outside the domain
-              const auto sector( node->ParentNodeNumber(t) );
-              for ( auto j{0U}; j<parent->FV()->FacetsPerSector(sector); ++j ) {
-                   const auto   facet( parent->FV()->FacetSurroundingSector( sector, j ) );
-                   const double sign( sector == parent->FV()->InsideNode(facet) ? 1. : -1. );
-                   balance += sign * parent->Read( facet, 0U, User()->Notation.key_ff );
-                }
-           }
-         lhs.Add( node->Idx(), node->Idx(), -time_increment * balance );
+    // the transport variable at the old time level, for the nodes of the domain and the external nodes
+    const auto& domain( User()->ComputationDomain() );
+    size_t row(0U);
+    for ( auto nit=domain.NodesBegin(); nit!=domain.NodesEnd(); ++nit ) old_values_[row++] = (*nit)->Read( User()->Notation.key_C0 );
+    for ( const Node<dim>* const node : dofs_.ExternalNodes() )       old_values_[row++] = node->Read( User()->Notation.key_C0 );
+
+    SystemMatrix&    lhs( User()->LinearSystem().LHS );
+    vector<double>&  rhs( User()->LinearSystem().RHS );
+    const Eigen::Map<const Eigen::VectorXd>  c0( old_values_.data(), static_cast<Eigen::Index>( old_values_.size() ) );
+    Eigen::Map<Eigen::VectorXd>              b( rhs.data(), static_cast<Eigen::Index>( rhs.size() ) );
+
+    // A = sum of the matrix operators of the lefthand side
+    lhs.coeffs().setZero();
+    for ( const AssembledOperator& op : lhs_operators_ ) {
+         double factor;
+         if ( Factor( *op.operation, time_increment, factor ) ) lhs.coeffs() += factor * op.matrix.coeffs();
       }
- } // end BalanceFlowsThroughTruncatedBoundaryFiniteVolumes
+    BalanceFlowsThroughTruncatedBoundaryFiniteVolumes( lhs, time_increment );
+
+    // b = sum of the matrix operators of the righthand side, applied to the old values ...
+    b.setZero();
+    for ( const AssembledOperator& op : rhs_operators_ ) {
+         double factor;
+         if ( Factor( *op.operation, time_increment, factor ) ) b.noalias() += factor * ( op.matrix * c0 );
+      }
+    // ... plus the vector operators
+    for ( auto et=User()->RHS_OperatorsBegin(); et!= User()->RHS_OperatorsEnd(); ++et ) {
+         double factor;
+         if ( !Factor( (*et).first, time_increment, factor ) ) continue;
+         fill( work_.begin(), work_.end(), 0. );
+         OperatorVector<dim> target( work_, dofs_ );
+         for ( auto it=domain.CellsBegin(); it!=domain.CellsEnd(); ++it ) (*et).second->AccumulateStencil( *(*it), target );
+         for ( auto it=User()->HaloCellsBegin(); it!=User()->HaloCellsEnd(); ++it ) (*et).second->AccumulateStencil( *(*it), target );
+         b += factor * Eigen::Map<const Eigen::VectorXd>( work_.data(), static_cast<Eigen::Index>( work_.size() ) );
+      }
+ }
 
 
 
 /**
-    Accumulates lefthand-side = matrix A of the equation A x = b
+    Net outflow through the facets of the finite volumes that are truncated by the model boundary, from the
+    volumetric flows stored on the cells of the domain and its halo ('facet flux').
 */
 template<uint32_t dim, template<uint32_t> class USER>
-void Accumulator<dim,USER>::AccumulateByStencil( typename vector<Element<dim>*>::const_iterator first, 
-                                                           typename vector<Element<dim>*>::const_iterator last,
-                                                           const MatrixOperator<dim>* const mat_op,
-                                                           SparseMatrix& lhs ) const
+void Accumulator<dim,USER>::BalanceTruncatedFiniteVolumes()
  {
-   const typename vector<Element<dim>*>::const_iterator cells_end(last);
-   // accumulation
-   while( first != cells_end ) {
-        mat_op->AccumulateStencil( *(*first), lhs );
-        first++;
-     }
+    const auto& domain( User()->ComputationDomain() );
+    vector<double> balance( dofs_.Size(), 0. );
+    auto add_cell = [&]( const Element<dim>& cell ) {
+        for ( uint32_t i{0U}; i<cell.Facets(); ++i ) {
+             const double flow( cell.Read( i, 0U, User()->Notation.key_ff ) );
+             balance[ dofs_( cell.N( cell.FV()->InsideNode(i) ) ) ]  += flow;
+             balance[ dofs_( cell.N( cell.FV()->OutsideNode(i) ) ) ] -= flow;
+          }
+      };
+    for ( auto it=domain.CellsBegin(); it!=domain.CellsEnd(); ++it ) add_cell( *(*it) );
+    for ( auto it=User()->HaloCellsBegin(); it!=User()->HaloCellsEnd(); ++it ) add_cell( *(*it) );
 
- } // end AccumulateByStencil
+    truncated_rows_.clear();
+    truncated_balance_.clear();
+    for ( auto nit=domain.PerimeterNodesBegin(); nit!=domain.NodesEnd(); ++nit )
+      if ( (*nit)->AtBoundary() != NOT ) {
+           truncated_rows_.push_back( (*nit)->Idx() );
+           truncated_balance_.push_back( balance[ (*nit)->Idx() ] );
+        }
+ }
 
 
 
+/**
+    The finite volumes at the model boundary are truncated: of the flows through their surface, only those through
+    the facets inside the cells are in the matrix. Their balance b (net outflow through these facets) is the flow
+    that enters (b > 0) or leaves (b < 0) through the boundary. It is taken to carry the concentration of the
+    finite volume at the new time level,
+
+      A_ii -= dt b ,
+
+    so that 1. an outflow through the boundary removes the transport variable, 2. an inflow neither dilutes nor
+    concentrates (a prescribed inflow concentration is a Dirichlet condition, see
+    Integrator::AssignEssentialConditions()), and 3. a divergence of the flow at a no-flow boundary has no effect.
+    A constant concentration therefore stays constant.
+
+    Perimeter nodes of the domain off the model boundary are not truncated: the halo cells complete their finite
+    volumes, and what they exchange with the external nodes is in the matrix.
+
+    @attention uses the facet flows as they were when the volumetric flows were updated last, UpdateFlowOperators()
+*/
 template<uint32_t dim, template<uint32_t> class USER>
-void Accumulator<dim,USER>::AccumulateByStencil( typename vector<Element<dim>*>::const_iterator first, 
-                                                           typename vector<Element<dim>*>::const_iterator last,
-                                                           const VectorOperator<dim>* const vec_op,
-                                                           vector<double>& rhs ) const
+void Accumulator<dim,USER>::BalanceFlowsThroughTruncatedBoundaryFiniteVolumes( SystemMatrix& lhs, double time_increment ) const
  {
-   const typename vector<Element<dim>*>::const_iterator cells_end(last);
-   // accumulation
-   while( first != cells_end ) {
-        vec_op->AccumulateStencil( *(*first), rhs );
-        first++;
-     }
+    for ( size_t i{0U}; i<truncated_rows_.size(); ++i ) {
+         const Eigen::Index row( static_cast<Eigen::Index>( truncated_rows_[i] ) );
+         lhs.coeffRef( row, row ) -= time_increment * truncated_balance_[i];
+      }
+ } // end BalanceFlowsThroughTruncatedBoundaryFiniteVolumes
 
- } // end AccumulateByStencil
-
-
-
-
-template<uint32_t dim, template<uint32_t> class USER>
-void Accumulator<dim,USER>::AccumulateByFiniteVolume( typename std::vector<Node<dim>*>::const_iterator nit,
-                                                                typename std::vector<Node<dim>*>::const_iterator end,
-                                                                const MatrixOperator<dim>* const mat_op, ///< modified to contain operation information
-                                                                SparseMatrix& lhs ) const
-{
-   const typename std::vector<Node<dim>*>::const_iterator  nodes_end(end);
-   while( nit != nodes_end ) {
-        mat_op->AccumulateFiniteVolume( *(*nit), lhs );
-        nit++;
-     } 
-  
-} // end AccumulateByFiniteVolume
-
-
-template<uint32_t dim,template<uint32_t> class USER>
-void Accumulator<dim,USER>::AccumulateByFiniteVolume( typename std::vector<Node<dim>*>::const_iterator nit,
-                                                                typename std::vector<Node<dim>*>::const_iterator end,
-                                                                const VectorOperator<dim>* const vec_op, ///< modified to contain operation information
-                                                                std::vector<double>& rhs ) const
-{
-   const typename std::vector<Node<dim>*>::const_iterator nodes_end(end);
-   while( nit != nodes_end ) {
-        vec_op->AccumulateFiniteVolume( *(*nit), rhs );
-        nit++;
-     } 
-  
-} // end AccumulateByFiniteVolume
-
-  
 template class Accumulator<3U,ImplicitTransport>;
 
 } // end csmp
-

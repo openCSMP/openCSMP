@@ -6,6 +6,7 @@
 #define CSMP_VECTOR_OPERATOR_H
 
 #include "CSMP_definitions.h"
+#include "LinearAlgebraicSystem.h"
 
 namespace csmp {
 
@@ -14,43 +15,46 @@ template<uint32_t> class Face;
 template<uint32_t> class InterFace;
 template<uint32_t> class Node;
 
+/// The vector that an operator is assembled into; addressed with the nodes of the stencil, see OperatorMatrix.
+template<uint32_t dim>
+class OperatorVector {
+  public:
+    OperatorVector( std::vector<double>& vector, const DegreesOfFreedom<dim>& dofs ) : vector_(vector), dofs_(dofs) {}
+
+    void Add( const Node<dim>* const row, double value ) { vector_[ dofs_(row) ] += value; }
+
+  private:
+    std::vector<double>&          vector_;
+    const DegreesOfFreedom<dim>&  dofs_;
+};
+
 /**
 \brief     Vector operator
 \details   Part of the Colleoli transport scheme.
 \author    Stephan Matthai
-\version   0a
+\version   0b
 \date      6/12/2017
-\pre       base class for matrix operators
+\pre       base class for vector operators
 
+A vector operator is a term of the righthand side of the transport equation. It is assembled in every time step,
+without the time increment or the sign with which it enters the equation (see MatrixOperator). A term that is a
+matrix times the transport variable at the old time level is better added to the equation as a matrix operator
+of the righthand side, IntegralEquation::AddToRHS(), which is assembled once.
 */
 template<uint32_t dim>
 class VectorOperator {
   public:
-    VectorOperator() : factor_(1.) {}
+    VectorOperator() {}
     virtual ~VectorOperator() {}
-    
-    virtual void AccumulateFiniteVolume( const Node<dim>&, std::vector<double>& rhs ) const = 0;
 
-    virtual void AccumulateStencil( const Element<dim>&, std::vector<double>& rhs ) const = 0;
-//    virtual void AccumulateStencil( Face<dim>&, std::vector<double>& rhs ) const = 0;
-//    virtual void AccumulateStencil( InterFace<dim>&, std::vector<double>& rhs ) const = 0;
+    virtual void AccumulateFiniteVolume( const Node<dim>&, OperatorVector<dim>& rhs ) const = 0;
+    virtual void AccumulateStencil( const Element<dim>&, OperatorVector<dim>& rhs ) const = 0;
+//    virtual void AccumulateStencil( Face<dim>&, OperatorVector<dim>& rhs ) const = 0;
+//    virtual void AccumulateStencil( InterFace<dim>&, OperatorVector<dim>& rhs ) const = 0;
 
-    /// includes the time increment in the multiplication factor for this operator
-    void MultiplyWithTimeIncrement( double dt ) { factor_ *= dt; }
-
-    /// set factor to achieve multiplication with time increment (fac=dt), subtraction (fac=-1), multiplication or division (fac=1/value)
-    void     Factor( double value ) { factor_ = value; }
-    double Factor() const { return factor_; }
-    
     // virtual void Out() const = 0; TODO: use verbose function to print term to be accumulated
-
-  private:
-    double factor_ = 1.; ///<  1=add, -1=subtract, factor=val = multiply, factor=1/val divide,  factor=time_increment if so needed
 };
 
-
-
 } // end csmp
-
 
 #endif /* CSMP_VECTOR_OPERATOR_H */

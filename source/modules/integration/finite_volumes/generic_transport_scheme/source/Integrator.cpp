@@ -11,6 +11,7 @@
 
 #include "Integrator.h"
 #include "LinearAlgebraicSystem.h"
+#include "CompressedRowMatrix.h"
 #include "Region.h"
 #include "ImplicitTransport.h"
 
@@ -69,22 +70,29 @@ void Integrator<dim,USER>::IntegrateOver( double time_increment )
  
 
 /**
-    Nodes of the computational domain where the transport variable is prescribed (DIRICH): their row of the
-    matrix becomes an identity and the righthand side the prescribed value. Their columns stay, so that the
-    neighbouring finite volumes receive the prescribed value with the flow.
+    Nodes of the computational domain where the transport variable is prescribed (DIRICH), and the external nodes
+    of the halo cells, which keep the value they have in the model: their row of the matrix becomes an identity
+    and the righthand side their value. Their columns stay, so that the neighbouring finite volumes exchange the
+    transport variable with them.
 */
 template<uint32_t dim, template<uint32_t> class USER>
 void Integrator<dim,USER>::AssignEssentialConditions()
  {
+    SystemMatrix&    lhs( User()->LinearSystem().LHS );
+    vector<double>&  rhs( User()->LinearSystem().RHS );
+    vector<double>&  x( User()->LinearSystem().X );
+    auto prescribe = [&]( size_t row, double value ) {
+        for ( SystemMatrix::InnerIterator it( lhs, static_cast<Eigen::Index>(row) ); it; ++it )
+          it.valueRef() = ( static_cast<size_t>( it.col() ) == row ) ? 1. : 0.;
+        rhs[row] = x[row] = value;
+      };
+
     const auto  nodes_end(User()->ComputationDomain().NodesEnd());
     for ( auto  nit = User()->ComputationDomain().NodesBegin(); nit != nodes_end; ++nit )
-      if ( (*nit)->Status( User()->key_C0 ) == DIRICH ) {
-           const size_t row( (*nit)->Idx() );
-           User()->LinearSystem().LHS.ZeroRow( row );
-           User()->LinearSystem().LHS.Assign( row, row, 1. );
-           User()->LinearSystem().RHS[row] = (*nit)->Read( User()->key_C0 );
-           User()->LinearSystem().X[row]   = User()->LinearSystem().RHS[row];
-        }
+      if ( (*nit)->Status( User()->key_C0 ) == DIRICH ) prescribe( (*nit)->Idx(), (*nit)->Read( User()->key_C0 ) );
+
+    size_t row( User()->Unknowns().DomainNodes() );
+    for ( const Node<dim>* const node : User()->Unknowns().ExternalNodes() ) prescribe( row++, node->Read( User()->key_C0 ) );
  } // end AssignEssentialConditions
 
 
@@ -103,7 +111,15 @@ void Integrator<dim,USER>::SolveLinearAlgebraicSystem()
          cout << endl;
 #endif
       }
-     solver_.Solve( User()->LinearSystem().LHS, User()->LinearSystem().RHS, User()->LinearSystem().X );
+     // The solvers take CSMP's compressed row matrix, in which each row starts with its diagonal element.
+     const SystemMatrix& lhs( User()->LinearSystem().LHS );
+     SparsityPattern crs;
+     crs.ia.assign( lhs.outerIndexPtr(), lhs.outerIndexPtr() + lhs.rows() + 1 );
+     crs.ja.assign( lhs.innerIndexPtr(), lhs.innerIndexPtr() + lhs.nonZeros() );
+     crs.a.assign( lhs.valuePtr(), lhs.valuePtr() + lhs.nonZeros() );
+     CompressedRowMatrix matrix( std::move(crs) );
+     matrix.ReorderDiagonalFirst();
+     solver_.Solve( matrix, User()->LinearSystem().RHS, User()->LinearSystem().X );
      
  } // end SolveLinearAlgebraicSystem
  
