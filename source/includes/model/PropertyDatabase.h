@@ -326,7 +326,6 @@ class PropertyDatabase  {
    void   EstablishVariableTypeDependentProperties( int vtype, csmp::Index& key ) const;
    void   EstablishVariableTypeDependentProperties( int vtype, uint32_t size, csmp::Index& key ) const;
    void   EstablishVariableTypeDependentProperties( std::string type, csmp::Index& key ) const;
-   void   EstablishPlacementDependentProperties( PLACEMENT placement, csmp::Index& key ) const;
   
    void   VariableCount( PLACEMENT within, uint32_t& scalars, uint32_t& vectors, uint32_t& tensors,
                          uint32_t& arrayCount, uint32_t& arrayLength, uint32_t& flaggedArrayCount,

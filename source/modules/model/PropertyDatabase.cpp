@@ -834,7 +834,6 @@ void PropertyDatabase<dim>::TextToBinaryFile( const char* property_database_text
 
           // variable placement  
           new_param.key.place = parsePlacement( (*propertyIter++).c_str() );
-          EstablishPlacementDependentProperties(  new_param.key.place, new_param.key );
 
           // optional specifications (usage, explanation, and reference)
           if ( usage_specified )       new_param.usage = *propertyIter++;
@@ -922,7 +921,6 @@ csmp::Index  PropertyDatabase<dim>::AddProperty()
          uint32_t size = (*propList_.find(new_prop)).second.key.dataDepth;
          //EstablishVariableTypeDependentProperties( static_cast<int>(vType), added_prop.key );
          EstablishVariableTypeDependentProperties( static_cast<int>(vType), size, added_prop.key );
-         EstablishPlacementDependentProperties( added_prop.key.place, added_prop.key );
       }
       
       // update indices and binary database
@@ -1069,7 +1067,6 @@ csmp::Index  PropertyDatabase<dim>::AddProperty( const char* name, const char* n
 
    /// Roman,2013: Added explicit way of reading the size of variable
    EstablishVariableTypeDependentProperties( vtype, vsize, added_prop.key );
-   EstablishPlacementDependentProperties(  added_prop.key.place, added_prop.key );
 
    propList_[ added_prop.name ] = added_prop;
 
@@ -1984,51 +1981,6 @@ void PropertyDatabase<dim>::EstablishIndexOffsets()
         EstablishArrayOffsets(it->first);
         EstablishFlaggedArrayOffsets(it->first);
       } 
-  }
-
-
-/// Establishes integration point factors used in index arithmetic within LocalVariableStorage
-template<uint32_t dim>
-void PropertyDatabase<dim>::EstablishPlacementDependentProperties( PLACEMENT placement, csmp::Index& key ) const
-  {
-    if( placement == ELEMENT_INTEGRATION_POINT ||
-        placement == FACE_INTEGRATION_POINT ||
-        placement == INTER_FACE_INTEGRATION_POINT  )
-      {
-        key.offsetFactorCell    = 0;
-        key.offsetFactorSector  = 0;
-        key.ipFactorCell        = 1;
-        key.ipFactorSector      = 0;
-        key.ipFactorFacet       = 0;
-      }
-    else if( placement == SECTOR_INTEGRATION_POINT || 
-             placement == FACE_SECTOR_INTEGRATION_POINT ||
-             placement == INTER_FACE_SECTOR_INTEGRATION_POINT )
-      {
-        key.offsetFactorCell    = 1;
-        key.offsetFactorSector  = 0;
-        key.ipFactorCell        = 0;
-        key.ipFactorSector      = 1;
-        key.ipFactorFacet       = 0;
-      }
-    else if( placement == FACET_INTEGRATION_POINT ||
-             placement == FACE_FACET_INTEGRATION_POINT ||
-             placement == INTER_FACE_FACET_INTEGRATION_POINT )
-      {
-        key.offsetFactorCell    = 1;
-        key.offsetFactorSector  = 1;
-        key.ipFactorCell        = 0;
-        key.ipFactorSector      = 0;
-        key.ipFactorFacet       = 1;
-      }
-    else
-      {
-        key.offsetFactorCell    = 0;
-        key.offsetFactorSector  = 0;
-        key.ipFactorCell        = 0;
-        key.ipFactorSector      = 0;
-        key.ipFactorFacet       = 0;
-      }
   }
 
 

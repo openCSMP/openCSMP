@@ -204,20 +204,21 @@ namespace localVariableDispatch {
         @attention: this method is only used for the reading of variables that are stored in the LVS
         associated with Element objects
         
-        @attention Index::offsetFactorSector is zero for sector integration point variables and 1 for facet integration point variables
+        @attention indexPlacementFactors().offsetFactorSector is zero for sector integration point variables and 1 for facet integration point variables
     */
     template<uint32_t dim>
     inline std::pair<int_type,int_type> containerOffset( const csmp::Element<dim>* e, const csmp::Index& idx )
       {
+          const IndexPlacementFactors pf = indexPlacementFactors( idx.place );
           const uint32_t dataOffset(idx.dataOffset
-              + (idx.ipFactorCell + idx.ipFactorSector + idx.ipFactorFacet) * idx.localVariables.totalDataDepth
-              + idx.offsetFactorCell * e->IntegrationPoints() * idx.integrationPointVariables.ipvCell.totalDataDepth
-              + idx.offsetFactorSector  * e->Sectors() * idx.integrationPointVariables.ipvSector.totalDataDepth);
+              + (pf.ipFactorCell + pf.ipFactorSector + pf.ipFactorFacet) * idx.localVariables.totalDataDepth
+              + pf.offsetFactorCell * e->IntegrationPoints() * idx.integrationPointVariables.ipvCell.totalDataDepth
+              + pf.offsetFactorSector  * e->Sectors() * idx.integrationPointVariables.ipvSector.totalDataDepth);
 
           const uint32_t flagOffset(idx.flagOffset
-              + (idx.ipFactorCell + idx.ipFactorSector + idx.ipFactorFacet) * idx.localVariables.totalFlagDepth
-              + idx.offsetFactorCell * e->IntegrationPoints() * idx.integrationPointVariables.ipvCell.totalFlagDepth
-              + idx.offsetFactorSector  * e->Sectors() * idx.integrationPointVariables.ipvSector.totalFlagDepth);
+              + (pf.ipFactorCell + pf.ipFactorSector + pf.ipFactorFacet) * idx.localVariables.totalFlagDepth
+              + pf.offsetFactorCell * e->IntegrationPoints() * idx.integrationPointVariables.ipvCell.totalFlagDepth
+              + pf.offsetFactorSector  * e->Sectors() * idx.integrationPointVariables.ipvSector.totalFlagDepth);
 
           return std::make_pair( static_cast<int_type>(dataOffset), static_cast<int_type>(flagOffset) );
       }
@@ -227,14 +228,15 @@ namespace localVariableDispatch {
     template<uint32_t dim>
     inline std::pair<int_type,int_type> containerOffset( const csmp::Face<dim>* f, const csmp::Index& idx )
       {
+          const IndexPlacementFactors pf = indexPlacementFactors( idx.place );
           const uint32_t dataOffset(idx.dataOffset
-              + (idx.ipFactorCell + idx.ipFactorSector + idx.ipFactorFacet) * idx.localVariables.totalDataDepth
-              + idx.offsetFactorCell * f->IntegrationPoints() * idx.integrationPointVariables.ipvCell.totalDataDepth
-              + idx.offsetFactorSector  * f->Sectors() * idx.integrationPointVariables.ipvSector.totalDataDepth);
+              + (pf.ipFactorCell + pf.ipFactorSector + pf.ipFactorFacet) * idx.localVariables.totalDataDepth
+              + pf.offsetFactorCell * f->IntegrationPoints() * idx.integrationPointVariables.ipvCell.totalDataDepth
+              + pf.offsetFactorSector  * f->Sectors() * idx.integrationPointVariables.ipvSector.totalDataDepth);
           const uint32_t flagOffset(idx.flagOffset
-              + (idx.ipFactorCell + idx.ipFactorSector + idx.ipFactorFacet) * idx.localVariables.totalFlagDepth
-              + idx.offsetFactorCell * f->IntegrationPoints() * idx.integrationPointVariables.ipvCell.totalFlagDepth
-              + idx.offsetFactorSector  * f->Sectors() * idx.integrationPointVariables.ipvSector.totalFlagDepth);
+              + (pf.ipFactorCell + pf.ipFactorSector + pf.ipFactorFacet) * idx.localVariables.totalFlagDepth
+              + pf.offsetFactorCell * f->IntegrationPoints() * idx.integrationPointVariables.ipvCell.totalFlagDepth
+              + pf.offsetFactorSector  * f->Sectors() * idx.integrationPointVariables.ipvSector.totalFlagDepth);
 
           return std::make_pair( static_cast<int_type>(dataOffset), static_cast<int_type>(flagOffset) );
       }
@@ -245,14 +247,15 @@ namespace localVariableDispatch {
     template<uint32_t dim>
     inline std::pair<int_type,int_type> containerOffset(const csmp::InterFace<dim>* f, const csmp::Index& idx)
       {
+          const IndexPlacementFactors pf = indexPlacementFactors( idx.place );
           const uint32_t dataOffset(idx.dataOffset
-              + (idx.ipFactorCell + idx.ipFactorSector + idx.ipFactorFacet) * idx.localVariables.totalDataDepth
-              + idx.offsetFactorCell * f->IntegrationPoints() * idx.integrationPointVariables.ipvCell.totalDataDepth
-              + idx.offsetFactorSector  * f->Sectors() * idx.integrationPointVariables.ipvSector.totalDataDepth);
+              + (pf.ipFactorCell + pf.ipFactorSector + pf.ipFactorFacet) * idx.localVariables.totalDataDepth
+              + pf.offsetFactorCell * f->IntegrationPoints() * idx.integrationPointVariables.ipvCell.totalDataDepth
+              + pf.offsetFactorSector  * f->Sectors() * idx.integrationPointVariables.ipvSector.totalDataDepth);
           const uint32_t flagOffset(idx.flagOffset
-              + (idx.ipFactorCell + idx.ipFactorSector + idx.ipFactorFacet) * idx.localVariables.totalFlagDepth
-              + idx.offsetFactorCell * f->IntegrationPoints() * idx.integrationPointVariables.ipvCell.totalFlagDepth
-              + idx.offsetFactorSector  * f->Sectors() * idx.integrationPointVariables.ipvSector.totalFlagDepth);
+              + (pf.ipFactorCell + pf.ipFactorSector + pf.ipFactorFacet) * idx.localVariables.totalFlagDepth
+              + pf.offsetFactorCell * f->IntegrationPoints() * idx.integrationPointVariables.ipvCell.totalFlagDepth
+              + pf.offsetFactorSector  * f->Sectors() * idx.integrationPointVariables.ipvSector.totalFlagDepth);
 
           return std::make_pair( static_cast<int_type>(dataOffset), static_cast<int_type>(flagOffset) );
       }
@@ -265,13 +268,13 @@ namespace localVariableDispatch {
     /// true for the sector integration point placements of elements, faces and interfaces
     constexpr bool isSectorIntegrationPointPlacement( PLACEMENT place ) noexcept
       {
-          return place == SECTOR_INTEGRATION_POINT || place == FACE_SECTOR_INTEGRATION_POINT || place == INTER_FACE_SECTOR_INTEGRATION_POINT;
+          return indexPlacementFactors( place ).ipFactorSector != 0U;
       }
 
     /**
         Data and flag offsets of the record of a sector or facet integration point variable, for INDEX keys whose placement is known at
         compile time. Gives the same result as containerOffset() + sector_or_facet * stride, but the placement-dependent factors
-        of PropertyDatabase::EstablishPlacementDependentProperties() (offsetFactorCell = 1 for both placements, offsetFactorSector = 1 for
+        of indexPlacementFactors() (offsetFactorCell = 1 for both placements, offsetFactorSector = 1 for
         facets only, ipFactorSector + ipFactorFacet = 1) are constants here, so that only the element counts actually needed are queried:
         sector variables follow the element integration point variables, facet variables follow all sector variables.
 
@@ -315,15 +318,16 @@ namespace localVariableDispatch {
     template<uint32_t dim>
     inline std::pair<int_type,int_type> containerIPCycles( const csmp::Element<dim>* e, const csmp::Index& idx )
       {
-          const uint32_t cycle1((1 - idx.ipFactorCell - idx.ipFactorSector - idx.ipFactorFacet)
-              + idx.ipFactorCell /* 1 element */
-              + idx.ipFactorSector  * e->Sectors()
-              + idx.ipFactorFacet   * e->Facets());
+          const IndexPlacementFactors pf = indexPlacementFactors( idx.place );
+          const uint32_t cycle1((1 - pf.ipFactorCell - pf.ipFactorSector - pf.ipFactorFacet)
+              + pf.ipFactorCell /* 1 element */
+              + pf.ipFactorSector  * e->Sectors()
+              + pf.ipFactorFacet   * e->Facets());
 
-          const uint32_t cycle2((1 - idx.ipFactorCell - idx.ipFactorSector - idx.ipFactorFacet)
-              + idx.ipFactorCell * e->IntegrationPoints()
-              + idx.ipFactorSector
-              + idx.ipFactorFacet);
+          const uint32_t cycle2((1 - pf.ipFactorCell - pf.ipFactorSector - pf.ipFactorFacet)
+              + pf.ipFactorCell * e->IntegrationPoints()
+              + pf.ipFactorSector
+              + pf.ipFactorFacet);
 
           return std::make_pair( static_cast<int_type>(cycle1), static_cast<int_type>(cycle2) );
       }
@@ -331,15 +335,16 @@ namespace localVariableDispatch {
     template<uint32_t dim>
     inline std::pair<int_type,int_type> containerIPCycles( const csmp::Face<dim>* f, const csmp::Index& idx )
       {
-          const uint32_t cycle1((1 - idx.ipFactorCell - idx.ipFactorSector - idx.ipFactorFacet)
-              + idx.ipFactorCell /* 1 element */
-              + idx.ipFactorSector  * f->Sectors()
-              + idx.ipFactorFacet   * f->Facets());
+          const IndexPlacementFactors pf = indexPlacementFactors( idx.place );
+          const uint32_t cycle1((1 - pf.ipFactorCell - pf.ipFactorSector - pf.ipFactorFacet)
+              + pf.ipFactorCell /* 1 element */
+              + pf.ipFactorSector  * f->Sectors()
+              + pf.ipFactorFacet   * f->Facets());
 
-          const uint32_t cycle2((1 - idx.ipFactorCell - idx.ipFactorSector - idx.ipFactorFacet)
-              + idx.ipFactorCell * f->IntegrationPoints()
-              + idx.ipFactorSector
-              + idx.ipFactorFacet);
+          const uint32_t cycle2((1 - pf.ipFactorCell - pf.ipFactorSector - pf.ipFactorFacet)
+              + pf.ipFactorCell * f->IntegrationPoints()
+              + pf.ipFactorSector
+              + pf.ipFactorFacet);
 
           return std::make_pair( static_cast<int_type>(cycle1), static_cast<int_type>(cycle2) );
       }
@@ -347,15 +352,16 @@ namespace localVariableDispatch {
     template<uint32_t dim>
     inline std::pair<int_type,int_type> containerIPCycles( const csmp::InterFace<dim>* f, const csmp::Index& idx )
       {
-          const uint32_t cycle1((1 - idx.ipFactorCell - idx.ipFactorSector - idx.ipFactorFacet)
-              + idx.ipFactorCell /* 1 element */
-              + idx.ipFactorSector  * f->Sectors()
-              + idx.ipFactorFacet   * f->Facets());
+          const IndexPlacementFactors pf = indexPlacementFactors( idx.place );
+          const uint32_t cycle1((1 - pf.ipFactorCell - pf.ipFactorSector - pf.ipFactorFacet)
+              + pf.ipFactorCell /* 1 element */
+              + pf.ipFactorSector  * f->Sectors()
+              + pf.ipFactorFacet   * f->Facets());
 
-          const uint32_t cycle2((1 - idx.ipFactorCell - idx.ipFactorSector - idx.ipFactorFacet)
-              + idx.ipFactorCell * f->IntegrationPoints()
-              + idx.ipFactorSector
-              + idx.ipFactorFacet);
+          const uint32_t cycle2((1 - pf.ipFactorCell - pf.ipFactorSector - pf.ipFactorFacet)
+              + pf.ipFactorCell * f->IntegrationPoints()
+              + pf.ipFactorSector
+              + pf.ipFactorFacet);
 
           return std::make_pair( static_cast<int_type>(cycle1), static_cast<int_type>(cycle2) );
       }
@@ -373,11 +379,12 @@ namespace localVariableDispatch {
     template<uint32_t dim>
     inline std::pair<int_type,int_type> containerIPCycle1Offset(const csmp::Element<dim>* e, const csmp::Index& idx)
       {
-          const uint32_t cycleDataOffset(idx.ipFactorSector * idx.integrationPointVariables.ipvSector.totalDataDepth
-              + idx.ipFactorFacet * idx.integrationPointVariables.ipvFacet.totalDataDepth);
+          const IndexPlacementFactors pf = indexPlacementFactors( idx.place );
+          const uint32_t cycleDataOffset(pf.ipFactorSector * idx.integrationPointVariables.ipvSector.totalDataDepth
+              + pf.ipFactorFacet * idx.integrationPointVariables.ipvFacet.totalDataDepth);
 
-          const uint32_t cycleFlagOffset(idx.ipFactorSector * idx.integrationPointVariables.ipvSector.totalFlagDepth
-              + idx.ipFactorFacet * idx.integrationPointVariables.ipvFacet.totalFlagDepth);
+          const uint32_t cycleFlagOffset(pf.ipFactorSector * idx.integrationPointVariables.ipvSector.totalFlagDepth
+              + pf.ipFactorFacet * idx.integrationPointVariables.ipvFacet.totalFlagDepth);
 
           return std::make_pair( static_cast<int_type>(cycleDataOffset), static_cast<int_type>(cycleFlagOffset) );
       }
@@ -385,11 +392,12 @@ namespace localVariableDispatch {
     template<uint32_t dim>
     inline std::pair<int_type,int_type> containerIPCycle1Offset(const csmp::Face<dim>* f, const csmp::Index& idx)
       {
-          const uint32_t cycleDataOffset(idx.ipFactorSector * idx.integrationPointVariables.ipvSector.totalDataDepth
-              + idx.ipFactorFacet * idx.integrationPointVariables.ipvFacet.totalDataDepth);
+          const IndexPlacementFactors pf = indexPlacementFactors( idx.place );
+          const uint32_t cycleDataOffset(pf.ipFactorSector * idx.integrationPointVariables.ipvSector.totalDataDepth
+              + pf.ipFactorFacet * idx.integrationPointVariables.ipvFacet.totalDataDepth);
 
-          const uint32_t cycleFlagOffset(idx.ipFactorSector * idx.integrationPointVariables.ipvSector.totalFlagDepth
-              + idx.ipFactorFacet * idx.integrationPointVariables.ipvFacet.totalFlagDepth);
+          const uint32_t cycleFlagOffset(pf.ipFactorSector * idx.integrationPointVariables.ipvSector.totalFlagDepth
+              + pf.ipFactorFacet * idx.integrationPointVariables.ipvFacet.totalFlagDepth);
 
           return std::make_pair( static_cast<int_type>(cycleDataOffset), static_cast<int_type>(cycleFlagOffset) );
       }
@@ -397,11 +405,12 @@ namespace localVariableDispatch {
     template<uint32_t dim>
     inline std::pair<int_type,int_type> containerIPCycle1Offset(const csmp::InterFace<dim>* f, const csmp::Index& idx)
       {
-          const uint32_t cycleDataOffset(idx.ipFactorSector * idx.integrationPointVariables.ipvSector.totalDataDepth
-              + idx.ipFactorFacet * idx.integrationPointVariables.ipvFacet.totalDataDepth);
+          const IndexPlacementFactors pf = indexPlacementFactors( idx.place );
+          const uint32_t cycleDataOffset(pf.ipFactorSector * idx.integrationPointVariables.ipvSector.totalDataDepth
+              + pf.ipFactorFacet * idx.integrationPointVariables.ipvFacet.totalDataDepth);
 
-          const uint32_t cycleFlagOffset(idx.ipFactorSector * idx.integrationPointVariables.ipvSector.totalFlagDepth
-              + idx.ipFactorFacet * idx.integrationPointVariables.ipvFacet.totalFlagDepth);
+          const uint32_t cycleFlagOffset(pf.ipFactorSector * idx.integrationPointVariables.ipvSector.totalFlagDepth
+              + pf.ipFactorFacet * idx.integrationPointVariables.ipvFacet.totalFlagDepth);
 
           return std::make_pair( static_cast<int_type>(cycleDataOffset), static_cast<int_type>(cycleFlagOffset) );
       }
@@ -419,13 +428,14 @@ namespace localVariableDispatch {
     template<uint32_t dim>
     inline std::pair<int_type,int_type> containerIPCycle2Offset(const csmp::Element<dim>*, const csmp::Index& idx)
       {
-          const uint32_t cycleDataOffset(idx.ipFactorCell * idx.integrationPointVariables.ipvCell.totalDataDepth
-              + idx.ipFactorSector  * idx.dataDepth
-              + idx.ipFactorFacet   * idx.dataDepth);
+          const IndexPlacementFactors pf = indexPlacementFactors( idx.place );
+          const uint32_t cycleDataOffset(pf.ipFactorCell * idx.integrationPointVariables.ipvCell.totalDataDepth
+              + pf.ipFactorSector  * idx.dataDepth
+              + pf.ipFactorFacet   * idx.dataDepth);
 
-          const uint32_t cycleFlagOffset(idx.ipFactorCell * idx.integrationPointVariables.ipvCell.totalFlagDepth
-              + idx.ipFactorSector  * idx.flagDepth
-              + idx.ipFactorFacet   * idx.flagDepth);
+          const uint32_t cycleFlagOffset(pf.ipFactorCell * idx.integrationPointVariables.ipvCell.totalFlagDepth
+              + pf.ipFactorSector  * idx.flagDepth
+              + pf.ipFactorFacet   * idx.flagDepth);
 
           return std::make_pair( static_cast<int_type>(cycleDataOffset), static_cast<int_type>(cycleFlagOffset) );
       }
@@ -433,13 +443,14 @@ namespace localVariableDispatch {
     template<uint32_t dim>
     inline std::pair<int_type,int_type> containerIPCycle2Offset(const csmp::Face<dim>*, const csmp::Index& idx)
       {
-          const uint32_t cycleDataOffset(idx.ipFactorCell * idx.integrationPointVariables.ipvCell.totalDataDepth
-              + idx.ipFactorSector  * idx.dataDepth
-              + idx.ipFactorFacet   * idx.dataDepth);
+          const IndexPlacementFactors pf = indexPlacementFactors( idx.place );
+          const uint32_t cycleDataOffset(pf.ipFactorCell * idx.integrationPointVariables.ipvCell.totalDataDepth
+              + pf.ipFactorSector  * idx.dataDepth
+              + pf.ipFactorFacet   * idx.dataDepth);
 
-          const uint32_t cycleFlagOffset(idx.ipFactorCell * idx.integrationPointVariables.ipvCell.totalFlagDepth
-              + idx.ipFactorSector  * idx.flagDepth
-              + idx.ipFactorFacet   * idx.flagDepth);
+          const uint32_t cycleFlagOffset(pf.ipFactorCell * idx.integrationPointVariables.ipvCell.totalFlagDepth
+              + pf.ipFactorSector  * idx.flagDepth
+              + pf.ipFactorFacet   * idx.flagDepth);
 
           return std::make_pair( static_cast<int_type>(cycleDataOffset), static_cast<int_type>(cycleFlagOffset) );
       }
@@ -447,13 +458,14 @@ namespace localVariableDispatch {
     template<uint32_t dim>
     inline std::pair<int_type,int_type> containerIPCycle2Offset(const csmp::InterFace<dim>*, const csmp::Index& idx)
       {
-          const uint32_t cycleDataOffset(idx.ipFactorCell * idx.integrationPointVariables.ipvCell.totalDataDepth
-              + idx.ipFactorSector  * idx.dataDepth
-              + idx.ipFactorFacet   * idx.dataDepth);
+          const IndexPlacementFactors pf = indexPlacementFactors( idx.place );
+          const uint32_t cycleDataOffset(pf.ipFactorCell * idx.integrationPointVariables.ipvCell.totalDataDepth
+              + pf.ipFactorSector  * idx.dataDepth
+              + pf.ipFactorFacet   * idx.dataDepth);
 
-          const uint32_t cycleFlagOffset(idx.ipFactorCell * idx.integrationPointVariables.ipvCell.totalFlagDepth
-              + idx.ipFactorSector  * idx.flagDepth
-              + idx.ipFactorFacet   * idx.flagDepth);
+          const uint32_t cycleFlagOffset(pf.ipFactorCell * idx.integrationPointVariables.ipvCell.totalFlagDepth
+              + pf.ipFactorSector  * idx.flagDepth
+              + pf.ipFactorFacet   * idx.flagDepth);
 
           return std::make_pair( static_cast<int_type>(cycleDataOffset), static_cast<int_type>(cycleFlagOffset) );
       }

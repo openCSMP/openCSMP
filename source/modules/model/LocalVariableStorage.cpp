@@ -221,8 +221,8 @@ void LocalVariableStorage<dim,STOREE>::AddProperty( const csmp::Index& prop_key 
            "For SECTOR_INTEGRATION_POINT and FACET_INTEGRATION_POINT "
            "placements, the element sector/facet counts must be non-zero "
            "at the time CreateProperty is called. "
-           "Check that the Index was constructed with correct ipFactorSector "
-           "and offsetFactorSector values, and that the mesh has been fully "
+           "Check that the Index has a sector or facet integration point "
+           "placement, and that the mesh has been fully "
            "initialised before creating sector or facet integration point "
            "properties." );
 
@@ -302,7 +302,26 @@ void LocalVariableStorage<dim,STOREE>::AddProperty( const csmp::Index& prop_key 
 
 
 #ifndef NDEBUG
-    StoreLocalState(prop_key.localVariables);
+    // the Index only carries storage depths: update the variable counts kept for debugging (as in DeleteProperty)
+    if( !isPlacedOnIntegrationPoint( prop_key.place ) )
+    {
+        if( prop_key.type       == SCALAR )
+            ++data_.scalars;
+        else if( prop_key.type  == VECTOR )
+            ++data_.vectors;
+        else if( prop_key.type  == TENSOR )
+            ++data_.tensors;
+        else if( prop_key.type  == ARRAY )
+          {
+            ++data_.arrays;
+            data_.arrayLength += prop_key.dataDepth;
+          }
+        else if( prop_key.type  == FLAGGEDARRAY )
+          {
+            ++data_.flaggedArrays;
+            data_.flaggedArrayLength += prop_key.dataDepth;
+          }
+    }
 #endif
 } // end AddProperty
 
@@ -402,7 +421,7 @@ void LocalVariableStorage<dim,STOREE>::DeleteProperty( const csmp::Index& prop_k
         ResizePropertyStorage( newDataSize, newFlagSize );
 
      #ifndef NDEBUG
-        if( ( prop_key.ipFactorCell + prop_key.ipFactorSector + prop_key.ipFactorFacet ) == 0 )
+        if( !isPlacedOnIntegrationPoint( prop_key.place ) )
         {
             if( prop_key.type       == SCALAR )
                 --data_.scalars;

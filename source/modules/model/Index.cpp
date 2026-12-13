@@ -30,10 +30,6 @@ bool Index::operator<( const csmp::Index& i ) const noexcept
     if ( index != i.index ) return index < i.index;
     if ( dataDepth  != i.dataDepth  ) return dataDepth  < i.dataDepth;
     if ( flagDepth  != i.flagDepth  ) return flagDepth  < i.flagDepth;
-    if ( offsetFactorCell   != i.offsetFactorCell   )
-        return offsetFactorCell   < i.offsetFactorCell;
-    if ( offsetFactorSector != i.offsetFactorSector )
-        return offsetFactorSector < i.offsetFactorSector;
     if ( flagOffset != i.flagOffset ) return flagOffset < i.flagOffset;
     return false;   // equal
 }
@@ -89,11 +85,6 @@ Index::Index()
     flagDepth(0),
     dataOffset(0),
     flagOffset(0),
-    offsetFactorCell(0),
-    offsetFactorSector(0), 
-    ipFactorCell(0),
-    ipFactorSector(0),
-    ipFactorFacet(0),
     localVariables(),
     integrationPointVariables(),
     indexTracker(nullptr)
@@ -114,9 +105,7 @@ Inline implementation.
 Index::Index( VARIABLE_TYPE ty, PLACEMENT pl, int_type idx )
   : type(ty), place(pl),
     index(idx), dataDepth(0), flagDepth(0), dataOffset(0), 
-    flagOffset(0), offsetFactorCell(0), offsetFactorSector(0), 
-    ipFactorCell(0), ipFactorSector(0), ipFactorFacet(0),
-    localVariables(), integrationPointVariables(), indexTracker(nullptr)
+    flagOffset(0), localVariables(), integrationPointVariables(), indexTracker(nullptr)
   {}
 
 
@@ -132,19 +121,15 @@ Inline implementation.
 @param datadepth component count, size of variable (scalar 1, vector 2, tensor 3, array #components)
 @param dataoffset Offset in of data in variable storage container (implicit dependence on LocalVariableStorage)
 @param flagoffset Offset in of flag data in variable storage container (implicit dependence on LocalVariableStorage)
-@param lvs LocalVariables of placement pl
-@param ivs IntegrationPointVariables of elements
+@param lvs LocalVariables of placement pl (only their total depths are kept)
+@param ivs IntegrationPointVariables of elements (only their total depths are kept)
 */
 Index::Index( VARIABLE_TYPE ty, PLACEMENT pl, int_type idx,
               int_type datadepth, int_type flagdepth, int_type dataoffset, int_type flagoffset,
-              const LocalVariables& lvs, const IntegrationPointVariables& ivs, 
-              int_type offsetfactorsimplex, int_type offsetfactorsector, int_type ipfactorsimplex,
-              int_type ipfactorsector, int_type ipfactorfacet )
+              const LocalVariables& lvs, const IntegrationPointVariables& ivs )
   : type(ty), place(pl),
     index(idx), dataDepth(datadepth), flagDepth(flagdepth), dataOffset(dataoffset), 
-    flagOffset(flagoffset), offsetFactorCell(offsetfactorsimplex), offsetFactorSector(offsetfactorsector), 
-    ipFactorCell(ipfactorsimplex), ipFactorSector(ipfactorsector), ipFactorFacet(ipfactorfacet),
-    localVariables(lvs), integrationPointVariables(ivs), indexTracker(nullptr)
+    flagOffset(flagoffset), localVariables(lvs), integrationPointVariables(ivs), indexTracker(nullptr)
   {}
 
 
@@ -159,8 +144,6 @@ Creates an index based on the provided parameter
 Index::Index( const csmp::Index& idx ) 
   : type(idx.type), place(idx.place), index(idx.index),
     dataDepth(idx.dataDepth), flagDepth(idx.flagDepth), dataOffset(idx.dataOffset), flagOffset(idx.flagOffset),
-    offsetFactorCell(idx.offsetFactorCell), offsetFactorSector(idx.offsetFactorSector), 
-    ipFactorCell(idx.ipFactorCell), ipFactorSector(idx.ipFactorSector), ipFactorFacet(idx.ipFactorFacet),
     localVariables(idx.localVariables), integrationPointVariables(idx.integrationPointVariables),
     indexTracker(nullptr)
   {
@@ -187,8 +170,6 @@ Index::Index( const csmp::Index& idx )
 Index::Index( csmp::Index&& idx )
   : type(idx.type), place(idx.place), index(idx.index),
     dataDepth(idx.dataDepth), flagDepth(idx.flagDepth), dataOffset(idx.dataOffset), flagOffset(idx.flagOffset),
-    offsetFactorCell(idx.offsetFactorCell), offsetFactorSector(idx.offsetFactorSector),
-    ipFactorCell(idx.ipFactorCell), ipFactorSector(idx.ipFactorSector), ipFactorFacet(idx.ipFactorFacet),
     localVariables(idx.localVariables), integrationPointVariables(idx.integrationPointVariables),
     indexTracker(nullptr)
   {
@@ -216,11 +197,6 @@ Index&  Index::operator=( const csmp::Index& idx )
       flagDepth                 = idx.flagDepth;
       dataOffset                = idx.dataOffset;
       flagOffset                = idx.flagOffset;
-      offsetFactorCell          = idx.offsetFactorCell;
-      offsetFactorSector        = idx.offsetFactorSector;
-      ipFactorCell              = idx.ipFactorCell;
-      ipFactorSector            = idx.ipFactorSector;
-      ipFactorFacet             = idx.ipFactorFacet;
       localVariables            = idx.localVariables;
       integrationPointVariables = idx.integrationPointVariables;
       /// attach itself to IndexTracker and vice versa.
@@ -257,11 +233,6 @@ Index&  Index::operator=( csmp::Index&& idx )
     flagDepth                 = idx.flagDepth;
     dataOffset                = idx.dataOffset;
     flagOffset                = idx.flagOffset;
-    offsetFactorCell          = idx.offsetFactorCell;
-    offsetFactorSector        = idx.offsetFactorSector;
-    ipFactorCell              = idx.ipFactorCell;
-    ipFactorSector            = idx.ipFactorSector;
-    ipFactorFacet             = idx.ipFactorFacet;
     localVariables            = idx.localVariables;
     integrationPointVariables = idx.integrationPointVariables;
     /// attach itself to IndexTracker and vice versa.
@@ -300,11 +271,6 @@ void Index::UpdateData( const csmp::Index& idx )
         flagDepth                 = idx.flagDepth;
         dataOffset                = idx.dataOffset;
         flagOffset                = idx.flagOffset;
-        offsetFactorCell          = idx.offsetFactorCell;
-        offsetFactorSector        = idx.offsetFactorSector;
-        ipFactorCell              = idx.ipFactorCell;
-        ipFactorSector            = idx.ipFactorSector;
-        ipFactorFacet             = idx.ipFactorFacet;
         localVariables            = idx.localVariables;
         integrationPointVariables = idx.integrationPointVariables;
         // MUST NOT BE UPSET: indexTracker = nullptr;
@@ -323,7 +289,7 @@ void Index::UpdateData( const csmp::Index& idx )
 bool Index::operator==( const csmp::Index& i ) const noexcept
 {
   return (  type==i.type && place==i.place && index==i.index && dataDepth==i.dataDepth && flagDepth==i.flagDepth && dataOffset==i.dataOffset 
-            && flagOffset==i.flagOffset && offsetFactorCell==i.offsetFactorCell && offsetFactorSector==i.offsetFactorSector );
+            && flagOffset==i.flagOffset );
 }
 
 
@@ -336,7 +302,7 @@ bool Index::operator==( const csmp::Index& i ) const noexcept
 bool Index::operator!=( const csmp::Index& i ) const noexcept
 {
   return ( type!=i.type || place!=i.place || index!=i.index || dataDepth!=i.dataDepth || flagDepth!=i.flagDepth || dataOffset!=i.dataOffset 
-           || flagOffset!=i.flagOffset || offsetFactorCell!=i.offsetFactorCell || offsetFactorSector!=i.offsetFactorSector );
+           || flagOffset!=i.flagOffset );
 }
 
 
@@ -389,11 +355,12 @@ void Index::Out() const
   cout <<"\n\t\tflag depth:       "<< flagDepth;
   cout <<"\n\t\tdata offset:      "<< dataOffset;
   cout <<"\n\t\tflag offset:      "<< flagOffset;
-  cout <<"\n\t\toffset factor si: "<< offsetFactorCell;
-  cout <<"\n\t\toffset factor se: "<< offsetFactorSector;
-  cout <<"\n\t\tip factor FE:     "<< ipFactorCell <<" (number of integration points for finite element).";
-  cout <<"\n\t\tip factor sector: "<< ipFactorSector <<" (number of integration points per finite volume sector).";
-  cout <<"\n\t\tip factor facet:  "<< ipFactorFacet<<" (number of integration points per finite volume facet).";
+  const IndexPlacementFactors factors = indexPlacementFactors( place );
+  cout <<"\n\t\toffset factor si: "<< factors.offsetFactorCell;
+  cout <<"\n\t\toffset factor se: "<< factors.offsetFactorSector;
+  cout <<"\n\t\tip factor FE:     "<< factors.ipFactorCell <<" (1 for element integration point variables).";
+  cout <<"\n\t\tip factor sector: "<< factors.ipFactorSector <<" (1 for finite volume sector integration point variables).";
+  cout <<"\n\t\tip factor facet:  "<< factors.ipFactorFacet<<" (1 for finite volume facet integration point variables).";
   cout << endl;
 }
 
@@ -412,47 +379,25 @@ bool Index::Out( std::fstream& fp ) const
   fp.write( (char*)&flagDepth, data_size );
   fp.write( (char*)&dataOffset, data_size );
   fp.write( (char*)&flagOffset, data_size );
-  fp.write( (char*)&offsetFactorCell, data_size );
-  fp.write( (char*)&offsetFactorSector, data_size );
-  fp.write( (char*)&ipFactorCell, data_size );
-  fp.write( (char*)&ipFactorSector, data_size );
-  fp.write( (char*)&ipFactorFacet, data_size );
-  fp.write( (char*)&localVariables.scalars, data_size ); // LocalVariables
-  fp.write( (char*)&localVariables.vectors, data_size );
-  fp.write( (char*)&localVariables.tensors, data_size );
-  fp.write( (char*)&localVariables.arrayCount, data_size );
-  fp.write( (char*)&localVariables.arrayLength, data_size );
-  fp.write( (char*)&localVariables.flaggedArrayCount, data_size );
-  fp.write( (char*)&localVariables.flaggedArrayLength, data_size );
-  fp.write( (char*)&localVariables.totalDataDepth, data_size );
-  fp.write( (char*)&localVariables.totalFlagDepth, data_size );
-  fp.write( (char*)&integrationPointVariables.ipvCell.scalars, data_size ); // IntegrationPointVariables: Simplex
-  fp.write( (char*)&integrationPointVariables.ipvCell.vectors, data_size );
-  fp.write( (char*)&integrationPointVariables.ipvCell.tensors, data_size );
-  fp.write( (char*)&integrationPointVariables.ipvCell.arrayCount, data_size );
-  fp.write( (char*)&integrationPointVariables.ipvCell.arrayLength, data_size );
-  fp.write( (char*)&integrationPointVariables.ipvCell.flaggedArrayCount, data_size );
-  fp.write( (char*)&integrationPointVariables.ipvCell.flaggedArrayLength, data_size );
-  fp.write( (char*)&integrationPointVariables.ipvCell.totalDataDepth, data_size );
-  fp.write( (char*)&integrationPointVariables.ipvCell.totalFlagDepth, data_size );
-  fp.write( (char*)&integrationPointVariables.ipvSector.scalars, data_size ); // IntegrationPointVariables: Sector
-  fp.write( (char*)&integrationPointVariables.ipvSector.vectors, data_size );
-  fp.write( (char*)&integrationPointVariables.ipvSector.tensors, data_size );
-  fp.write( (char*)&integrationPointVariables.ipvSector.arrayCount, data_size );
-  fp.write( (char*)&integrationPointVariables.ipvSector.arrayLength, data_size );
-  fp.write( (char*)&integrationPointVariables.ipvSector.flaggedArrayCount, data_size );
-  fp.write( (char*)&integrationPointVariables.ipvSector.flaggedArrayLength, data_size );
-  fp.write( (char*)&integrationPointVariables.ipvSector.totalDataDepth, data_size );
-  fp.write( (char*)&integrationPointVariables.ipvSector.totalFlagDepth, data_size );
-  fp.write( (char*)&integrationPointVariables.ipvFacet.scalars, data_size ); // IntegrationPointVariables: Facet
-  fp.write( (char*)&integrationPointVariables.ipvFacet.vectors, data_size );
-  fp.write( (char*)&integrationPointVariables.ipvFacet.tensors, data_size );
-  fp.write( (char*)&integrationPointVariables.ipvFacet.arrayCount, data_size );
-  fp.write( (char*)&integrationPointVariables.ipvFacet.arrayLength, data_size );
-  fp.write( (char*)&integrationPointVariables.ipvFacet.flaggedArrayCount, data_size );
-  fp.write( (char*)&integrationPointVariables.ipvFacet.flaggedArrayLength, data_size );
-  fp.write( (char*)&integrationPointVariables.ipvFacet.totalDataDepth, data_size );
-  fp.write( (char*)&integrationPointVariables.ipvFacet.totalFlagDepth, data_size );  
+  // The file layout predates the slim Index and is kept: the integration point factors (now derived from the placement) and the
+  // seven variable counts of each LocalVariables record (no longer kept in the Index, written as zeros) precede the total depths.
+  const IndexPlacementFactors factors = indexPlacementFactors( place );
+  const auto writeValue = [&fp, data_size]( int_type value ) { fp.write( (const char*)&value, data_size ); };
+  const auto writeDepth = [&writeValue]( const StorageDepth& depth ) {
+      for ( auto count{0U}; count < 7U; ++count )   // scalars, vectors, tensors, arrayCount, arrayLength, flaggedArrayCount, flaggedArrayLength
+          writeValue( 0U );
+      writeValue( depth.totalDataDepth );
+      writeValue( depth.totalFlagDepth );
+    };
+  writeValue( factors.offsetFactorCell );
+  writeValue( factors.offsetFactorSector );
+  writeValue( factors.ipFactorCell );
+  writeValue( factors.ipFactorSector );
+  writeValue( factors.ipFactorFacet );
+  writeDepth( localVariables );
+  writeDepth( integrationPointVariables.ipvCell );
+  writeDepth( integrationPointVariables.ipvSector );
+  writeDepth( integrationPointVariables.ipvFacet );
   // we don't store pointers
 
   return true; /// @todo (1-C) Meaningless return statement
@@ -477,48 +422,21 @@ bool Index::In( fstream& fp )
   fp.read( (char*)&flagDepth, data_size );
   fp.read( (char*)&dataOffset, data_size );
   fp.read( (char*)&flagOffset, data_size );
-  fp.read( (char*)&offsetFactorCell, data_size );
-  fp.read( (char*)&offsetFactorSector, data_size );
-  fp.read( (char*)&ipFactorCell, data_size );
-  fp.read( (char*)&ipFactorSector, data_size );
-  fp.read( (char*)&ipFactorFacet, data_size );
-
-  fp.read( (char*)&localVariables.scalars, data_size ); // LocalVariables
-  fp.read( (char*)&localVariables.vectors, data_size );
-  fp.read( (char*)&localVariables.tensors, data_size );
-  fp.read( (char*)&localVariables.arrayCount, data_size );
-  fp.read( (char*)&localVariables.arrayLength, data_size );
-  fp.read( (char*)&localVariables.flaggedArrayCount, data_size );
-  fp.read( (char*)&localVariables.flaggedArrayLength, data_size );
-  fp.read( (char*)&localVariables.totalDataDepth, data_size );
-  fp.read( (char*)&localVariables.totalFlagDepth, data_size );
-  fp.read( (char*)&integrationPointVariables.ipvCell.scalars, data_size ); // IntegrationPointVariables: Simplex
-  fp.read( (char*)&integrationPointVariables.ipvCell.vectors, data_size );
-  fp.read( (char*)&integrationPointVariables.ipvCell.tensors, data_size );
-  fp.read( (char*)&integrationPointVariables.ipvCell.arrayCount, data_size );
-  fp.read( (char*)&integrationPointVariables.ipvCell.arrayLength, data_size );
-  fp.read( (char*)&integrationPointVariables.ipvCell.flaggedArrayCount, data_size );
-  fp.read( (char*)&integrationPointVariables.ipvCell.flaggedArrayLength, data_size );
-  fp.read( (char*)&integrationPointVariables.ipvCell.totalDataDepth, data_size );
-  fp.read( (char*)&integrationPointVariables.ipvCell.totalFlagDepth, data_size );
-  fp.read( (char*)&integrationPointVariables.ipvSector.scalars, data_size ); // IntegrationPointVariables: Sector
-  fp.read( (char*)&integrationPointVariables.ipvSector.vectors, data_size );
-  fp.read( (char*)&integrationPointVariables.ipvSector.tensors, data_size );
-  fp.read( (char*)&integrationPointVariables.ipvSector.arrayCount, data_size );
-  fp.read( (char*)&integrationPointVariables.ipvSector.arrayLength, data_size );
-  fp.read( (char*)&integrationPointVariables.ipvSector.flaggedArrayCount, data_size );
-  fp.read( (char*)&integrationPointVariables.ipvSector.flaggedArrayLength, data_size );
-  fp.read( (char*)&integrationPointVariables.ipvSector.totalDataDepth, data_size );
-  fp.read( (char*)&integrationPointVariables.ipvSector.totalFlagDepth, data_size );
-  fp.read( (char*)&integrationPointVariables.ipvFacet.scalars, data_size ); // IntegrationPointVariables: Facet
-  fp.read( (char*)&integrationPointVariables.ipvFacet.vectors, data_size );
-  fp.read( (char*)&integrationPointVariables.ipvFacet.tensors, data_size );
-  fp.read( (char*)&integrationPointVariables.ipvFacet.arrayCount, data_size );
-  fp.read( (char*)&integrationPointVariables.ipvFacet.arrayLength, data_size );
-  fp.read( (char*)&integrationPointVariables.ipvFacet.flaggedArrayCount, data_size );
-  fp.read( (char*)&integrationPointVariables.ipvFacet.flaggedArrayLength, data_size );
-  fp.read( (char*)&integrationPointVariables.ipvFacet.totalDataDepth, data_size );
-  fp.read( (char*)&integrationPointVariables.ipvFacet.totalFlagDepth, data_size );
+  // layout as in Out(): the factors follow from the placement and the variable counts are not kept, so both are skipped;
+  // PropertyDatabase::UpdateParametersAndDatabase() recomputes depths and offsets after reading
+  int_type skipped = 0U;
+  const auto readDepth = [&fp, data_size, &skipped]( StorageDepth& depth ) {
+      for ( auto count{0U}; count < 7U; ++count )
+          fp.read( (char*)&skipped, data_size );
+      fp.read( (char*)&depth.totalDataDepth, data_size );
+      fp.read( (char*)&depth.totalFlagDepth, data_size );
+    };
+  for ( auto factor{0U}; factor < 5U; ++factor )
+      fp.read( (char*)&skipped, data_size );
+  readDepth( localVariables );
+  readDepth( integrationPointVariables.ipvCell );
+  readDepth( integrationPointVariables.ipvSector );
+  readDepth( integrationPointVariables.ipvFacet );
   indexTracker = nullptr; // we don't store pointers
 
   return true; /// @todo (1-C) Meaningless return statement
@@ -562,11 +480,12 @@ ostream& operator<<( ostream& stream, const csmp::Index& o )
     stream <<" flag depth: "<< o.flagDepth <<" ";
     stream <<" data offset: "<< o.dataOffset <<" ";
     stream <<" flag offset: "<< o.flagOffset <<" ";
-    stream <<" offset factor si: "<< o.offsetFactorCell <<" ";
-    stream <<" offset factor se: "<< o.offsetFactorSector <<" ";
-    stream <<" ip factor si: "<< o.ipFactorCell <<" ";
-    stream <<" ip factor se: "<< o.ipFactorSector <<" ";
-    stream <<" ip factor fa: "<< o.ipFactorFacet <<" ";
+    const IndexPlacementFactors factors = indexPlacementFactors( o.place );
+    stream <<" offset factor si: "<< factors.offsetFactorCell <<" ";
+    stream <<" offset factor se: "<< factors.offsetFactorSector <<" ";
+    stream <<" ip factor si: "<< factors.ipFactorCell <<" ";
+    stream <<" ip factor se: "<< factors.ipFactorSector <<" ";
+    stream <<" ip factor fa: "<< factors.ipFactorFacet <<" ";
 #endif
 
     stream << resetiosflags( ios::adjustfield );
@@ -609,11 +528,10 @@ istream& operator>>( istream& stream, csmp::Index& o )
     // offset
     stream >> o.dataOffset;
     stream >> o.flagOffset;
-    stream >> o.offsetFactorCell;
-    stream >> o.offsetFactorSector;
-    stream >> o.ipFactorCell;
-    stream >> o.ipFactorSector;
-    stream >> o.ipFactorCell;
+    // the five integration point factors follow from the placement
+    Index::int_type factor = 0U;
+    for ( auto i{0U}; i < 5U; ++i )
+        stream >> factor;
 
     return stream;     
  } // end 

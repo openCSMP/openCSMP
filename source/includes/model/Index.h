@@ -22,6 +22,80 @@ namespace csmp {
 
 class IndexTracker;
 
+
+/** @brief Total data and flag depth of the variables of one kind of record in a LocalVariableStorage
+
+  All that the index arithmetic of LocalVariableStorage needs of a LocalVariables description; the variable counts stay
+  in the PropertyDatabase.
+*/
+struct StorageDepth {
+    using int_type = LocalVariables::int_type;
+
+    constexpr StorageDepth() noexcept = default;
+    constexpr StorageDepth( const LocalVariables& lv ) noexcept  // implicit: assigned from the LocalVariables of the PropertyDatabase
+      : totalDataDepth(lv.totalDataDepth), totalFlagDepth(lv.totalFlagDepth) {}
+
+    bool operator==( const StorageDepth& ) const noexcept = default;
+
+    int_type totalDataDepth = 0U;   ///< summed data depth of all variables of this kind of record
+    int_type totalFlagDepth = 0U;   ///< summed flag depth of all variables of this kind of record
+};
+
+
+/// @brief Storage depths of the element, sector and facet integration point variables (cf. IntegrationPointVariables)
+struct IntegrationPointStorageDepth {
+
+    constexpr IntegrationPointStorageDepth() noexcept = default;
+    constexpr IntegrationPointStorageDepth( const IntegrationPointVariables& ipv ) noexcept  // implicit, as StorageDepth
+      : ipvCell(ipv.ipvCell), ipvSector(ipv.ipvSector), ipvFacet(ipv.ipvFacet) {}
+
+    bool operator==( const IntegrationPointStorageDepth& ) const noexcept = default;
+
+    StorageDepth ipvCell;     ///< variables placed on the integration points of Element, Face or InterFace
+    StorageDepth ipvSector;   ///< variables on finite-volume sector integration points
+    StorageDepth ipvFacet;    ///< variables on finite-volume facet integration points
+};
+
+
+/** @brief Factors of the integration point index arithmetic of LocalVariableStorage
+
+  They depend on the placement of a variable only and are therefore not stored in the Index.
+  Element (face, interface) integration point variables follow the local variables, sector integration point variables
+  follow the element integration point variables, and facet integration point variables follow the sector ones.
+*/
+struct IndexPlacementFactors {
+    using int_type = LocalVariables::int_type;
+
+    int_type offsetFactorCell   = 0U;   ///< 1 if the element integration point variables precede the record
+    int_type offsetFactorSector = 0U;   ///< 1 if the sector integration point variables precede the record
+    int_type ipFactorCell       = 0U;   ///< 1 for element (face, interface) integration point variables
+    int_type ipFactorSector     = 0U;   ///< 1 for sector integration point variables
+    int_type ipFactorFacet      = 0U;   ///< 1 for facet integration point variables
+};
+
+
+/// Integration point factors of the index arithmetic for a variable placement (zero for all placements not on integration points)
+constexpr IndexPlacementFactors indexPlacementFactors( PLACEMENT place ) noexcept
+{
+    switch ( place ) {
+      case ELEMENT_INTEGRATION_POINT:
+      case FACE_INTEGRATION_POINT:
+      case INTER_FACE_INTEGRATION_POINT:
+        return { .ipFactorCell = 1U };
+      case SECTOR_INTEGRATION_POINT:
+      case FACE_SECTOR_INTEGRATION_POINT:
+      case INTER_FACE_SECTOR_INTEGRATION_POINT:
+        return { .offsetFactorCell = 1U, .ipFactorSector = 1U };
+      case FACET_INTEGRATION_POINT:
+      case FACE_FACET_INTEGRATION_POINT:
+      case INTER_FACE_FACET_INTEGRATION_POINT:
+        return { .offsetFactorCell = 1U, .offsetFactorSector = 1U, .ipFactorFacet = 1U };
+      default:
+        return {};
+    }
+}
+
+
 /** @brief Accessor for discretized physical variables
 
   Link between PropertyDatabase and LocalVariableStorage.
@@ -99,9 +173,7 @@ struct Index {
     Index( VARIABLE_TYPE, PLACEMENT, int_type idx );
   
     Index( VARIABLE_TYPE, PLACEMENT, int_type idx, int_type dataDepth, int_type flagDepth, int_type dataOffset, int_type flagOffset,
-           const LocalVariables&, const IntegrationPointVariables& = IntegrationPointVariables(),
-           int_type offsetFactorObject = 0, int_type offsetFactorSector = 0,
-           int_type ipFactorObject = 0, int_type ipFactorSector = 0, int_type ipFactorFacet = 0 );
+           const LocalVariables&, const IntegrationPointVariables& = IntegrationPointVariables() );
   
     Index( const csmp::Index& );
     Index( csmp::Index&& );
@@ -131,14 +203,10 @@ struct Index {
     int_type                            flagDepth;                  ///< Scalar:1 , Vector: dim, Tensor: dim, Array:1, FlaggedArray:Size
     mutable int_type                    dataOffset;                 ///< Index in data container where data start
     mutable int_type                    flagOffset;                 ///< Index in flag container where data start
-    mutable int_type                    offsetFactorCell;           ///< Factors used in integration point variable index arithmetic
-    mutable int_type                    offsetFactorSector;         ///< Factors used in integration point variable index arithmetic
-    mutable int_type                    ipFactorCell;               ///< Factors used in integration point variable index arithmetic
-    mutable int_type                    ipFactorSector;             ///< Factors used in integration point variable index arithmetic
-    mutable int_type                    ipFactorFacet;              ///< Factors used in integration point variable index arithmetic
-    mutable LocalVariables              localVariables;             ///< Description of state of physical variables at given placement (variables count etc..)
-    mutable IntegrationPointVariables   integrationPointVariables;  ///< Description of state of physical variables at given placement (variables count etc..)
+    mutable StorageDepth                localVariables;             ///< Total depths of the local variables at given placement
+    mutable IntegrationPointStorageDepth integrationPointVariables; ///< Total depths of the integration point variables at given placement
     mutable IndexTracker*               indexTracker;               ///< IndexTracker used for runtime updates of offsets (addition/removal of variables)
+    // the integration point factors of the index arithmetic follow from the placement: indexPlacementFactors( place )
  };
 
 
@@ -150,13 +218,8 @@ struct INDEX : public Index {
 
    /// compile time construction of index to be used in factory implementations
    INDEX( int_type idx, int_type dataDepth, int_type flagDepth, int_type dataOffset, int_type flagOffset,
-          const LocalVariables& lvars, const IntegrationPointVariables& ivars = IntegrationPointVariables(),
-          int_type offsetFactorObject = 0, int_type offsetFactorSector = 0,
-          int_type ipFactorObject = 0, int_type ipFactorSector = 0, int_type ipFactorFacet = 0 )
-    : Index( ty, pl, idx, dataDepth, flagDepth, dataOffset, flagOffset,
-             lvars, ivars,
-             offsetFactorObject, offsetFactorSector,
-             ipFactorObject, ipFactorSector, ipFactorFacet ) {}
+          const LocalVariables& lvars, const IntegrationPointVariables& ivars = IntegrationPointVariables() )
+    : Index( ty, pl, idx, dataDepth, flagDepth, dataOffset, flagOffset, lvars, ivars ) {}
               
    INDEX() : Index() {}
    explicit INDEX( int_type i ) : Index(ty,pl,i) {}
