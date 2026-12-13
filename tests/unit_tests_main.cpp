@@ -533,14 +533,13 @@ int main()
 
       // speed tests (run only in the optimised RELEASE version of the code)
 #ifdef NDEBUG
-      composite.addTest( new VariableStorageSpeed_Test() );
+      composite.addTest( new VariableStorageSpeed_Test( true ) );   // large model (646,544 tetrahedra) for profiling
       composite.addTest( new AccumulationSpeedProfiling_Test() );
       composite.addTest( new VariableBenchmarking_Test() );
       composite.addTest( new ExactVersusNumericIntegrationSpeed_Test() );
       composite.addTest( new FiniteVolumeStencilSpeed_Test() );
       composite.addTest( new JaggedArray3D_Comparison_Test() );
       composite.addTest( new PropertyStorageSpeed_Test( &cout ) );
-      composite.addTest( new VariableStorageSpeed_Test() );
 #endif
       
       // running unit tests and reporting errors

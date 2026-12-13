@@ -129,6 +129,7 @@ class LocalVariableStorage {
     std::vector<double> ReadArray( uint32_t ip, const csmp::Index& ) const;
 
     // finite volume integration point variables (will fail at COMPILE TIME when used for storees without fv integration points)
+    // there is one integration point per sector or facet: 'ip' must be 0 (kept in the interface for its callers)
     bool            IsWithinRange( uint32_t sector_or_facet, uint32_t ip, const csmp::Index&, double, double ) const;
     double          Read    ( uint32_t sector_or_facet, uint32_t ip, const csmp::Index& ) const;
     void            Read    ( uint32_t sector_or_facet, uint32_t ip, const csmp::Index&, ScalarVariable& ) const;
@@ -204,6 +205,7 @@ class LocalVariableStorage {
     template<PLACEMENT place> void            Status( uint32_t ip, const csmp::INDEX<FLAGGEDARRAY,place>&, int_type, VARIABLE_FLAG );
 
     // finite volume integration point variables (will fail at COMPILE TIME when used for storees without fv integration points)
+    // there is one integration point per sector or facet: 'ip' must be 0 (kept in the interface for its callers)
     template<PLACEMENT place> double          Read  ( uint32_t sector_or_facet, uint32_t ip, const csmp::INDEX<SCALAR,place>& ) const;
     template<PLACEMENT place> void            Read  ( uint32_t sector_or_facet, uint32_t ip, const csmp::INDEX<SCALAR,place>&, ScalarVariable& ) const;
     template<PLACEMENT place> void            Read  ( uint32_t sector_or_facet, uint32_t ip, const csmp::INDEX<VECTOR,place>&, VectorVariable<dim>& ) const;
@@ -295,7 +297,7 @@ class LocalVariableStorage {
     /// Computes final data and flag offsets for FV integration point access
     std::pair<int_type,int_type> FVIPOffsets( const STOREE<dim>* storeePtr,
                                               uint32_t           sector_or_facet,
-                                              uint32_t           ip,
+                                              [[maybe_unused]] uint32_t ip,
                                               const csmp::Index& idx ) const noexcept;
 
     Data data_; ///< data and flag containers
@@ -318,16 +320,15 @@ template<uint32_t dim, template<uint32_t> class STOREE>
 inline std::pair<LocalVariables::int_type,LocalVariables::int_type>
 LocalVariableStorage<dim,STOREE>::FVIPOffsets( const STOREE<dim>* storeePtr,
                                                uint32_t           sector_or_facet,
-                                               uint32_t           ip,
+                                               [[maybe_unused]] uint32_t ip,
                                                const csmp::Index& idx ) const noexcept
 {
     // Base offsets from container layout
     const auto [baseData, baseFlag] = localVariableDispatch::containerOffset( storeePtr, idx );
 
-    // Stride depends on whether this is a sector or facet IP variable
-    // Factor out (sector_or_facet + ip) since it is the same for both data and flag
-    const int_type combined = static_cast<int_type>( sector_or_facet )
-                            + static_cast<int_type>( ip );
+    // one integration point per sector or facet: the record of the variable is that of the sector (facet)
+    assert( ip == 0U );
+    const int_type record = static_cast<int_type>( sector_or_facet );
 
     const bool is_sector = ( idx.place == SECTOR_INTEGRATION_POINT      ||
                              idx.place == FACE_SECTOR_INTEGRATION_POINT  ||
@@ -341,8 +342,8 @@ LocalVariableStorage<dim,STOREE>::FVIPOffsets( const STOREE<dim>* storeePtr,
         ? static_cast<int_type>( idx.integrationPointVariables.ipvSector.totalFlagDepth )
         : static_cast<int_type>( idx.integrationPointVariables.ipvFacet.totalFlagDepth  );
 
-    return { static_cast<int_type>(baseData) + combined * dataStride,
-             static_cast<int_type>(baseFlag) + combined * flagStride };
+    return { static_cast<int_type>(baseData) + record * dataStride,
+             static_cast<int_type>(baseFlag) + record * flagStride };
 }
 
 
@@ -1240,20 +1241,14 @@ inline double LocalVariableStorage<dim,STOREE>::Read( uint32_t sector_or_facet, 
 
     // offset to first instance of idx variable in the data vector
     const STOREE<dim>* const storeePtr = static_cast<const STOREE<dim>*>(this);
-    const std::pair<int_type, int_type> offsetData = localVariableDispatch::containerOffset( storeePtr, idx );
+    const std::pair<int_type, int_type> offsetData = localVariableDispatch::finiteVolumeIntegrationPointOffsets<place>( storeePtr, sector_or_facet, ip, idx );
 
 #ifndef NDEBUG
-    if ( place == SECTOR_INTEGRATION_POINT ) assert( ip < IPS_SE );
-    if ( place == FACET_INTEGRATION_POINT ) assert( ip < IPS_FA );
     assert( sector_or_facet < storeePtr->Facets() || sector_or_facet < storeePtr->Sectors() );
-    assert( ip < storeePtr->IntegrationPointsPerSector() || ip < storeePtr->IntegrationPointsPerFacet() );
+    assert( ip == 0U ); // one integration point per sector or facet
     assert( offsetData.first < data_.data.size() );
 #endif
-    const int_type sector_ip_offset = (idx.place == SECTOR_INTEGRATION_POINT) ?
-                                    (sector_or_facet + ip) * idx.integrationPointVariables.ipvSector.totalDataDepth :
-                                    (sector_or_facet + ip) * idx.integrationPointVariables.ipvFacet.totalDataDepth; // for facet integration points only
-    ///                                                                                    ^^^^^^^^
-    return data_.data[ offsetData.first + sector_ip_offset ];
+    return data_.data[ offsetData.first ];
   }
 
 
@@ -1270,28 +1265,19 @@ inline void LocalVariableStorage<dim,STOREE>::Read( uint32_t sector_or_facet, ui
                   "LocalVariableStorage: STOREE type does not match VARIABLE placement" );
 
     const STOREE<dim>* const storeePtr = static_cast<const STOREE<dim>*>(this);
-    const std::pair<int_type, int_type> offsetData = localVariableDispatch::containerOffset( storeePtr, idx);
+    const std::pair<int_type, int_type> offsetData = localVariableDispatch::finiteVolumeIntegrationPointOffsets<place>( storeePtr, sector_or_facet, ip, idx );
     const int_type offset(offsetData.first);
     const int_type flagOffset(offsetData.second);
 
 #ifndef NDEBUG
-    if ( place == SECTOR_INTEGRATION_POINT ) assert( ip < IPS_SE );
-    if ( place == FACET_INTEGRATION_POINT ) assert( ip < IPS_FA );
     assert( sector_or_facet < storeePtr->Facets() || sector_or_facet < storeePtr->Sectors() );
-    assert( ip < storeePtr->IntegrationPointsPerSector() || ip < storeePtr->IntegrationPointsPerFacet() );
+    assert( ip == 0U ); // one integration point per sector or facet
     assert( offset < data_.data.size() );
     assert( flagOffset < data_.flags.size() );
 #endif
-    const int_type sector_ip_flag_offset = (idx.place == SECTOR_INTEGRATION_POINT) ?
-                                         (sector_or_facet + ip) * idx.integrationPointVariables.ipvSector.totalFlagDepth :
-                                         (sector_or_facet + ip) * idx.integrationPointVariables.ipvFacet.totalFlagDepth;
 
-    const int_type sector_ip_offset = (idx.place == SECTOR_INTEGRATION_POINT) ?
-                                    (sector_or_facet + ip) * idx.integrationPointVariables.ipvSector.totalDataDepth :
-                                    (sector_or_facet + ip) * idx.integrationPointVariables.ipvFacet.totalDataDepth;
-
-    sc.Flag() = data_.flags[flagOffset + sector_ip_flag_offset];
-    sc        = data_.data[offset + sector_ip_offset];
+    sc.Flag() = data_.flags[flagOffset];
+    sc        = data_.data[offset];
   }
 
 
@@ -1309,28 +1295,19 @@ inline void LocalVariableStorage<dim,STOREE>::Store( uint32_t sector_or_facet, u
                   "LocalVariableStorage: STOREE type does not match VARIABLE placement" );
 
     const STOREE<dim>* const storeePtr = static_cast<const STOREE<dim>*>(this);
-    const std::pair<int_type, int_type> offsetData = localVariableDispatch::containerOffset( storeePtr, idx );
+    const std::pair<int_type, int_type> offsetData = localVariableDispatch::finiteVolumeIntegrationPointOffsets<place>( storeePtr, sector_or_facet, ip, idx );
     const int_type offset(offsetData.first);
     const int_type flagOffset(offsetData.second);
 
 #ifndef NDEBUG
-    if ( place == SECTOR_INTEGRATION_POINT ) assert( ip < IPS_SE );
-    if ( place == FACET_INTEGRATION_POINT ) assert( ip < IPS_FA );
     assert( sector_or_facet < storeePtr->Facets() || sector_or_facet < storeePtr->Sectors() );
-    assert( ip < storeePtr->IntegrationPointsPerSector() || ip < storeePtr->IntegrationPointsPerFacet() );
+    assert( ip == 0U ); // one integration point per sector or facet
     assert( offset < data_.data.size() );
     assert( flagOffset < data_.flags.size() );
 #endif
-    const int_type sector_ip_flag_offset = (idx.place == SECTOR_INTEGRATION_POINT) ?
-                                         (sector_or_facet + ip) * idx.integrationPointVariables.ipvSector.totalFlagDepth :
-                                         (sector_or_facet + ip) * idx.integrationPointVariables.ipvFacet.totalFlagDepth;
 
-    const int_type sector_ip_offset = (idx.place == SECTOR_INTEGRATION_POINT) ?
-                                    (sector_or_facet + ip) * idx.integrationPointVariables.ipvSector.totalDataDepth :
-                                    (sector_or_facet + ip) * idx.integrationPointVariables.ipvFacet.totalDataDepth;
-
-    data_.flags[flagOffset + sector_ip_flag_offset] = sc.Flag();
-    data_.data[offset + sector_ip_offset]           = sc();
+    data_.flags[flagOffset] = sc.Flag();
+    data_.data[offset] = sc();
   }
 
 
@@ -1349,19 +1326,14 @@ inline VARIABLE_FLAG LocalVariableStorage<dim,STOREE>::Status( uint32_t sector_o
                   "LocalVariableStorage: STOREE type does not match VARIABLE placement" );
 
     const STOREE<dim>* const storeePtr = static_cast<const STOREE<dim>*>(this);
-    const std::pair<int_type, int_type> offsetData = localVariableDispatch::containerOffset( storeePtr, idx );
+    const std::pair<int_type, int_type> offsetData = localVariableDispatch::finiteVolumeIntegrationPointOffsets<place>( storeePtr, sector_or_facet, ip, idx );
 #ifndef NDEBUG
-    if ( place == SECTOR_INTEGRATION_POINT ) assert( ip < IPS_SE );
-    if ( place == FACET_INTEGRATION_POINT ) assert( ip < IPS_FA );
     assert( sector_or_facet < storeePtr->Facets() || sector_or_facet < storeePtr->Sectors() );
-    assert( ip < storeePtr->IntegrationPointsPerSector() || ip < storeePtr->IntegrationPointsPerFacet() );
+    assert( ip == 0U ); // one integration point per sector or facet
     assert( offsetData.second < data_.flags.size() );
 #endif
-    const int_type sector_ip_offset = (idx.place == SECTOR_INTEGRATION_POINT) ?
-                                    (sector_or_facet + ip) * idx.integrationPointVariables.ipvSector.totalFlagDepth :
-                                    (sector_or_facet + ip) * idx.integrationPointVariables.ipvFacet.totalFlagDepth;
     
-    return data_.flags[offsetData.second + sector_ip_offset];
+    return data_.flags[offsetData.second];
   }
 
 
@@ -1376,20 +1348,15 @@ inline VARIABLE_FLAG LocalVariableStorage<dim,STOREE>::Status( uint32_t sector_o
                   "LocalVariableStorage: STOREE type does not match VARIABLE placement" );
 
     const STOREE<dim>* const storeePtr = static_cast<const STOREE<dim>*>(this);
-    const std::pair<int_type, int_type> offsetData = localVariableDispatch::containerOffset( storeePtr, idx );
+    const std::pair<int_type, int_type> offsetData = localVariableDispatch::finiteVolumeIntegrationPointOffsets<place>( storeePtr, sector_or_facet, ip, idx );
 
 #ifndef NDEBUG
-    if ( place == SECTOR_INTEGRATION_POINT ) assert( ip < IPS_SE );
-    if ( place == FACET_INTEGRATION_POINT ) assert( ip < IPS_FA );
     assert( sector_or_facet < storeePtr->Facets() || sector_or_facet < storeePtr->Sectors() );
-    assert( ip < storeePtr->IntegrationPointsPerSector() || ip < storeePtr->IntegrationPointsPerFacet() );
+    assert( ip == 0U ); // one integration point per sector or facet
     assert( offsetData.second < data_.flags.size() );
 #endif
-    const int_type sector_ip_offset = (idx.place == SECTOR_INTEGRATION_POINT) ?
-                                    (sector_or_facet + ip) * idx.integrationPointVariables.ipvSector.totalFlagDepth :
-                                    (sector_or_facet + ip) * idx.integrationPointVariables.ipvFacet.totalFlagDepth;
     
-    return data_.flags[offsetData.second + sector_ip_offset];
+    return data_.flags[offsetData.second];
   }
 
 
@@ -1406,22 +1373,17 @@ inline VARIABLE_FLAG LocalVariableStorage<dim,STOREE>::Status( uint32_t sector_o
                   "LocalVariableStorage: STOREE type does not match VARIABLE placement" );
 
     const STOREE<dim>* const storeePtr = static_cast<const STOREE<dim>*>(this);
-    const std::pair<int_type, int_type> offsetData = localVariableDispatch::containerOffset( storeePtr, idx);
+    const std::pair<int_type, int_type> offsetData = localVariableDispatch::finiteVolumeIntegrationPointOffsets<place>( storeePtr, sector_or_facet, ip, idx );
     const int_type flagOffset(offsetData.second);
 
 #ifndef NDEBUG
-    if ( place == SECTOR_INTEGRATION_POINT ) assert( ip < IPS_SE );
-    if ( place == FACET_INTEGRATION_POINT ) assert( ip < IPS_FA );
     assert( sector_or_facet < storeePtr->Facets() || sector_or_facet < storeePtr->Sectors() );
-    assert( ip < storeePtr->IntegrationPointsPerSector() || ip < storeePtr->IntegrationPointsPerFacet() );
+    assert( ip == 0U ); // one integration point per sector or facet
     assert( i < dim );
     assert( flagOffset+i < data_.flags.size() );
 #endif
-    const int_type sector_ip_offset = (idx.place == SECTOR_INTEGRATION_POINT) ?
-                                    (sector_or_facet + ip) * idx.integrationPointVariables.ipvSector.totalFlagDepth :
-                                    (sector_or_facet + ip) * idx.integrationPointVariables.ipvFacet.totalFlagDepth;
     
-    return data_.flags[ flagOffset + sector_ip_offset + i ];
+    return data_.flags[ flagOffset + i ];
  }
 
 
@@ -1437,22 +1399,17 @@ inline VARIABLE_FLAG LocalVariableStorage<dim,STOREE>::Status( uint32_t sector_o
                   "LocalVariableStorage: STOREE type does not match VARIABLE placement" );
 
     const STOREE<dim>* const storeePtr = static_cast<const STOREE<dim>*>(this);
-    const std::pair<int_type, int_type> offsetData = localVariableDispatch::containerOffset( storeePtr, idx);
+    const std::pair<int_type, int_type> offsetData = localVariableDispatch::finiteVolumeIntegrationPointOffsets<place>( storeePtr, sector_or_facet, ip, idx );
     const int_type flagOffset(offsetData.second);
 
 #ifndef NDEBUG
-    if ( place == SECTOR_INTEGRATION_POINT ) assert( ip < IPS_SE );
-    if ( place == FACET_INTEGRATION_POINT ) assert( ip < IPS_FA );
     assert( sector_or_facet < storeePtr->Facets() || sector_or_facet < storeePtr->Sectors() );
-    assert( ip < storeePtr->IntegrationPointsPerSector() || ip < storeePtr->IntegrationPointsPerFacet() );
+    assert( ip == 0U ); // one integration point per sector or facet
     assert( i < dim );
     assert( flagOffset+i < data_.flags.size() );
 #endif
-    const int_type sector_ip_offset = (idx.place == SECTOR_INTEGRATION_POINT) ?
-                                    (sector_or_facet + ip) * idx.integrationPointVariables.ipvSector.totalFlagDepth :
-                                    (sector_or_facet + ip) * idx.integrationPointVariables.ipvFacet.totalFlagDepth;
     
-    return data_.flags[ flagOffset + sector_ip_offset + i ];
+    return data_.flags[ flagOffset + i ];
  }
 
 
@@ -1468,23 +1425,18 @@ inline VARIABLE_FLAG LocalVariableStorage<dim,STOREE>::Status( uint32_t sector_o
                   "LocalVariableStorage: STOREE type does not match VARIABLE placement" );
 
     const STOREE<dim>* const storeePtr = static_cast<const STOREE<dim>*>(this);
-    const std::pair<int_type, int_type> offsetData = localVariableDispatch::containerOffset( storeePtr, idx);
+    const std::pair<int_type, int_type> offsetData = localVariableDispatch::finiteVolumeIntegrationPointOffsets<place>( storeePtr, sector_or_facet, ip, idx );
     const int_type flagOffset(offsetData.second);
 
 #ifndef NDEBUG
-    if ( place == SECTOR_INTEGRATION_POINT ) assert( ip < IPS_SE );
-    if ( place == FACET_INTEGRATION_POINT ) assert( ip < IPS_FA );
     assert( sector_or_facet < storeePtr->Facets() || sector_or_facet < storeePtr->Sectors() );
-    assert( ip < storeePtr->IntegrationPointsPerSector() || ip < storeePtr->IntegrationPointsPerFacet() );
+    assert( ip == 0U ); // one integration point per sector or facet
     const int_type arraySize( idx.dataDepth );
     assert( i < arraySize );
     assert( flagOffset+i < data_.flags.size() );
 #endif
-    const int_type sector_ip_offset = (idx.place == SECTOR_INTEGRATION_POINT) ?
-                                    (sector_or_facet + ip) * idx.integrationPointVariables.ipvSector.totalFlagDepth :
-                                    (sector_or_facet + ip) * idx.integrationPointVariables.ipvFacet.totalFlagDepth;
     
-    return data_.flags[ flagOffset + sector_ip_offset + i ];
+    return data_.flags[ flagOffset + i ];
   }
 
 
@@ -1502,21 +1454,16 @@ inline void LocalVariableStorage<dim,STOREE>::Status( uint32_t sector_or_facet, 
                   "LocalVariableStorage: STOREE type does not match VARIABLE placement" );
 
     const STOREE<dim>* const storeePtr = static_cast<const STOREE<dim>*>(this);
-    const std::pair<int_type, int_type> offsetData = localVariableDispatch::containerOffset( storeePtr, idx );
+    const std::pair<int_type, int_type> offsetData = localVariableDispatch::finiteVolumeIntegrationPointOffsets<place>( storeePtr, sector_or_facet, ip, idx );
     const int_type flagOffset(offsetData.second);
 
 #ifndef NDEBUG
-    if ( place == SECTOR_INTEGRATION_POINT ) assert( ip < IPS_SE );
-    if ( place == FACET_INTEGRATION_POINT ) assert( ip < IPS_FA );
     assert( sector_or_facet < storeePtr->Facets() || sector_or_facet < storeePtr->Sectors() );
-    assert( ip < storeePtr->IntegrationPointsPerSector() || ip < storeePtr->IntegrationPointsPerFacet() );
+    assert( ip == 0U ); // one integration point per sector or facet
     assert( flagOffset < data_.flags.size() );
 #endif
-    const int_type sector_ip_offset = (idx.place == SECTOR_INTEGRATION_POINT) ?
-                                    (sector_or_facet + ip) * idx.integrationPointVariables.ipvSector.totalFlagDepth :
-                                    (sector_or_facet + ip) * idx.integrationPointVariables.ipvFacet.totalFlagDepth;
 
-    data_.flags[flagOffset + sector_ip_offset] = flag;
+    data_.flags[flagOffset] = flag;
  }
 
 
@@ -1532,21 +1479,16 @@ inline void LocalVariableStorage<dim,STOREE>::Status( uint32_t sector_or_facet, 
                   "LocalVariableStorage: STOREE type does not match VARIABLE placement" );
 
     const STOREE<dim>* const storeePtr = static_cast<const STOREE<dim>*>(this);
-    const std::pair<int_type, int_type> offsetData = localVariableDispatch::containerOffset( storeePtr, idx );
+    const std::pair<int_type, int_type> offsetData = localVariableDispatch::finiteVolumeIntegrationPointOffsets<place>( storeePtr, sector_or_facet, ip, idx );
     const int_type flagOffset(offsetData.second);
     
 #ifndef NDEBUG
-    if ( place == SECTOR_INTEGRATION_POINT ) assert( ip < IPS_SE );
-    if ( place == FACET_INTEGRATION_POINT ) assert( ip < IPS_FA );
     assert( sector_or_facet < storeePtr->Facets() || sector_or_facet < storeePtr->Sectors() );
-    assert( ip < storeePtr->IntegrationPointsPerSector() || ip < storeePtr->IntegrationPointsPerFacet() );
+    assert( ip == 0U ); // one integration point per sector or facet
   assert( flagOffset < data_.flags.size() );
 #endif
-    const int_type sector_ip_offset = (idx.place == SECTOR_INTEGRATION_POINT) ?
-                                    (sector_or_facet + ip) * idx.integrationPointVariables.ipvSector.totalFlagDepth :
-                                    (sector_or_facet + ip) * idx.integrationPointVariables.ipvFacet.totalFlagDepth;
 
-    data_.flags[flagOffset + sector_ip_offset] = flag;
+    data_.flags[flagOffset] = flag;
  }
 
 
@@ -1563,22 +1505,17 @@ inline void LocalVariableStorage<dim,STOREE>::Status( uint32_t sector_or_facet, 
                   "LocalVariableStorage: STOREE type does not match VARIABLE placement" );
 
     const STOREE<dim>* const storeePtr = static_cast<const STOREE<dim>*>(this);
-    const std::pair<int_type, int_type> offsetData = localVariableDispatch::containerOffset( storeePtr, idx );
+    const std::pair<int_type, int_type> offsetData = localVariableDispatch::finiteVolumeIntegrationPointOffsets<place>( storeePtr, sector_or_facet, ip, idx );
     const int_type flagOffset(offsetData.second);
 
 #ifndef NDEBUG
-    if ( place == SECTOR_INTEGRATION_POINT ) assert( ip < IPS_SE );
-    if ( place == FACET_INTEGRATION_POINT ) assert( ip < IPS_FA );
     assert( sector_or_facet < storeePtr->Facets() || sector_or_facet < storeePtr->Sectors() );
-    assert( ip < storeePtr->IntegrationPointsPerSector() || ip < storeePtr->IntegrationPointsPerFacet() );
+    assert( ip == 0U ); // one integration point per sector or facet
     assert( i < dim );
     assert( flagOffset+i < data_.flags.size() );
 #endif
-    const int_type sector_ip_offset = (idx.place == SECTOR_INTEGRATION_POINT) ?
-                                    (sector_or_facet + ip) * idx.integrationPointVariables.ipvSector.totalFlagDepth :
-                                    (sector_or_facet + ip) * idx.integrationPointVariables.ipvFacet.totalFlagDepth;
 
-    data_.flags[ flagOffset + sector_ip_offset + i ] = flag;
+    data_.flags[ flagOffset + i ] = flag;
   }
   
 
@@ -1593,22 +1530,17 @@ inline void LocalVariableStorage<dim,STOREE>::Status( uint32_t sector_or_facet, 
                   "LocalVariableStorage: STOREE type does not match VARIABLE placement" );
 
     const STOREE<dim>* const storeePtr = static_cast<const STOREE<dim>*>(this);
-    const std::pair<int_type, int_type> offsetData = localVariableDispatch::containerOffset( storeePtr, idx );
+    const std::pair<int_type, int_type> offsetData = localVariableDispatch::finiteVolumeIntegrationPointOffsets<place>( storeePtr, sector_or_facet, ip, idx );
     const int_type flagOffset(offsetData.second);
 
 #ifndef NDEBUG
-    if ( place == SECTOR_INTEGRATION_POINT ) assert( ip < IPS_SE );
-    if ( place == FACET_INTEGRATION_POINT ) assert( ip < IPS_FA );
     assert( sector_or_facet < storeePtr->Facets() || sector_or_facet < storeePtr->Sectors() );
-    assert( ip < storeePtr->IntegrationPointsPerSector() || ip < storeePtr->IntegrationPointsPerFacet() );
+    assert( ip == 0U ); // one integration point per sector or facet
     assert( i < dim );
     assert( flagOffset+i < data_.flags.size() );
 #endif
-    const int_type sector_ip_offset = (idx.place == SECTOR_INTEGRATION_POINT) ?
-                                    (sector_or_facet + ip) * idx.integrationPointVariables.ipvSector.totalFlagDepth :
-                                    (sector_or_facet + ip) * idx.integrationPointVariables.ipvFacet.totalFlagDepth;
 
-    data_.flags[ flagOffset + sector_ip_offset + i ] = flag;
+    data_.flags[ flagOffset + i ] = flag;
   }
 
 
@@ -1623,23 +1555,18 @@ inline void LocalVariableStorage<dim,STOREE>::Status( uint32_t sector_or_facet, 
                   "LocalVariableStorage: STOREE type does not match VARIABLE placement" );
 
     const STOREE<dim>* const storeePtr = static_cast<const STOREE<dim>*>(this);
-    const std::pair<int_type, int_type> offsetData = localVariableDispatch::containerOffset( storeePtr, idx );
+    const std::pair<int_type, int_type> offsetData = localVariableDispatch::finiteVolumeIntegrationPointOffsets<place>( storeePtr, sector_or_facet, ip, idx );
     const int_type flagOffset(offsetData.second);
 
 #ifndef NDEBUG
-    if ( place == SECTOR_INTEGRATION_POINT ) assert( ip < IPS_SE );
-    if ( place == FACET_INTEGRATION_POINT ) assert( ip < IPS_FA );
     assert( sector_or_facet < storeePtr->Facets() || sector_or_facet < storeePtr->Sectors() );
-    assert( ip < storeePtr->IntegrationPointsPerSector() || ip < storeePtr->IntegrationPointsPerFacet() );
+    assert( ip == 0U ); // one integration point per sector or facet
     const int_type arraySize( idx.dataDepth );
     assert( i < arraySize );
     assert( flagOffset+i < data_.flags.size() );
 #endif
-    const int_type sector_ip_offset = (idx.place == SECTOR_INTEGRATION_POINT) ?
-                                    (sector_or_facet + ip) * idx.integrationPointVariables.ipvSector.totalFlagDepth :
-                                    (sector_or_facet + ip) * idx.integrationPointVariables.ipvFacet.totalFlagDepth;
 
-    data_.flags[ flagOffset + sector_ip_offset + i ] = flag;
+    data_.flags[ flagOffset + i ] = flag;
   }
 
 
@@ -1656,29 +1583,20 @@ inline void LocalVariableStorage<dim,STOREE>::Store( uint32_t sector_or_facet, u
                   "LocalVariableStorage: STOREE type does not match VARIABLE placement" );
 
     const STOREE<dim>* const storeePtr = static_cast<const STOREE<dim>*>(this);
-    const std::pair<int_type, int_type> offsetData = localVariableDispatch::containerOffset( storeePtr, idx );
+    const std::pair<int_type, int_type> offsetData = localVariableDispatch::finiteVolumeIntegrationPointOffsets<place>( storeePtr, sector_or_facet, ip, idx );
     const int_type offset(offsetData.first);
     const int_type flagOffset(offsetData.second);
 
 #ifndef NDEBUG
-    if ( place == SECTOR_INTEGRATION_POINT ) assert( ip < IPS_SE );
-    if ( place == FACET_INTEGRATION_POINT ) assert( ip < IPS_FA );
     assert( sector_or_facet < storeePtr->Facets() || sector_or_facet < storeePtr->Sectors() );
-    assert( ip < storeePtr->IntegrationPointsPerSector() || ip < storeePtr->IntegrationPointsPerFacet() );
+    assert( ip == 0U ); // one integration point per sector or facet
     assert( offset+dim-1 < data_.data.size() );
     assert( flagOffset+dim-1 < data_.flags.size() );
 #endif
-    const int_type sector_ip_flag_offset = (idx.place == SECTOR_INTEGRATION_POINT) ?
-                                         (sector_or_facet + ip) * idx.integrationPointVariables.ipvSector.totalFlagDepth :
-                                         (sector_or_facet + ip) * idx.integrationPointVariables.ipvFacet.totalFlagDepth;
-
-    const int_type sector_ip_offset = (idx.place == SECTOR_INTEGRATION_POINT) ?
-                                    (sector_or_facet + ip) * idx.integrationPointVariables.ipvSector.totalDataDepth :
-                                    (sector_or_facet + ip) * idx.integrationPointVariables.ipvFacet.totalDataDepth;
 
     for ( uint32_t i{0u}; i<dim; ++i ) {
-         data_.flags[ flagOffset + sector_ip_flag_offset + i ] = vc.Flag(i);
-         data_.data[ offset + sector_ip_offset + i ]            = vc[i];
+         data_.flags[ flagOffset + i ] = vc.Flag(i);
+         data_.data[ offset + i ]            = vc[i];
       }
   }
 
@@ -1697,29 +1615,20 @@ inline void LocalVariableStorage<dim,STOREE>::Read( uint32_t sector_or_facet, ui
                   "LocalVariableStorage: STOREE type does not match VARIABLE placement" );
 
     const STOREE<dim>* const storeePtr = static_cast<const STOREE<dim>*>(this);
-    const std::pair<int_type, int_type> offsetData = localVariableDispatch::containerOffset( storeePtr, idx );
+    const std::pair<int_type, int_type> offsetData = localVariableDispatch::finiteVolumeIntegrationPointOffsets<place>( storeePtr, sector_or_facet, ip, idx );
     const int_type offset(offsetData.first);
     const int_type flagOffset(offsetData.second);
 
 #ifndef NDEBUG
-    if ( place == SECTOR_INTEGRATION_POINT ) assert( ip < IPS_SE );
-    if ( place == FACET_INTEGRATION_POINT ) assert( ip < IPS_FA );
     assert( sector_or_facet < storeePtr->Facets() || sector_or_facet < storeePtr->Sectors() );
-    assert( ip < storeePtr->IntegrationPointsPerSector() || ip < storeePtr->IntegrationPointsPerFacet() );
+    assert( ip == 0U ); // one integration point per sector or facet
     assert( offset+dim-1 < data_.data.size() );
     assert( flagOffset+dim-1 < data_.flags.size() );
 #endif
-    const int_type sector_ip_flag_offset = (idx.place == SECTOR_INTEGRATION_POINT) ?
-                                         (sector_or_facet + ip) * idx.integrationPointVariables.ipvSector.totalFlagDepth :
-                                         (sector_or_facet + ip) * idx.integrationPointVariables.ipvFacet.totalFlagDepth;
-
-    const int_type sector_ip_offset = (idx.place == SECTOR_INTEGRATION_POINT) ?
-                                    (sector_or_facet + ip) * idx.integrationPointVariables.ipvSector.totalDataDepth :
-                                    (sector_or_facet + ip) * idx.integrationPointVariables.ipvFacet.totalDataDepth;
 
     for ( uint32_t i{0u}; i<dim; ++i ) {
-         vc.Flag(i) = data_.flags[ flagOffset + sector_ip_flag_offset + i ];
-         vc(i)      = data_.data[ offset + sector_ip_offset + i ];
+         vc.Flag(i) = data_.flags[ flagOffset + i ];
+         vc(i)      = data_.data[ offset + i ];
       }
   }
 
@@ -1738,30 +1647,21 @@ inline void LocalVariableStorage<dim,STOREE>::Store( uint32_t sector_or_facet, u
                   "LocalVariableStorage: STOREE type does not match VARIABLE placement" );
 
     const STOREE<dim>* const storeePtr = static_cast<const STOREE<dim>*>(this);
-    const std::pair<int_type, int_type> offsetData = localVariableDispatch::containerOffset( storeePtr, idx );
+    const std::pair<int_type, int_type> offsetData = localVariableDispatch::finiteVolumeIntegrationPointOffsets<place>( storeePtr, sector_or_facet, ip, idx );
     const int_type offset(offsetData.first);
     const int_type flagOffset(offsetData.second);
 
 #ifndef NDEBUG
-    if ( place == SECTOR_INTEGRATION_POINT ) assert( ip < IPS_SE );
-    if ( place == FACET_INTEGRATION_POINT ) assert( ip < IPS_FA );
     assert( sector_or_facet < storeePtr->Facets() || sector_or_facet < storeePtr->Sectors() );
-    assert( ip < storeePtr->IntegrationPointsPerSector() || ip < storeePtr->IntegrationPointsPerFacet() );
+    assert( ip == 0U ); // one integration point per sector or facet
     assert( offset+dim*dim-1 < data_.data.size() );
     assert( flagOffset+dim-1 < data_.flags.size() );
 #endif
-    const int_type sector_ip_flag_offset = (idx.place == SECTOR_INTEGRATION_POINT) ?
-                                         (sector_or_facet + ip) * idx.integrationPointVariables.ipvSector.totalFlagDepth :
-                                         (sector_or_facet + ip) * idx.integrationPointVariables.ipvFacet.totalFlagDepth;
-
-    const int_type sector_ip_offset = (idx.place == SECTOR_INTEGRATION_POINT) ?
-                                    (sector_or_facet + ip) * idx.integrationPointVariables.ipvSector.totalDataDepth :
-                                    (sector_or_facet + ip) * idx.integrationPointVariables.ipvFacet.totalDataDepth;
 
     for ( uint32_t i{0U}; i<dim; ++i ) {
-          data_.flags[ flagOffset + sector_ip_flag_offset + i ] = ts.Flag(i);
+          data_.flags[ flagOffset + i ] = ts.Flag(i);
           for ( uint32_t j{0U}; j<dim; ++j )
-            data_.data[ offset + sector_ip_offset + i*dim + j ] = ts(i,j);
+            data_.data[ offset + i*dim + j ] = ts(i,j);
       }
  }
 
@@ -1778,30 +1678,21 @@ inline void LocalVariableStorage<dim,STOREE>::Read( uint32_t sector_or_facet, ui
                   "LocalVariableStorage: STOREE type does not match VARIABLE placement" );
 
     const STOREE<dim>* const storeePtr = static_cast<const STOREE<dim>*>(this);
-    const std::pair<int_type, int_type> offsetData = localVariableDispatch::containerOffset( storeePtr, idx );
+    const std::pair<int_type, int_type> offsetData = localVariableDispatch::finiteVolumeIntegrationPointOffsets<place>( storeePtr, sector_or_facet, ip, idx );
     const int_type offset(offsetData.first);
     const int_type flagOffset(offsetData.second);
 
 #ifndef NDEBUG
-    if ( place == SECTOR_INTEGRATION_POINT ) assert( ip < IPS_SE );
-    if ( place == FACET_INTEGRATION_POINT ) assert( ip < IPS_FA );
     assert( sector_or_facet < storeePtr->Facets() || sector_or_facet < storeePtr->Sectors() );
-    assert( ip < storeePtr->IntegrationPointsPerSector() || ip < storeePtr->IntegrationPointsPerFacet() );
+    assert( ip == 0U ); // one integration point per sector or facet
     assert( offset+dim*dim-1 < data_.data.size() );
     assert( flagOffset+dim-1 < data_.flags.size() );
 #endif
-    const int_type sector_ip_flag_offset = (idx.place == SECTOR_INTEGRATION_POINT) ?
-                                         (sector_or_facet + ip) * idx.integrationPointVariables.ipvSector.totalFlagDepth :
-                                         (sector_or_facet + ip) * idx.integrationPointVariables.ipvFacet.totalFlagDepth;
-
-    const int_type sector_ip_offset = (idx.place == SECTOR_INTEGRATION_POINT) ?
-                                    (sector_or_facet + ip) * idx.integrationPointVariables.ipvSector.totalDataDepth :
-                                    (sector_or_facet + ip) * idx.integrationPointVariables.ipvFacet.totalDataDepth;
 
     for ( uint32_t i{0U}; i<dim; ++i ) {
-          ts.Flag(i) = data_.flags[flagOffset + sector_ip_flag_offset + i];
+          ts.Flag(i) = data_.flags[flagOffset + i];
           for ( uint32_t j{0U}; j<dim; ++j )
-            ts(i,j) = data_.data[ offset + sector_ip_offset + i*dim + j ];
+            ts(i,j) = data_.data[ offset + i*dim + j ];
       }
   }
 
@@ -1818,31 +1709,22 @@ inline void LocalVariableStorage<dim,STOREE>::Store( uint32_t sector_or_facet, u
                   "LocalVariableStorage: STOREE type does not match VARIABLE placement" );
 
     const STOREE<dim>* const storeePtr = static_cast<const STOREE<dim>*>(this);
-    const std::pair<int_type, int_type> offsetData = localVariableDispatch::containerOffset( storeePtr, idx );
+    const std::pair<int_type, int_type> offsetData = localVariableDispatch::finiteVolumeIntegrationPointOffsets<place>( storeePtr, sector_or_facet, ip, idx );
     const int_type offset(offsetData.first);
     const int_type flagOffset(offsetData.second);
     const int_type arraySize( idx.dataDepth );
 
 #ifndef NDEBUG
-    if ( place == SECTOR_INTEGRATION_POINT ) assert( ip < IPS_SE );
-    if ( place == FACET_INTEGRATION_POINT ) assert( ip < IPS_FA );
     assert( sector_or_facet < storeePtr->Facets() || sector_or_facet < storeePtr->Sectors() );
-    assert( ip < storeePtr->IntegrationPointsPerSector() || ip < storeePtr->IntegrationPointsPerFacet() );
+    assert( ip == 0U ); // one integration point per sector or facet
     assert( av.Size() == idx.dataDepth );
     assert( offset+arraySize-1 < data_.data.size() );
     assert( flagOffset< data_.flags.size() );
 #endif
-    const int_type sector_ip_flag_offset = (idx.place == SECTOR_INTEGRATION_POINT) ?
-                                         (sector_or_facet + ip) * idx.integrationPointVariables.ipvSector.totalFlagDepth :
-                                         (sector_or_facet + ip) * idx.integrationPointVariables.ipvFacet.totalFlagDepth;
-
-    const int_type sector_ip_offset = (idx.place == SECTOR_INTEGRATION_POINT) ?
-                                    (sector_or_facet + ip) * idx.integrationPointVariables.ipvSector.totalDataDepth :
-                                    (sector_or_facet + ip) * idx.integrationPointVariables.ipvFacet.totalDataDepth;
 
     for ( uint32_t i{0u}; i < arraySize; ++i )
-      data_.data[ offset + sector_ip_offset + i ]     = av[i];
-    data_.flags[ flagOffset + sector_ip_flag_offset ] = av.Flag();
+      data_.data[ offset + i ]     = av[i];
+    data_.flags[ flagOffset ] = av.Flag();
   }
 
 
@@ -1861,32 +1743,23 @@ inline void LocalVariableStorage<dim,STOREE>::Read( uint32_t sector_or_facet, ui
                   "LocalVariableStorage: STOREE type does not match VARIABLE placement" );
 
     const STOREE<dim>* const storeePtr = static_cast<const STOREE<dim>*>(this);
-    const std::pair<int_type, int_type> offsetData = localVariableDispatch::containerOffset( storeePtr, idx );
+    const std::pair<int_type, int_type> offsetData = localVariableDispatch::finiteVolumeIntegrationPointOffsets<place>( storeePtr, sector_or_facet, ip, idx );
     const int_type offset(offsetData.first);
     const int_type flagOffset(offsetData.second);
     const int_type arraySize( idx.dataDepth );
     av.Resize( idx.dataDepth );
 
 #ifndef NDEBUG
-    if ( place == SECTOR_INTEGRATION_POINT ) assert( ip < IPS_SE );
-    if ( place == FACET_INTEGRATION_POINT ) assert( ip < IPS_FA );
     assert( sector_or_facet < storeePtr->Facets() || sector_or_facet < storeePtr->Sectors() );
-    assert( ip < storeePtr->IntegrationPointsPerSector() || ip < storeePtr->IntegrationPointsPerFacet() );
+    assert( ip == 0U ); // one integration point per sector or facet
     assert( av.Size() == idx.dataDepth );
     assert( offset+arraySize-1 < data_.data.size() );
     assert( flagOffset< data_.flags.size() );
 #endif
-    const int_type sector_ip_flag_offset = (idx.place == SECTOR_INTEGRATION_POINT) ?
-                                         (sector_or_facet + ip) * idx.integrationPointVariables.ipvSector.totalFlagDepth :
-                                         (sector_or_facet + ip) * idx.integrationPointVariables.ipvFacet.totalFlagDepth;
-
-    const int_type sector_ip_offset = (idx.place == SECTOR_INTEGRATION_POINT) ?
-                                    (sector_or_facet + ip) * idx.integrationPointVariables.ipvSector.totalDataDepth :
-                                    (sector_or_facet + ip) * idx.integrationPointVariables.ipvFacet.totalDataDepth;
 
     for ( uint32_t i{0u}; i < arraySize; ++i )
-      av(i) = data_.data[ offset + sector_ip_offset + i ];
-    av.Flag( data_.flags[flagOffset + sector_ip_flag_offset] );
+      av(i) = data_.data[ offset + i ];
+    av.Flag( data_.flags[flagOffset] );
   }
 
 
@@ -1903,31 +1776,22 @@ inline void LocalVariableStorage<dim,STOREE>::Store( uint32_t sector_or_facet, u
                   "LocalVariableStorage: STOREE type does not match VARIABLE placement" );
 
     const STOREE<dim>* const storeePtr = static_cast<const STOREE<dim>*>(this);
-    const std::pair<int_type, int_type> offsetData = localVariableDispatch::containerOffset( storeePtr, idx );
+    const std::pair<int_type, int_type> offsetData = localVariableDispatch::finiteVolumeIntegrationPointOffsets<place>( storeePtr, sector_or_facet, ip, idx );
     const int_type offset(offsetData.first);
     const int_type flagOffset(offsetData.second);
     const int_type arraySize( idx.dataDepth );
 
 #ifndef NDEBUG  
-    if ( place == SECTOR_INTEGRATION_POINT ) assert( ip < IPS_SE );
-    if ( place == FACET_INTEGRATION_POINT ) assert( ip < IPS_FA );
     assert( sector_or_facet < storeePtr->Facets() || sector_or_facet < storeePtr->Sectors() );
-    assert( ip < storeePtr->IntegrationPointsPerSector() || ip < storeePtr->IntegrationPointsPerFacet() );
+    assert( ip == 0U ); // one integration point per sector or facet
     assert( av.Size() == idx.dataDepth );
     assert( offset+arraySize-1 < data_.data.size() );
     assert( flagOffset+arraySize-1 < data_.flags.size() );
 #endif
-    const int_type sector_ip_flag_offset = (idx.place == SECTOR_INTEGRATION_POINT) ?
-                                         (sector_or_facet + ip) * idx.integrationPointVariables.ipvSector.totalFlagDepth :
-                                         (sector_or_facet + ip) * idx.integrationPointVariables.ipvFacet.totalFlagDepth;
-
-    const int_type sector_ip_offset = (idx.place == SECTOR_INTEGRATION_POINT) ?
-                                    (sector_or_facet + ip) * idx.integrationPointVariables.ipvSector.totalDataDepth :
-                                    (sector_or_facet + ip) * idx.integrationPointVariables.ipvFacet.totalDataDepth;
 
     for ( uint32_t i{0u}; i < arraySize; ++i ) {
-         data_.data[ offset     + sector_ip_offset + i ]      = av[i];
-         data_.flags[flagOffset + sector_ip_flag_offset + i ] = av.Flag(i);
+         data_.data[ offset + i ]      = av[i];
+         data_.flags[flagOffset + i ] = av.Flag(i);
       }
   }
 
@@ -1945,32 +1809,23 @@ inline void LocalVariableStorage<dim,STOREE>::Read( uint32_t sector_or_facet, ui
                   "LocalVariableStorage: STOREE type does not match VARIABLE placement" );
 
     const STOREE<dim>* const storeePtr = static_cast<const STOREE<dim>*>(this);
-    const std::pair<int_type, int_type> offsetData = localVariableDispatch::containerOffset( storeePtr, idx );
+    const std::pair<int_type, int_type> offsetData = localVariableDispatch::finiteVolumeIntegrationPointOffsets<place>( storeePtr, sector_or_facet, ip, idx );
     const int_type offset(offsetData.first);
     const int_type flagOffset(offsetData.second);
     const int_type arraySize( idx.dataDepth );
     av.Resize( idx.dataDepth );
 
 #ifndef NDEBUG
-    if ( place == SECTOR_INTEGRATION_POINT ) assert( ip < IPS_SE );
-    if ( place == FACET_INTEGRATION_POINT ) assert( ip < IPS_FA );
     assert( sector_or_facet < storeePtr->Facets() || sector_or_facet < storeePtr->Sectors() );
-    assert( ip < storeePtr->IntegrationPointsPerSector() || ip < storeePtr->IntegrationPointsPerFacet() );
+    assert( ip == 0U ); // one integration point per sector or facet
     assert( av.Size() == idx.dataDepth );
     assert( offset+arraySize-1 < data_.data.size() );
     assert( flagOffset+arraySize-1 < data_.flags.size() );
 #endif
-    const int_type sector_ip_flag_offset = (idx.place == SECTOR_INTEGRATION_POINT) ?
-                                         (sector_or_facet + ip) * idx.integrationPointVariables.ipvSector.totalFlagDepth :
-                                         (sector_or_facet + ip) * idx.integrationPointVariables.ipvFacet.totalFlagDepth;
-
-    const int_type sector_ip_offset = (idx.place == SECTOR_INTEGRATION_POINT) ?
-                                    (sector_or_facet + ip) * idx.integrationPointVariables.ipvSector.totalDataDepth :
-                                    (sector_or_facet + ip) * idx.integrationPointVariables.ipvFacet.totalDataDepth;
 
     for ( uint32_t i{0u}; i < arraySize; ++i ) {
-         av(i) = data_.data[ offset + sector_ip_offset + i ];
-         av.Flag( i, data_.flags[flagOffset + sector_ip_flag_offset + i] );
+         av(i) = data_.data[ offset + i ];
+         av.Flag( i, data_.flags[flagOffset + i] );
       }
   }
 

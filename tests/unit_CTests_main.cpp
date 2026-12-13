@@ -590,7 +590,6 @@ refactored.addTest( new FiniteElementPolicy_Test() );
       composite.addTest( new FiniteVolumeStencilSpeed_Test() );
       composite.addTest( new JaggedArray3D_Comparison_Test() );
       composite.addTest( new PropertyStorageSpeed_Test( &cout ) );
-      composite.addTest( new VariableStorageSpeed_Test() );
       composite.addTest( new parentElementStorageOptions_Test() );
 #endif
 

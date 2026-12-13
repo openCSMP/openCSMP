@@ -995,15 +995,24 @@ endif()
 # ===============================================================================================
 # Link-Time Optimisation (LTO / IPO)
 # ===============================================================================================
-option(CSMP_WITH_LTO "Enable link-time optimisation" OFF)
+# LTO is applied to Release builds of the library and of every target defined after this point (examples, tests), so that
+# the small accessors that LocalVariableStorage queries for its index arithmetic (numbers of integration points, sectors,
+# facets) are inlined across compilation units; without it, variable access on finite-volume integration points is 4-5
+# times slower. Other build types are unaffected. Turn off with -DCSMP_WITH_LTO=OFF.
+option(CSMP_WITH_LTO "Enable link-time optimisation in Release builds" ON)
 
+set(CSMP_LTO_ACTIVE OFF)
 if(CSMP_WITH_LTO)
     include(CheckIPOSupported)
-    check_ipo_supported(RESULT IPO_SUPPORTED)
+    check_ipo_supported(RESULT IPO_SUPPORTED OUTPUT IPO_ERROR)
 
     if(IPO_SUPPORTED)
+        set(CMAKE_INTERPROCEDURAL_OPTIMIZATION_RELEASE ON)
         set_target_properties(openCSMP PROPERTIES
-                INTERPROCEDURAL_OPTIMIZATION TRUE)
+                INTERPROCEDURAL_OPTIMIZATION_RELEASE TRUE)
+        set(CSMP_LTO_ACTIVE "Release builds")
+    else()
+        message(WARNING "Link-time optimisation is not supported by this toolchain: ${IPO_ERROR}")
     endif()
 endif()
 
@@ -1531,7 +1540,7 @@ message(STATUS "  Examples workspace: ${CSMP_EXAMPLES_WORKSPACE}")
 message(STATUS "  Build tests:        ${BUILD_TESTING}")
 message(STATUS "  Build CVFEM tests:  ${BUILD_CVFEM_TESTS}")
 message(STATUS "  Doxygen (make doc): ${DOXYGEN_FOUND}  (dot: ${Doxygen_dot_FOUND})")
-message(STATUS "  LTO/IPO:            ${IPO_SUPPORTED}")
+message(STATUS "  LTO/IPO:            ${CSMP_LTO_ACTIVE}")
 list(LENGTH LIBRARY_SOURCES _src_count)
 message(STATUS "  Source files:       ${_src_count} files")
 message(STATUS "------------------------------------------------------------")
