@@ -529,7 +529,10 @@ bool IsoparametricQuadraticPyramid_Test::ConsistencyWithLinearPyramidTest()
     IsoparametricLinearPyramid    linFE(5);
     IsoparametricQuadraticPyramid quadFE;
 
-    // ... build elements ...
+    // IntegrationPoint() maps the integration point into physical space through the node coordinates XY,
+    // which are not initialised by the constructor: make the linear element the reference element
+    // (physical == parametric), so that the integration points are those of the parametric space
+    linFE.ReferenceCoordinates( linFE.XY );
 
     // Partition of unity only — corner N values differ from linear
     // because midside functions are non-zero at linear IPs
