@@ -370,6 +370,14 @@ class PDE_Integrator {
 
     /// for the elimination of Dirichlet constraints from the solution matrix; called after EstablishMatrixSetup but before accumulation
     void  EliminateEssentialConditions( const ModelSubDomain<dim,CELLTYPE>&, size_t max_offset );
+
+    /// numbers the degrees of freedom of the test operands that are not Dirichlet constraints, in the order of the nodes of the
+    /// subdomain; @a dof_indexes (sized for all DOFs, preset with NULL_IDX) receives them; returns the number of free DOFs
+    size_t  EnumerateFreeDOFs( const ModelSubDomain<dim,CELLTYPE>&, std::vector<size_t>& dof_indexes ) const;
+
+    /// whether the established matrix setup still fits the subdomain: same subdomain, same nodes in the same order, same
+    /// number of cells and the same DOFs eliminated as Dirichlet constraints; requires RenumberNodes() of the subdomain
+    bool  SetupIsValidFor( const ModelSubDomain<dim,CELLTYPE>& ) const;
   
     /// in time-dependent calculations this method assigns initial conditions to the RHS; uses node numbering
     virtual void  AssignInitialConditions( const ModelSubDomain<dim,CELLTYPE>& );
@@ -441,6 +449,10 @@ class PDE_Integrator {
         size_t nodes;
         size_t elements;
       } target_;
+
+    const void*           setup_domain_ = nullptr;        ///< subdomain for which the matrix setup was established
+    size_t                setup_cells_ = 0U;              ///< its number of cells
+    size_t                setup_node_signature_ = 0U;     ///< signature of its nodes and their order, see SetupIsValidFor()
 
   private:
 

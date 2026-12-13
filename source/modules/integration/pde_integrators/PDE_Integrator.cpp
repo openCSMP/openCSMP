@@ -32,6 +32,21 @@ using namespace std;
 
 namespace csmp {
 
+namespace {
+/// order-dependent signature (FNV-1a) of a sequence of node pointers, see PDE_Integrator::SetupIsValidFor()
+template<class ITERATOR>
+size_t nodeSequenceSignature( ITERATOR begin, ITERATOR end ) noexcept
+ {
+    uint64_t h{ 14695981039346656037ULL };
+    for ( ; begin!=end; ++begin ) {
+         h ^= static_cast<uint64_t>( reinterpret_cast<uintptr_t>( *begin ) );
+         h *= 1099511628211ULL;
+      }
+    return static_cast<size_t>(h);
+ }
+} // unnamed
+
+
 // ============================================================================
 // PDE_INTEGRATOR: CONSTRUCTORS AND DESTRUCTORS
 // ============================================================================
@@ -525,6 +540,8 @@ void  PDE_Integrator<dim,CELLTYPE,MATRIXTYPE>::Reset( bool delete_math_operators
     time_increment_ = 0.;
     retain_matrix_  = false;
     target_.nodes   = target_.elements = 0U;
+    setup_domain_   = nullptr;
+    setup_cells_    = setup_node_signature_ = 0U;
 
 } // end Reset
 
@@ -666,9 +683,16 @@ bool PDE_Integrator<dim,CELLTYPE,MATRIXTYPE>::EstablishMatrixSetup( const ModelS
    //    the user), the righthand vector and
    //    the solution vector are zeroed and nothing else is done.
    // -------------------------------------------------------------------
+   //    The setup is tied to the numbering of the nodes and to the DOFs eliminated as
+   //    Dirichlet constraints (DOF_indexes_, size and sparsity pattern of G): it is only
+   //    re-used if the subdomain still presents the same nodes in the same order, with
+   //    the same DOFs constrained. Otherwise (another Model or subdomain with the same
+   //    number of nodes, a rebuilt Model, moved Dirichlet conditions) it is re-established.
+   // -------------------------------------------------------------------
+   gref.RenumberNodes();
    if ( setup_established_ &&
-        target_.nodes == gref.Nodes() &&
-       !basic_operands_.empty() && !test_operands_.empty() )
+       !basic_operands_.empty() && !test_operands_.empty() &&
+        SetupIsValidFor( gref ) )
      {
         if ( rh_.size() > 0 ) {
              fill( rh_.begin(), rh_.end(), 0. );
@@ -694,7 +718,9 @@ bool PDE_Integrator<dim,CELLTYPE,MATRIXTYPE>::EstablishMatrixSetup( const ModelS
           }
         return false;
      }
-   else gref.RenumberNodes();
+   if ( verbose_ && setup_established_ && target_.nodes > 0U )
+     cout <<"\nPDE_Integrator::EstablishMatrixSetup: nodes or essential conditions of '"<< gref.Name()
+          <<"' differ from those of the previous setup, which is re-established."<< endl;
 
    // -------------------------------------------
    // 1. determine basic sizes for G, x, rh
@@ -946,6 +972,10 @@ bool PDE_Integrator<dim,CELLTYPE,MATRIXTYPE>::EstablishMatrixSetup( const ModelS
    // ------------------------------------------------------------------------------
    EliminateEssentialConditions( gref, offset );
 
+   // what this setup is valid for, see SetupIsValidFor()
+   setup_domain_         = &gref;
+   setup_cells_          = gref.Cells();
+   setup_node_signature_ = nodeSequenceSignature( gref.NodesBegin(), gref.NodesEnd() );
    return true;
    
  } // end EstablishMatrixSetup
@@ -2359,6 +2389,177 @@ list<string>  PDE_Integrator<dim,CELLTYPE,MATRIXTYPE>::IdentifySharedSplitBounda
 
 
 // ============================================================================
+// VALIDITY OF THE MATRIX SETUP
+// ============================================================================
+
+/**
+    Numbers the degrees of freedom of the test operands that are not Dirichlet constraints.
+    DOF_indexes_ of the setup is built with this method (EliminateEssentialConditions()), and
+    SetupIsValidFor() uses it to find out whether the constraints have moved since.
+
+    @attention relies on a 0..n contiguous numbering of the nodes of the subdomain: RenumberNodes()
+    @param dof_indexes  sized for all DOFs and preset with NULL_IDX; receives the equation number
+                        of each free DOF, NULL_IDX remains for the constrained ones
+    @return number of free DOFs
+*/
+template<uint32_t dim, template<uint32_t> class CELLTYPE, class MATRIXTYPE>
+size_t PDE_Integrator<dim,CELLTYPE,MATRIXTYPE>::EnumerateFreeDOFs( const ModelSubDomain<dim,CELLTYPE>& gref,
+                                                                   vector<size_t>& dof_indexes ) const
+ {
+    size_t DOF{0U};
+
+    // ========================================================================
+    // BUILD DOF MAPPING
+    // ========================================================================
+    
+    for ( auto& it : test_operands_ )
+      {
+        auto        niter(gref.NodesBegin());
+        csmp::Index prop_key = it.first.key;
+        size_t      offset = it.second;
+
+        if (prop_key.place != NODE)
+          throw csmp::Exception(ERROR, 
+            "PDE_Integrator<dim,CELLTYPE,MATRIXTYPE>::EnumerateFreeDOFs",
+            "So far no conditions are assigned to elements, faces, segments");
+
+        size_t  position{0U};
+        switch (prop_key.type) {
+            case SCALAR:
+              while (niter != gref.NodesEnd()) {
+                  position = (*niter)->Idx() + offset;
+                  assert( position < dof_indexes.size() );
+                  if ((*niter)->Status(prop_key) == DIRICH) 
+                    dof_indexes[position] = NULL_IDX;
+                  else {
+                      dof_indexes[position] = DOF;
+                      DOF = DOF + 1U;
+                    }
+                  niter++;
+                }
+              break;
+            case VECTOR:
+              while ( niter != gref.NodesEnd()) {
+                     for ( uint32_t i{0U}; i < dim; ++i ) {
+                          position = (*niter)->Idx() * dim + i + offset;
+                          assert( position < dof_indexes.size() );
+                          if ( (*niter)->Status(prop_key,i) == DIRICH ) 
+                            dof_indexes[position] = NULL_IDX;
+                          else {
+                               dof_indexes[position] = DOF;
+                               DOF = DOF + 1U;
+                            }
+                       }
+                    niter++;
+                 }
+              break;
+            case TENSOR: {
+                constexpr uint32_t dim2(dim * dim);
+                // tensors have flags only for their diagonal elements
+                while ( niter != gref.NodesEnd() )
+                  {
+                     for ( uint32_t i{0U}; i < dim; i++) {
+                        if ( (*niter)->Status(prop_key,i) == DIRICH )
+                          for ( uint32_t j{0U}; j < dim; j++ ) {
+                               position = (*niter)->Idx() * dim2 + i * dim + j + offset;
+                               assert( position < dof_indexes.size() );
+                               dof_indexes[position] = NULL_IDX;
+                            }
+                        else for ( uint32_t j{0U}; j < dim; j++) {
+                                  position = (*niter)->Idx() * dim2 + i * dim + j + offset;
+                                  assert( position < dof_indexes.size() );
+                                  dof_indexes[position] = DOF;
+                                  DOF = DOF + 1U;
+                               }
+
+                       }
+                    niter++;
+                  }
+                }
+              break;
+            case ARRAY:
+              // array variables only have a single flag
+              while (niter != gref.NodesEnd()) {
+                  if ( (*niter)->Status(prop_key) == DIRICH )
+                    {
+                      for ( uint32_t i{0U}; i < prop_key.dataDepth; i++) {
+                        position = (*niter)->Idx() * prop_key.dataDepth + i + offset;
+                        assert( position < dof_indexes.size() );
+                        dof_indexes[position] = NULL_IDX;
+                      }
+                    }
+                  else {
+                      for ( uint32_t i{0U}; i < prop_key.dataDepth; i++) {
+                        position = (*niter)->Idx() * prop_key.dataDepth + i + offset;
+                        assert( position < dof_indexes.size() );
+                        dof_indexes[position] = DOF;
+                        DOF = DOF + 1U;
+                      }
+                    }// end if
+                  niter++;
+                } // end while
+              break;
+            case FLAGGEDARRAY:
+              while ( niter != gref.NodesEnd() )
+                {
+                   for ( uint32_t i{0U}; i < prop_key.dataDepth; i++ )
+                      if ( (*niter)->Status(prop_key,i) == DIRICH ) {
+                           position = (*niter)->Idx() * prop_key.dataDepth + i + offset;
+                           assert( position < dof_indexes.size() );
+                           dof_indexes[position] = NULL_IDX;
+                        }
+                      else {
+                           position = (*niter)->Idx() * prop_key.dataDepth + i + offset;
+                           assert( position < dof_indexes.size() );
+                           dof_indexes[position] = DOF;
+                           DOF = DOF + 1U;
+                        }
+                   niter++;
+                }
+           break;
+            default:
+              throw csmp::Exception(FATAL_ERROR,
+                "PDE_Integrator<dim,CELLTYPE,MATRIXTYPE>::EnumerateFreeDOFs",
+                "Variable type not recognised by this method");
+            }
+          
+      } // end for (all Dirichlet flagged variables)
+    return DOF;
+ } // end EnumerateFreeDOFs
+
+
+
+/**
+    The matrix setup (DOF_indexes_, size and sparsity pattern of G, pivot vector) is specific to the
+    numbering of the nodes of a subdomain and to the DOFs that are eliminated as Dirichlet constraints.
+    The node numbering is the order of the pointer-sorted node vector of the subdomain (RenumberNodes()),
+    so that two Models built from the same mesh need not number their nodes alike.
+
+    The setup is valid for @a gref if this is the subdomain it was established for, with the same nodes
+    in the same order and the same number of cells, and if the same DOFs are Dirichlet constraints.
+    Changed values of the constraints do not invalidate it.
+
+    @attention RenumberNodes() must have been called for the subdomain.
+    @note cost: one pass over the nodes and one over the DOFs.
+*/
+template<uint32_t dim, template<uint32_t> class CELLTYPE, class MATRIXTYPE>
+bool PDE_Integrator<dim,CELLTYPE,MATRIXTYPE>::SetupIsValidFor( const ModelSubDomain<dim,CELLTYPE>& gref ) const
+ {
+    if ( static_cast<const void*>(&gref) != setup_domain_ ||
+         gref.Nodes() != target_.nodes ||
+         gref.Cells() != setup_cells_ ||
+         DOF_indexes_.empty() ) return false;
+
+    if ( nodeSequenceSignature( gref.NodesBegin(), gref.NodesEnd() ) != setup_node_signature_ ) return false;
+
+    vector<size_t> dof_indexes( DOF_indexes_.size(), NULL_IDX );
+    EnumerateFreeDOFs( gref, dof_indexes );
+    return dof_indexes == DOF_indexes_;
+ } // end SetupIsValidFor
+
+
+
+// ============================================================================
 // SYSTEM REDUCTION - CRITICAL FOR MATRIX TYPE HANDLING
 // ============================================================================
 
@@ -2397,124 +2598,7 @@ void PDE_Integrator<dim, CELLTYPE, MATRIXTYPE>::EliminateEssentialConditions( co
         "No basic operands have been specified...");
 
     // ATTENTION: unique node-numbers from 0..n-1 are required for this condensation
-    size_t DOF{0U};
-
-    // ========================================================================
-    // BUILD DOF MAPPING
-    // ========================================================================
-    
-    for ( auto& it : test_operands_ )
-      {
-        auto        niter(gref.NodesBegin());
-        csmp::Index prop_key = it.first.key;
-        size_t      offset = it.second;
-
-        if (prop_key.place != NODE)
-          throw csmp::Exception(ERROR, 
-            "PDE_Integrator<dim,CELLTYPE,MATRIXTYPE>::EliminateEssentialConditions",
-            "So far no conditions are assigned to elements, faces, segments");
-
-        size_t  position{0U};
-        switch (prop_key.type) {
-            case SCALAR:
-              while (niter != gref.NodesEnd()) {
-                  position = (*niter)->Idx() + offset;
-                  assert( position < DOF_indexes_.size() );
-                  if ((*niter)->Status(prop_key) == DIRICH) 
-                    DOF_indexes_[position] = NULL_IDX;
-                  else {
-                      DOF_indexes_[position] = DOF;
-                      DOF = DOF + 1U;
-                    }
-                  niter++;
-                }
-              break;
-            case VECTOR:
-              while ( niter != gref.NodesEnd()) {
-                     for ( uint32_t i{0U}; i < dim; ++i ) {
-                          position = (*niter)->Idx() * dim + i + offset;
-                          assert( position < DOF_indexes_.size() );
-                          if ( (*niter)->Status(prop_key,i) == DIRICH ) 
-                            DOF_indexes_[position] = NULL_IDX;
-                          else {
-                               DOF_indexes_[position] = DOF;
-                               DOF = DOF + 1U;
-                            }
-                       }
-                    niter++;
-                 }
-              break;
-            case TENSOR: {
-                constexpr uint32_t dim2(dim * dim);
-                // tensors have flags only for their diagonal elements
-                while ( niter != gref.NodesEnd() )
-                  {
-                     for ( uint32_t i{0U}; i < dim; i++) {
-                        if ( (*niter)->Status(prop_key,i) == DIRICH )
-                          for ( uint32_t j{0U}; j < dim; j++ ) {
-                               position = (*niter)->Idx() * dim2 + i * dim + j + offset;
-                               assert( position < DOF_indexes_.size() );
-                               DOF_indexes_[position] = NULL_IDX;
-                            }
-                        else for ( uint32_t j{0U}; j < dim; j++) {
-                                  position = (*niter)->Idx() * dim2 + i * dim + j + offset;
-                                  assert( position < DOF_indexes_.size() );
-                                  DOF_indexes_[position] = DOF;
-                                  DOF = DOF + 1U;
-                               }
-
-                       }
-                    niter++;
-                  }
-                }
-              break;
-            case ARRAY:
-              // array variables only have a single flag
-              while (niter != gref.NodesEnd()) {
-                  if ( (*niter)->Status(prop_key) == DIRICH )
-                    {
-                      for ( uint32_t i{0U}; i < prop_key.dataDepth; i++) {
-                        position = (*niter)->Idx() * prop_key.dataDepth + i + offset;
-                        assert( position < DOF_indexes_.size() );
-                        DOF_indexes_[position] = NULL_IDX;
-                      }
-                    }
-                  else {
-                      for ( uint32_t i{0U}; i < prop_key.dataDepth; i++) {
-                        position = (*niter)->Idx() * prop_key.dataDepth + i + offset;
-                        assert( position < DOF_indexes_.size() );
-                        DOF_indexes_[position] = DOF;
-                        DOF = DOF + 1U;
-                      }
-                    }// end if
-                  niter++;
-                } // end while
-              break;
-            case FLAGGEDARRAY:
-              while ( niter != gref.NodesEnd() )
-                {
-                   for ( uint32_t i{0U}; i < prop_key.dataDepth; i++ )
-                      if ( (*niter)->Status(prop_key,i) == DIRICH ) {
-                           position = (*niter)->Idx() * prop_key.dataDepth + i + offset;
-                           assert( position < DOF_indexes_.size() );
-                           DOF_indexes_[position] = NULL_IDX;
-                        }
-                      else {
-                           position = (*niter)->Idx() * prop_key.dataDepth + i + offset;
-                           assert( position < DOF_indexes_.size() );
-                           DOF_indexes_[position] = DOF;
-                           DOF = DOF + 1U;
-                        }
-                   niter++;
-                }
-           break;
-            default:
-              throw csmp::Exception(FATAL_ERROR,
-                "PDE_Integrator<dim,CELLTYPE,MATRIXTYPE>::EliminateEssentialConditions",
-                "Variable type not recognised by this method");
-            }
-          
-      } // end for (all Dirichlet flagged variables)
+    const size_t DOF = EnumerateFreeDOFs( gref, DOF_indexes_ );
 
     // ========================================================================
     // ERASE GLOBAL SOLUTION MATRIX (SparseMatrix or CompressedRowMatrx)

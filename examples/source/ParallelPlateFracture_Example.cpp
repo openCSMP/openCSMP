@@ -320,8 +320,8 @@ void ParallelPlateFracture_Example::Run()
 
 
     // 15. Reuse the fluid pressure algorithm and compute new fluid pressure
-    //     for the new Model
     // ----------------------------------------------------------------------
+    // (the matrix gets rebuild because we now have different Dirichlet boundary conditions)
     total_pressure_quadratic.Reset(false);
     model_from_vset.Apply( total_pressure_quadratic );
 

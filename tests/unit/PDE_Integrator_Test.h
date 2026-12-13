@@ -105,7 +105,7 @@ TODO
 @todo test accumulation of a coupled system
 @todo test that the contacts between domain and boundaries are identified correctly for the accumulation of surface integrals at the boundary
 @todo move all the testing that relates to matrix inversion into Solver_Test and specific subclasses
-@todo test repeated use of integrator in a time-dependent problem:  matrix retention vs. reconstruction, test change of DOF from step to step
+@todo test repeated use of integrator in a time-dependent problem:  matrix retention vs. reconstruction (change of DOF from step to step: TestReuseOfMatrixSetup())
 
 */
 class PDE_Integrator_Test : public Test {
@@ -123,6 +123,8 @@ class PDE_Integrator_Test : public Test {
     
     /// checks that element matrices and vectors end up in the right place
     void TestAssembly();
+    /// re-use of a PDE_Integrator: on another Model with the same number of nodes, with moved and with merely changed Dirichlet conditions
+    void TestReuseOfMatrixSetup();
     void ResetModelProperties();
     
     void TestAssemblySingleScalarNoDirichlet( bool debug );

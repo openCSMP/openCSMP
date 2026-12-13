@@ -67,8 +67,8 @@ class ComputationalSettings {
                                               double current_delta_t, 
                                               double max_delta_t );
   
-    void            RemoveAllOutputtimes() { output_times_.clear(); }
-    void            RemoveAllMonitortimes(){ output_times_.clear(); }
+    void            RemoveAllOutputTimes()  { output_times_.clear(); }
+    void            RemoveAllMonitorTimes() { monitor_times_.clear(); }
 
     /// step through output times
     double                           PopOutputTime();

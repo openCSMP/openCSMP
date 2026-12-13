@@ -17,3 +17,14 @@ FRAC_VOLUMES	complete	fluid pressure	1.0e6
 LEFT	Dirichlet	fluid pressure		2.0e6	2.0e6	2.0e6	2.0e6
 RIGHT	Dirichlet	fluid pressure		1.5e6	1.5e6	1.5e6	1.5e6
 LEFT	Plain		concentration		3.	3.	3.	3.
+
+# computational settings (read by PassiveAdvectionOfTracer_Example): run duration [s] and
+# times [s] at which the concentration is written to VTK; the fastest pore velocity of about
+# 6.5e-3 m/s carries the tracer across the 10 m model in roughly 1550 s
+time stepping	daring
+duration	1550.
+output time	310.
+output time	620.
+output time	930.
+output time	1240.
+output time	1550.

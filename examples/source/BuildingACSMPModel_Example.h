@@ -16,7 +16,7 @@ namespace csmp {
     accesses regions and boundaries, reads and writes variables,
     introduces PropertyHandle, sets Dirichlet flags on the FRONT/BACK
     boundaries and writes a legacy VTK file (x-coordinate1.vtk).
-    Default model: 'one_sphere_0.45_tetra' (3D), variable file: example25.txt.
+    Default model: 'one_sphere_0.45_tetra' (3D), variable file: PassiveAdvectionOfTracer_Example-variables.txt.
 */
 class BuildingACSMPModel_Example final : public Example {
 public:

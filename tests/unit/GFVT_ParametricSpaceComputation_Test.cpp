@@ -335,7 +335,7 @@ void GFVT_ParametricSpaceComputation_Test::BenchmarkGlobalVersusParametricIntegr
      string  model_name("prism_test");
      // string  model_name("fracs4");
 
-      ANSYS_Model3D  model( model_name.c_str(), "example25.txt");
+      ANSYS_Model3D  model( model_name.c_str(), "PassiveAdvectionOfTracer_Example-variables.txt");
       printModelDimensions( model, true );
       model.InstantiateFiniteVolumes();
 
@@ -1239,7 +1239,7 @@ static void testSchemeAsComponent()
       //cout <<"\nmain: Enter name of 'ANSYS TETRA' input file (binary): ";
       //cin >> model_name;
 
-      ANSYS_Model3D  model3D( model_name.c_str(), "example25.txt");
+      ANSYS_Model3D  model3D( model_name.c_str(), "PassiveAdvectionOfTracer_Example-variables.txt");
       printModelDimensions( model3D, true );
 
 

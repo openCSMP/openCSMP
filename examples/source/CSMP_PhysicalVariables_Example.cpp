@@ -30,7 +30,7 @@
     - one_sphere_0.45_tetra  (CSMP binary files + -configuration.txt;
                               the configuration file is only copied,
                               not read, by this example)
-    - example25.txt          (variable definition file)
+    - PassiveAdvectionOfTracer_Example-variables.txt          (variable definition file)
 
     Steps 1–6 work on stand-alone variables; the model (default
     'one_sphere_0.45_tetra', 3D, 14863 nodes, 77011 tetrahedra) is used in
@@ -76,7 +76,7 @@ void CSMP_PhysicalVariables_Example::Specifications()
                     "flags, placements, interpolation, extrapolation, "
                     "and DenseMatrix assignment." );
     AddRequirement( "one_sphere_0.45_tetra (CSMP binary files, "
-                    "-configuration.txt), example25.txt" );
+                    "-configuration.txt), PassiveAdvectionOfTracer_Example-variables.txt" );
 }
 
 
@@ -126,7 +126,7 @@ void CSMP_PhysicalVariables_Example::Run()
     if ( !user_input.empty() ) model_name = user_input;
 
     const string file_name     = GetExampleFileName( __FILE__ );
-    const string variable_file = "example25.txt";
+    const string variable_file = "PassiveAdvectionOfTracer_Example-variables.txt";
 
     CreateWorkingDirectoryAndCopyInputModelFiles( file_name, model_name,
                                                   variable_file, model_name );

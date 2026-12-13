@@ -46,7 +46,7 @@
 
     - one_sphere_0.45_tetra  (CSMP binary files + -configuration.txt,
                               the latter only copied, not used)
-    - example25.txt          (variable definition file)
+    - PassiveAdvectionOfTracer_Example-variables.txt          (variable definition file)
 
     @author S.K. Matthai
 */
@@ -80,7 +80,7 @@ void BuildingACSMPModel_Example::Specifications()
                     "querying, reading and writing variables, "
                     "boundary conditions, and VTK output." );
     AddRequirement( "one_sphere_0.45_tetra (CSMP binary files, "
-                    "-configuration.txt), example25.txt" );
+                    "-configuration.txt), PassiveAdvectionOfTracer_Example-variables.txt" );
 }
 
 
@@ -127,7 +127,7 @@ void BuildingACSMPModel_Example::Run()
     if ( !user_input.empty() ) model_name = user_input;
 
     const string file_name     = GetExampleFileName( __FILE__ );
-    const string variable_file = "example25.txt";
+    const string variable_file = "PassiveAdvectionOfTracer_Example-variables.txt";
 
     CreateWorkingDirectoryAndCopyInputModelFiles( file_name, model_name,
                                                   variable_file, model_name );

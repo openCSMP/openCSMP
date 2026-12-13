@@ -39,6 +39,34 @@ using namespace std;
 
 namespace csmp {
 
+namespace {
+
+/**
+   Advances the transport from model time 0 to the run duration of 'settings', stopping at
+   every output time on the way: advance( Δt ) is called for each interval and output( n )
+   after it, n = 1, 2, ... Output times beyond the duration are ignored; if the last output
+   time is shorter than the duration, the remainder is computed and output as well.
+*/
+template<class ADVANCE, class OUTPUT>
+void advanceThroughOutputTimes( const ComputationalSettings& settings, ADVANCE advance, OUTPUT output )
+ {
+    const double  duration{ settings.Duration() };
+    double        model_time{ 0. };
+    int           output_no{ 0 };
+    auto step_to = [&]( double next_time ) {
+         cout <<"\n\tadvecting from t = "<< model_time <<" s to t = "<< next_time <<" s"<< endl;
+         advance( next_time - model_time );
+         model_time = next_time;
+         output( ++output_no );
+      };
+    for ( auto it = settings.OutputTimesBegin(); it != settings.OutputTimesEnd(); ++it )
+         if ( *it > model_time && *it <= duration ) step_to( *it );
+    if ( model_time < duration ) step_to( duration );
+ }
+
+} // end anonymous namespace
+
+
 void PassiveAdvectionOfTracer_Example::Specifications()
   {
     SetTitle( "FVM passive advection of concentration in FEM velocity field" );
@@ -49,11 +77,13 @@ void PassiveAdvectionOfTracer_Example::Specifications()
     AddDescription( "steady-state pressure ∇·((k/μ) ∇p) + Q = 0 (FEM, μ = 10⁻³ Pa·s), v = −(k/μ) ∇p, then node-centred" );
     AddDescription( "finite-volume advection φ ∂c/∂t + ∇·(vc) = 0 (prism_test: p = 2 MPa LEFT, 1.5 MPa RIGHT, c = 3 on LEFT)" );
     AddDescription( "prompts: model name (ENTER = 'prism_test'), transport method 1–8, region restriction (methods 1, 3)," );
-    AddDescription( "advection time [s] and (implicit methods) Courant multiplier; method 3 runs 5 substeps of time/5" );
-    AddDescription( "the run time scales with advection time / (Courant increment × multiplier); for prism_test the" );
-    AddDescription( "Courant increment is ≈ 14 s and the fastest pore velocity ≈ 6.5·10⁻³ m/s over the 10 m model" );
+    AddDescription( "and (implicit methods) the Courant multiplier; run duration and output times are read from the" );
+    AddDescription( "computational settings block at the end of '<model>-configuration.txt' (prism_test: 1550 s," );
+    AddDescription( "concentration written to VTK every 310 s); the run time scales with duration / (Courant increment" );
+    AddDescription( "× multiplier); for prism_test the Courant increment is ≈ 14 s and the fastest pore velocity" );
+    AddDescription( "≈ 6.5·10⁻³ m/s over the 10 m model" );
     AddRequirement( "source files: 'PassiveAdvectionOfTracer_Example.cpp' and '*.h'" );
-    AddRequirement( "prism_test (csmp binary files), -configuration.txt, variables(example25.txt)");
+    AddRequirement( "prism_test (csmp binary files), -configuration.txt, variables(PassiveAdvectionOfTracer_Example-variables.txt)");
   }
 
 
@@ -65,15 +95,18 @@ void PassiveAdvectionOfTracer_Example::Specifications()
     3D passive tracer advection combining finite elements (for pressure, ∇·((k/μ) ∇p) + Q = 0)
     with finite volumes (for advection of concentration profile, φ ∂c/∂t + ∇·(vc) = 0)
 
-    Menu: 1 = explicit O(1) (CFL multiplier fixed to 0.1), 2 = explicit O(2), 3 = implicit O(1)
-    (5 substeps, VTK output concentration1…5), 4 = implicit O(2) in space, 5 = like 4 (the
-    bijective-mapping flag is only reported, not used), 6, 7 = tests of finite-volume flux
-    balance, 8 = test of all NodeCenteredFiniteVolumeTransport methods.
+    Menu: 1 = explicit O(1) (CFL multiplier fixed to 0.1), 2 = explicit O(2), 3 = implicit O(1),
+    4 = implicit O(2) in space, 5 = like 4 (the bijective-mapping flag is only reported, not used),
+    6, 7 = tests of finite-volume flux balance, 8 = test of all NodeCenteredFiniteVolumeTransport methods.
+
+    Methods 1-5 advect over the run duration given in the computational settings block of
+    '<model>-configuration.txt' and write the concentration to VTK at each of its output times
+    (concentration1, concentration2, ...).
 
     User can test degree of CFL overstepping that the model can cope with
     and what the consequences are for the shape of the advection front.
 
-    Use model 'prism_test' (csmp binary files, prism_test-configuration.txt, example25.txt)
+    Use model 'prism_test' (csmp binary files, prism_test-configuration.txt, PassiveAdvectionOfTracer_Example-variables.txt)
     as input file suite; other native models need their own '<model>-configuration.txt'.
 */
 void PassiveAdvectionOfTracer_Example::Run()
@@ -86,7 +119,7 @@ void PassiveAdvectionOfTracer_Example::Run()
   cout <<"\nmain: Enter name of 'ANSYS TETRA' input file (binary): ";
   cin >> model_name;
 
-  ANSYS_Model3D  model3D( model_name.c_str(), "example25.txt");
+  ANSYS_Model3D  model3D( model_name.c_str(), "PassiveAdvectionOfTracer_Example-variables.txt");
   */
 
 
@@ -101,23 +134,18 @@ void PassiveAdvectionOfTracer_Example::Run()
 
   //find the name of current example source file
   string file_name = GetExampleFileName(__FILE__);
-  string variable_file = "example25.txt";
+  string variable_file = "PassiveAdvectionOfTracer_Example-variables.txt";
   string config_file = model_name;
   //create of directory with current example name, go into this directory, and copy input files into it.
   CreateWorkingDirectoryAndCopyInputModelFiles(file_name, model_name, variable_file, config_file);
+
+
+ // ------------------------------------------------------------
+ // 2. Building model and checking it including mesh quality
+ // ------------------------------------------------------------
   //reads model from CSMP's native binary files, but creating (additional) storage based on supplied variable file
   Model<3U>  model3D(model_name, variable_file);
-
-
- // ------------------------------------------------------------
- // 2. checking model and mesh quality
- // ------------------------------------------------------------
   printModelDimensions( model3D, true );
-  // different ways of printing what a model actually consists of
-  model3D.Out();
-  model3D.RegionsOut();
-  model3D.BoundariesOut();
-  model3D.SplitBoundariesOut();
 
   MeshDiagnostics<3U>  mesh_check;
   double             vol_min, vol_max;
@@ -130,20 +158,28 @@ void PassiveAdvectionOfTracer_Example::Run()
  // 3. configuring the model
  // ------------------------------------------------------------
   InputDataManager<3U>  model_configuration;
-//  model_configuration.ConfigureFromFile( model3D, model_name.c_str(),
-//                                         false, true, true, true, false );
 
-  // the boolean variables determine which blocks in the input file shall be read
+  // the boolean variables determine which blocks in the input file shall be read; blocks are
+  // counted in the order in which they appear, so only those present in the file may be enabled,
+  // otherwise a later block (e.g. the computational settings) gets parsed as the wrong block
     ComputationalSettings  run_settings;
     model_configuration.ConfigureFromFile( model3D,
                                            model_name.c_str(),
-                                           false, 
+                                           false,  // 1) regions from parameter ranges
                                            true,   // 2) default prop.values
                                            true,   // 3) group prop.values
                                            true,   // 4) essential box-boundary conditions
-                                           true,   // 5) essential flags
-                                           true,   // 6) boundary conditions
-                                           run_settings );
+                                           false,  // 5) essential flags
+                                           false,  // 6) boundary conditions
+                                           run_settings );   // computational settings block that follows
+
+  // the transport methods take run duration and output times from the computational settings
+  if ( run_settings.Duration() <= 0. )
+    throw csmp::Exception( ERROR, "PassiveAdvectionOfTracer_Example::Run",
+                           "no positive 'duration' found in the computational settings block of '"
+                           + model_name + "-configuration.txt'; please append one, e.g. 'duration<TAB>1550.'"
+                           " followed by 'output time<TAB>...' lines" );
+  run_settings.Out();
 
   Standard_IO_Handler  stdio;
   printRangeOfVariable( model3D, stdio, "permeability" );
@@ -190,10 +226,11 @@ void PassiveAdvectionOfTracer_Example::Run()
 
 
  // -----------------------------------------------------------------------
- // 6. Demonstration of the generic transport algorithm
- //   (here you can compare different schemes with one another and
- //    overstep CFL to see how this adds numerical diffusion to the solution)
- // -----------------------------------------------------------------------
+ // 6. Demonstration of the legacy transport algorithms in CSMP
+ //    source/integration/finite_volumes/legacy_transport_scheme/
+ //    This example compares different schemes with one another and shows the consequences of
+ //    overstepping CFL in the 1st order scheme adding numerical diffusion to the solution)
+ // ---------------------------------------------------------------------------------------
   printModelDimensions( model3D, true );
 
   model3D.InstantiateFiniteVolumes();
@@ -210,32 +247,30 @@ void PassiveAdvectionOfTracer_Example::Run()
        case 1:
           cout <<"\nmain: Would you like to restrict computation to group (yes=1, 0=no)? ";
           cin >> tmethod;
-          if ( tmethod != 1 ) AdvectVariableExplicit( model3D, false /* second order=false */ );
+          if ( tmethod != 1 ) AdvectVariableExplicit( model3D, run_settings, vtk_output, false /* second order=false */ );
           else {
                string group_name;
                cout <<"\nmain: Enter name of model region: ";
                cin >> group_name;
-               AdvectVariableExplicit( model3D, group_name.c_str(), false /* second order=false */ );
-               vtk_output.OutputDataToVTK( model3D, group_name.c_str(), "new-concentration", "new concentration", 1, true );
+               AdvectVariableExplicit( model3D, run_settings, vtk_output, group_name.c_str(), false /* second order=false */ );
             }
          break;
-       case 2:  AdvectVariableExplicit( model3D, true );
+       case 2:  AdvectVariableExplicit( model3D, run_settings, vtk_output, true );
          break;
        case 3:
           cout <<"\nmain: Would you like to restrict computation to model region (yes=1, 0=no)? ";
           cin >> tmethod;
-          if ( tmethod != 1 ) AdvectVariableFirstOrderImplicit( model3D, vtk_output );
+          if ( tmethod != 1 ) AdvectVariableFirstOrderImplicit( model3D, run_settings, vtk_output );
           else {
                string group_name;
                cout <<"\nmain: Enter name of region: ";
                cin >> group_name;
-               AdvectVariableFirstOrderImplicit( model3D, group_name.c_str() );
-               vtk_output.OutputDataToVTK( model3D, group_name.c_str(), "concentration", "concentration", 1, true );
+               AdvectVariableFirstOrderImplicit( model3D, run_settings, vtk_output, group_name.c_str() );
             }
          break;
-       case 4:  AdvectVariableSecondOrderImplicit( model3D, false );
+       case 4:  AdvectVariableSecondOrderImplicit( model3D, run_settings, vtk_output, false );
          break;
-       case 5:  AdvectVariableSecondOrderImplicit( model3D, true );
+       case 5:  AdvectVariableSecondOrderImplicit( model3D, run_settings, vtk_output, true );
          break;
        case 6:
            cout <<"\nmain: Calculated flux mismatch: ";
@@ -291,11 +326,9 @@ void PassiveAdvectionOfTracer_Example::Run()
 //
 // *************************************************************************************************
 
-void PassiveAdvectionOfTracer_Example::AdvectVariableExplicit( Model<3U>& sg, bool second_order )
+void PassiveAdvectionOfTracer_Example::AdvectVariableExplicit( Model<3U>& sg, const ComputationalSettings& settings,
+                                                               VTK_Interface<3U>& vtkOut, bool second_order )
  {
-  // ESTABLISHING OUTPUTSTREAM FROM BASECLASS
-  //ostream &cout = *GetStream();
-
   ExplicitNodeCenteredFiniteVolumeTransport<3U,ExplicitStencilProcessor>  explicit_advector(
                                                                             "Model", sg,
                                                                             "porosity",
@@ -308,25 +341,22 @@ void PassiveAdvectionOfTracer_Example::AdvectVariableExplicit( Model<3U>& sg, bo
    if ( second_order ) cout <<" IMPES: SECOND ORDER SCHEME."<< endl;
    else                cout <<" IMPES: FIRST ORDER SCHEME."<< endl;
    cout <<"\nThe grid Courant number is "<< explicit_advector.AnisotropicCourantIncrement() << endl;
-   cout <<"\nEnter advection time: ";
-   double time_interval;
-   cin >> time_interval;
 
    cout <<"\n\tMeasuring the time required to solve the advection problem."<< endl;
    clock_t ticks = clock();
-   explicit_advector.AdvectVariable( time_interval, 0.1, true, false );
+   advanceThroughOutputTimes( settings,
+                              [&]( double dt ) { explicit_advector.AdvectVariable( dt, 0.1, true, false ); },
+                              [&]( int n )     { vtkOut.OutputDataToVTK( sg, "concentration", "concentration", n ); } );
    ticks = clock() - ticks;
-   cout <<"\n\n\tCPU clock ticks used for advection step: "<< ticks << endl;
+   cout <<"\n\n\tCPU clock ticks used for advection: "<< ticks << endl;
 
 } // end advectVariableExplicit
 
 
 
-void PassiveAdvectionOfTracer_Example::AdvectVariableExplicit( Model<3U>& sg, const char* region, bool second_order )
+void PassiveAdvectionOfTracer_Example::AdvectVariableExplicit( Model<3U>& sg, const ComputationalSettings& settings,
+                                                               VTK_Interface<3U>& vtkOut, const char* region, bool second_order )
  {
-  // ESTABLISHING OUTPUTSTREAM FROM BASECLASS
-  //ostream &cout = *GetStream();
-
   ExplicitNodeCenteredFiniteVolumeTransport<3U,ExplicitStencilProcessor>  explicit_advector(
                                                                             region, sg,
                                                                             "porosity",
@@ -339,89 +369,73 @@ void PassiveAdvectionOfTracer_Example::AdvectVariableExplicit( Model<3U>& sg, co
    if ( second_order ) cout <<" IMPES: SECOND ORDER SCHEME."<< endl;
    else                cout <<" IMPES: FIRST ORDER SCHEME."<< endl;
    cout <<"\nThe grid Courant number is "<< explicit_advector.AnisotropicCourantIncrement() << endl;
-   cout <<"\nEnter advection time: ";
-   double time_interval;
-   cin >> time_interval;
 
    cout <<"\n\tMeasuring the time required to solve the advection problem."<< endl;
-  clock_t ticks = clock();
-  explicit_advector.AdvectVariable( time_interval, 0.1, true, false );
-  ticks = clock() - ticks;
-  cout <<"\n\n\tCPU clock ticks used for advection step: "<< ticks << endl;
+   clock_t ticks = clock();
+   advanceThroughOutputTimes( settings,
+                              [&]( double dt ) { explicit_advector.AdvectVariable( dt, 0.1, true, false ); },
+                              [&]( int n )     { vtkOut.OutputDataToVTK( sg, region, "concentration", "concentration", n, true ); } );
+   ticks = clock() - ticks;
+   cout <<"\n\n\tCPU clock ticks used for advection: "<< ticks << endl;
 
 } // end advectVariableExplicit
 
 
 
-
-
-
-
-
-void PassiveAdvectionOfTracer_Example::AdvectVariableFirstOrderImplicit( Model<3U>& sg, VTK_Interface<3U>& vtkOut )
+void PassiveAdvectionOfTracer_Example::AdvectVariableFirstOrderImplicit( Model<3U>& sg, const ComputationalSettings& settings,
+                                                                         VTK_Interface<3U>& vtkOut )
  {
-    // ESTABLISHING OUTPUTSTREAM FROM BASECLASS
-    //ostream &cout = *GetStream();
-
     NodeCenteredFiniteVolumeTransport<3U>  advector( "Model", sg,
                                                      "porosity", "concentration", "velocity",
                                                      "nodal fluid volume source",false, false );
 
     cout <<"\n\nadvectVariableFirstOrderImplicit: Configuring TRANSPORT simulation: IMPIMS"<< endl;
     cout <<"\nThe grid Courant number is "<< advector.AnisotropicCourantIncrement();
-    cout.flush();
-    cout <<"\nEnter advection time deduced from flow velocity and model-X extent (in seconds) and Courant multiplier: ";
-    double time_interval, Courant_multiplier;
-    cin >> time_interval >> Courant_multiplier;
+    cout <<"\nEnter Courant multiplier: ";
+    double Courant_multiplier;
+    cin >> Courant_multiplier;
+
     cout <<"\n\tMeasuring the time required to solve the advection problem."<< endl;
     clock_t ticks = clock();
-    for ( int i=0; i<5; ++i ) {
-        advector.AdvectVariable( time_interval/5, Courant_multiplier );
-        vtkOut.OutputDataToVTK( sg, "concentration", "concentration", i+1 );
-     }
+    advanceThroughOutputTimes( settings,
+                               [&]( double dt ) { advector.AdvectVariable( dt, Courant_multiplier ); },
+                               [&]( int n )     { vtkOut.OutputDataToVTK( sg, "concentration", "concentration", n ); } );
     ticks = clock() - ticks;
-    cout <<"\n\n\tCPU clock ticks used for advection step: "<< ticks << endl;
+    cout <<"\n\n\tCPU clock ticks used for advection: "<< ticks << endl;
 
  } // end advectVariableFirstOrderImplicit
 
 
 
-
-
 // restricted to a group
-void PassiveAdvectionOfTracer_Example::AdvectVariableFirstOrderImplicit( Model<3U>& sg, const char* group )
+void PassiveAdvectionOfTracer_Example::AdvectVariableFirstOrderImplicit( Model<3U>& sg, const ComputationalSettings& settings,
+                                                                         VTK_Interface<3U>& vtkOut, const char* group )
  {
-  // ESTABLISHING OUTPUTSTREAM FROM BASECLASS
-  //ostream &cout = *GetStream();
-
   NodeCenteredFiniteVolumeTransport<3U>  advector( group, sg,
                                                   "porosity", "concentration", "velocity",
                                                   "nodal fluid volume source", false, false );
 
   cout <<"\n\nadvectVariableFirstOrderImplicit: Configuring TRANSPORT simulation: IMPIMS for region'"<< group <<"'"<< endl;
   cout <<"\nThe grid Courant number is "<< advector.AnisotropicCourantIncrement() << endl;
-
-  cout <<"\nEnter advection time deduced from flow velocity and model-X extent (in seconds) and Courant multiplier: ";
-  double time_interval, Courant_multiplier;
-  cin >> time_interval >> Courant_multiplier;
+  cout <<"\nEnter Courant multiplier: ";
+  double Courant_multiplier;
+  cin >> Courant_multiplier;
 
   cout <<"\n\tMeasuring the time required to solve the advection problem."<< endl;
   clock_t ticks = clock(); //         fluxbalancecorrection=false, updateporevols=false
-  advector.AdvectVariable( time_interval, Courant_multiplier, false, false );
+  advanceThroughOutputTimes( settings,
+                             [&]( double dt ) { advector.AdvectVariable( dt, Courant_multiplier, false, false ); },
+                             [&]( int n )     { vtkOut.OutputDataToVTK( sg, group, "concentration", "concentration", n, true ); } );
   ticks = clock() - ticks;
-  cout <<"\n\n\tCPU clock ticks used for advection step: "<< ticks << endl;
+  cout <<"\n\n\tCPU clock ticks used for advection: "<< ticks << endl;
 
  } // end advectVariableFirstOrderImplicit
 
 
 
-
-
-void PassiveAdvectionOfTracer_Example::AdvectVariableSecondOrderImplicit( Model<3U>& sg, bool bijective_mapping )
+void PassiveAdvectionOfTracer_Example::AdvectVariableSecondOrderImplicit( Model<3U>& sg, const ComputationalSettings& settings,
+                                                                          VTK_Interface<3U>& vtkOut, bool bijective_mapping )
  {
-  // ESTABLISHING OUTPUTSTREAM FROM BASECLASS
-  //ostream &cout = *GetStream();
-
   NodeCenteredFiniteVolumeTransport<3U>  advector( "Model", sg,
                                                    "porosity", "concentration", "velocity",
                                                    "nodal fluid volume source", true, false );
@@ -430,26 +444,25 @@ void PassiveAdvectionOfTracer_Example::AdvectVariableSecondOrderImplicit( Model<
   if ( bijective_mapping ) cout <<" IMPIMS with BIJECTIVE MAPPING."<< endl;
   else                     cout <<" IMPIMS without BIJECTIVE MAPPING."<< endl;
   cout <<"\nThe grid Courant number is "<< advector.AnisotropicCourantIncrement() << endl;
-  cout <<"\nEnter advection time deduced from flow velocity and model-X extent (in seconds) and Courant multiplier: ";
-  double time_interval, Courant_multiplier;
-  cin >> time_interval >> Courant_multiplier;
+  cout <<"\nEnter Courant multiplier: ";
+  double Courant_multiplier;
+  cin >> Courant_multiplier;
 
   cout <<"\n\tMeasuring the time required to solve the advection problem."<< endl;
   clock_t ticks = clock(); //                  flux_balance_correction  update_pore_volumes
-  advector.AdvectVariable( time_interval, Courant_multiplier, true, false );
+  advanceThroughOutputTimes( settings,
+                             [&]( double dt ) { advector.AdvectVariable( dt, Courant_multiplier, true, false ); },
+                             [&]( int n )     { vtkOut.OutputDataToVTK( sg, "concentration", "concentration", n ); } );
   ticks = clock() - ticks;
-  cout <<"\n\n\tCPU clock ticks used for advection step: "<< ticks << endl;
+  cout <<"\n\n\tCPU clock ticks used for advection: "<< ticks << endl;
 
  } // end advectVariableSecondOrderImplicit
 
 
 
-
- void PassiveAdvectionOfTracer_Example::AdvectVariableSecondOrderImplicitSecondOrderInTime( Model<3U>& sg, bool bijective_mapping )
+ void PassiveAdvectionOfTracer_Example::AdvectVariableSecondOrderImplicitSecondOrderInTime( Model<3U>& sg, const ComputationalSettings& settings,
+                                                                                            VTK_Interface<3U>& vtkOut, bool bijective_mapping )
    {
-     // ESTABLISHING OUTPUTSTREAM FROM BASECLASS
-     //ostream &cout = *GetStream();
-
     NodeCenteredFiniteVolumeTransport<3U>  advector( "Model", sg,
                                                      "porosity", "concentration", "velocity",
                                                      "nodal fluid volume source", true, true );
@@ -458,17 +471,19 @@ void PassiveAdvectionOfTracer_Example::AdvectVariableSecondOrderImplicit( Model<
     if ( bijective_mapping ) cout <<" IMPIMS with BIJECTIVE MAPPING."<< endl;
     else                     cout <<" IMPIMS without BIJECTIVE MAPPING."<< endl;
     cout <<"\nThe grid Courant number is "<< advector.AnisotropicCourantIncrement() << endl;
-    cout <<"\nEnter advection time deduced from flow velocity and model-X extent (in seconds) and Courant multiplier: ";
-    double time_interval, Courant_multiplier;
-    cin >> time_interval >> Courant_multiplier;
+    cout <<"\nEnter Courant multiplier: ";
+    double Courant_multiplier;
+    cin >> Courant_multiplier;
 
     cout <<"\n\tMeasuring the time required to solve the advection problem."<< endl;
     clock_t ticks = clock();
-    advector.AdvectVariable( time_interval, Courant_multiplier, bijective_mapping );
+    advanceThroughOutputTimes( settings,
+                               [&]( double dt ) { advector.AdvectVariable( dt, Courant_multiplier, bijective_mapping ); },
+                               [&]( int n )     { vtkOut.OutputDataToVTK( sg, "concentration", "concentration", n ); } );
     ticks = clock() - ticks;
-    cout <<"\n\n\tCPU clock ticks used for advection step: "<< ticks << endl;
+    cout <<"\n\n\tCPU clock ticks used for advection: "<< ticks << endl;
 
-   } // end advectVariableSecondOrderImplicit
+   } // end advectVariableSecondOrderImplicitSecondOrderInTime
 
 
 

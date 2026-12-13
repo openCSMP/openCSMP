@@ -38,7 +38,7 @@ void ErrorMetric_Example::Specifications()
   AddDescription( "interpolation error estimate e = maxᵢ dᵢ²|λᵢ|/8 (Pa) with its error metric tensor M = Σ (dᵢ²|λᵢ|/8) vᵢvᵢᵀ;" );
   AddDescription( "results also in <model>_error_metric*.vtu (show M with ParaView's Tensor Glyph filter)" );
   AddRequirement( "CSMP native format model 'prism_test' (prompted, default) in csmp_native_format_models," );
-  AddRequirement( "  prism_test-configuration.txt and example25.txt (variable file) in variables_and_configuration_files" );
+  AddRequirement( "  prism_test-configuration.txt and PassiveAdvectionOfTracer_Example-variables.txt (variable file) in variables_and_configuration_files" );
   AddRequirement( "  (model must contain regions 'Model', 'FRAC_VOLUMES' and 'MATRIX')" );
 }
 
@@ -59,7 +59,7 @@ void ErrorMetric_Example::Specifications()
    e in "discretization error magnitude" and e/(p_max − p_min) in "relative discretization error".
 
    Default input: CSMP native model 'prism_test' (binary files) with
-   prism_test-configuration.txt and variable file example25.txt.
+   prism_test-configuration.txt and variable file PassiveAdvectionOfTracer_Example-variables.txt.
    Output (VTK): fluid-pressure1, velocity1, volume-flux1, hessian1 (+ FRAC_VOLUMES_/MATRIX_),
    curl1 (+ FRAC_VOLUMES_), discretization-error1, discretization-error-magnitude1 (+ FRAC_VOLUMES_).
    Output (VTU): <model>_error_metric (fluid pressure, velocity, maximum curl, discretization error,
@@ -73,7 +73,7 @@ void ErrorMetric_Example::Run()
 
     /*
     const string model_name("prism_test");
-    ANSYS_Model3D  model( model_name.c_str(), "example25.txt" );
+    ANSYS_Model3D  model( model_name.c_str(), "PassiveAdvectionOfTracer_Example-variables.txt" );
     */
 
     // ------------------------------------------------------------
@@ -87,7 +87,7 @@ void ErrorMetric_Example::Run()
 
     //find the name of current example source file
     string file_name = GetExampleFileName(__FILE__);
-    string variable_file = "example25.txt";
+    string variable_file = "PassiveAdvectionOfTracer_Example-variables.txt";
     string config_file = model_name;
     //create of directory with current example name, go into this directory, and copy input files into it.
     CreateWorkingDirectoryAndCopyInputModelFiles(file_name, model_name, variable_file, config_file);

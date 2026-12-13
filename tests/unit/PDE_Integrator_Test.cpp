@@ -15,6 +15,7 @@
 #include "NumJacobianIntegral_N_mT_B_dV.h"
 #include "NumIntegral_NT_lhsop_N_dV.h"
 #include "NumIntegral_NT_rhsop_N_dV.h"
+#include "NumIntegral_dNT_lhsop_dN_dV.h"
 #include "NumIntegral_PT_op_dV.h"
 
 #include "VSet.h"
@@ -1463,7 +1464,127 @@ void PDE_Integrator_Test::run()
     //=================================================================
     TestBlockStructuredCoupledFEM_AssemblyWithDirichletElimination( true /* debug */ );
 
+    //=================================================================
+    // re-use of the integrator when nodes or Dirichlet conditions differ
+    //=================================================================
+    TestReuseOfMatrixSetup();
+
   } // end run
+
+
+
+
+/**
+    A PDE_Integrator that has been used keeps its matrix setup for the next use: the map of the degrees of freedom with
+    the Dirichlet constraints eliminated, and the size and sparsity pattern of the solution matrix. This is only correct
+    if the nodes, their numbering and the constrained DOFs are still the same. The test re-uses one integrator, without
+    Reset(), and compares each solution with that of a new integrator:
+
+    1. on a second Model with the same number of nodes, but Dirichlet conditions on other boundaries
+       (previously the setup of the first Model was applied, giving a wrong solution without any message);
+    2. back on the first Model;
+    3. on the first Model after its Dirichlet conditions were moved to other boundaries;
+    4. on the first Model after only the values of the Dirichlet conditions changed: here the setup must be kept.
+*/
+void PDE_Integrator_Test::TestReuseOfMatrixSetup()
+ {
+    cout <<"\nPDE_Integrator_Test::TestReuseOfMatrixSetup: starting test."<< endl;
+
+    VSet<2U> vset;
+    create_Square_VSet( vset, 6, 1.0 );
+    Model<2U> first( vset, "CSMP-1phase-variables.txt" ), second( vset, "CSMP-1phase-variables.txt" );
+    _test( first.Region("Model").Nodes() == second.Region("Model").Nodes() );
+
+    for ( Model<2U>* m : { &first, &second } ) {
+         m->InputPropertyValue( "fluid pressure", makeScalar(PLAIN,0.) );
+         m->InputPropertyValue( "conductivity", makeScalar(PLAIN,2.) );
+         m->InputPropertyValue( "fluid volume source", makeScalar(PLAIN,1.) );
+      }
+    first.InputBoundaryValue( LEFT,  "fluid pressure", makeScalar(DIRICH,1.) );
+    first.InputBoundaryValue( RIGHT, "fluid pressure", makeScalar(DIRICH,0.) );
+    second.InputBoundaryValue( TOP,    "fluid pressure", makeScalar(DIRICH,3.) );
+    second.InputBoundaryValue( BOTTOM, "fluid pressure", makeScalar(DIRICH,0.) );
+
+    // the operators are tied to the variables, which both Models define alike
+    NumIntegral_dNT_lhsop_dN_dV<2U> conductance( first.Database(), "conductivity", "fluid pressure", "fluid pressure" );
+    NumIntegral_NT_rhsop_N_dV<2U>   source( first.Database(), "fluid volume source", "fluid pressure" );
+    const csmp::Index key = first.Database().StorageKey("fluid pressure");
+
+    auto pressures = [&key]( const Model<2U>& model ) {
+        vector<double> p;
+        const Region<2U>& all = model.Region("Model");
+        for ( auto nit=all.NodesBegin(); nit!=all.NodesEnd(); ++nit ) p.push_back( (*nit)->Read(key) );
+        return p;
+    };
+    // solution with a new integrator, restoring the free nodes to the initial value afterwards
+    auto reference = [&]( Model<2U>& model ) {
+        CSMP_DEFAULT_LINEAR_SOLVER   solver;
+        PDE_Integrator<2U,Element>   fresh( solver );
+        fresh.Add( &conductance );
+        fresh.Add( &source );
+        model.Apply( fresh );
+        return pressures( model );
+    };
+    auto largest_difference = []( const vector<double>& a, const vector<double>& b ) {
+        if ( a.size() != b.size() ) return 1.e300;
+        double d{0.};
+        for ( size_t i{0}; i<a.size(); ++i ) d = max( d, fabs( a[i] - b[i] ) );
+        return d;
+    };
+    constexpr double tolerance{ 1.e-7 }; // iterative solvers
+
+    // the attorney is the integrator that gets re-used; it gives access to EstablishMatrixSetup(), which returns
+    // false if the existing setup is kept
+    CSMP_DEFAULT_LINEAR_SOLVER      solver;
+    PDE_Integrator<2U,Element>      integrator( solver );
+    PDE_Integrator_Attorney<2U>     reused( integrator );
+    reused.Add( &conductance );
+    reused.Add( &source );
+
+    // first use
+    const vector<double> expected_first = reference( first );
+    first.Apply( reused );
+    _test( largest_difference( pressures(first), expected_first ) < tolerance );
+    // the solutions differ, so that a wrong setup cannot go unnoticed
+    const vector<double> expected_second = reference( second );
+    _test( largest_difference( expected_first, expected_second ) > 0.5 );
+
+    // 1. another Model with the same number of nodes and other Dirichlet nodes
+    second.Apply( reused );
+    _test( largest_difference( pressures(second), expected_second ) < tolerance );
+
+    // 2. and back
+    first.Apply( reused );
+    _test( largest_difference( pressures(first), expected_first ) < tolerance );
+    // the setup is now that of the first Model again and is kept as long as nothing changes
+    _test( reused.EstablishMatrixSetup( first.Region("Model") ) == false );
+
+    // 3. Dirichlet conditions moved to other boundaries of the same Model
+    first.InputPropertyValue( "fluid pressure", makeScalar(PLAIN,0.) );
+    first.InputBoundaryValue( TOP,    "fluid pressure", makeScalar(DIRICH,3.) );
+    first.InputBoundaryValue( BOTTOM, "fluid pressure", makeScalar(DIRICH,0.) );
+    _test( reused.EstablishMatrixSetup( first.Region("Model") ) == true ); // re-established
+    const vector<double> expected_moved = reference( first );
+    _test( largest_difference( expected_moved, expected_first ) > 0.5 );
+    first.Apply( reused );
+    _test( largest_difference( pressures(first), expected_moved ) < tolerance );
+
+    // 4. only the values change: the setup is kept, the solution follows the new values
+    first.InputBoundaryValue( TOP, "fluid pressure", makeScalar(DIRICH,7.) );
+    _test( reused.EstablishMatrixSetup( first.Region("Model") ) == false );
+    const vector<double> expected_values = reference( first );
+    _test( largest_difference( expected_values, expected_moved ) > 0.5 );
+    first.Apply( reused );
+    _test( largest_difference( pressures(first), expected_values ) < tolerance );
+
+    // Reset( false ) keeps the operators and discards the setup
+    reused.Reset( false );
+    _test( reused.EstablishMatrixSetup( first.Region("Model") ) == true );
+    first.Apply( reused );
+    _test( largest_difference( pressures(first), expected_values ) < tolerance );
+
+    cout <<"\nPDE_Integrator_Test::TestReuseOfMatrixSetup: finished test."<< endl;
+ } // end TestReuseOfMatrixSetup
 
 
 

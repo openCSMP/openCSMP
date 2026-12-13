@@ -12,6 +12,7 @@ namespace csmp {
   template<uint32_t dim> class Model;
   template<uint32_t dim> class VTK_Interface;
   template<uint32_t dim> class NodeCenteredFiniteVolumeTransport;
+  class ComputationalSettings;
 
 class  PassiveAdvectionOfTracer_Example : public Example {
   public:
@@ -25,12 +26,13 @@ class  PassiveAdvectionOfTracer_Example : public Example {
     void     TestNodeCenteredFiniteVolumeStencil( Model<3U>&, VTK_Interface<3U>& );
     void     TestNodeCenteredFiniteVolumeTransport( Model<3U>& );
     
-    void AdvectVariableExplicit( Model<3U>&, bool second_order = true );
-    void AdvectVariableExplicit( Model<3U>&, const char* group, bool second_order );
-    void AdvectVariableFirstOrderImplicit( Model<3U>&, VTK_Interface<3U>& );
-    void AdvectVariableFirstOrderImplicit( Model<3U>&, const char* group );
-    void AdvectVariableSecondOrderImplicit( Model<3U>&, bool bijective_mapping );
-    void AdvectVariableSecondOrderImplicitSecondOrderInTime( Model<3U>&, bool bijective_mapping );
+    // the run duration and the output times are taken from the computational settings
+    void AdvectVariableExplicit( Model<3U>&, const ComputationalSettings&, VTK_Interface<3U>&, bool second_order = true );
+    void AdvectVariableExplicit( Model<3U>&, const ComputationalSettings&, VTK_Interface<3U>&, const char* group, bool second_order );
+    void AdvectVariableFirstOrderImplicit( Model<3U>&, const ComputationalSettings&, VTK_Interface<3U>& );
+    void AdvectVariableFirstOrderImplicit( Model<3U>&, const ComputationalSettings&, VTK_Interface<3U>&, const char* group );
+    void AdvectVariableSecondOrderImplicit( Model<3U>&, const ComputationalSettings&, VTK_Interface<3U>&, bool bijective_mapping );
+    void AdvectVariableSecondOrderImplicitSecondOrderInTime( Model<3U>&, const ComputationalSettings&, VTK_Interface<3U>&, bool bijective_mapping );
 };
 
 } // csmp
