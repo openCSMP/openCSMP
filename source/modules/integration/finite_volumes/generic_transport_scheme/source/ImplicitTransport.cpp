@@ -4,12 +4,14 @@
 
 #include "ImplicitTransport.h"
 #include "Region.h"
+#include "Exception.h"
 #include "Model.h"
 #include "finiteVolumeAuxiliaryFunctions.h"
 #include "CSMP_mathUtilities.h"
 #include "VTK_Interface.h"
 
 #include <algorithm>
+#include <cmath>
 #include <numeric>
 
 using namespace std;
@@ -236,6 +238,9 @@ void ImplicitTransport<dim>::AdvectVariable( double time_interval )
 
    // 1. evaluation of time increment
    double time_increment = TimeIncrementAndFluxBalance( this->MaxTimeIncrement() );
+   // without this, a time increment of zero would keep the loop below stepping forever
+   if ( !( time_increment > 0. ) || !isfinite( time_increment ) )
+     throw csmp::Exception( ERROR, "ImplicitTransport<dim>::AdvectVariable", "the time increment is not a positive number; are the pore volumes and facet fluxes initialised?" );
    
    const double one(1.);
    const ios_base::fmtflags old_flags{ cout.flags() };

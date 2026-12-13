@@ -209,7 +209,7 @@ void Accumulator<dim,USER>::BalanceFlowsThroughTruncatedBoundaryFiniteVolumes( S
  {
     for ( size_t i{0U}; i<truncated_rows_.size(); ++i ) {
          const Eigen::Index row( static_cast<Eigen::Index>( truncated_rows_[i] ) );
-         lhs.coeffRef( row, row ) -= time_increment * truncated_balance_[i];
+         entryOf( lhs, row, row ) -= time_increment * truncated_balance_[i];
       }
  } // end BalanceFlowsThroughTruncatedBoundaryFiniteVolumes
 

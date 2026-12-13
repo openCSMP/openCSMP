@@ -9,7 +9,9 @@
 
 #include <Eigen/SparseCore>
 
+#include <algorithm>
 #include <cstdint>
+#include <stdexcept>
 #include <unordered_map>
 #include <vector>
 
@@ -22,6 +24,23 @@ template<uint32_t> class Region;
 /// Compressed row storage with sorted columns: the layout of the linear solvers and of CSMP's CompressedRowMatrix.
 /// All matrices of a transport scheme share one sparsity pattern, see DegreesOfFreedom::SparsityPattern().
 using SystemMatrix = Eigen::SparseMatrix<double,Eigen::RowMajor,int32_t>;
+
+/**
+    Entry (row,col) of a matrix in its compressed sparsity pattern. Unlike SystemMatrix::coeffRef(), this never
+    inserts an entry: all matrices of a transport scheme must keep the pattern they share, because they are
+    combined coefficient array by coefficient array.
+
+    @throws std::out_of_range if the pattern has no such entry
+*/
+inline double& entryOf( SystemMatrix& matrix, Eigen::Index row, Eigen::Index col )
+ {
+    const int32_t* const  first( matrix.innerIndexPtr() + matrix.outerIndexPtr()[row] );
+    const int32_t* const  last( matrix.innerIndexPtr() + matrix.outerIndexPtr()[row+1] );
+    const int32_t* const  found( std::lower_bound( first, last, static_cast<int32_t>(col) ) );
+    if ( found == last || *found != static_cast<int32_t>(col) )
+      throw std::out_of_range( "csmp::entryOf: the sparsity pattern of the system matrix has no entry for this pair of unknowns" );
+    return matrix.valuePtr()[ found - matrix.innerIndexPtr() ];
+ }
 
 /**
     Numbering of the unknowns of a transport scheme on a computational domain.

@@ -33,7 +33,7 @@ class OperatorMatrix {
     OperatorMatrix( SystemMatrix& matrix, const DegreesOfFreedom<dim>& dofs ) : matrix_(matrix), dofs_(dofs) {}
 
     void Add( const Node<dim>* const row, const Node<dim>* const col, double value ) {
-        matrix_.coeffRef( static_cast<Eigen::Index>( dofs_(row) ), static_cast<Eigen::Index>( dofs_(col) ) ) += value;
+        entryOf( matrix_, static_cast<Eigen::Index>( dofs_(row) ), static_cast<Eigen::Index>( dofs_(col) ) ) += value;
     }
 
   private:

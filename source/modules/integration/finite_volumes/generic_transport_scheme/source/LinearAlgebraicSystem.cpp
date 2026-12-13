@@ -72,19 +72,22 @@ SystemMatrix DegreesOfFreedom<dim>::SparsityPattern( const Region<dim>& domain, 
         rows.resize( cell.Nodes() );
         for ( uint32_t i{0U}; i<cell.Nodes(); ++i ) rows[i] = static_cast<int32_t>( (*this)( cell.N(i) ) );
         for ( const int32_t row : rows )
-          for ( const int32_t col : rows ) entries.emplace_back( row, col, 0. );
+          for ( const int32_t col : rows ) entries.emplace_back( row, col, 1. );
       };
     for ( auto it=domain.CellsBegin(); it!=domain.CellsEnd(); ++it ) add_cell( *(*it) );
     for ( const Element<dim>* const cell : halo_cells ) add_cell( *cell );
     // nodes without a cell (none are expected) still need their diagonal
-    for ( size_t row{0U}; row<Size(); ++row ) entries.emplace_back( static_cast<int32_t>(row), static_cast<int32_t>(row), 0. );
+    for ( size_t row{0U}; row<Size(); ++row ) entries.emplace_back( static_cast<int32_t>(row), static_cast<int32_t>(row), 1. );
 
     SystemMatrix pattern( static_cast<Eigen::Index>( Size() ), static_cast<Eigen::Index>( Size() ) );
-    pattern.setFromTriplets( entries.begin(), entries.end() ); // duplicates are summed, zeros are kept
+    // the entries are given a non-zero value, so that no version of Eigen can drop them, and set to zero thereafter
+    pattern.setFromTriplets( entries.begin(), entries.end() );
     pattern.makeCompressed();
+    pattern.coeffs().setZero();
     return pattern;
  }
 
+template class DegreesOfFreedom<1U>; // the operators are instantiated for one dimension as well
 template class DegreesOfFreedom<2U>;
 template class DegreesOfFreedom<3U>;
 
