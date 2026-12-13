@@ -12,6 +12,10 @@
 #include "TensorVariable.h"
 #include "ArrayVariable.h"
 #include <sstream>
+#include <cctype>
+#include <set>
+#include <filesystem>
+#include <algorithm>
 #include <chrono>
 
 using namespace std;
@@ -840,8 +844,10 @@ void PropertyDatabase<dim>::TextToBinaryFile( const char* property_database_text
           if ( explanation_specified ) new_param.explanation = *propertyIter++;
           if ( reference_specified )   new_param.reference = *propertyIter++;
 	      
-            // storing new parameter
-            propList_.emplace( new_param.name, new_param );
+            // storing new parameter; a name defined more than once would silently keep only its first definition
+            if ( !propList_.emplace( new_param.name, new_param ).second )
+              csmp_error.Note( WARNING, "PropertyDatabase<dim>::TextToBinaryFile", new_param.name,
+                               "variable is defined more than once; only its first definition is used, please fix" );
 
 	        // testing
   	      if ( echo_to_screen ) new_param.Out();
@@ -1088,6 +1094,10 @@ csmp::Index  PropertyDatabase<dim>::AddProperty( const char* name, const char* n
 
 @warning Existing Index objects may be invalidated after invoking this function
 
+@throw csmp::Exception if the variable is a member of a variable set whose header is included in the program (see
+       CompileTimeVariables()): the compile-time keys csmp::INDEX of that set would be invalidated. The variable
+       remains in the database.
+
 @param s The name of the physical variable whose database entry shall be deleted.
 
 @section PropertyDatabase_cpp_messages_12 Messages
@@ -1101,6 +1111,14 @@ void PropertyDatabase<dim>::DeleteProperty( const char* s )
  {
     string pName(s);
     auto iter(propList_.find(pName));
+
+    // a variable of a variable set included in the program must not be deleted: its compile-time keys would be invalidated
+    if ( const set<string> sets( VariableSetsContaining( pName ) ); !sets.empty() ) {
+         string names;
+         for ( const auto& set_name : sets ) names += ( names.empty() ? "" : ", " ) + set_name;
+         throw csmp::Exception( ERROR, "PropertyDatabase<dim>::DeleteProperty",
+                                "variable '" + pName + "' must not be deleted, the program uses it through variable set(s) " + names );
+      }
 
     ErrorHandler&  csmp_error( ErrorHandler::Instance() );
 
@@ -1639,88 +1657,155 @@ bool PropertyDatabase<dim>::WriteVariablesFile( const char* fileName ) const
 
 
 /**
-   Writes templatized INDEX variable definitions of the current variables  into header file and instantiates their keys.
-   If the variable set name is empty, the variables are inserted into the global namespace.
+   @brief Writes a variable set: a header file declaring the struct 'variable_set_name' with one compile-time key
+          csmp::INDEX<type,placement> per variable of this database.
+
+   The variable file the database was read from (VariablesFile()) is the single source of truth of the set: the header
+   is generated from it and must not be edited. VariableSetHeaders_Test regenerates the committed variable sets and fails
+   if one differs from its variable file.
+
+   The struct is named 'variable_set_name' and placed in namespace csmp::variables. For each variable it has
+   - a member key_<notation>, so that notations must be unique and valid C++ identifiers,
+   - its initialisation from PropertyDatabase::StorageKey(<name>) in the constructor, which throws if the variable is missing,
+   - a check in the constructor that the database of the model that is passed has the variable with the type and
+     placement (and for arrays, the length) of the variable file the set was generated from,
+   - its registration with RegisterVariableSet() before main, so that DeleteProperty() refuses to delete it in every
+     program into which the header is included.
+   Members are grouped by the 'explanation' column of the variable file (if present), and ordered by name in each group.
+   The output is deterministic (no time stamp), so that it can be compared with the committed header.
+
+   @param header_file       path of the header file to write; its file name determines the include guard
+   @param variable_set_name name of the struct, a valid C++ identifier
+   @return false (and nothing is written) if the set cannot be generated: invalid set name, a notation that is not a
+           valid identifier or not unique, a variable with undefined type or placement, or a file that cannot be written
 */
 template<uint32_t dim>
-void PropertyDatabase<dim>::WriteVariableSetToHeaderFile( const char* header_file, const char* variable_set_name ) const
+bool PropertyDatabase<dim>::WriteVariableSetToHeaderFile( const char* header_file, const char* variable_set_name ) const
  {
     ErrorHandler& csmp_error{ ErrorHandler::Instance() };
- 
-    ofstream ofs( header_file );
-    if ( !ofs.is_open() ) {
-         csmp_error.Note( ERROR, "PropertyDatabase<dim>::WriteVariableSetToHeaderFile",
-                          header_file, "input file could not be opened");
-         return;
+    const char* const method{ "PropertyDatabase<dim>::WriteVariableSetToHeaderFile" };
+
+    const auto isIdentifier = []( const string& s ) {
+        if ( s.empty() || !( isalpha( static_cast<unsigned char>(s[0]) ) || s[0] == '_' ) ) return false;
+        return all_of( s.begin(), s.end(), []( char c ) { return isalnum( static_cast<unsigned char>(c) ) || c == '_'; } );
+      };
+
+    // 1. checks of the variable set that can be made when it is generated
+    if ( !header_file || !variable_set_name || !isIdentifier( variable_set_name ) ) {
+         csmp_error.Note( ERROR, method, variable_set_name ? variable_set_name : "(null)",
+                          "the variable set name must be a valid C++ identifier; nothing was written" );
+         return false;
+      }
+    set<string> notations;
+    bool        valid{ true };
+    for ( const auto& [name, param] : propList_ ) {
+         if ( !isIdentifier( param.notation ) ) {
+              csmp_error.Note( ERROR, method, name, ("notation '" + param.notation + "' is not a valid C++ identifier").c_str() );
+              valid = false;
+           }
+         if ( !notations.insert( param.notation ).second ) {
+              csmp_error.Note( ERROR, method, name, ("notation '" + param.notation + "' is not unique").c_str() );
+              valid = false;
+           }
+         if ( param.key.place == UNDEFINED || param.key.type < SCALAR || param.key.type > FLAGGEDARRAY ) {
+              csmp_error.Note( ERROR, method, name, "variable has an undefined type or placement" );
+              valid = false;
+           }
+      }
+    if ( !valid ) {
+         csmp_error.Note( ERROR, method, header_file, "variable set could not be generated; nothing was written" );
+         return false;
       }
 
-    // 1. writing the file header and time when this file was created
-    // --------------------------------------------------------------
-    time_t now_time = chrono::system_clock::to_time_t(chrono::system_clock::now());
+    // 2. members grouped by explanation, ordered by name within each group (propList_ is ordered by name)
+    vector<const csmp::Parameter*> members;
+    for ( const auto& it : propList_ ) members.push_back( &it.second );
+    stable_sort( members.begin(), members.end(), []( const auto* a, const auto* b ) { return a->explanation < b->explanation; } );
 
-    if ( !variable_set_name )
-      ofs <<"\\"<< header_file <<": written by PropertyDatabase<dim>::WriteVariableSetToHeaderFile: "<< ctime(&now_time) <<"\n";
-    else {
-         ofs <<"\\"<< header_file <<": variable set: "<< variable_set_name;
-         ofs <<"written by PropertyDatabase<dim>::WriteVariableSetToHeaderFile: " << ctime(&now_time) <<"\n";
-      }
-    ofs << endl;
-      
-    // 2. Instantiating the variables, either globally or locally, creating names from their notation which must be unique
-    // -------------------------------------------------------------------------------------------------------------------
-    if ( variable_set_name ) {
-         ofs <<"struct "<< variable_set_name <<" {";
-      }
-    // testing whether notation is unique
-    size_t      n_variables{ propList_.size() };
-    set<string> unique_variable_identifiers;
-    for ( const auto& it : propList_ )
-      unique_variable_identifiers.insert( it.second.notation );
-        
-    if ( unique_variable_identifiers.size() < n_variables ) {
-         csmp_error.Note( ERROR, "PropertyDatabase<dim>::WriteVariableSetToHeaderFile",
-                          header_file, "contained variable notation is non unique; keys could not be created");
-         return;
-      }
+    const string header_name{ filesystem::path( header_file ).filename().string() };
+    const string source_name{ filesystem::path( VariablesFile() ).filename().string() };
+    string guard{ "CSMP_" + header_name };
+    for ( char& c : guard ) c = isalnum( static_cast<unsigned char>(c) ) ? static_cast<char>( toupper( static_cast<unsigned char>(c) ) ) : '_';
+    const string set_name{ variable_set_name };
+    const auto   isArray = []( VARIABLE_TYPE t ) { return t == ARRAY || t == FLAGGEDARRAY; };
 
-    // writing the variable keys
-    for ( const auto& it : propList_ ) {
-         ofs <<"csmp::INDEX<"<< parseType(it.second.key.type) <<","<< parsePlacement(it.second.key.place);
-         ofs <<"> key_"<< it.second.notation <<"; \\ '"<< it.first << endl;
-      }
+    ostringstream ofs;
+    ofs <<"// SPDX-FileCopyrightText: © 2026 The openCSMP project\n"
+        <<"//\n"
+        <<"// SPDX-License-Identifier: LGPL-3.0-only\n\n"
+        <<"#ifndef "<< guard <<"\n"
+        <<"#define "<< guard <<"\n\n"
+        <<"/**\n"
+        <<"@file "<< header_name <<"\n"
+        <<"@brief Variable set "<< set_name <<": compile-time keys of the variables in "<< source_name <<"\n\n"
+        <<"Written by PropertyDatabase::WriteVariableSetToHeaderFile() from the variable file "<< source_name <<",\n"
+        <<"which is the single source of truth of this set. DO NOT EDIT: change the variable file and regenerate\n"
+        <<"(VariableSetHeaders_Test fails while the two differ and writes the regenerated header).\n"
+        <<"*/\n\n"
+        <<"#include \"Index.h\"\n"
+        <<"#include \"Exception.h\"\n"
+        <<"#include \"PropertyDatabase.h\"\n\n"
+        <<"namespace csmp { namespace variables {\n\n"
+        <<"struct "<< set_name <<" {\n";
 
-
-    // 3. Providing a function or method to register the variables with the PropertyDatabase
-    // -------------------------------------------------------------------------------------
-    // function
-    if ( !variable_set_name ) {
-         ofs <<"\n"<<"template<uint32_t dim>"<< endl;
-         ofs <<"void registerGlobalVariableINDEX_KeysWithPropertyDatabase( PropertyDatabase<dim>& db ) {"<< endl;
-         ofs <<"double vmin, vmax;"<< endl;
-         ofs <<"for ( const auto& it : propList_ ) {"<< endl;
-         ofs <<"     it.second.Range( vmin, vmax );"<< endl;
-         ofs <<"     db.AddProperty( it.first.c_str(), /* it.second.notation */ it.second.unit,"<< endl;
-         ofs <<"                     it.second.key.type, it.second.key.place, it.second.key.dataDepth, vmin, vmax );"<< endl;
-         ofs <<"  }"<< endl << endl;
-         ofs <<"}"<< endl;
-      }
-    // member constructor of the variable set that registers it with the PropertyDatabase
-    ofs <<"\n"<<"template<uint32_t dim>"<< endl;
-    ofs <<"explicit "<< variable_set_name <<"( const PropertyDatabase<dim>& db )\n :"<< endl;
-    // instantiating the variable keys
-    for ( const auto& it : propList_ ) {
-         ofs <<" key_"<< it.second.notation;
-         ofs <<"( INDEX<"<< parseType(it.second.key.type) <<","<< parsePlacement(it.second.key.place) <<">( ";
-         ofs <<"db.StorageKey\""<< it.first <<"\") ))"<< endl;
-      }
-   // finishing the in-class definition of the constructor
-   ofs <<"  {"<< endl <<"  }"<< endl;
-
-    // end of struct definition
-    if ( variable_set_name ) {
-         ofs <<"\n };"<< endl;
+    // keys
+    const string none{ "\x01" };   // differs from every explanation, so that the first group always gets its heading
+    string group{ none };
+    for ( const auto* p : members ) {
+         if ( p->explanation != group ) {
+              group = p->explanation;
+              ofs <<"\n  // "<< ( group.empty() ? string("(no explanation)") : group ) <<"\n";
+           }
+         ofs <<"  csmp::INDEX<"<< parseType( p->key.type ) <<","<< parsePlacement( p->key.place ) <<"> key_"<< p->notation
+             <<"; // "<< p->name;
+         if ( !p->unit.empty() ) ofs <<" ["<< p->unit <<"]";
+         ofs <<"\n";
       }
 
+    // constructor: keys from the database of the model
+    ofs <<"\n  /// keys of the variables in the database of a model; throws if a variable is missing or differs from "<< source_name <<"\n"
+        <<"  template<uint32_t dim>\n"
+        <<"  explicit "<< set_name <<"( const PropertyDatabase<dim>& db )\n";
+    bool first{ true };
+    for ( const auto* p : members ) {
+         ofs <<( first ? "    : " : "    , " ) <<"key_"<< p->notation <<"( INDEX<"<< parseType( p->key.type ) <<","
+             << parsePlacement( p->key.place ) <<">( db.StorageKey(\""<< p->name <<"\") ) )\n";
+         first = false;
+      }
+    ofs <<"  {\n"
+        <<"    static_cast<void>( registered_ );  // the set is registered before it is used, even if initialisation is deferred\n";
+    for ( const auto* p : members ) {
+         const string key{ "key_" + p->notation };
+         ofs <<"    if ( "<< key <<".type != "<< parseType( p->key.type ) <<" || "<< key <<".place != "<< parsePlacement( p->key.place );
+         if ( isArray( p->key.type ) ) ofs <<" || "<< key <<".dataDepth != "<< p->key.dataDepth <<"U";
+         ofs <<" )\n"
+             <<"      throw csmp::Exception( FATAL_ERROR, \""<< set_name <<"::"<< set_name <<":\",\n"
+             <<"        \"variable '"<< p->name <<"' must be "<< parseType( p->key.type );
+         if ( isArray( p->key.type ) ) ofs <<" of length "<< p->key.dataDepth;
+         ofs <<" placed on "<< parsePlacement( p->key.place ) <<" (as in "<< source_name <<")\" );\n";
+      }
+    ofs <<"  }\n"
+        <<"\n"
+        <<"  /// registers the names of the variables of this set, so that PropertyDatabase::DeleteProperty() refuses to delete them\n"
+        <<"  static inline const bool registered_{ csmp::RegisterVariableSet( \""<< set_name <<"\", {";
+    first = true;
+    for ( const auto* p : members ) {
+         ofs <<( first ? "\n      \"" : ",\n      \"" ) << p->name <<"\"";
+         first = false;
+      }
+    ofs <<" } ) };\n"
+        <<"};\n\n"
+        <<"} } // end namespace csmp::variables\n\n"
+        <<"#endif // "<< guard <<"\n";
+
+    // 3. writing the file only now that the set is complete
+    ofstream file( header_file );
+    if ( !file.is_open() ) {
+         csmp_error.Note( ERROR, method, header_file, "file could not be opened for writing" );
+         return false;
+      }
+    file << ofs.str();
+    return file.good();
  } // end WriteVariableSetToHeaderFile
 
 

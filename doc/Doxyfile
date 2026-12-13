@@ -1051,8 +1051,6 @@ RECURSIVE              = YES
 # run.
 
 EXCLUDE                = thirdparty build cmake-build-debug non-GIT-files \
-                         source/csv.h \
-                         source/variable_set_processor.cpp \
                          source/includes/interfaces/Eclipse/README_ECLIPSE_INTERFACE.md \
                          tests/data tests/data-tests_CVFEM tests/dataset tests/doc
 # The EXCLUDE_SYMLINKS tag can be used to select whether or not files or

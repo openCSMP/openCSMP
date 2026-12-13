@@ -1295,6 +1295,8 @@ csmp::Index  Model<dim>::CreateProperty( const char* new_prop,
 
 /**
 Removes a property from the model.
+@throw csmp::Exception if the variable is a member of a variable set included in the program (see
+       PropertyDatabase::DeleteProperty()); nothing is deleted then.
 @warning All indices have to be updated.
 @todo (1-F) Support for new placements
 @warning Existing Index objects may be invalidated after invoking this function
@@ -1309,6 +1311,14 @@ void  Model<dim>::DeleteProperty( const char* property )
                            property,
                            "property does not exist" );
     return;
+  }
+
+  // a variable of a variable set included in the program must not be deleted: its compile-time keys would be invalidated
+  if ( const std::set<std::string> sets( csmp::VariableSetsContaining( property ) ); !sets.empty() ) {
+    std::string names;
+    for ( const auto& set_name : sets ) names += ( names.empty() ? "" : ", " ) + set_name;
+    throw csmp::Exception( ERROR, "Model<dim>::DeleteProperty",
+                           "variable '" + std::string( property ) + "' must not be deleted, the program uses it through variable set(s) " + names );
   }
 
   csmp::Index  prop_key = database_.StorageKey( property );

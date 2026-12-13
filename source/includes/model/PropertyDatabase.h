@@ -14,11 +14,46 @@
 #include <string>
 #include <list>
 #include <vector>
+#include <set>
+#include <initializer_list>
 #include "Parameter.h"
 #include "Index.h"
 #include "IndexTracker.h"
 
 namespace csmp {
+
+/**
+@brief Registry of the variables that are known at compile time through a variable set, i.e. a header file in
+       non-GIT-files/ written by PropertyDatabase::WriteVariableSetToHeaderFile().
+
+Every variable set registers the names of its variables here when the program starts (before main), once for each
+variable set header that is included in a translation unit of the program. PropertyDatabase::DeleteProperty() and
+Model::DeleteProperty() refuse to delete a registered variable: the compile-time keys csmp::INDEX<TYPE,PLACE> of a
+variable set would otherwise refer to a variable that no longer exists, or to another variable after the indices
+have been renumbered.
+
+@return the names of the variable sets, per variable name
+*/
+inline std::map<std::string,std::set<std::string>>& CompileTimeVariables()
+ {
+    static std::map<std::string,std::set<std::string>> variables;  // constructed on first use: safe during static initialisation
+    return variables;
+ }
+
+/// registers the variables of a variable set (called by the variable set headers); returns true
+inline bool RegisterVariableSet( const char* variable_set_name, std::initializer_list<const char*> variable_names )
+ {
+    for ( const char* name : variable_names )
+      CompileTimeVariables()[name].insert( variable_set_name );
+    return true;
+ }
+
+/// names of the variable sets included in the program that contain the variable (empty if there is none)
+inline std::set<std::string> VariableSetsContaining( const std::string& variable_name )
+ {
+    const auto it( CompileTimeVariables().find( variable_name ) );
+    return it == CompileTimeVariables().end() ? std::set<std::string>{} : it->second;
+ }
 
 class ScalarVariable;
 template<uint32_t> class VectorVariable;
@@ -182,6 +217,34 @@ here we instantiated an array on the element of size 22. So to recap the variabl
   
  @note name of the variable is not case sensitive, i.e. one can put FlaggedArray or FLAGGEDARRAY or flaggedarray
 
+@section PropertyDatabase_h_variableSets Variable Sets
+
+A variable set is a struct in namespace csmp::variables with one compile-time key csmp::INDEX<TYPE,PLACE> per
+variable, for code that needs the keys of many variables with their type and placement known at compile time (e.g.
+csmp::ExplicitTransport uses csmp::variables::VariableSet_TracerTransfer). Its header is written by
+WriteVariableSetToHeaderFile() from the database read from a variable file, which is the single source of truth of
+the set:
+
+@code
+const PropertyDatabase<3U> db( "VariableSet_TracerTransfer-variables.txt" );
+db.WriteVariableSetToHeaderFile( "VariableSet_TracerTransfer.h", "VariableSet_TracerTransfer" );
+...
+const variables::VariableSet_TracerTransfer keys( model.Database() );   // throws if model lacks a variable or it differs
+const double porosity = element.Read( keys.key_PHI );
+@endcode
+
+- The member of a variable is key_<notation>, so that notations must be unique C++ identifiers. Members are grouped
+  by the optional 'explanation' column and commented with name and unit.
+- The constructor takes the keys from the database of a model and throws a csmp::Exception if a variable is missing
+  or its type, placement or (arrays) length differ from the variable file.
+- Each header registers the names of its variables before main (RegisterVariableSet(), CompileTimeVariables()).
+  DeleteProperty() and Model::DeleteProperty() throw instead of deleting a variable of a set that is included
+  in the program, because its keys would be invalidated.
+- The committed sets are in non-GIT-files/ with their variable files in tests/dataset. They must not be edited by
+  hand: VariableSetHeaders_Test fails while a header differs from its variable file (see non-GIT-files/README.md).
+
+VariableManagement_Example shows the whole workflow; see also @ref concept_variable_sets.
+
 */
 template<uint32_t dim>
 class PropertyDatabase  {
@@ -251,6 +314,7 @@ class PropertyDatabase  {
                                VARIABLE_TYPE, PLACEMENT, uint32_t vsize = 1,
                                double vmin=-1.0e+30 , double vmax=1.0e+30, std::string usage="???" );
                                    
+   /// deletes a variable; throws a csmp::Exception if it is a member of a variable set included in the program (see CompileTimeVariables())
    void           DeleteProperty( const char* property_name ); 
 
    /// renumbers Parameters in list
@@ -288,8 +352,8 @@ class PropertyDatabase  {
    
    bool   WriteVariablesFile( const char* fileName ) const;
    
-   /// writes  templatized INDEX variable definitions of the current variables  into header file and instantiates their keys
-   void   WriteVariableSetToHeaderFile( const char* header_file, const char* variable_set_name ) const;
+   /// writes a variable set: header file with a compile-time key INDEX<type,placement> per variable (see .cpp); false if it cannot be generated
+   bool   WriteVariableSetToHeaderFile( const char* header_file, const char* variable_set_name ) const;
 
    /// write current content of database to screen
    void   Out() const;

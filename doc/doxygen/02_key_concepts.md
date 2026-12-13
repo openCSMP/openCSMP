@@ -70,6 +70,10 @@ fluid pressure       PF          Pa    1      -1.00E+09  1.00E+09  node
 
 (the columns are separated by tabs; `X` stands for a dimensionless quantity)
 
+After the placement, the optional columns `usage`, `explanation` and `reference` are read if the headline names
+them, in this order. The file is read as a sequence of cells, and consecutive tabs and line breaks count as one
+separator: a cell must therefore never be empty (write `none`), and no other column may follow.
+
 - The **type** (column `index`) is 1 for a scalar (csmp::ScalarVariable), 2 for a vector (csmp::VectorVariable), 3 for
   a tensor (csmp::TensorVariable), and larger values for arrays of that size (csmp::ArrayVariable).
 - The **placement** says where the values are stored: `node`, `element`, `face`, `interface`, `region`, `boundary`,
@@ -80,6 +84,47 @@ for instance `model.Database().StorageKey( "porosity" )`. Element and node objec
 that key. For whole subdomains, csmp::PropertyHandle is more convenient.
 
 Examples: `CSMP_PhysicalVariables_Example`, `VariablesBasic_Example`, `VariableManagement_Example`.
+
+# Variable sets {#concept_variable_sets}
+
+Code that uses many variables, for instance a transport scheme, can take their keys from a **variable set** instead
+of looking each one up by name. A variable set is a struct with one compile-time key csmp::INDEX<TYPE,PLACE> per
+variable, so that the type and placement of each variable are known to the compiler:
+
+```
+#include "VariableSet_TracerTransfer.h"
+
+const csmp::variables::VariableSet_TracerTransfer keys( model.Database() );  // throws if a variable is missing or differs
+const double porosity = element.Read( keys.key_PHI );                         // member key_<notation>
+```
+
+A variable set is never written by hand. csmp::PropertyDatabase::WriteVariableSetToHeaderFile() writes its header
+from a variable file, which is the single source of truth of the set:
+
+- the member of a variable is `key_<notation>`: notations must be unique C++ identifiers, otherwise nothing is written;
+- the members are grouped by the `explanation` column and commented with the name and unit of the variable;
+- the constructor throws a csmp::Exception if the model lacks a variable of the set, or if its type, placement or
+  (for arrays) length differs from the variable file;
+- the header registers the names of its variables before `main` starts. csmp::PropertyDatabase::DeleteProperty() and
+  csmp::Model::DeleteProperty() throw instead of deleting such a variable in every program that includes the header,
+  because the keys of the set would then refer to a deleted variable, or to another one once the remaining variables
+  have been renumbered.
+
+The variable sets of the library are in `non-GIT-files/`, and their variable files in `tests/dataset/`:
+
+| variable set                                     | variable file                                                  | used by |
+|--------------------------------------------------|----------------------------------------------------------------|---------|
+| `VariableSet_TracerTransfer`                     | `VariableSet_TracerTransfer-variables.txt`                     | csmp::ExplicitTransport, csmp::KurganovSinglePhase_Transport, generic transport scheme |
+| `VariableSet_CO2GeoSequestration`                | `CO2-geo-sequestration-variables.txt`                          | two-phase flow functions, PVTX calculator |
+| `VariableSet_TwoPhaseFlow`                       | `VariableSet_TwoPhaseFlow-variables.txt`                       | not used yet |
+| `VariableSet_CO2GeoSequestrationFullMultiphysics`| `VariableSet_CO2GeoSequestrationFullMultiphysics-variables.txt`| not used yet |
+| `VariableSet_TracerTransferParametricSpace`      | `VariableSet_TracerTransferParametricSpace-variables.txt`      | not used yet |
+
+To change a set, edit its variable file and run the tests: `VariableSetHeaders_Test` (fundamentals suite) regenerates
+every set, fails while a header differs from its variable file, and prints the command that copies the regenerated
+header into `non-GIT-files/`. To add a set, add its variable file to `tests/dataset/` and a line to that test.
+
+Example: `VariableManagement_Example` (steps 6 and 7).
 
 # Computations on the model: visitors and interrelations {#concept_visitors}
 

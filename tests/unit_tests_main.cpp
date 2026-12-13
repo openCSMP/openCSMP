@@ -58,6 +58,7 @@
 #include "FiniteElementManager_Test.h"
 #include "FiniteElementPolicy_Test.h"
 #include "Index_Test.h"
+#include "VariableSetHeaders_Test.h"
 #include "INDEXandVariables_Test.h"
 #include "IntegrationPointToNodePropertyVisitor_Test.h"
 #include "InterFace_Test.h"
@@ -274,6 +275,7 @@ int main()
       basic.addTest( new LocalVariableStorage_Test() );
       basic.addTest( new PropertyDatabase_Test());
       basic.addTest( new Index_Test());
+      basic.addTest( new VariableSetHeaders_Test() );
       basic.addTest( new Parameter_Test());
       basic.addTest( new PropertyData_Test());
       

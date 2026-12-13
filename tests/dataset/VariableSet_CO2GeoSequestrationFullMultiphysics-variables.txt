@@ -1,0 +1,130 @@
+name						notation	unit		type		min		max		place				usage				explanation		reference
+composition carbonic phase			CO2_comp	Ymass		ARRAY 2		0		1		NODE				computed			chemistry		Geiger et al. 2009
+composition aqueous phase			H2O_comp	Xmass		ARRAY 3		0		1		NODE				computed			chemistry		Geiger et al. 2009
+bulk mass and fractions				Xbulk		none		ARRAY 4		0.00E+00	1.00E+08	NODE				computed			chemistry		Geiger et al. 2009
+dissolved CO2					CO2aq		kg/m3		SCALAR		0.00E+00	1.50E+02	NODE				computed/input			output			none
+evaporated water				H2Og		kg/m3		SCALAR		0.00E+00	5.00E+01	NODE				computed			output			none
+salt						NaCl		m3/m3		SCALAR		0.00E+00	5.00E+00	NODE				computed/input			chemistry		none
+salinity					NaClaq		kg/m3		SCALAR		0.00E+00	4.00E+01	NODE				computed			output			none
+mass H2O					mH2O		kg		SCALAR		0.00E+00	1.00E+08	NODE				computed			output			none
+mass CO2					mCO2		kg		SCALAR		0.00E+00	1.00E+08	NODE				computed			output			none
+mass NaClaq					mNaClaq		kg		SCALAR		0.00E+00	1.00E+08	NODE				computed			output			none
+mass NaClsd					mNaClsd		kg		SCALAR		0.00E+00	1.00E+08	NODE				computed			output			none
+compressibility carbonic phase			cCO2		1/Pa		SCALAR		1.00E-12	1.00E-04	NODE				computed			fluid properties	none
+compressibility aqueous phase			cH2O		1/Pa		SCALAR		1.00E-12	1.60E-04	NODE				computed			fluid properties	none
+density carbonic phase				rhoCO2		kg/m3		SCALAR		5.00E+01	1.00E+03	NODE				computed			fluid properties	none
+density aqueous phase				rhoH2O		kg/m3		SCALAR		5.00E+02	1.50E+03	NODE				computed			fluid properties	none
+mixture density					rhom		kg/m3		SCALAR		2.00E+02	1.00E+04	NODE				computed			fluid properties	none
+interfacial tension				IFT		N/m		SCALAR		0.00E+00	5.00E-02	NODE				computed			fluid properties	none
+viscosity carbonic phase			muCO2		Pa.s		SCALAR		1.00E-05	1.00E-01	NODE				calculated			fluid properties	none
+viscosity aqueous phase				muH2O		Pa.s		SCALAR		1.00E-05	1.60E-03	NODE				calculated			fluid properties	none
+electric conductivity				eC		S/m		SCALAR		0.00E+00	1.00E+08	ELEMENT				computed			geophysics		none
+thermal conductivity aqueous phase		KH2O		W/(m.K)		SCALAR		5.00E-01	1.00E+01	NODE				calculated			heat flow		none
+thermal conductivity carbonic phase		KCO2		W/(m.K)		SCALAR		1.00E-02	1.00E+01	NODE				calculated			heat transfer		none
+thermal conductivity				Kr		W/(m.K)		SCALAR		1.00E+00	7		ELEMENT				from-rocktype			heat transfer		none
+energy source					Qe		W/m3		SCALAR		0.00E+00	1.00E-04	ELEMENT				input				heat transfer		none
+temperature					T		oC		SCALAR		1.00E+01	4.00E+02	NODE				computed primary variable	heat transfer		none
+Biot alpha					Bio		none		SCALAR		0.00E+00	1.00E+00	ELEMENT				from-rocktype			mechanics		Fjaer et al. 2008
+Biot term					BioT		Pa		SCALAR		0.00E+00	1.00E+08	ELEMENT				calculated			mechanics		Fjaer et al. 2008
+Poissons ratio					nu		X		SCALAR		1.00E-01	4.70E-01	ELEMENT				from-rocktype			mechanics		Fjaer et al. 2008
+Youngs modulus					E		Pa		SCALAR		1.00E+05	1.00E+13	ELEMENT				from-rocktype			mechanics		Fjaer et al. 2008
+bulk density					rhob		kg/m3		SCALAR		2.00E+02	1.00E+04	ELEMENT				calculated			mechanics		Fjaer et al. 2008
+cohesion					coh		Pa		SCALAR		0.00E+00	1.00E+08	ELEMENT				from-rocktype			mechanics		Fjaer et al. 2008
+compressibility rock				cR		1/Pa		SCALAR		1.00E-15	1.00E-05	ELEMENT				from-rocktype			mechanics		Fjaer et al. 2008
+dilatation					dil		none		SCALAR		-1.00E+03	1.00E+03	ELEMENT				computed			mechanics		Fjaer et al. 2008
+displacement					displ		m		VECTOR		-1.00E+03	1.00E+03	NODE				computed			mechanics		Fjaer et al. 2008
+dry rock density				rhod		kg/m3		SCALAR		2.00E+02	1.00E+04	ELEMENT				input				mechanics		Fjaer et al. 2008
+effective stress				Se		Pa		SCALAR		-1.00E+08	1.00E+08	REGION				from-rocktype			mechanics		Fjaer et al. 2008
+failure						fail		binary		SCALAR		-1.00E+01	1.00E+01	ELEMENT_INTEGRATION_POINT	calculated			mechanics		Fjaer et al. 2008
+force						F		kgm/s2		VECTOR		-1.00E+12	1.00E+12	NODE				computed			mechanics		Fjaer et al. 2008
+friction angle					frica		deg		SCALAR		0.00E+00	9.00E+01	ELEMENT				from-rocktype			mechanics		Fjaer et al. 2008
+max shear stress				SSmax		Pa		SCALAR		-1.00E+10	1.00E+10	ELEMENT				computed			mechanics		Fjaer et al. 2008
+mean stress					Smean		Pa		SCALAR		-1.00E+12	1.00E+12	ELEMENT				computed			mechanics		Fjaer et al. 2008
+normal stress					Sn		Pa		SCALAR		-1.00E+08	1.00E+12	FACE				calculated			mechanics		Fjaer et al. 2008
+overburden pressure				op		Pa		SCALAR		0.00E+00	1.00E+09	NODE				computed			mechanics		Fjaer et al. 2008
+overburden stress				Sv		Pa		SCALAR		1.00E+05	1.00E+08	MODEL				input				mechanics		Fjaer et al. 2008
+shear stress					Ss		Pa		VECTOR		-1.00E+08	1.00E+08	FACE				computed			mechanics		Fjaer et al. 2008
+sigma1						sig1		Pa		VECTOR		-1.00E+12	1.00E+12	ELEMENT				output				mechanics		Fjaer et al. 2008
+sigma2						sig2		Pa		VECTOR		-1.00E+12	1.00E+12	ELEMENT				output				mechanics		Fjaer et al. 2008
+sigma3						sig3		Pa		VECTOR		-1.00E+12	1.00E+12	ELEMENT				output				mechanics		Fjaer et al. 2008
+strain						e		none		TENSOR		-1.00E+03	1.00E+03	ELEMENT				computed			mechanics		Fjaer et al. 2008
+stress						S		Pa		TENSOR		-1.00E+12	1.00E+12	ELEMENT				output				mechanics		Fjaer et al. 2008
+stress-y					Sy		Pa		SCALAR		-1.00E+12	1.00E+12	ELEMENT				output				mechanics		Fjaer et al. 2008
+volume change					dV		m3		SCALAR		1.00E-10	1.00E+08	ELEMENT				computed			mechanics		Fjaer et al. 2008
+vertical permeability				kV		m2		SCALAR		1.00E-21	1.00E-07	ELEMENT				from tensor			multiphase flow		none
+capillary diffusivity				diffpc		m2/Pa		SCALAR		1.00E-50	1.00E+00	ELEMENT				computed			multiphase flow		none
+entry pressure					pd		Pa		SCALAR		0.00E+00	5.00E+07	ELEMENT				input				multiphase flow		none
+face gravity term				fgt		N/m		VECTOR		-1.50E+08	1.50E+08	FACE				calculated			multiphase flow		none
+face total mobility permeability product	flt		1/(Pa.s)	VECTOR		1.00E-20	1.00E+00	FACE				calculated			multiphase flow		none
+fluid pressure					pf		Pa		SCALAR		0.00E+00	1.00E+09	NODE				computed primary variable	multiphase flow		none
+reduced fluid pressure				rpf		Pa		SCALAR		0.00E+00	1.00E+09	NODE				computed primary variable	multiphase flow		none
+mixture viscosity				mum		Pa.s		SCALAR		1.00E-06	1.00E-02	NODE				computed			multiphase flow		none
+nodal fluid volume source			nQV		m3/(m3.s)	SCALAR		-1.00E+08	1.00E+08	NODE				input				multiphase flow		none
+nodal fluid mass source				nQM		kg/(kg.s)	SCALAR		-1.00E+08	1.00E+08	NODE				input				multiphase flow		none
+fluid volume source				QV		m3/(m3.s)	SCALAR		-1.00E+08	1.00E+08	ELEMENT				input				multiphase flow		none
+fluid mass source				QM		kg/(kg.s)	SCALAR		-1.00E+08	1.00E+08	ELEMENT				input				multiphase flow		none
+flux balance					fb		m3		SCALAR		-1.00E+08	1.00E+08	NODE				computed			multiphase flow		none
+gravity term					gt		N/m		VECTOR		-1.00E+08	1.00E+08	ELEMENT				calculated			multiphase flow		none
+old saturation carbonic phase			sCO2_0		m3/m3		SCALAR		-5.00E-02	1.05E+00	NODE				computed			multiphase flow		none
+residual saturation carbonic phase		srCO2		m3/m3		SCALAR		0.00E+00	5.00E-01	ELEMENT				input				multiphase flow		none
+residual saturation aqueous phase		srH2O		m3/m3		SCALAR		0.00E+00	5.00E-01	ELEMENT				input				multiphase flow		none
+saturation carbonic phase			sCO2		m3/m3		SCALAR		-5.00E-02	1.05E+00	NODE				computed primary variable	multiphase flow		none
+saturation aqueous phase			sH2O		m3/m3		SCALAR		-5.00E-02	1.05E+00	NODE				computed/input			multiphase flow		none
+shock saturation aqueous phase			ssH2O		m3/m3		SCALAR		-5.00E-02	1.05E+00	ELEMENT				computed			multiphase flow		none
+change of saturation carbonic phase		dsCO2		m3/m3		SCALAR		-5.00E-02	1.05E+00	ELEMENT				computed			multiphase flow		none
+total dissolved solids				TDS		kg/m3		SCALAR		0.00E+00	3.00E+02	NODE				computed/input			multiphase flow		none
+mobility aqueous phase				lH2O		1/(Pa.s)	SCALAR		0.00E+00	1.00E+05	ELEMENT				calculated			multiphase flow		none
+mobility carbonic phase				lCO2		1/(Pa.s)	SCALAR		0.00E+00	1.00E+05	ELEMENT				calculated			multiphase flow		none
+total mobility permeability product		lambda_t	m2/(Pa.s)	SCALAR		1.00E-18	1.00E+00	ELEMENT				calculated			multiphase flow		none
+tensor total mobility permeability product	LT		m2/(Pa.s)	TENSOR		1.00E-18	1.00E+00	ELEMENT				calculated			multiphase flow		none
+total system compressibility			ct		1/Pa		SCALAR		1.00E-15	1.00E-05	ELEMENT				calculated			multiphase flow		none
+total velocity					vt		m/s		VECTOR		-1.00E+03	1.00E+03	ELEMENT				calculated			multiphase flow		none
+volume flux					qf		m3/s		SCALAR		0.00E+00	1.00E+02	ELEMENT				computed			multiphase flow		none
+model time					t		s		SCALAR		0.00E+00	1.00E+15	MODEL				computed			multiphase flow		none
+brooks corey parameter				bcp		none		SCALAR		0.00E+00	8.00E+00	ELEMENT				input				multiphase flow		none
+gravity force					Fg		kgm/s2		VECTOR		-1.00E+15	1.00E+15	ELEMENT				calculated			multiphase flow		none
+previous drainage endpoint			SwDrToImb	m3/m3		SCALAR		-5.00E-02	1.05E+00	NODE				computed			multiphase flow		none
+previous imbibition endpoint			SwImbToDr	m3/m3		SCALAR		-5.00E-02	1.05E+00	NODE				computed			multiphase flow		none
+pseudo residual saturation carbonic phase	psrCO2		m3/m3		SCALAR		0.00E+00	5.00E-01	ELEMENT				computed/input			multiphase flow		none
+pseudo residual saturation aqueous phase	psrH2O		m3/m3		SCALAR		0.00E+00	5.00E-01	ELEMENT				computed/input			multiphase flow		none
+relative permeability model parameters		kri_param	none		ARRAY 8		-5.00E+07	5.00E+07	ELEMENT				input				multiphase flow		none
+dip vector					dip		none		VECTOR		-1.00E+00	1.00E+00	ELEMENT				computed			numeric modelling	none
+sector pore volume				sPV		m3		SCALAR		1.00E-08	1.00E+06	SECTOR_INTEGRATION_POINT	computed			numeric modelling	none
+facet area					fA		m2		SCALAR		1.00E-08	1.00E+06	FACET_INTEGRATION_POINT		computed			numeric modelling	none
+facet normal					fn		none		VECTOR		-1		1		FACET_INTEGRATION_POINT		computed			numeric modelling	none
+facet total flux				qft		m3/s		SCALAR		0.00E+00	1.00E+05	FACET_INTEGRATION_POINT		computed			numeric modelling	none
+facet flux carbonic phase			qfCO2		m3/s		SCALAR		0.00E+00	1.00E+05	FACET_INTEGRATION_POINT		computed			numeric modelling	none
+FV pore volume					fvPV		m3		SCALAR		0.00E+00	1.00E+07	NODE				calculated			numeric modelling	none
+default time increment				dt		s		SCALAR		1.00E-03	8.64E+06	MODEL				input				numeric modelling	none
+element number					Ne		none		SCALAR		0.00E+00	1.00E+10	ELEMENT				calculated			numeric modelling	none
+face dip vector					dipf		none		VECTOR		-1.00E+00	1.00E+00	FACE				calculated			numeric modelling	none
+node number					Nn		int		SCALAR		0.00E+00	1.00E+10	NODE				calculated			numeric modelling	none
+output times					t_out		s		ARRAY 1000	0.00E+00	1.00E+15	MODEL				input				numeric modelling	none
+previous fluid pressure				pf0		Pa		SCALAR		-1.00E+09	1.00E+09	NODE				computed			numeric modelling	none
+previous fluid volume source			QV0		m3(m3.s)	SCALAR		-1.00E+00	1.00E+00	ELEMENT				computed			numeric modelling	none
+previous nodal fluid volume source		nQV0		m3(m3.s)	SCALAR		-1.00E+00	1.00E+00	NODE				computed			numeric modelling	none
+run duration					TMAX		s		SCALAR		0.00E+00	1.00E+15	MODEL				input				numeric modelling	none
+thickness					thi		m		SCALAR		1.00E-10	1.00E+08	ELEMENT				input				numeric modelling	none
+volume						V		m3		SCALAR		1.00E-10	1.00E+08	ELEMENT				computed			numeric modelling	none
+acceleration gravity				g		m/s2		SCALAR		9.76E+00	9.83E+00	MODEL				input				physical constants	none
+fault breccia permeability			kFbr		m2		SCALAR		1.00E-25	1.00E+00	ELEMENT				calculated			property modelling	none
+fault size					Fs		m		SCALAR		1.00E+00	1.00E+05	REGION				calculated			property modelling	none
+fracture permeability				kf		m2		SCALAR		1.00E-25	1.00E+00	ELEMENT				calculated			property modelling	none
+tensor permeability				kk		m2		TENSOR		1.00E-25	1.00E+02	ELEMENT				from geomodel			property modelling	none
+permeability					k		m2		SCALAR		1.00E-25	1.00E+02	ELEMENT				from geomodel			property modelling	none
+permeability calibration factor			k_cal		none		SCALAR		0.00E+00	1.00E+00	ELEMENT				computed			property modelling	none
+porosity					phi		none		SCALAR		1.00E-06	1.00E+00	ELEMENT				from geomodel			property modelling	none
+rocktype					RRT		int		SCALAR		0.00E+00	1.00E+02	ELEMENT				calculated			property modelling	none
+slip patch area					AS		m2		SCALAR		1.00E-01	1.00E+10	REGION				computed			property modelling	none
+viscous flux density area product		FVISC		kg		SCALAR		-1.00E+06	1.00E+06	FACET_INTEGRATION_POINT		computed			multiphase flow		Geiger et al 2009
+gravitational CO2 flux density area product	FGRAV		kg		SCALAR		-1.00E+06	1.00E+06	FACET_INTEGRATION_POINT		computed			multiphase flow		Geiger et al 2009
+capillary flux CO2 density area product		FCAP		kg		SCALAR		-1.00E+06	1.00E+06	FACET_INTEGRATION_POINT		computed			multiphase flow		Geiger et al 2010
+barycenter carbonic phase density		rhoCO2bc	kg/m3		SCALAR		2.00E+00	1.00E+03	ELEMENT				calculated			multiphase flow		none
+barycenter aqueous phase density		rhoH2Obc	kg/m3		SCALAR		8.00E+02	1.30E+03	ELEMENT				calculated			multiphase flow		none
+barycenter carbonic phase viscosity		muCO2bc		Pa.s		SCALAR		1.00E-06	1.00E-04	ELEMENT				calculated			multiphase flow		none
+barycenter aqueous phase viscosity		muH2Obc		Pa.s		SCALAR		1.00E-04	1.60E-03	ELEMENT				calculated			multiphase flow		none
+nodal system state				nPHS		none		SCALAR		0		7		NODE				calculated			multiphase flow		none
+element system state				ePHS		none		SCALAR		0		7		ELEMENT				calculated			multiphase flow		none
+CO2 diffusivity					diff		m2/Pa		SCALAR		1.00E-50	1.00		ELEMENT				calculated			multiphase flow		none
+end of injection				eoi		secs		SCALAR		0.00E+00	1.00E+15	MODEL				input				numeric modelling	none
+previous fluid mass source			QM0		kg/(kg.s)	SCALAR		-100000000	100000000	ELEMENT				computed			numeric modelling	none

@@ -14,9 +14,11 @@
 namespace csmp {
 
 /**
-    Shows how to selectively load variables from CSMP binary files and store
-    them back again (Minimum-variables.txt, CSMP-1phase-variables.txt; output: VariableManagement_Example_model,
-    ..._model1, ..._model2 and the header file VariableManagement_Example_variable_set).
+    Variable files, CSMP binary files and variable sets: how variables are defined in variable files (with optional
+    usage, explanation and reference columns), saved with a model, read selectively, added at runtime and exchanged,
+    and how the PropertyDatabase writes a variable set (compile-time keys INDEX<type,placement>) from a variable file
+    and keeps the two consistent. Inputs: Minimum-variables.txt, CSMP-1phase-variables.txt,
+    VariableManagement_Example-variables.txt.
 */
 class VariableManagement_Example : public Example {
   public:

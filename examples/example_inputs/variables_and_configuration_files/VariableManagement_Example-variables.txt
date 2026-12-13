@@ -1,0 +1,11 @@
+name					notation	unit	type	minval		maxval	placement			usage		explanation		reference
+fluid pressure				PF		Pa	SCALAR	0.		1.0e+09	NODE				computed	single phase flow	Bear (1972) Dynamics of Fluids in Porous Media
+previous fluid pressure			PF0		Pa	SCALAR	0.		1.0e+09	NODE				computed	single phase flow	none
+velocity				V		m s-1	VECTOR	-1.0e+02	1.0e+02	ELEMENT				computed	single phase flow	Bear (1972) Dynamics of Fluids in Porous Media
+permeability				k		m2	SCALAR	1.0e-22		1.0e-08	ELEMENT				input		rock properties		Bear (1972) Dynamics of Fluids in Porous Media
+tensor permeability			kk		m2	TENSOR	1.0e-22		1.0e-08	ELEMENT				input		rock properties		Bear (1972) Dynamics of Fluids in Porous Media
+porosity				PHI		X	SCALAR	1.0e-05		1.	ELEMENT				input		rock properties		Bear (1972) Dynamics of Fluids in Porous Media
+relative permeability model parameters	kri_param	X	ARRAY 4	0.		10.	ELEMENT				input		rock properties		none
+fluid viscosity				MU		Pa s	SCALAR	1.0e-05		1.	MODEL				input		fluid properties	none
+facet flux				ff		m2 s-1	SCALAR	-1.0e+10	1.0e+10	FACET_INTEGRATION_POINT		computed	finite volume scheme	none
+sector pore volume			SPV		m3	SCALAR	0.		1.0e+06	SECTOR_INTEGRATION_POINT	computed	finite volume scheme	none
