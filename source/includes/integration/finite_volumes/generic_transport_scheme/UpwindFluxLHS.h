@@ -31,7 +31,7 @@ class UpwindFluxLHS : public MatrixOperator<dim> {
 //    virtual void AccumulateStencil( const InterFace<dim>&, SparseMatrix& ) const;
 
   private:
-    const csmp::INDEX<SCALAR,FACET_INTEGRATION_POINT>& ff_key_; ///< reference to volumetric facet flux key
+    const csmp::INDEX<SCALAR,FACET_INTEGRATION_POINT>  ff_key_; ///< reference to volumetric facet flux key
 };
 
 } // end csmp

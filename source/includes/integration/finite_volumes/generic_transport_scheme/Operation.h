@@ -7,6 +7,9 @@
 
 #include "CSMP_definitions.h"
 
+#include <string>
+#include <tuple>
+
 namespace csmp {
 
 /// time multiplication is handled inside of the MathOperator
@@ -22,8 +25,10 @@ class Operation {
     /// the operation type, execution level and name, are strung together into a key
     Operation( const std::string& name, OPERATION_TYPE, int execution_level, bool multiply_with_dt ); 
     
-    /// to determine place of operation in the sequence of operations
-    bool operator<( const Operation& op ) const { return key_ < op.key_; }
+    /// place of the operation in the sequence of operations: by execution level, then operation type, then name
+    bool operator<( const Operation& op ) const {
+        return std::tie( execution_level_, operation_type_, name_ ) < std::tie( op.execution_level_, op.operation_type_, op.name_ );
+    }
     
     /// addition, subtraction, multiplication, division
     OPERATION_TYPE OperationType() const { return operation_type_; }

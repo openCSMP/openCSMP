@@ -34,9 +34,9 @@ class PoreVolumeRHS : public VectorOperator<dim> {
     // virtual void AccumulateStencil( const InterFace<dim>&, std::vector<double>& right_hand_vector ) const;
   
   private:
-    const INDEX<SCALAR,NODE>&                      fpv_key_;  ///< the pore volume of the FV as integrated over the sectors surrounding the node
-    const INDEX<SCALAR,SECTOR_INTEGRATION_POINT>&  spv_key_;  ///< the pore volume of each finite volume sector
-    const INDEX<SCALAR,NODE>&                      adv_key_;  ///< the transported variable
+    const INDEX<SCALAR,NODE>                       fpv_key_;  ///< the pore volume of the FV as integrated over the sectors surrounding the node
+    const INDEX<SCALAR,SECTOR_INTEGRATION_POINT>   spv_key_;  ///< the pore volume of each finite volume sector
+    const INDEX<SCALAR,NODE>                       adv_key_;  ///< the transported variable
 };
 
 

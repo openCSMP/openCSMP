@@ -29,11 +29,15 @@ void UpwindFluxLHS<dim>::AccumulateStencil( const Element<dim>& fe, SparseMatrix
       {
          const auto inside_node(fe.FV()->InsideNode(i));
          const auto outside_node(fe.FV()->OutsideNode(i));
-         auto w = fe.FV()->FacetIntegrationWeight(i, 0U);
-         double facet_flux = w * fe.Read( i, 0U, ff_key_ );
+         // 'facet flux' is the volumetric flow through the facet (area and thickness included); the facet
+         // integration weight of the stencil, an area in local coordinates, must not be applied to it
+         double facet_flux = fe.Read( i, 0U, ff_key_ );
 
-         if ( facet_flux < 0. ) {
-             facet_flux *= this->Factor();
+         // the direction of the flow decides which node is upstream; the factor of the operation (time increment,
+         // sign) applies to both directions
+         const bool towards_inside_node( facet_flux < 0. );
+         facet_flux *= this->Factor();
+         if ( towards_inside_node ) {
              
              // 1. fluxes coming into the sector (fluxes = negative since normals are pointing outward) are added
              //    (outside node = upstream)
@@ -68,12 +72,14 @@ void UpwindFluxLHS<dim>::AccumulateFiniteVolume( const Node<dim>& fv, SparseMatr
           const auto iFacet( eptr->FV()->FacetSurroundingSector(pnid,i) );
           const auto inside_node(eptr->FV()->InsideNode(iFacet));
           const auto outside_node(eptr->FV()->OutsideNode(iFacet));
-          auto w = eptr->FV()->FacetIntegrationWeight(iFacet, 0U);   
-          double facet_flux = w * eptr->Read( iFacet, 0U, ff_key_ );
+          double facet_flux = eptr->Read( iFacet, 0U, ff_key_ );
           if (pnid != inside_node) facet_flux *= -1.;
           
-          if ( facet_flux < 0. ) {
-              facet_flux *= this->Factor();
+          // the direction of the flow decides which node is upstream; the factor of the operation (time increment,
+          // sign) applies to both directions
+          const bool towards_inside_node( facet_flux < 0. );
+          facet_flux *= this->Factor();
+          if ( towards_inside_node ) {
               
               // 1. fluxes coming into the sector (fluxes = negative since normals are pointing outward) are added
               //    (outside node = upstream)

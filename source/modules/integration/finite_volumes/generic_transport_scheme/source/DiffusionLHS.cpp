@@ -68,7 +68,7 @@ void DiffusionLHS<dim>::AccumulateStencil( const Element<dim>& fe, SparseMatrix&
               RESULT_ = DNT_;
            }
          RESULT_  = DNT_;
-         RESULT_ *= fe.WeightAtIntegrationPoint(i) * detJ;
+         RESULT_ *= fe.WeightAtIntegrationPoint(i) * detJ * this->Factor();
 
          // assigning the matrix contribution to the solution matrix
          for ( uint32_t j{0U}; j<DNT_.Rows(); j++ )

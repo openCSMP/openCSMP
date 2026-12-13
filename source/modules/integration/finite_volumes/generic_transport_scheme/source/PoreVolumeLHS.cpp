@@ -40,7 +40,7 @@ void PoreVolumeLHS<dim>::AccumulateFiniteVolume( const Node<dim>& fv, SparseMatr
     const double fpv = fv.Read( fpv_key_ );
     const size_t   idx = fv.Idx();
     
-    A.Assign( idx, idx, fpv * this->Factor() );
+    A.Add( idx, idx, fpv * this->Factor() );
   }
 
 //template class PoreVolumeLHS<1U>;

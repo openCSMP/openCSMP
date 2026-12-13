@@ -27,8 +27,8 @@ class PoreVolumeLHS : public MatrixOperator<dim> {
 //    virtual void AccumulateStencil( const InterFace<dim>& eptr, SparseMatrix& A ) const;
 
 	private:
-	  const INDEX<SCALAR,SECTOR_INTEGRATION_POINT>& spv_key_;
-	  const INDEX<SCALAR,NODE>& fpv_key_; ///<  integrated pore volume of the entire finite volume
+	  const INDEX<SCALAR,SECTOR_INTEGRATION_POINT>  spv_key_;
+	  const INDEX<SCALAR,NODE>  fpv_key_; ///<  integrated pore volume of the entire finite volume
 };
 
 } // csmp

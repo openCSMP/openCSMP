@@ -33,81 +33,126 @@ void Accumulator<dim,USER>::SetUp()
 
 
 /**
-   Default sequence
-     1. pore volume in diagonal of LHS
-     2. upwinded flows coupling diagonal with off-diagonal and outgoing flows into diagonal
-     3.  pore volume times concentration into rhs
-     4. sources and sinks into rhs
-     
-    Inside of the domain and for the halo stencils, accumulation by stencil is used, while truncated boundary FVs need to be accumulated finite volume by finite volume (only certain terms)
+   Builds the linear algebraic system A x = b for one time step from the operators of the equation.
+
+   Default equation (first-order upwind, implicit):
+
+     PV c1 + dt ( outflow c1 - inflow c1_upstream ) = PV c0 + dt source c0
+
+     1. pore volume into the diagonal of the matrix
+     2. upwinded flows times dt, coupling diagonal with off-diagonal and outgoing flows into the diagonal
+     3. pore volume times concentration into the righthand side
+     4. sources and sinks times dt into the righthand side
+
+   Matrix and righthand side are emptied first. The operators are accumulated stencil by stencil in the order of
+   their Operation (execution level, operation type, name), for the cells of the domain and its halo stencils.
+   The finite volumes truncated by the perimeter of the domain are balanced thereafter, see
+   BalanceFlowsThroughTruncatedBoundaryFiniteVolumes().
 */
 template<uint32_t dim, template<uint32_t> class USER>
 void Accumulator<dim,USER>::Accumulate( double time_increment )
  {
     ErrorHandler& error_handler( ErrorHandler::Instance() );
+    SparseMatrix&   lhs( User()->LinearSystem().LHS );
+    vector<double>& rhs( User()->LinearSystem().RHS );
+    for ( size_t row{0U}; row<lhs.Rows(); ++row ) lhs.ZeroRow( row ); // SparseMatrix::Zero() would remove the rows as well
+    fill( rhs.begin(), rhs.end(), 0. );
 
-    // multipass process (processing all operators with execution level 1, which should be at the beginning of ordered map)
+    // factor that imposes the operation on an operator; multiplication and division are not available
+    auto factor_of = [&error_handler,time_increment]( const Operation& operation, bool& skip ) {
+        double factor(1.);
+        skip = false;
+        switch( operation.OperationType() ) {
+             case SUBTRACT: factor = -1.;
+               break;
+             case MULTIPLY:
+             case DIVIDE:
+                  operation.Out();
+                  error_handler.Note( ERROR, "Accumulator<dim,USER>::Accumulate", "MULTIPLY and DIVIDE are not implemented; operator skipped" );
+                  skip = true;
+               break;
+             default: factor = 1.; // = ADD
+          }
+        if ( operation.MultiplyWithTimeIncrement() ) factor *= time_increment;
+        return factor;
+      };
+
+    // matrix operators
     for ( typename GoverningEquation<dim>::MatrixOperatorConstIterator
-             et=User()->LHS_OperatorsBegin(); et!= User()->LHS_OperatorsEnd(); ++et ) {
-            // ascertaining that operations are performed in meaningful sequence
-            int execution_level = (*et).first.ExecutionLevel();
-            if ( execution_level == 1 && ( (*et).first.OperationType() == MULTIPLY || (*et).first.OperationType() == DIVIDE ) ) {
-                 (*et).first.Out();
-                 cerr << typeid( (*et).second ).name();
-                 error_handler.Note( ERROR, "Accumulator<dim,SUBDOMAIN,USER>::Accumulate",
-                                      "mutiplication/division on empty matrix has no effect; nothing was done.");
-                 continue;  
-              }
-            // imposing operation onto MatrixOperator (time-increment was set before)
-            double factor(1.);
-            switch( (*et).first.OperationType() ) {
-                 case SUBTRACT: factor *= -1.;
-                   break;
-                 case MULTIPLY: error_handler.Note( ERROR, "Accumulator<dim,SUBDOMAIN,USER>::Accumulate", "MULTIPLY not implemented yet" );
-                      // TODO: mutiply corresponding matrix entries with the ones from the matrix?
-                   break;
-                 case DIVIDE: error_handler.Note( ERROR, "Accumulator<dim,SUBDOMAIN,USER>::Accumulate", "DIVIDE not implemented yet" );
-                   break;
-                 default: factor = 1.; // = ADD
-              }
-            if ( (*et).first.MultiplyWithTimeIncrement() ) factor *= time_increment;
-            (*et).second->Factor( factor );
-            
-            // processing interior of solution domain
-            AccumulateByStencil( User()->ComputationDomain().CellsBegin(), 
-                                 User()->ComputationDomain().CellsEnd(), 
-                                 (*et).second, User()->LinearSystem().LHS );  
-                                   
-            // processing potential halo of solution domain
-            if ( User()->HasHaloStencils() )
-              AccumulateByStencil( User()->HaloCellsBegin(), User()->HaloCellsEnd(), 
-                                   (*et).second, 
-                                   User()->LinearSystem().LHS );    
-       }
+          et=User()->LHS_OperatorsBegin(); et!= User()->LHS_OperatorsEnd(); ++et ) {
+         bool skip;
+         const double factor( factor_of( (*et).first, skip ) );
+         if ( skip ) continue;
+         (*et).second->Factor( factor );
+         AccumulateByStencil( User()->ComputationDomain().CellsBegin(), User()->ComputationDomain().CellsEnd(),
+                              (*et).second.get(), lhs );
+         if ( User()->HasHaloStencils() )
+           AccumulateByStencil( User()->HaloCellsBegin(), User()->HaloCellsEnd(), (*et).second.get(), lhs );
+      }
+
+    // vector operators
+    for ( typename GoverningEquation<dim>::VectorOperatorConstIterator
+          et=User()->RHS_OperatorsBegin(); et!= User()->RHS_OperatorsEnd(); ++et ) {
+         bool skip;
+         const double factor( factor_of( (*et).first, skip ) );
+         if ( skip ) continue;
+         (*et).second->Factor( factor );
+         AccumulateByStencil( User()->ComputationDomain().CellsBegin(), User()->ComputationDomain().CellsEnd(),
+                              (*et).second.get(), rhs );
+         if ( User()->HasHaloStencils() )
+           AccumulateByStencil( User()->HaloCellsBegin(), User()->HaloCellsEnd(), (*et).second.get(), rhs );
+      }
 
     // boundary of solution domain
+    BalanceFlowsThroughTruncatedBoundaryFiniteVolumes( lhs, rhs, time_increment );
  }
 
 
 
+/**
+    The finite volumes on the perimeter of the computational domain are truncated: of the flows through their
+    surface, only those through the facets inside the cells of the domain are in the matrix. Their balance b (net
+    outflow through these facets) is the flow that enters (b > 0) or leaves (b < 0) through the perimeter. It is
+    taken to carry the concentration of the finite volume at the new time level,
 
+      A_ii -= dt b ,
 
-    /// compensate (+) balance at inflow boundaries, (-) balance at outflow boundaries, and any potential divergence of flow at no-flow boundaries              
+    so that 1. an outflow through the perimeter removes the transport variable, 2. an inflow neither dilutes nor
+    concentrates (a prescribed inflow concentration is a Dirichlet condition, see
+    Integrator::AssignEssentialConditions()), and 3. a divergence of the flow at a no-flow boundary has no effect.
+    A constant concentration therefore stays constant.
+
+    Perimeter nodes off the model boundary are left alone if the domain has halo stencils, which complete their
+    finite volumes.
+
+    @attention uses the facet fluxes stored on the cells ('facet flux'), see UpdateFluxesAndFluxBalances()
+*/
 template<uint32_t dim, template<uint32_t> class USER>
-void Accumulator<dim,USER>::BalanceFlowsThroughTruncatedBoundaryFiniteVolumes( SparseMatrix& lhs, 
+void Accumulator<dim,USER>::BalanceFlowsThroughTruncatedBoundaryFiniteVolumes( SparseMatrix& lhs,
                                                                                vector<double>& rhs,
                                                                                double time_increment )
  {
-    // 1. compensate outflows by adding the (-) flux balances to the diagonal of the solution matrix
-    
-    // 2. compensate inflows by subtracting the (+) flux balance at truncated boundary FVs to the RHS
-    
-    // 3. for no-flow boundaries make sure that the flux-balance where there are no sources and sinks is equal to zero 
-    
+    const auto& domain( User()->ComputationDomain() );
+    const auto  nodes_end( domain.NodesEnd() );
+    for ( auto nit=domain.PerimeterNodesBegin(); nit!=nodes_end; ++nit )
+      {
+         const Node<dim>* const node( *nit );
+         if ( node->AtBoundary() == NOT && User()->HasHaloStencils() ) continue;
+
+         double balance(0.);
+         for ( auto t=0U; t<node->Parents(); ++t ) {
+              const Element<dim>* const parent( node->Parent(t) );
+              if ( !domain.Contains( parent ) ) continue; // no flux was computed for cells outside the domain
+              const auto sector( node->ParentNodeNumber(t) );
+              for ( auto j{0U}; j<parent->FV()->FacetsPerSector(sector); ++j ) {
+                   const auto   facet( parent->FV()->FacetSurroundingSector( sector, j ) );
+                   const double sign( sector == parent->FV()->InsideNode(facet) ? 1. : -1. );
+                   balance += sign * parent->Read( facet, 0U, User()->Notation.key_ff );
+                }
+           }
+         lhs.Add( node->Idx(), node->Idx(), -time_increment * balance );
+      }
  } // end BalanceFlowsThroughTruncatedBoundaryFiniteVolumes
-
-
-
 
 
 

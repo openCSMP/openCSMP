@@ -40,19 +40,19 @@ IntegralEquation<dim,VARIABLE_SET>::IntegralEquation( const PropertyDatabase<dim
  {
    const bool mult_with_dt(true);
    
-   mat_operators_.insert( make_pair( Operation("PoreVolumeLHS",csmp::ADD,1,mult_with_dt), 
-                                     new PoreVolumeLHS<dim>(Notation.key_SPV,Notation.key_FVPV)) );
+   mat_operators_.insert( make_pair( Operation("PoreVolumeLHS",csmp::ADD,1,false),
+                                     std::shared_ptr<MatrixOperator<dim> >( new PoreVolumeLHS<dim>(Notation.key_SPV,Notation.key_FVPV))) );
                                      
-   mat_operators_.insert( make_pair( Operation("UpwindFluxLHS",csmp::ADD,1,false), 
-                                     new UpwindFluxLHS<dim>(Notation.key_ff)) );
+   mat_operators_.insert( make_pair( Operation("UpwindFluxLHS",csmp::ADD,1,mult_with_dt),
+                                     std::shared_ptr<MatrixOperator<dim> >( new UpwindFluxLHS<dim>(Notation.key_ff))) );
                                      
-   vec_operators_.insert( make_pair( Operation("PoreVolumeRHS",csmp::ADD,1,mult_with_dt), 
-                                     new PoreVolumeRHS<dim>(Notation.key_SPV,Notation.key_FVPV,Notation.key_C1)) );
+   vec_operators_.insert( make_pair( Operation("PoreVolumeRHS",csmp::ADD,1,false),
+                                     std::shared_ptr<VectorOperator<dim> >( new PoreVolumeRHS<dim>(Notation.key_SPV,Notation.key_FVPV,Notation.key_C0))) );
 
-   vec_operators_.insert( make_pair( Operation("SourceTermRHS",csmp::ADD,2,false), 
-                                     new SourceTermRHS<dim>( Notation.key_QV,
+   vec_operators_.insert( make_pair( Operation("SourceTermRHS",csmp::ADD,2,true),
+                                     std::shared_ptr<VectorOperator<dim> >( new SourceTermRHS<dim>( Notation.key_QV,
                                                              Notation.key_NQV,
-                                                             Notation.key_C1)) );
+                                                             Notation.key_C0))) );
     Out();
     
  } // end constructor
@@ -91,37 +91,37 @@ IntegralEquation<dim,VARIABLE_SET>::IntegralEquation( const PropertyDatabase<dim
             case ADVECTION: {
                    const bool mult_with_dt(true);
                    // upstream weighted first-order space-time fluxes
-                   mat_operators_.insert( make_pair( Operation("PoreVolumeLHS",csmp::ADD,1,mult_with_dt), 
-                                                     new PoreVolumeLHS<dim>(Notation.key_SPV,Notation.key_FVPV)) );
+                   mat_operators_.insert( make_pair( Operation("PoreVolumeLHS",csmp::ADD,1,false),
+                                     std::shared_ptr<MatrixOperator<dim> >( new PoreVolumeLHS<dim>(Notation.key_SPV,Notation.key_FVPV))) );
                                                      
-                   mat_operators_.insert( make_pair( Operation("UpwindFluxLHS",csmp::ADD,1,false), 
-                                                     new UpwindFluxLHS<dim>(Notation.key_ff)) );
+                   mat_operators_.insert( make_pair( Operation("UpwindFluxLHS",csmp::ADD,1,mult_with_dt),
+                                     std::shared_ptr<MatrixOperator<dim> >( new UpwindFluxLHS<dim>(Notation.key_ff))) );
                                                      
-                   vec_operators_.insert( make_pair( Operation("PoreVolumeRHS",csmp::ADD,1,mult_with_dt), 
-                                                     new PoreVolumeRHS<dim>(Notation.key_SPV,Notation.key_FVPV,Notation.key_C1)) );
+                   vec_operators_.insert( make_pair( Operation("PoreVolumeRHS",csmp::ADD,1,false),
+                                     std::shared_ptr<VectorOperator<dim> >( new PoreVolumeRHS<dim>(Notation.key_SPV,Notation.key_FVPV,Notation.key_C0))) );
                 }
               break;
             case FE_DIFFUSION:
-                 mat_operators_.insert( make_pair( Operation("DiffusionLHS",csmp::ADD,1,false), 
-                                                   new DiffusionLHS<dim>(Notation.key_D,Notation.key_C1)) );
+                 mat_operators_.insert( make_pair( Operation("DiffusionLHS",csmp::ADD,1,true),
+                                     std::shared_ptr<MatrixOperator<dim> >( new DiffusionLHS<dim>(Notation.key_D,Notation.key_C0))) );
               break;
             case DISPERSION:
                  error_handler.Note( ERROR, "IntegralEquation<dim,VARIABLE_SET>::IntegralEquation", "DISPERSION not implemented yet");
               break;
             case SOURCE_SINK:
-                 vec_operators_.insert( make_pair( Operation("SourceTermRHS",csmp::ADD,2,false), 
-                                                   new SourceTermRHS<dim>( Notation.key_QV,
+                 vec_operators_.insert( make_pair( Operation("SourceTermRHS",csmp::ADD,2,true),
+                                     std::shared_ptr<VectorOperator<dim> >( new SourceTermRHS<dim>( Notation.key_QV,
                                                                            Notation.key_NQV,
-                                                                           Notation.key_C1)) );
+                                                                           Notation.key_C0))) );
               break;
             case COMPRESSIBILITY:
-                 mat_operators_.insert( make_pair( Operation("FluidCompressibilitySourceLHS",csmp::ADD,2,false), 
-                                                   new FluidCompressibilitySourceLHS<dim>( Notation.key_SPV,
+                 mat_operators_.insert( make_pair( Operation("FluidCompressibilitySourceLHS",csmp::ADD,2,false),
+                                     std::shared_ptr<MatrixOperator<dim> >( new FluidCompressibilitySourceLHS<dim>( Notation.key_SPV,
                                                                                            Notation.key_PHI,
                                                                                            Notation.key_CT,
                                                                                            Notation.key_PF0,
                                                                                            Notation.key_PF,
-                                                                                           true /* interpolate_pf_to_sector_ip */ )) );
+                                                                                           true /* interpolate_pf_to_sector_ip */ ))) );
               break;
             case SORPTION: // essentially a sink term
                  error_handler.Note( ERROR, "IntegralEquation<dim,VARIABLE_SET>::IntegralEquation", "SORPTION not implemented yet");
@@ -142,26 +142,21 @@ IntegralEquation<dim,VARIABLE_SET>::IntegralEquation( const PropertyDatabase<dim
  
  
 /**
-   delete all dynamic copies of  MathOperators from the heap
+    The copy shares the operators with the original. Its Notation refers to its own INDEX keys, not to those of
+    the original, which may not live as long.
 */
 template<uint32_t dim, class VARIABLE_SET>
-IntegralEquation<dim,VARIABLE_SET>::~IntegralEquation()
+IntegralEquation<dim,VARIABLE_SET>::IntegralEquation( const IntegralEquation& other )
+ : VARIABLE_SET(other),
+   Notation(*this),
+   mat_operators_(other.mat_operators_),
+   vec_operators_(other.vec_operators_),
+   postpro_operators_(other.postpro_operators_)
  {
-    for ( typename map<Operation,MatrixOperator<dim>*>::iterator
-          it=mat_operators_.begin(); it!=mat_operators_.end(); ++it )
-      delete (*it).second;   
-
-    for ( typename map<Operation,VectorOperator<dim>*>::iterator
-          it=vec_operators_.begin(); it!=vec_operators_.end(); ++it )
-      delete (*it).second;   
-          
-    for ( typename map<string,MatrixOperator<dim>*>::iterator
-          it=postpro_operators_.begin(); it!=postpro_operators_.end(); ++it )
-      delete (*it).second;   
  }
-    
-    
-    
+
+
+
 /**
     operators are added in the user-specified sequence (add, subtract, multiply, specified in operators 
 
@@ -179,8 +174,8 @@ void IntegralEquation<dim,VARIABLE_SET>::Add( const Operation& operation, Matrix
       error_handler.Note( ERROR, "IntegralEquation<dim,VARIABLE_SET>::Add", "mutiply/divide have no effect on empty matrix." );
     
     // adding lefthand operator
-    pair<typename map<Operation,MatrixOperator<dim>*>::iterator,bool> it = mat_operators_.insert( make_pair(operation,mop) );
-    if ( it.second == false ) {
+    const bool inserted( mat_operators_.insert( make_pair(operation,std::shared_ptr<MatrixOperator<dim> >(mop)) ).second );
+    if ( !inserted ) {
          operation.Out();
          error_handler.Note( FATAL_ERROR, "IntegralEquation<dim,VARIABLE_SET>::Add", "unable to add operation & matrix (lefthand) operator");
       }
@@ -198,8 +193,8 @@ void IntegralEquation<dim,VARIABLE_SET>::Add( const Operation& operation, Vector
       error_handler.Note( ERROR, "IntegralEquation<dim,VARIABLE_SET>::Add", "mutiply/divide have no effect on empty vector." );
 
     // adding righthand operator
-    pair<typename map<Operation,VectorOperator<dim>*>::iterator,bool> it = vec_operators_.insert( make_pair(operation,vop) );
-    if ( it.second == false ) {
+    const bool inserted( vec_operators_.insert( make_pair(operation,std::shared_ptr<VectorOperator<dim> >(vop)) ).second );
+    if ( !inserted ) {
          operation.Out();
          error_handler.Note( FATAL_ERROR, "IntegralEquation<dim,VARIABLE_SET>::Add", "unable to add operation & (righthand) vector operator");
       }
@@ -212,9 +207,9 @@ void IntegralEquation<dim, VARIABLE_SET>::AddPostProcess( MatrixOperator<dim>* m
  {
     ErrorHandler& error_handler( ErrorHandler::Instance() );
 
-    const string opname(typeid(mop).name());
-    pair<typename map<string,MatrixOperator<dim>*>::iterator,bool> it = postpro_operators_.insert( make_pair(opname,mop) );
-    if ( it.second == false ) {
+    const string opname(typeid(*mop).name()); // the type of the operator, not that of the pointer to its base class
+    const bool inserted( postpro_operators_.insert( make_pair(opname,std::shared_ptr<MatrixOperator<dim> >(mop)) ).second );
+    if ( !inserted ) {
          cerr <<"\n\t"<< opname;
          error_handler.Note( FATAL_ERROR, "IntegralEquation<dim,VARIABLE_SET>::Add", "unable to add operation & (righthand) vector operator");
       }
@@ -254,22 +249,19 @@ void IntegralEquation<dim,VARIABLE_SET>::Out() const
  {
     cout <<"\nIntegralEquation<dim>::Out: ";
     cout <<"\n\tMatrix operators: \n";
-    for ( typename map<Operation,MatrixOperator<dim>*>::const_iterator
-          it=mat_operators_.begin(); it!=mat_operators_.end(); ++it ) {
+    for ( auto it=mat_operators_.begin(); it!=mat_operators_.end(); ++it ) {
          (*it).first.Out();
          // (*it).second->Out();   
       }
 
     cout <<"\n\tVector operators: \n";
-    for ( typename map<Operation,VectorOperator<dim>*>::const_iterator
-          it=vec_operators_.begin(); it!=vec_operators_.end(); ++it ) {
+    for ( auto it=vec_operators_.begin(); it!=vec_operators_.end(); ++it ) {
          (*it).first.Out();
          // (*it).second->Out();   
       }
           
     cout <<"\n\tPost-processing operators: \n";
-    for ( typename map<string,MatrixOperator<dim>*>::const_iterator
-          it=postpro_operators_.begin(); it!=postpro_operators_.end(); ++it ) {
+    for ( auto it=postpro_operators_.begin(); it!=postpro_operators_.end(); ++it ) {
          cout <<"\n\t"<< (*it).first;
          // (*it).second->Out();   
       }

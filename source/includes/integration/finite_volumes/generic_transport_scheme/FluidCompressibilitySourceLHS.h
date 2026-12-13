@@ -35,13 +35,13 @@ class FluidCompressibilitySourceLHS : public MatrixOperator<dim> {
     // virtual void AccumulateStencil( const InterFace<dim>&, SparseMatrix& ) const;
 
   private:
-    const csmp::INDEX<SCALAR,SECTOR_INTEGRATION_POINT>& key_SPV_; ///<  sector pore volume
+    const csmp::INDEX<SCALAR,SECTOR_INTEGRATION_POINT>  key_SPV_; ///<  sector pore volume
 
-    const csmp::INDEX<SCALAR,ELEMENT>& key_PHI_; ///<  porosity
-    const csmp::INDEX<SCALAR,ELEMENT>& key_CT_;  ///<  total system compressibility
+    const csmp::INDEX<SCALAR,ELEMENT>  key_PHI_; ///<  porosity
+    const csmp::INDEX<SCALAR,ELEMENT>  key_CT_;  ///<  total system compressibility
 
-    const csmp::INDEX<SCALAR,NODE>& key_PF0_; ///< previous fluid pressure
-    const csmp::INDEX<SCALAR,NODE>& key_PF1_; ///< current fluid pressure
+    const csmp::INDEX<SCALAR,NODE>  key_PF0_; ///< previous fluid pressure
+    const csmp::INDEX<SCALAR,NODE>  key_PF1_; ///< current fluid pressure
     const bool interpolate_pf_to_sector_ip_;  ///<  sector by sector computation of source term using pressure interpolation
 };
 

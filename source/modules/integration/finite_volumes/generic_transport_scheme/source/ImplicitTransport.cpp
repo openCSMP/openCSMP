@@ -9,6 +9,9 @@
 #include "CSMP_mathUtilities.h"
 #include "VTK_Interface.h"
 
+#include <algorithm>
+#include <numeric>
+
 using namespace std;
 using namespace csmp::variables;
 
@@ -18,18 +21,19 @@ template<uint32_t dim>
 ImplicitTransport<dim>::ImplicitTransport( Model<dim>& model, const std::string& target_region, 
                                            const GoverningEquation<dim>& eqn, 
                                            bool second_order_in_space )
-  : Integrator<dim,ImplicitTransport>(model.Mesh().Nodes(),
+  : GoverningEquation<dim>(eqn),
+    Integrator<dim,ImplicitTransport>(model.Mesh().Nodes(),
                                              model.Database().LowerLimitOf("concentration"),
                                              model.Database().UpperLimitOf("concentration")),
-    GoverningEquation<dim>(eqn),
     subdomain_(model.Region(target_region)),
     linalg_sys_(subdomain_.Nodes()),
     second_order_(second_order_in_space)
  {
     const bool initialise_flux(false);
     initializeFiniteVolumeProperties( model, subdomain_, initialise_flux );
-    
-    // 0. model-wide initialisation: results will be accumulated into this variable
+
+    // volumetric flows through the facets and their balances for the current velocity field
+    UpdateFluxesAndFluxBalances();
  }
   
   
@@ -86,7 +90,7 @@ double ImplicitTransport<dim>::TimeIncrementAndFluxBalance( double max_time_incr
 template<uint32_t dim>
 double ImplicitTransport<dim>::TimeIncrement()
  {
-    return TimeIncrementAndFluxBalance( 356. * 86400. );
+    return TimeIncrementAndFluxBalance( 365. * 86400. );
  }
 
 
@@ -99,7 +103,9 @@ double ImplicitTransport<dim>::TimeIncrement()
 template<uint32_t dim>
 double ImplicitTransport<dim>::IncomingVolumetricFlow() const
  {
-     double inflow(0.);
+     // accumulating into a vector that is sorted before it is summed, to limit round-off (as in ExplicitTransport)
+     vector<double>  inflows;
+     inflows.reserve( subdomain_.Nodes() );
  
      const typename vector<Node<dim>*>::const_iterator nodes_end(subdomain_.NodesEnd());
      for ( typename vector<Node<dim>*>::const_iterator
@@ -107,7 +113,7 @@ double ImplicitTransport<dim>::IncomingVolumetricFlow() const
        {
            if ( HasHaloStencils() ) {
                 // away from model boundaries, the inflow is computed correctly and can be used
-                if ( (*nit)->AtBoundary() == NOT ) inflow += this->InFlow( (*nit) );           
+                if ( (*nit)->AtBoundary() == NOT ) inflows.push_back( this->InFlow( (*nit) ) );           
              }
            // at model boundaries, FV's are truncated and only the their inside part exist; inflows are outflows (+) for these
            if ( (*nit)->AtBoundary() != NOT ) {
@@ -116,13 +122,14 @@ double ImplicitTransport<dim>::IncomingVolumetricFlow() const
                if ( pf_flag == DIRICH || pf_flag == NEUMANN ) {
                     const double flow = this->VolumetricFlowBalance( (*nit) );
                     if ( flow > 0. )
-                      inflow += flow;
+                      inflows.push_back( flow );
                  }
              }
        }
  
     // incoming flux should be positive
-    return inflow;
+    sort( inflows.begin(), inflows.end() );
+    return accumulate( inflows.begin(), inflows.end(), 0. );
 
  } // end IncomingVolumetricFlow
   
@@ -135,7 +142,9 @@ double ImplicitTransport<dim>::IncomingVolumetricFlow() const
 template<uint32_t dim>
 double ImplicitTransport<dim>::OutgoingVolumetricFlow() const
  {
-     double outflow(0.);
+     // accumulating into a vector that is sorted before it is summed, to limit round-off (as in ExplicitTransport)
+     vector<double>  outflows;
+     outflows.reserve( subdomain_.Nodes() );
  
      const typename vector<Node<dim>*>::const_iterator nodes_end(subdomain_.NodesEnd());
      for ( typename vector<Node<dim>*>::const_iterator
@@ -143,7 +152,7 @@ double ImplicitTransport<dim>::OutgoingVolumetricFlow() const
        {
            if ( HasHaloStencils() ) {
                 // away from model boundaries, the inflow is computed correctly and can be used
-                if ( (*nit)->AtBoundary() == NOT ) outflow += this->OutFlow( (*nit) );           
+                if ( (*nit)->AtBoundary() == NOT ) outflows.push_back( -this->OutFlow( (*nit) ) );           
              }
            // at model boundaries, FV's are truncated and only the their inside part exist; inflows are outflows (+) for these
            if ( (*nit)->AtBoundary() != NOT ) {
@@ -152,13 +161,14 @@ double ImplicitTransport<dim>::OutgoingVolumetricFlow() const
                if ( pf_flag == DIRICH || pf_flag == NEUMANN ) {
                     const double flow = this->VolumetricFlowBalance( (*nit) );
                     if ( flow < 0. )
-                      outflow += flow;
+                      outflows.push_back( flow );
                  }
              }
        }
  
     // since the accumulated outflow is negative, it needs to be inverted 
-    return -outflow;
+    sort( outflows.begin(), outflows.end() ); // same order of summation as in ExplicitTransport
+    return -accumulate( outflows.begin(), outflows.end(), 0. );
  
  } // end OutgoingVolumetricFlow
 
@@ -182,6 +192,9 @@ double ImplicitTransport<dim>::OutgoingVolumetricFlow() const
 template<uint32_t dim>
 void ImplicitTransport<dim>::AdvectVariable( double time_interval )
  {
+   // 0. volumetric flows through the facets for the current velocity field
+   UpdateFluxesAndFluxBalances();
+
    // 1. evaluation of time increment
    double time_increment = TimeIncrementAndFluxBalance( this->MaxTimeIncrement() );
    

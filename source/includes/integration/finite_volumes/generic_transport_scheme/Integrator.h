@@ -48,6 +48,7 @@ class Integrator {
 
   protected:
     // TODO: implemement: void AssignInitialConditions();
+    /// rows of the nodes with a prescribed value of the transport variable become identities
     void AssignEssentialConditions();
     
     void SolveLinearAlgebraicSystem();
@@ -59,7 +60,7 @@ class Integrator {
     /// shorthand for accessing the class that this is a policy of
     USER<dim>* User() { return static_cast<USER<dim>*>(this); }
     USER<dim> const* User() const { return static_cast<const USER<dim>*>(this); }
- #ifdef CSMP_WITH_SAMG
+#ifdef CSMP_WITH_SAMG_SOLVER
     SAMG_Settings   settings_;
     SAMG_Solver     solver_;
 #else

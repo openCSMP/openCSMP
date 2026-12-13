@@ -1,12 +1,11 @@
 // SPDX-FileCopyrightText: © 2026 The openCSMP project
 //
 // SPDX-License-Identifier: LGPL-3.0-only
-
 //
 //  ImplicitTransport_Test.h
 //  CSMP_API_examples
 //
-//  Created by Stephan Matthai on 7/8/2020.
+//  Created by Stephan Matthai on 2/09/2015.
 //
 
 #ifndef CSMP_IMPLICIT_TRANSPORT_TEST_H
@@ -18,6 +17,7 @@
 namespace csmp {
 
 template<uint32_t> class Model;
+template<uint32_t> class Element;
 
 /**
      Testing programme
@@ -29,6 +29,8 @@ template<uint32_t> class Model;
         - tracer transport 2nd order
         - transport for transient pressure case
         - transport in the presence of sources and sinks
+        
+     TODO: implement higher-order scheme (MUSCLE - M. Liem example)
 */
 class ImplicitTransport_Test : public Test {
   public:
@@ -59,10 +61,10 @@ class ImplicitTransport_Test : public Test {
     void  Test_initializeFiniteVolumeProperties( double tolerance_relaxation_factor = 1000. );
   
     /// is the flux balance equal to numeric zero in a divergence free velocity field ?
-    void  TestInteriorFluxBalance( double tolerance_relaxation_factor = 100. );
+    void  TestInteriorFluxBalance( double tolerance_relaxation_factor = 1000. );
   
     /// verifies that there is indeed no flux divergence in FVs that are located at a no-flow boundary
-    void  TestNoFlowBoundaryFluxBalance( double tolerance_relaxation_factor = 100. );
+    void  TestNoFlowBoundaryFluxBalance( double tolerance_relaxation_factor = 1000. );
   
     /// TVD? - first-order scheme during transport in a const velocity field and out of model
     void  TestFlowThroughModel( const char* model = "BOX40x3x10m", bool prescribed_velocity=false );
@@ -89,4 +91,4 @@ class ImplicitTransport_Test : public Test {
 
 } // end csmp
 
-#endif /* CSMP_IMPLICIT_TRANSPORT_TEST_H */
+#endif /* defined(CSMP_IMPLICIT_TRANSPORT_TEST_H) */

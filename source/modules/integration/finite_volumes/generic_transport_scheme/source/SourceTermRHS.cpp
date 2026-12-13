@@ -32,7 +32,7 @@ SourceTermRHS<dim>::SourceTermRHS( const csmp::INDEX<SCALAR,ELEMENT>& source_var
 template<uint32_t dim>
 void SourceTermRHS<dim>::AccumulateFiniteVolume( const Node<dim>& n, std::vector<double>& rhs ) const
  {
-    rhs[ n.Idx() ] += n.Read( nsrc_key_ ) * n.Read( adv_key_ );
+    rhs[ n.Idx() ] += n.Read( nsrc_key_ ) * n.Read( adv_key_ ) * this->Factor();
  }
   
 
@@ -46,7 +46,7 @@ void SourceTermRHS<dim>::AccumulateStencil( const Element<dim>& e, std::vector<d
     const size_t nodes = e.Nodes();
     esource /= static_cast<double>(nodes);
     for ( auto i{0U}; i<nodes; ++i )
-      rhs[ e.N(i)->Idx() ] += esource * e.N(i)->Read( adv_key_ );
+      rhs[ e.N(i)->Idx() ] += esource * e.N(i)->Read( adv_key_ ) * this->Factor();
  }
 
 template class SourceTermRHS<1U>;

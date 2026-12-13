@@ -32,9 +32,9 @@ class SourceTermRHS : public VectorOperator<dim> {
     //virtual void AccumulateStencil( const InterFace<dim>&, std::vector<double>& rhs ) const;
   
   private:
-    const csmp::Index& esrc_key_;   ///<  area/volume source  placed on the element 
-    const csmp::Index& nsrc_key_;   ///< point source
-    const csmp::Index& adv_key_;    ///<  transport variable
+    const csmp::Index  esrc_key_;   ///<  area/volume source  placed on the element 
+    const csmp::Index  nsrc_key_;   ///< point source
+    const csmp::Index  adv_key_;    ///<  transport variable
 };
 
 } // end csmp

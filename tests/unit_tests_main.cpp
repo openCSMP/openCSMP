@@ -99,6 +99,7 @@
 
 // --- finite volumes ---
 #include "ExplicitTransport_Test.h"
+#include "ImplicitTransport_Test.h"
 #include "DES2PhaseSlightlyCompressibleTransport_Test.h"
 #include "DES2PhaseGravityCapillarity_Test.h"
 #include "DESAdvectionDiffusion_Test.h"
@@ -503,6 +504,7 @@ int main()
       composite.addTest( new PDE_Integrator_Transient_Test() );
       composite.addTest( new PDE_Integrator_Computation_Test() );
       composite.addTest( new ExplicitTransport_Test("BOX40x3x10m","ExplicitTransport_Test-variables.txt") );
+      composite.addTest( new ImplicitTransport_Test("BOX40x3x10m","VariableSet_TracerTransfer-variables.txt") );
       composite.addTest( new FluxMismatch_Test() );
       composite.addTest( new DES2PhaseSlightlyCompressibleTransport_Test() );
       composite.addTest( new DES2PhaseGravityCapillarity_Test() );

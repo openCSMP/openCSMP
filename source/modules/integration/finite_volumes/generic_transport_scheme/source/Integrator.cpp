@@ -59,8 +59,7 @@ void Integrator<dim,USER>::ReconfigureSolverForRepeatedUse()
 template<uint32_t dim, template<uint32_t> class USER>
 void Integrator<dim,USER>::IntegrateOver( double time_increment )
  {
-//    if ( time_increment > 0. ) AssignInitialConditions( subdomain );
-//    AssignEssentialConditions( subdomain );
+    AssignEssentialConditions();
     SolveLinearAlgebraicSystem();
     const bool show_range(false), do_range_check(true); 
     VerifyAndAssignResults( show_range, do_range_check );
@@ -69,20 +68,24 @@ void Integrator<dim,USER>::IntegrateOver( double time_increment )
  
  
 
-/*
-template<uint32_t dim, template<uint32_t> class USER>
-void Integrator<dim,USER>::AssignInitialConditions( const COMPUTATION_DOMAIN<dim>& subdomain )
- {
- } // end AssignInitialConditions
-
-
-
-
-template<uint32_t dim, template<uint32_t> class USER>
-void Integrator<dim,USER>::AssignEssentialConditions( const COMPUTATION_DOMAIN<dim>& subdomain )
- {
- } // end AssignEssentialConditions
+/**
+    Nodes of the computational domain where the transport variable is prescribed (DIRICH): their row of the
+    matrix becomes an identity and the righthand side the prescribed value. Their columns stay, so that the
+    neighbouring finite volumes receive the prescribed value with the flow.
 */
+template<uint32_t dim, template<uint32_t> class USER>
+void Integrator<dim,USER>::AssignEssentialConditions()
+ {
+    const auto  nodes_end(User()->ComputationDomain().NodesEnd());
+    for ( auto  nit = User()->ComputationDomain().NodesBegin(); nit != nodes_end; ++nit )
+      if ( (*nit)->Status( User()->key_C0 ) == DIRICH ) {
+           const size_t row( (*nit)->Idx() );
+           User()->LinearSystem().LHS.ZeroRow( row );
+           User()->LinearSystem().LHS.Assign( row, row, 1. );
+           User()->LinearSystem().RHS[row] = (*nit)->Read( User()->key_C0 );
+           User()->LinearSystem().X[row]   = User()->LinearSystem().RHS[row];
+        }
+ } // end AssignEssentialConditions
 
 
 
