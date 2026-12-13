@@ -835,6 +835,49 @@ void NodeCenteredFiniteVolumeTransport<dim>::MapFiniteVolumeVariableToFiniteElem
 
 
 /**
+Second-order in time method: lower bound of the time weighting theta for each finite volume.
+
+The method weights the flux of the advected variable through a facet with theta at the new and with (1-theta) at
+the old time level, where theta = 1/2 is Crank-Nicolson and theta = 1 Backward-Euler weighting. The limiter of
+Matthai et al. (2009, eq. 26) derives theta from the changes of the solution. Where the Courant number of a finite
+volume, C = time increment * outflow / pore volume, exceeds one, this can leave theta near 1/2, and the explicit
+part of the fluxes is too large for the solution to stay bounded: it overshoots behind an advancing front. This is
+prevented by limiting the explicit part to half a Courant increment, the limit which the explicit second-order
+scheme observes as well,
+
+  (1 - theta) C <= 1/2 ,  i.e.  theta >= 1 - 1/(2C) .
+
+The bound has no effect for C <= 1 and approaches Backward-Euler weighting for large time steps. (With the bound
+of a first-order upwind scheme, theta >= 1 - 1/C, overshoots of 7 % remained in the test on a graded triangle mesh.)
+
+@param theta_floor  max( 1/2, 1 - 1/(2C) ) per node of the region, in the order of Node::Idx(); the outflow is that
+                    of the old time level (FACETFLUXES0), to which the explicit part of the fluxes refers
+ */
+template<uint32_t dim>
+void NodeCenteredFiniteVolumeTransport<dim>::LowerBoundOfTheta( double time_increment, std::vector<double>& theta_floor ) const
+{
+    std::vector<double>  outflow( gref_.Nodes(), 0. );
+    uint32_t             inside_node, outside_node;
+    for ( typename vector<Element<dim>*>::const_iterator eit=gref_.CellsBegin(); eit!=gref_.CellsEnd(); ++eit )
+    {
+        const std::vector<double>&  fluxes( FACETFLUXES0[ (*eit)->Idx() ] );
+        for ( uint32_t i{0U}; i<fluxes.size(); ++i ) {
+            (*eit)->FV()->FacetEdgeNodes( i, inside_node, outside_node );
+            if ( fluxes[i] > 0. ) outflow[ (*eit)->N(inside_node)->Idx() ]  += fluxes[i];
+            else                  outflow[ (*eit)->N(outside_node)->Idx() ] -= fluxes[i];
+        }
+    }
+
+    theta_floor.assign( gref_.Nodes(), 0.5 );
+    for ( size_t i{0U}; i<theta_floor.size(); ++i ) {
+        const double  explicit_loss( time_increment * outflow[i] ); // = Courant number * pore volume
+        if ( explicit_loss > FVPOREVOL[i] ) theta_floor[i] = 1. - 0.5 * FVPOREVOL[i] / explicit_loss;
+    }
+} // end LowerBoundOfTheta
+
+
+
+/**
 With bijective mapping, the current values of the advected variable are mapped to the finite-element space and
 handed to the stencil processor for the interpolation to the facet integration points.
  */
@@ -1495,44 +1538,44 @@ bool NodeCenteredFiniteVolumeTransport<dim>::FluxThroughBoundaryFiniteVolume(
 {
     inflow = flux_balance = static_cast<double>(0.);
     VectorVariable<dim>  vel;
+    const bool           perimeter_node( gref_.IsPerimeterNode( nd_ptr ) );
 
     // for all those sectors of the FE_FV-stencils which contribute to boundary finite volume (surrounding the node)
     for ( auto t=0U; t<nd_ptr->Parents(); t++ ) {
-        //if(nd_ptr->Parent(t)->Idx() > STENCIL_DATA.size())
-        //  cout<<"\n **";
-        assert( nd_ptr->Parent(t) != nullptr );
-        const auto nid(nd_ptr->ParentNodeNumber(t));
-        double  flux(0.);
-        // for all facets surrounding the finite volume at the boundary
-        for ( auto i{0U}; i<nd_ptr->Parent(t)->FV()->FacetsPerSector(nid); i++ )
+        const Element<dim>* const  parent( nd_ptr->Parent(t) );
+        assert( parent != nullptr );
+
+        // Only the elements of the region for which advection is calculated have stencil data, and Idx() is their
+        // position in this region. Parents outside the region (the other side of a region boundary, or boundary
+        // elements that are not part of the region) do not contribute: what they would add is the flux that enters
+        // or leaves the region through its perimeter, which is what this method measures.
+        if ( !gref_.Contains( parent ) ) continue;
+
+        const FV_Parameter&  stencil_data( STENCIL_DATA[ parent->Idx() ] );
+        const auto           nid( nd_ptr->ParentNodeNumber(t) );
+        double               flux(0.);
+        parent->Read( vel_key_, vel );
+
+        // for all facets surrounding the finite volume at the boundary; lower-dimensional elements of the region
+        // (fractures, wells) are included as they are in the accumulation of the stencils, otherwise the flux
+        // they carry away from an inflow boundary is not balanced
+        for ( auto i{0U}; i<parent->FV()->FacetsPerSector(nid); i++ )
         {
-            auto iFacet( nd_ptr->Parent(t)->FV()->FacetSurroundingSector(nid,i) );
-            // fluxes are determined for the sectors inside and outside of the advection region
-            nd_ptr->Parent(t)->Read( vel_key_, vel );
-// SKM FIX - ignoring Face objects
-if ( dim == 2U and nd_ptr->Parent(t)->IsLine() ) continue;
-          
-            if ( nid == nd_ptr->Parent(t)->FV()->InsideNode( iFacet ) )
-                flux += STENCIL_DATA[ nd_ptr->Parent(t)->Idx() ].FacetArea(iFacet) *
-                        STENCIL_DATA[ nd_ptr->Parent(t)->Idx() ].FacetNormalProjection( iFacet, vel );
-            else
-                flux -= STENCIL_DATA[ nd_ptr->Parent(t)->Idx() ].FacetArea(iFacet) * // facet normal velocity
-                        STENCIL_DATA[ nd_ptr->Parent(t)->Idx() ].FacetNormalProjection( iFacet, vel );
+            const auto    iFacet( parent->FV()->FacetSurroundingSector(nid,i) );
+            const double  facet_flux( stencil_data.FacetArea(iFacet) * stencil_data.FacetNormalProjection( iFacet, vel ) );
+            if ( nid == parent->FV()->InsideNode( iFacet ) ) flux += facet_flux;
+            else                                             flux -= facet_flux;
         }
         // inflow and outflow are measured using the stencils in the interior of the computational region
         // thus inflows originate as positive and outflows as negative
         // -----------------------------------------------------------
-        // if this is an interior stencil (must be if node is on the model boundary)
-        if ( gref_.IsPerimeterNode( nd_ptr ) ) inflow += flux; // +to satisfy convention above (that inflow is positive)
-        // the balance can  be evaluated if there is a halo stencil
+        if ( perimeter_node ) inflow += flux; // +to satisfy convention above (that inflow is positive)
+        // the balance can be evaluated for a finite volume that is not truncated by the perimeter
         else flux_balance -= flux;
     }
 
     // give an indication whether the flux balance was evaluated
-    if ( gref_.IsPerimeterNode( nd_ptr ) ) return false;
-
-    // the flux balance can be evaluated
-    return true;
+    return !perimeter_node;
 }
 
 
@@ -2434,6 +2477,8 @@ void NodeCenteredFiniteVolumeTransport<dim>::AdvectVariable2ndOrderInSpaceAndTim
     double             change_after_iteration;
     const size_t   iterations(100U);
     std::vector<std::vector<double> >  previous_theta; // theta values of each element, only used from iteration 50
+    std::vector<double>                theta_floor;    // keeps the explicit part of the fluxes within what the finite volumes hold
+    LowerBoundOfTheta( time_increment, theta_floor );
 
     // diffusion is taken into account if the diffusion key is initialized
     const bool with_diffusion( (diff_key_ == csmp::Index()) ? false : true );
@@ -2476,14 +2521,14 @@ void NodeCenteredFiniteVolumeTransport<dim>::AdvectVariable2ndOrderInSpaceAndTim
                 //     that THIS element had in the previous iteration
                 if ( iteration < 50U )
                     stencil_.EvaluateThetaValues( *(*eit), FVPOREVOL, SAT0,
-                                                  FACETFLUXES0, LTDSATS0, time_increment, false );
+                                                  FACETFLUXES0, LTDSATS0, time_increment, false, &theta_floor );
                 else {
                     if ( previous_theta.empty() ) previous_theta.resize( gref_.Cells() );
                     std::vector<double>& theta_before( previous_theta[stencil_.eidx_] );
                     const bool           use_max_theta( !theta_before.empty() );
                     if ( use_max_theta ) stencil_.theta_ = theta_before;
                     stencil_.EvaluateThetaValues( *(*eit), FVPOREVOL, SAT0,
-                                                  FACETFLUXES0, LTDSATS0, time_increment, use_max_theta );
+                                                  FACETFLUXES0, LTDSATS0, time_increment, use_max_theta, &theta_floor );
                     theta_before = stencil_.theta_;
                 }
 
@@ -2570,14 +2615,14 @@ void NodeCenteredFiniteVolumeTransport<dim>::AdvectVariable2ndOrderInSpaceAndTim
                 //     that THIS element had in the previous iteration
                 if ( iteration < 50U )
                     stencil_.EvaluateThetaValues( *(*eit), FVPOREVOL, SAT0,
-                                                  FACETFLUXES0, LTDSATS0, time_increment, false );
+                                                  FACETFLUXES0, LTDSATS0, time_increment, false, &theta_floor );
                 else {
                     if ( previous_theta.empty() ) previous_theta.resize( gref_.Cells() );
                     std::vector<double>& theta_before( previous_theta[stencil_.eidx_] );
                     const bool           use_max_theta( !theta_before.empty() );
                     if ( use_max_theta ) stencil_.theta_ = theta_before;
                     stencil_.EvaluateThetaValues( *(*eit), FVPOREVOL, SAT0,
-                                                  FACETFLUXES0, LTDSATS0, time_increment, use_max_theta );
+                                                  FACETFLUXES0, LTDSATS0, time_increment, use_max_theta, &theta_floor );
                     theta_before = stencil_.theta_;
                 }
 

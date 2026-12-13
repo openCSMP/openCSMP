@@ -483,6 +483,11 @@ double  StencilProcessor<dim>::LimitExplicitSourceTerm(
 
 See Matthai et al. 2009, TIPM for the explanation of the theta-
 time-level balancing method.
+
+@param theta_floor  optional lower bound of theta for the facets through which a finite volume lost the advected
+                    variable at the old time level, one value per node of the region. The part (1-theta) of this
+                    loss is explicit, so that it must not exceed what the finite volume holds, see
+                    NodeCenteredFiniteVolumeTransport::LowerBoundOfTheta().
  */
 template<uint32_t dim>
 void StencilProcessor<dim>::EvaluateThetaValues( const Element<dim>& e,
@@ -491,7 +496,8 @@ void StencilProcessor<dim>::EvaluateThetaValues( const Element<dim>& e,
                                                     const vector<vector<double> >& FACETFLUXES0, // old timestep
                                                     const vector<vector<double> >& LTDSATS0, // old timestep
                                                     double time_increment,
-                                                    bool  use_max_theta )
+                                                    bool  use_max_theta,
+                                                    const vector<double>* theta_floor )
  {
     uint32_t  n_upstr, n_dnstr; // upstream & downstream elements
     const double zero(0.);
@@ -525,7 +531,11 @@ void StencilProcessor<dim>::EvaluateThetaValues( const Element<dim>& e,
                                              psi1_[n_upstr] - SAT0[ e.N(n_upstr)->Idx() ],
                                              psi1_[n_dnstr] - SAT0[ e.N(n_dnstr)->Idx() ],
                                              time_increment ), theta_[i] );
-//         cout << theta[i] <<" ";
+         // the explicit part of the flux is taken from the finite volume that was upstream at the old time level
+         if ( theta_floor != nullptr ) {
+              const uint32_t  n_upstr_t0( FACETFLUXES0[eidx_][i] > zero ? inside_node_ : outside_node_ );
+              theta_[i] = std::max( theta_[i], (*theta_floor)[ e.N(n_upstr_t0)->Idx() ] );
+           }
       }
 
 } // end EvaluateThetaValues

@@ -83,7 +83,8 @@ struct StencilProcessor {
                               const std::vector<std::vector<double> >& FACETFLUXES0, // old timestep
                               const std::vector<std::vector<double> >& LTDSATS0,     // old timestep
                               double time_increment,
-                              bool  use_max_theta );
+                              bool  use_max_theta,
+                              const std::vector<double>* theta_floor = nullptr ); // lower bound of theta, per node
 
     /// Incompressible Two Phase Flow Equation
 

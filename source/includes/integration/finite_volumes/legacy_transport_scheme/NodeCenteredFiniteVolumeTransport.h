@@ -185,6 +185,8 @@ class NodeCenteredFiniteVolumeTransport {
     void BackupFacetFluxes();
     /// with bijective mapping: maps the current values of the advected variable for the interpolation to the facets
     void UpdateMappedValues();
+    /// second order in time: lower bound of theta for each node of the region, from the Courant number of its finite volume
+    void LowerBoundOfTheta( double time_increment, std::vector<double>& theta_floor ) const;
 
     void UpdateProjectedVelocitiesAndFluxBalances();
 
