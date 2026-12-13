@@ -5,6 +5,7 @@
 #include "Accumulator.h"
 #include "IntegralEquation.h"
 #include "ImplicitTransport.h"
+#include "FluidCompressibilitySourceLHS.h"
 #include "Region.h"
 #include "ErrorHandler.h"
 
@@ -52,7 +53,7 @@ void Accumulator<dim,USER>::UpdateFlowOperators()
  {
     if ( !is_set_up_ ) return;
     Assemble( OPERATOR_DEPENDENCE::FLOW );
-    BalanceTruncatedFiniteVolumes();
+    EvaluateFlowBalances();
  }
 
 
@@ -108,8 +109,8 @@ bool Accumulator<dim,USER>::Factor( const Operation& operation, double time_incr
      ( PV + dt L ) c1 = PV c0 + dt q c0
 
    The operators are not assembled here, except for those that depend on the state: their matrices exist and share
-   the sparsity pattern of A, so that A is a weighted sum of their coefficient arrays. The finite volumes truncated
-   by the model boundary are balanced thereafter, see BalanceFlowsThroughTruncatedBoundaryFiniteVolumes().
+   the sparsity pattern of A, so that A is a weighted sum of their coefficient arrays. The flow balances
+   of the finite volumes are compensated thereafter, see CompensateFlowBalances().
 */
 template<uint32_t dim, template<uint32_t> class USER>
 void Accumulator<dim,USER>::Accumulate( double time_increment )
@@ -134,7 +135,7 @@ void Accumulator<dim,USER>::Accumulate( double time_increment )
          double factor;
          if ( Factor( *op.operation, time_increment, factor ) ) lhs.coeffs() += factor * op.matrix.coeffs();
       }
-    BalanceFlowsThroughTruncatedBoundaryFiniteVolumes( lhs, time_increment );
+    CompensateFlowBalances( lhs, time_increment );
 
     // b = sum of the matrix operators of the righthand side, applied to the old values ...
     b.setZero();
@@ -157,61 +158,113 @@ void Accumulator<dim,USER>::Accumulate( double time_increment )
 
 
 /**
-    Net outflow through the facets of the finite volumes that are truncated by the model boundary, from the
-    volumetric flows stored on the cells of the domain and its halo ('facet flux').
+    Net outflow through the facets of the finite volumes ('flow balance') and the sum of the magnitudes of these
+    flows, from the volumetric flows stored on the cells of the domain and its halo ('facet flux'). The facet flows
+    are all that is used, so that nothing is assumed about the permeability (scalar or full tensor) from which the
+    velocity was computed.
+
+    The balance is kept for
+
+    - the finite volumes truncated by the model boundary, where it is the flow through the boundary plus any source,
+    - all other finite volumes of the domain (complete in the interior, and completed by the halo cells on the
+      perimeter), where it is the divergence of the flow: the rate of a source or sink, or what the discretisation
+      of the pressure equation leaves. If the equation has a compressibility operator, the divergence is accounted
+      for by that operator and the balance of the complete finite volumes is not kept.
 */
 template<uint32_t dim, template<uint32_t> class USER>
-void Accumulator<dim,USER>::BalanceTruncatedFiniteVolumes()
+void Accumulator<dim,USER>::EvaluateFlowBalances()
  {
     const auto& domain( User()->ComputationDomain() );
     vector<double> balance( dofs_.Size(), 0. );
+    throughput_.assign( dofs_.Size(), 0. );
     auto add_cell = [&]( const Element<dim>& cell ) {
         for ( uint32_t i{0U}; i<cell.Facets(); ++i ) {
              const double flow( cell.Read( i, 0U, User()->Notation.key_ff ) );
-             balance[ dofs_( cell.N( cell.FV()->InsideNode(i) ) ) ]  += flow;
-             balance[ dofs_( cell.N( cell.FV()->OutsideNode(i) ) ) ] -= flow;
+             const size_t inside( dofs_( cell.N( cell.FV()->InsideNode(i) ) ) );
+             const size_t outside( dofs_( cell.N( cell.FV()->OutsideNode(i) ) ) );
+             balance[ inside ]  += flow;
+             balance[ outside ] -= flow;
+             throughput_[ inside ]  += fabs(flow);
+             throughput_[ outside ] += fabs(flow);
           }
       };
     for ( auto it=domain.CellsBegin(); it!=domain.CellsEnd(); ++it ) add_cell( *(*it) );
     for ( auto it=User()->HaloCellsBegin(); it!=User()->HaloCellsEnd(); ++it ) add_cell( *(*it) );
 
-    truncated_rows_.clear();
-    truncated_balance_.clear();
-    for ( auto nit=domain.PerimeterNodesBegin(); nit!=domain.NodesEnd(); ++nit )
-      if ( (*nit)->AtBoundary() != NOT ) {
-           truncated_rows_.push_back( (*nit)->Idx() );
-           truncated_balance_.push_back( balance[ (*nit)->Idx() ] );
-        }
+    bool compressible( false );
+    for ( const auto& op : lhs_operators_ )
+      if ( dynamic_cast<const FluidCompressibilitySourceLHS<dim>*>( op.matrix_operator ) != nullptr ) compressible = true;
+
+    flow_balance_.assign( dofs_.Size(), 0. );
+    for ( auto nit=domain.NodesBegin(); nit!=domain.NodesEnd(); ++nit )
+      if ( !compressible || (*nit)->AtBoundary() != NOT )
+        flow_balance_[ (*nit)->Idx() ] = balance[ (*nit)->Idx() ];
  }
 
 
 
 /**
-    The finite volumes at the model boundary are truncated: of the flows through their surface, only those through
-    the facets inside the cells are in the matrix. Their balance b (net outflow through these facets) is the flow
-    that enters (b > 0) or leaves (b < 0) through the boundary. It is taken to carry the concentration of the
-    finite volume at the new time level,
+    Of the flows through the surface of a finite volume, only those through the facets inside the cells are in the
+    matrix. Their balance b (net outflow through these facets) is the fluid that the finite volume receives from
+    (b > 0) or loses to (b < 0) the outside of the mesh:
 
-      A_ii -= dt b ,
+    - at the model boundary, where the finite volumes are truncated: flow through the boundary. The boundary is open
+      only where the variable from which the velocity was computed (fluid pressure) is prescribed; elsewhere it is
+      closed, and b is a source or sink at the node or the mismatch mentioned below.
+    - in the interior and on halo-completed perimeters: a source (b > 0) or a sink (b < 0), e.g. a well.
 
-    so that 1. an outflow through the boundary removes the transport variable, 2. an inflow neither dilutes nor
-    concentrates (a prescribed inflow concentration is a Dirichlet condition, see
-    Integrator::AssignEssentialConditions()), and 3. a divergence of the flow at a no-flow boundary has no effect.
-    A constant concentration therefore stays constant.
+    This fluid is taken to carry the value of the finite volume at the new time level,
 
-    Perimeter nodes of the domain off the model boundary are not truncated: the halo cells complete their finite
-    volumes, and what they exchange with the external nodes is in the matrix.
+      A_ii -= dt b .
+
+    1. Fluid that leaves (outflow boundary, sink) removes the transport variable with it. Without this term the
+       value climbs, because the upwind matrix holds only the flows that enter such a finite volume.
+    2. Fluid that enters (inflow boundary, source) must have a prescribed value: a Dirichlet condition on the
+       transport variable at that node, see Integrator::AssignEssentialConditions(), which replaces the row. Where
+       none is set, the entering fluid has the value that the node has, i.e. the node keeps its value while fluid
+       enters. InflowNodesWithoutPrescribedValue() lists these nodes.
+    3. A balance that the discretisation of the pressure equation leaves at a closed finite volume has no effect; a
+       constant value stays constant.
 
     @attention uses the facet flows as they were when the volumetric flows were updated last, UpdateFlowOperators()
 */
 template<uint32_t dim, template<uint32_t> class USER>
-void Accumulator<dim,USER>::BalanceFlowsThroughTruncatedBoundaryFiniteVolumes( SystemMatrix& lhs, double time_increment ) const
+void Accumulator<dim,USER>::CompensateFlowBalances( SystemMatrix& lhs, double time_increment ) const
  {
-    for ( size_t i{0U}; i<truncated_rows_.size(); ++i ) {
-         const Eigen::Index row( static_cast<Eigen::Index>( truncated_rows_[i] ) );
-         entryOf( lhs, row, row ) -= time_increment * truncated_balance_[i];
+    for ( size_t i{0U}; i<flow_balance_.size(); ++i )
+      if ( flow_balance_[i] != 0. ) {
+           const Eigen::Index row( static_cast<Eigen::Index>(i) );
+           entryOf( lhs, row, row ) -= time_increment * flow_balance_[i];
+        }
+ } // end CompensateFlowBalances
+
+
+
+/**
+    Nodes of the computational domain that receive fluid from outside of the mesh, while the transport variable is
+    not prescribed there (no Dirichlet condition). Fluid enters from outside where the balance of the facet flows is
+    positive and the node
+
+    - has a prescribed fluid pressure (open model boundary or a well with prescribed pressure), or
+    - has a positive 'nodal fluid volume source'.
+
+    @param relative_tolerance  balances smaller than this fraction of the flow through the finite volume are ignored
+*/
+template<uint32_t dim, template<uint32_t> class USER>
+vector<const Node<dim>*> Accumulator<dim,USER>::InflowNodesWithoutPrescribedValue( double relative_tolerance ) const
+ {
+    vector<const Node<dim>*> found;
+    if ( !is_set_up_ ) return found;
+    const auto& domain( User()->ComputationDomain() );
+    for ( auto nit=domain.NodesBegin(); nit!=domain.NodesEnd(); ++nit ) {
+         const size_t row( (*nit)->Idx() );
+         if ( !( flow_balance_[row] > relative_tolerance * throughput_[row] ) ) continue;
+         if ( (*nit)->Status( User()->key_C0 ) == DIRICH ) continue;
+         if ( (*nit)->Status( User()->Notation.key_PF ) == DIRICH || (*nit)->Read( User()->Notation.key_NQV ) > 0. )
+           found.push_back( *nit );
       }
- } // end BalanceFlowsThroughTruncatedBoundaryFiniteVolumes
+    return found;
+ }
 
 template class Accumulator<3U,ImplicitTransport>;
 

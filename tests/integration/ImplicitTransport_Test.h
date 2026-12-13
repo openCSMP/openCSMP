@@ -72,6 +72,9 @@ class ImplicitTransport_Test : public Test {
     /// transport on a region inside the model (BoxHalfs3D): halo stencils complete the finite volumes on its perimeter
     void  TestSubRegionWithHaloStencils();
 
+    /// open (prescribed pressure) and closed model boundaries, a well as sink and as source; tensor conductivity
+    void  TestOpenBoundariesAndWells();
+
     /// helper method that establishes whether the tracer front has arrived at the target boundary
     bool TestForTracerArrival( const char* boundary, double threshold_value ) const;
   

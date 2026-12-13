@@ -527,12 +527,24 @@ void VelocityAndVolumeFlux<dim,CELL>::ComputeContribution( const CELL<dim>& e )
               // interpolation function derivatives at the nodes
               e.dN_AtBaryCenter( DERIV_ );
               velo_ = 0.;
+              // a tensor operand is applied in full, v = -K grad(p); scalar and vector operands are diagonal
+              const bool full_tensor( MathOperatorLHS<dim,CELL>::MaterialOperandType() == TENSOR );
               for ( uint32_t i{0U}; i<e.Nodes(); i++ )
-                for ( uint32_t j{0U}; j<dim; j++ )
-                  velo_(j) += PF_[i]() * -DERIV_(j,i) * MathOperatorLHS<dim,CELL>::MTRL[0](j,j);
+                for ( uint32_t j{0U}; j<dim; j++ ) {
+                     if ( full_tensor )
+                       for ( uint32_t k{0U}; k<dim; k++ )
+                         velo_(j) += PF_[i]() * -DERIV_(k,i) * MathOperatorLHS<dim,CELL>::MTRL[0](j,k);
+                     else
+                       velo_(j) += PF_[i]() * -DERIV_(j,i) * MathOperatorLHS<dim,CELL>::MTRL[0](j,j);
+                  }
               
-              if ( with_gravity_ )
-                velo_(VERTICAL_AXIS_) -= ac_gravity_ * rhor_() * MathOperatorLHS<dim,CELL>::MTRL[0](VERTICAL_AXIS_,VERTICAL_AXIS_);
+              if ( with_gravity_ ) {
+                   if ( full_tensor )
+                     for ( uint32_t j{0U}; j<dim; j++ )
+                       velo_(j) -= ac_gravity_ * rhor_() * MathOperatorLHS<dim,CELL>::MTRL[0](j,VERTICAL_AXIS_);
+                   else
+                     velo_(VERTICAL_AXIS_) -= ac_gravity_ * rhor_() * MathOperatorLHS<dim,CELL>::MTRL[0](VERTICAL_AXIS_,VERTICAL_AXIS_);
+                }
 
               // interstitial velocity    
               ivelo_  = velo_;
@@ -599,19 +611,29 @@ void VelocityAndVolumeFlux<dim,CELL>::ComputeContribution( const CELL<dim>& e )
                   // compute velocity and flux VELOFLUX
                   fill( VELOFLUX_.begin(), VELOFLUX_.end(), 0.0 );
                   
-                  if ( MathOperatorLHS<dim,CELL>::MaterialOperandPlacement() == ELEMENT )
-                    for ( uint32_t n=0; n<e.Nodes(); n++ )
-                      for ( uint32_t j{0U}; j<dim; j++ )
-                        // -DERIV because fluid flows down pressure
-                        VELOFLUX_[j] += PF_[n]() * -DERIV_(j,n) * MathOperatorLHS<dim,CELL>::MTRL[0](j,j);
-                  else
-                     for ( uint32_t n=0u; n<e.Nodes(); n++ )
-                      for ( uint32_t j{0U}; j<dim; j++ )
-                        VELOFLUX_[j] += PF_[n]() * -DERIV_(j,n) * MathOperatorLHS<dim,CELL>::MTRL[i](j,j);
+                  // a tensor operand is applied in full, v = -K grad(p); scalar and vector operands are diagonal
+                  const bool full_tensor( MathOperatorLHS<dim,CELL>::MaterialOperandType() == TENSOR );
+                  const auto& K( MathOperatorLHS<dim,CELL>::MaterialOperandPlacement() == ELEMENT ?
+                                 MathOperatorLHS<dim,CELL>::MTRL[0] : MathOperatorLHS<dim,CELL>::MTRL[i] );
+                  for ( uint32_t n=0; n<e.Nodes(); n++ )
+                    for ( uint32_t j{0U}; j<dim; j++ ) {
+                         // -DERIV because fluid flows down pressure
+                         if ( full_tensor )
+                           for ( uint32_t k{0U}; k<dim; k++ )
+                             VELOFLUX_[j] += PF_[n]() * -DERIV_(k,n) * K(j,k);
+                         else
+                           VELOFLUX_[j] += PF_[n]() * -DERIV_(j,n) * K(j,j);
+                      }
             
-                  if ( with_gravity_ ) VELOFLUX_[VERTICAL_AXIS_] -= ac_gravity_ *
-                                                                 rho_fac_ * MathOperatorLHS<dim,CELL>::MTRL[0](VERTICAL_AXIS_,VERTICAL_AXIS_) *
-                                                                 mult_fac_;
+                  if ( with_gravity_ ) {
+                       if ( full_tensor )
+                         for ( uint32_t j{0U}; j<dim; j++ )
+                           VELOFLUX_[j] -= ac_gravity_ * rho_fac_ * MathOperatorLHS<dim,CELL>::MTRL[0](j,VERTICAL_AXIS_) * mult_fac_;
+                       else
+                         VELOFLUX_[VERTICAL_AXIS_] -= ac_gravity_ *
+                                                      rho_fac_ * MathOperatorLHS<dim,CELL>::MTRL[0](VERTICAL_AXIS_,VERTICAL_AXIS_) *
+                                                      mult_fac_;
+                    }
 
                   // interstitial velocity & volume flux
                   for ( uint32_t n=0u; n<dim; n++ ) {

@@ -13,6 +13,7 @@
 #include "vsetMakers.h"
 #include "VTK_Interface.h"
 #include "Index.h"
+#include "TensorVariable.h"
 #include "ANSYS_Model3D.h"
 
 #include "LinearSolver.h" // includes the headers of all solvers that the library was configured with
@@ -20,13 +21,16 @@
 #include "PDE_Integrator.h"
 #include "NumIntegral_dNT_lhsop_dN_dV.h"
 #include "NumIntegral_NT_rhsop_N_dV.h"
+#include "PointSource_rhsop.h"
 #include "VelocityAndVolumeFlux.h"
 #include "ImplicitTransport.h"
 
 // is being tested
 #include "finiteVolumeAuxiliaryFunctions.h"
 
+#include <algorithm>
 #include <array>
+#include <cmath>
 #include <map>
 #include <memory>
 using namespace std;
@@ -151,6 +155,10 @@ void ImplicitTransport_Test::run()
     // test 4: computational domain that is a part of the model
     // -------------------------------------------------------------------------
     TestSubRegionWithHaloStencils();
+
+    // test 5: in- and outflow through open boundaries and wells, velocity from a full conductivity tensor
+    // -------------------------------------------------------------------------
+    TestOpenBoundariesAndWells();
  }
 
 
@@ -765,6 +773,211 @@ void  ImplicitTransport_Test::TestSubRegionWithHaloStencils()
          _test( difference < 1.e-3 );
       }
  } // end TestSubRegionWithHaloStencils
+
+
+
+/**
+    Fluid enters and leaves the mesh where the fluid pressure is prescribed: through the model boundary and through
+    wells (a node in the interior with a prescribed pressure). Everywhere else the model boundary is closed. The
+    velocity is computed from the fluid pressure with a full, anisotropic conductivity tensor whose principal axes
+    are oblique to the mesh and to the boundaries (BoxHalfs3D).
+
+    Configurations
+    1. flow through the model: pressure prescribed LEFT (inlet) and RIGHT (outlet)
+    2. well as sink: pressure prescribed LEFT (inlet) and at the well, all other boundaries closed
+    3. well as source: pressure prescribed at the well and LEFT (outlet)
+    4. injection well with prescribed rate: 'nodal fluid volume source' at the well, which enters the pressure
+       equation through PointSource_rhsop; pressure prescribed LEFT (outlet)
+
+    With this tensor, fluid enters through some nodes of a boundary of prescribed pressure and leaves through others;
+    what a node does is known from the balance of its facet flows only.
+
+    Tests, with the concentration 1 prescribed where the fluid enters
+    a. the facet flows of the finite volumes off these nodes balance (closed boundaries included); in configuration 4
+       the balance of the finite volume of the well is the injection rate
+    b. a concentration of 1 everywhere stays 1: where fluid leaves (outlet, sink) the concentration must not climb,
+       where the boundary is closed nothing is lost
+    c. displacing a concentration of 0: the concentration stays within 0 and 1, and the fluid that leaves approaches 1
+    d. InflowNodesWithoutPrescribedValue() is empty, and lists the inflow nodes when their Dirichlet condition is absent
+*/
+void  ImplicitTransport_Test::TestOpenBoundariesAndWells()
+ {
+    constexpr double porosity{ 0.25 }, high{ 2.e5 }, low{ 1.e5 }, injection_rate{ 2.e-3 };
+    constexpr int    steps{ 60 };
+
+    // conductivity tensor K = R diag(10,1,3)e-9 R^T, R: rotation by 30 degrees about z, then 40 degrees about y
+    TensorVariable<3U> conductivity( PLAIN, 0. );
+    {
+       const double a( 30. * M_PI / 180. ), b( 40. * M_PI / 180. ), d[3] = { 10.e-9, 1.e-9, 3.e-9 };
+       const double Rz[3][3] = { { cos(a), -sin(a), 0. }, { sin(a), cos(a), 0. }, { 0., 0., 1. } };
+       const double Ry[3][3] = { { cos(b), 0., sin(b) }, { 0., 1., 0. }, { -sin(b), 0., cos(b) } };
+       double R[3][3];
+       for ( int i{0}; i<3; ++i ) for ( int j{0}; j<3; ++j ) {
+            R[i][j] = 0.;
+            for ( int k{0}; k<3; ++k ) R[i][j] += Ry[i][k] * Rz[k][j];
+         }
+       for ( uint32_t i{0U}; i<3U; ++i ) for ( uint32_t j{0U}; j<3U; ++j ) {
+            double value{0.};
+            for ( int k{0}; k<3; ++k ) value += R[i][k] * d[k] * R[j][k];
+            conductivity(i,j) = value;
+         }
+    }
+
+    enum CONFIGURATION { THROUGH_FLOW, WELL_AS_SINK, WELL_AS_SOURCE, INJECTION_WELL };
+
+    for ( CONFIGURATION configuration : { THROUGH_FLOW, WELL_AS_SINK, WELL_AS_SOURCE, INJECTION_WELL } )
+      for ( bool prescribe_inflow_concentration : { true, false } )
+       for ( double initial_concentration : { 1., 0. } )
+        {
+           if ( !prescribe_inflow_concentration && initial_concentration != 0. ) continue;
+
+           ANSYS_Model3D  m( "BoxHalfs3D", "BoxHalfs3D", "VariableSet_TracerTransfer-variables.txt" );
+           m.InputPropertyValue( "thickness", makeScalar(ANY,1.0) );
+           m.InputPropertyValue( "porosity", makeScalar(ANY,porosity) );
+           m.InputPropertyValue( "fluid volume source", makeScalar(ANY,0.) );
+           m.InputPropertyValue( "nodal fluid volume source", makeScalar(ANY,0.) );
+           m.InputPropertyValue( "tensor conductivity", conductivity );
+           m.InputPropertyValue( "fluid pressure", makeScalar(ANY,low) );
+           m.InputPropertyValue( "concentration", makeScalar(ANY,initial_concentration) );
+
+           const csmp::Index key_pf( m.Database().StorageKey("fluid pressure") ), key_c( m.Database().StorageKey("concentration") );
+           const csmp::Index key_nqv( m.Database().StorageKey("nodal fluid volume source") );
+           Region<3U>&       domain( m.Region("Model") );
+
+           // the well: the interior node closest to the centre of the model
+           Node<3U>* well( nullptr );
+           {
+              double lo[3], hi[3];
+              for ( int k{0}; k<3; ++k ) { lo[k] = numeric_limits<double>::max(); hi[k] = -lo[k]; }
+              for ( auto nit=domain.NodesBegin(); nit!=domain.NodesEnd(); ++nit )
+                for ( int k{0}; k<3; ++k ) {
+                     lo[k] = min( lo[k], (*nit)->Coordinate()[k] );
+                     hi[k] = max( hi[k], (*nit)->Coordinate()[k] );
+                  }
+              double closest( numeric_limits<double>::max() );
+              for ( auto nit=domain.NodesBegin(); nit!=domain.NodesEnd(); ++nit ) {
+                   if ( (*nit)->AtBoundary() != NOT ) continue;
+                   double distance{0.};
+                   for ( int k{0}; k<3; ++k ) distance += pow( (*nit)->Coordinate()[k] - 0.5 * ( lo[k] + hi[k] ), 2 );
+                   if ( distance < closest ) { closest = distance; well = *nit; }
+                }
+           }
+           _test( well != nullptr );
+           if ( well == nullptr ) return;
+
+           // prescribed pressures, and the concentration where the fluid enters
+           switch ( configuration ) {
+              case THROUGH_FLOW:
+                   m.InputBoundaryValue( LEFT, "fluid pressure", makeScalar(DIRICH,high) );
+                   m.InputBoundaryValue( RIGHT, "fluid pressure", makeScalar(DIRICH,low) );
+                break;
+              case WELL_AS_SINK:
+                   m.InputBoundaryValue( LEFT, "fluid pressure", makeScalar(DIRICH,high) );
+                   well->Store( key_pf, makeScalar(DIRICH,low) );
+                break;
+              case WELL_AS_SOURCE:
+                   m.InputBoundaryValue( LEFT, "fluid pressure", makeScalar(DIRICH,low) );
+                   well->Store( key_pf, makeScalar(DIRICH,high) );
+                break;
+              case INJECTION_WELL:
+                   m.InputBoundaryValue( LEFT, "fluid pressure", makeScalar(DIRICH,low) );
+                   well->Store( key_nqv, makeScalar(PLAIN,injection_rate) );
+                break;
+            }
+           // steady-state fluid pressure and velocity
+           {
+              EigenSolver                      solver;
+              PDE_Integrator<3U,Element>       fluid_pressure( solver );
+              NumIntegral_dNT_lhsop_dN_dV<3U>  conductance( m.Database(), "tensor conductivity", "fluid pressure", "fluid pressure" );
+              NumIntegral_NT_rhsop_N_dV<3U>    source( m.Database(), "fluid volume source", "fluid pressure" );
+              PointSource_rhsop<3U>            well_source( m.Database(), "nodal fluid volume source", "fluid pressure" );
+              VelocityAndVolumeFlux<3U>        velocity( m, "tensor conductivity", "porosity", "fluid pressure", false );
+              fluid_pressure.Add( &conductance );
+              fluid_pressure.Add( &source );
+              fluid_pressure.Add( &well_source );
+              fluid_pressure.AddPostProcess( &velocity );
+              fluid_pressure.IntegrateOver( domain );
+           }
+
+           GoverningEquation<3U>  ADE( m.Database() );
+           ImplicitTransport<3U>  transport( m, "Model", ADE, false );
+           transport.Verbose( false );
+           transport.StepSizeReductionFactor( 1.e9 ); // one step per call
+
+           // a. balance of the facet flows, and the flow through the model
+           const csmp::Index key_pv( m.Database().StorageKey("FV pore volume") );
+           // With a conductivity tensor that is oblique to the boundary, fluid enters through some nodes of a boundary of
+           // prescribed pressure and leaves through others: what a node does is known from its balance only. The
+           // concentration is prescribed wherever fluid enters.
+           double pore_volume{0.}, flow_in{0.}, flow_out{0.}, largest_imbalance{0.};
+           size_t inflow_nodes{0U}, outflow_nodes{0U};
+           for ( auto nit=domain.NodesBegin(); nit!=domain.NodesEnd(); ++nit ) {
+                pore_volume += (*nit)->Read( key_pv );
+                const double balance( transport.VolumetricFlowBalance( *nit ) );
+                if ( (*nit)->Status( key_pf ) == DIRICH || (*nit)->Read( key_nqv ) != 0. ) {
+                     if ( balance > 0. ) {
+                          flow_in += balance;
+                          ++inflow_nodes;
+                          if ( prescribe_inflow_concentration ) (*nit)->Store( key_c, makeScalar(DIRICH,1.) );
+                       }
+                     else if ( balance < 0. ) { flow_out -= balance; ++outflow_nodes; }
+                  }
+                else largest_imbalance = max( largest_imbalance, fabs(balance) );
+             }
+           _test( flow_in > 0. );
+           _equal( flow_in, flow_out, 1.e-8 * flow_in );
+           if ( configuration == INJECTION_WELL ) _equal( transport.VolumetricFlowBalance( well ), injection_rate, 1.e-8 * injection_rate );
+           _test( largest_imbalance < 1.e-8 * flow_in );
+           if ( !( flow_in > 0. ) ) return;
+
+           // one call sets the system up
+           const double time_interval( 6. * pore_volume / flow_in );
+           transport.AdvectVariable( time_interval / steps );
+
+           // d. is the concentration prescribed where the fluid enters ?
+           const auto unprescribed( transport.InflowNodesWithoutPrescribedValue() );
+           if ( prescribe_inflow_concentration ) _test( unprescribed.empty() );
+           else {
+                _test( !unprescribed.empty() );
+                _test( unprescribed.size() <= inflow_nodes );
+                if ( configuration == WELL_AS_SOURCE || configuration == INJECTION_WELL )
+                  _test( find( unprescribed.begin(), unprescribed.end(), well ) != unprescribed.end() );
+                for ( const Node<3U>* n : unprescribed )
+                  _test( ( n->Status( key_pf ) == DIRICH || n->Read( key_nqv ) > 0. ) && transport.VolumetricFlowBalance( n ) > 0. );
+                continue;
+             }
+
+           double c_min{ numeric_limits<double>::max() }, c_max{ -c_min }, c_min_ever( c_min ), c_max_ever( c_max );
+           for ( int k{1}; k<=steps; ++k ) {
+                if ( k > 1 ) transport.AdvectVariable( time_interval / steps );
+                domain.MinMaxOf( "concentration", c_min, c_max );
+                c_min_ever = min( c_min_ever, c_min );
+                c_max_ever = max( c_max_ever, c_max );
+             }
+           // concentration of the fluid that leaves at the end (flow-weighted mean)
+           double c_leaving{0.};
+           for ( auto nit=domain.NodesBegin(); nit!=domain.NodesEnd(); ++nit )
+             if ( (*nit)->Status( key_pf ) == DIRICH && transport.VolumetricFlowBalance( *nit ) < 0. )
+               c_leaving -= transport.VolumetricFlowBalance( *nit ) * (*nit)->Read( key_c ) / flow_out;
+
+           if ( verbose_ ) cout <<"\nImplicitTransport_Test::TestOpenBoundariesAndWells: configuration "<< configuration
+                                <<", initial concentration "<< initial_concentration <<": flow "<< flow_in <<" m3/s through "
+                                << inflow_nodes <<" inflow and "<< outflow_nodes <<" outflow nodes, largest imbalance elsewhere "<< largest_imbalance
+                                <<"; concentration "<< c_min_ever <<" to "<< c_max_ever <<", where the fluid leaves "<< c_leaving << endl;
+
+           if ( initial_concentration == 1. ) {
+                // b.
+                _equal( c_min_ever, 1., 1.e-8 );
+                _equal( c_max_ever, 1., 1.e-8 );
+             }
+           else {
+                // c.
+                _test( c_min_ever >= -1.e-9 );
+                _test( c_max_ever <= 1. + 1.e-9 );
+                _test( c_leaving > 0.9 );
+             }
+        }
+ } // end TestOpenBoundariesAndWells
 
 
 

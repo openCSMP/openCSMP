@@ -29,7 +29,7 @@ using namespace std;
 namespace csmp {
 
 /**
-       Default constructor - advection with sources and sinks.
+       Default constructor - advection; fluid sources and sinks are found from the balance of the facet flows.
 
    upstream weighted first-order space-time fluxes
 */
@@ -49,10 +49,8 @@ IntegralEquation<dim,VARIABLE_SET>::IntegralEquation( const PropertyDatabase<dim
    rhs_mat_operators_.insert( make_pair( Operation("PoreVolumeRHS",csmp::ADD,1,false),
                                      std::shared_ptr<MatrixOperator<dim> >( new PoreVolumeLHS<dim>(Notation.key_SPV,Notation.key_FVPV))) );
 
-   vec_operators_.insert( make_pair( Operation("SourceTermRHS",csmp::ADD,2,true),
-                                     std::shared_ptr<VectorOperator<dim> >( new SourceTermRHS<dim>( Notation.key_QV,
-                                                             Notation.key_NQV,
-                                                             Notation.key_C0))) );
+   // Fluid sources and sinks need no operator: they are in the balance of the facet flows of the finite volumes,
+   // see Accumulator::CompensateFlowBalances(). SourceTermRHS (option SOURCE_SINK) would count them twice.
     Out();
     
  } // end constructor
