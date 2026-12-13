@@ -300,6 +300,8 @@ bool Tractions_Example::Test_TractionsCalculation()
     Eigen::Vector3d t_tangential = traction - t_normal;
 
     // Print results
+    const ios_base::fmtflags old_flags{ cout.flags() };
+    const streamsize         old_precision{ cout.precision() };
     cout << fixed << setprecision(6);
     cout << "Surface normal n           : " << n.transpose() << "\n\n";
     cout << "Velocity gradient gradU    :\n" << gradU << "\n\n";
@@ -310,6 +312,8 @@ bool Tractions_Example::Test_TractionsCalculation()
          << "  (magnitude = " << t_normal.norm() << ")\n";
     cout << "  - tangential component t_t: " << t_tangential.transpose()
          << "  (magnitude = " << t_tangential.norm() << ")\n";
+    cout.flags( old_flags );
+    cout.precision( old_precision );
 
     return true;
  }
@@ -406,6 +410,8 @@ void Tractions_Example::DragForceOnInclinedPlane()
  {
     using Eigen::Vector3d;
     using Eigen::Matrix3d;
+    const ios_base::fmtflags old_flags{ cout.flags() };
+    const streamsize         old_precision{ cout.precision() };
     cout << fixed << setprecision(8);
 
     // Physical parameters
@@ -430,6 +436,8 @@ void Tractions_Example::DragForceOnInclinedPlane()
         t_norm = t_hat.norm();
         if (t_norm < 1e-12) {
             cerr << "Could not find a tangent direction (degenerate normal)." << endl;
+            cout.flags( old_flags );
+            cout.precision( old_precision );
             return;
         }
     }
@@ -486,7 +494,9 @@ void Tractions_Example::DragForceOnInclinedPlane()
     cout << "\nExample patch area A = " << A << " m^2\n";
     cout << "  -> Force on patch = " << force_on_patch.transpose() << " N\n";
     cout << "  -> Moment about origin (for centroid at [1,0,0]) = " << moment_about_origin.transpose() << " N·m\n";
-    
+    cout.flags( old_flags );
+    cout.precision( old_precision );
+
 } // end DragForceOnInclinedPlane
 
 
@@ -571,6 +581,8 @@ TractionResult Tractions_Example::FlowInducedTangentialTraction( const Eigen::Ve
 bool Tractions_Example::Test_NoSlipTangentialTractionComputation()
  {
     using namespace Eigen;
+    const ios_base::fmtflags old_flags{ cout.flags() };
+    const streamsize         old_precision{ cout.precision() };
     std::cout << std::fixed << std::setprecision(6);
 
     // Example: arbitrary surface and sample velocity
@@ -591,7 +603,9 @@ bool Tractions_Example::Test_NoSlipTangentialTractionComputation()
     std::cout << "  Normal component: " << result.tractionNormal.transpose() << "\n";
     std::cout << "  Tangential component: " << result.tractionTangential.transpose() 
               << " (magnitude=" << result.tractionTangential.norm() << ")\n";
-              
+    cout.flags( old_flags );
+    cout.precision( old_precision );
+
     return true;
 }
 

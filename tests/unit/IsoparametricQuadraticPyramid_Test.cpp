@@ -348,6 +348,9 @@ bool IsoparametricQuadraticPyramid_Test::VolumeTest()
     // volumetric accuracy. Use IsoparametricLinearPyramid for volume
     // integration.
 
+    const ios_base::fmtflags old_flags{ cout.flags() };
+    const streamsize         old_precision{ cout.precision() };
+
     if ( verbose_ ) {
         IsoparametricQuadraticPyramid fe;
         DenseMatrix<DM_MIN> refCoords;
@@ -497,6 +500,8 @@ bool IsoparametricQuadraticPyramid_Test::VolumeTest()
         cout << "Quadratic pyramid distorted volume: " << vol
              << "  error: " << std::fabs(vol - 843.333)/843.333*100.0 << "%\n";
     }
+    cout.flags( old_flags );
+    cout.precision( old_precision );
     return true;
 }
 

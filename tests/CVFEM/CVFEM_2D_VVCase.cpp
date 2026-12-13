@@ -474,6 +474,9 @@ void CVFEM_2D_VVCase::PrintProgressToScreen()
 {
     double& model_time  = ModelTime::Instance().modelTime;
 
+    const ios_base::fmtflags old_flags{ std::cerr.flags() };
+    const streamsize         old_precision{ std::cerr.precision() };
+
     std::cerr << std::endl << std::endl << "////////////////////////";
     std::cerr << std::endl << "////////////////////////";
     std::cerr << std::endl << output_name_.c_str() << std::endl;
@@ -482,8 +485,8 @@ void CVFEM_2D_VVCase::PrintProgressToScreen()
     else               std::cerr << fixed << setprecision(2) << "Timestep in hours:  " << dt / hour << std::endl;
     std::cerr << fixed << setprecision(2) << "Progress:\t" << model_time / max_time * 100 << "%" << std::endl << std::endl;
 
-    std::cerr << defaultfloat;
-    std::cerr.precision(4);
+    std::cerr.flags( old_flags );
+    std::cerr.precision( old_precision );
 }
 
 

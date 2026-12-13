@@ -717,6 +717,8 @@ void CVFEM_FaultWellLithium_Example::Run() {
     double       slowest_step_seconds(0.);
     size_t       step_count(0U);
 
+    const ios_base::fmtflags old_flags{ cerr.flags() };
+    const streamsize         old_precision{ cerr.precision() };
     while (model_time <= max_time && !stop_sim) {
         const auto step_start = clock_type::now();
         cerr << defaultfloat;
@@ -815,6 +817,8 @@ void CVFEM_FaultWellLithium_Example::Run() {
         cerr << "\n  total wall clock:           " << total_seconds << " s"
              << "   (includes output writing)";
     }
+    cerr.flags( old_flags );
+    cerr.precision( old_precision );
 
     delete tracer_visitor;                                // created with new above
     delete lithium_visitor;                               // created with new above

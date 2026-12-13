@@ -40,7 +40,9 @@ void ArrayVariable::CopyValuesOnly( FlaggedArrayVariable& fav ) noexcept
 /// outputs values to screen up to 10 values per row
 void ArrayVariable::Out( long digits ) const
   {
-    long   prec(cout.precision(digits));
+    const ios_base::fmtflags old_flags{ cout.flags() };
+    const streamsize         old_precision{ cout.precision() };
+    cout.precision(digits);
     size_t pcols(1);
 
     cout <<"\n\nArrayVariable::Out: array size: "<< Size() <<" values:\n";
@@ -58,10 +60,8 @@ void ArrayVariable::Out( long digits ) const
       }
     cout << endl;
 
-    if ( digits != 0 ) {
-         cout.unsetf( ios::scientific );
-         cout.precision(prec);
-      }
+    cout.flags( old_flags );
+    cout.precision( old_precision );
 
  } // end Out
 

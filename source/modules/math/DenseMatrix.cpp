@@ -417,8 +417,9 @@ template<uint32_t mn_max>
 void DenseMatrix<mn_max>::Out( long digits ) const
  {
     cout <<"\nDenseMatrix<"<< mn_max <<">: rows="<< rows <<", cols="<< cols << endl;
+    const ios_base::fmtflags old_flags{ cout.flags() };
+    const streamsize         old_precision{ cout.precision( digits ) };
     cout.setf( ios::scientific );
-    const long     prec        = cout.precision( digits );
     const uint32_t stride{     3U };
     const uint32_t split_after = ( digits != 0L ) ? 10U : 18U;
 
@@ -448,8 +449,8 @@ void DenseMatrix<mn_max>::Out( long digits ) const
         cout << endl;
       }
 
-    cout.unsetf( ios::scientific );
-    cout.precision( prec );
+    cout.flags( old_flags );
+    cout.precision( old_precision );
     cout << endl;
  }
 

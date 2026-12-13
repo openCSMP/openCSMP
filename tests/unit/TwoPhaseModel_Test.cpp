@@ -47,6 +47,7 @@ TwoPhaseModel_Test::~TwoPhaseModel_Test( )
 // TODO file output, test for more than just nan(test criteria)
 void TwoPhaseModel_Test::run()
 {
+  const ios_base::fmtflags old_flags{ cout.flags() };
   cout.setf(ios_base::scientific);
 
   cout << "\nTwoPhaseModel_Test: " << getName() << endl;
@@ -121,7 +122,7 @@ void TwoPhaseModel_Test::run()
   VTU_Interface<1U> vtu( *model_ );
   vtu.OmitZeroInFileName( true );
   vtu.OutputDataToVTU(  this->getName().c_str(), vtuOutputProps_,"Model", static_cast<int>(0));
-
+  cout.flags( old_flags );
 
 } // run()
 

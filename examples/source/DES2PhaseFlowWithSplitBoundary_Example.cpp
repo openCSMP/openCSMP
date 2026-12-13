@@ -352,6 +352,8 @@ void DES2PhaseFlowWithSplitBoundary_Example::RunSimulation( Model<dim>& model )
     else cerr <<"\n\nmain: Starting TDS simulation: "<<endl;
 
     long output_count(1);
+    const ios_base::fmtflags old_flags{ cout.flags() };
+    const streamsize         old_precision{ cout.precision() };
     while ( model_time < end_time )
     {
       Compute2PhaseFlowProperties( model, flowfunctions, with_gravity_forces, with_tensor_permeability );
@@ -415,6 +417,8 @@ void DES2PhaseFlowWithSplitBoundary_Example::RunSimulation( Model<dim>& model )
       cout <<"\n\nmain: RUNTIME (SEC): "<< model_time << endl << endl;
 
     }
+    cout.flags( old_flags );
+    cout.precision( old_precision );
 
     delete DEStransport;
 

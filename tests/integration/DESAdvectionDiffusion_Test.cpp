@@ -351,6 +351,8 @@ void DESAdvectionDiffusion_Test::Test_Column()
         for ( size_t i{0}; i<intervals; ++i ) column.AdvanceDES( column_interval );
         des_legacy = column.Result();
      }
+    const ios_base::fmtflags old_flags{ cout.flags() };
+    const streamsize         old_precision{ cout.precision() };
     cout.precision(6);
     cout << scientific
          <<"   mass injected "<< injected <<"; in place: TDS "<< tds.mass() <<", DES "<< des.mass() <<"\n"
@@ -386,6 +388,8 @@ void DESAdvectionDiffusion_Test::Test_Column()
         _test( fabs( after_tds.mass() / expected_tds - 1. ) < mass_tolerance );
         _test( after_tds.lowest() >= -1.0e-12 && after_tds.highest() <= 1. + 1.0e-12 );
      }
+    cout.flags( old_flags );
+    cout.precision( old_precision );
  }
 
 
@@ -398,6 +402,8 @@ void DESAdvectionDiffusion_Test::Test_Column()
 void DESAdvectionDiffusion_Test::Test_PrismModel()
  {
     cout <<"\n\nDESAdvectionDiffusion_Test::Test_PrismModel\n";
+    const ios_base::fmtflags old_flags{ cout.flags() };
+    const streamsize         old_precision{ cout.precision() };
     cout.precision(3);
     cout << scientific;
 
@@ -490,6 +496,8 @@ void DESAdvectionDiffusion_Test::Test_PrismModel()
         _test( supply > 0. );
         _test( fabs( rate / supply - 1. ) < rate_tolerance );
      }
+    cout.flags( old_flags );
+    cout.precision( old_precision );
  }
 
 } // end csmp

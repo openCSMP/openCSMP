@@ -438,7 +438,11 @@ void CapillaryMembrane_Example::RunSimulation( Model<3U>& model ) const {
       ComputeSteadyStatePressure(model, with_gravity_forces, with_tensor_permeability);
 
       //transport steps
+      const ios_base::fmtflags old_flags{ cout.flags() };
+      const streamsize         old_precision{ cout.precision() };
       cout << fixed << setprecision(3) <<"\nTransporting from "<<model_time<<" sec to "<<model_time+time_increment<<" sec, dt = "<<time_increment<<" sec\n"<<endl;
+      cout.flags( old_flags );
+      cout.precision( old_precision );
       if (DES) DEStransport->AdvectVariable_DES( time_increment, model_time+time_increment, n_threads );
       else DEStransport->AdvectVariable_TDS( time_increment, n_threads );
 

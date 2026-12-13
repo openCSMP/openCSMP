@@ -49,6 +49,15 @@ struct StencilProcessor {
     /// second-order in time scheme for advection-diffusion equation: advected variable values at nodes and interpolated to facets
     void InitializeAdvectedVariableValues( const Element<dim>& e );
 
+    /// Bijective mapping (Matthai et al. 2009, eqs. 6, 7, 19): with a vector of the advected variable mapped from the
+    /// finite-volume to the finite-element space (one value per node of the region, in the order of Node::Idx()),
+    /// these values are interpolated to the facet integration points in place of the finite-volume values.
+    /// Upstream, minimum and maximum values remain those of the finite volumes. nullptr switches this off.
+    void InterpolateMappedValues( const std::vector<double>* mapped_values ) noexcept { mapped_values_ = mapped_values; }
+
+    /// advected variable interpolated to the (first) integration point of the facet, see InterpolateMappedValues()
+    double AdvectedVariableAtFacet( const Element<dim>& e, uint32_t facet ) const;
+
 
     /// for advection (isat1)
     void IsotropicallyLimitTransportProperties( const Element<dim>& e, const std::vector<std::pair<double,double> >& SMINMAX );
@@ -155,6 +164,8 @@ struct StencilProcessor {
     csmp::Index            src_key_;       ///<   nodal source   
     csmp::Index            velo_mult_key_; ///< velocity multiplier key
     DenseMatrix<DM_MIN>    DN_,DNT_, dpcds_grad_;
+    const std::vector<double>*   mapped_values_ = nullptr; ///< advected variable in the finite-element space, see InterpolateMappedValues()
+    mutable std::vector<double>  facet_N_;                 ///< interpolation functions at a facet integration point
     std::vector<double>  dpcdsn_, dsdn_; ///< capillary pressure and saturation gradients
 
   private:

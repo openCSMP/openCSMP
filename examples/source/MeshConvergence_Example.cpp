@@ -226,6 +226,7 @@ void print_convergence_row( size_t level,
                             double L2_error,
                             double rate )
 {
+    const ios_base::fmtflags old_flags{ cout.flags() };
     cout << "  " << left
          << setw(8)  << level
          << setw(10) << nodes
@@ -237,6 +238,7 @@ void print_convergence_row( size_t level,
     else
         cout << setw(10) << "---";
     cout << "\n";
+    cout.flags( old_flags );
 }
 
 
@@ -332,6 +334,8 @@ struct ConvergenceResult {
 */
 void MeshConvergence_Example::Run()
 {
+    const ios_base::fmtflags old_flags{ cout.flags() };
+
     // -----------------------------------------------------------------------
     // Welcome screen
     // -----------------------------------------------------------------------
@@ -1213,6 +1217,7 @@ pause();
         cerr << "\nMeshConvergence_Example: could not restore "
              << "working directory: " << ec.message() << "\n";
 
+    cout.flags( old_flags );
 } // Run()
 
 } // csmp

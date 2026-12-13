@@ -182,8 +182,10 @@ bool SKUA_Interface::ImportElementPropertyValuesFromSKUA( Model<dim>& model, con
                    static_cast<long>(prop_value) == -9999 || static_cast<long>(prop_value) == -99999  )
                 {
                    if ( static_cast<long>(prop_value) != -9999 && static_cast<long>(prop_value) != -99999 ) {
+                        const ios_base::fmtflags old_flags{ cerr.flags() };
                         cerr <<"\nOut-of-range value of '"<< properties[i] <<"' = "<< std::scientific << prop_value;
                         cerr <<" (region "<< region_name <<", element "<< elmt_num <<"), will be ignored.\n";
+                        cerr.flags( old_flags );
                         pair<map<string,size_t>::iterator,bool> it=range_check_failures.insert( make_pair(properties[i],1) );
                         if ( it.second == false ) (*it.first).second++; // incrementing the failure count
                      }                                             // false means that value will not be mapped

@@ -47,11 +47,13 @@ namespace csmp {
 		
 		if (verbose_){
 			//Printing the volumes of the different hexahedra on the screen.
+			const streamsize old_precision{ cout.precision() };
 			cout << "AnalyticalHexaVolume " << std::setprecision(17) << AnalyticalHexaVolume(SideTwXcord, SideTwYcord, SideTwZcord) << endl;
 			cout << "HexaVolUsingTetCSMP " << HexaVolUsingTetCSMP(SideTwXcord, SideTwYcord, SideTwZcord) << endl;
 			cout << "HexaVolUsingCSMP " << HexaVolUsingCSMP(SideTwXcord, SideTwYcord, SideTwZcord, HexaVolumeUsingFVSectors_, HexaVolumeUsingFVSectorsIPWeight_) << endl;
 			cout << "HexaVolUsingFVSectors " << HexaVolumeUsingFVSectors_ << endl;
 			cout << "HexaVolUsingFVSectorsIPWeight " << HexaVolumeUsingFVSectorsIPWeight_ << endl;
+			cout.precision( old_precision );
 		}
 
 		//Testing Hexahedron volume calculated by CSMP against volume calculated from analytical solutions.Every second line.

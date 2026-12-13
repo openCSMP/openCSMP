@@ -44,7 +44,8 @@ template FlaggedArrayVariable::FlaggedArrayVariable(
 
 void FlaggedArrayVariable::Out( long digits ) const
 {
-    long   prec( cout.precision( digits ) );
+    const ios_base::fmtflags old_flags{ cout.flags() };
+    const streamsize         old_precision{ cout.precision( digits ) };
     size_t pcols( 1 );
 
     cout << "\n\nFlaggedArrayVariable::Out: array size: "
@@ -61,11 +62,8 @@ void FlaggedArrayVariable::Out( long digits ) const
     }
     cout << "\n";
 
-    if ( digits != 0 )
-    {
-        cout.unsetf( ios::scientific );
-        cout.precision( prec );
-    }
+    cout.flags( old_flags );
+    cout.precision( old_precision );
 }
 
 

@@ -955,7 +955,11 @@ double NodeCenteredFiniteVolumeAlgorithm<dim>::OutputResults( const PropertyData
     if ( show_range && this->Verbose()) {
          cout <<"\n\nNodeCenteredFiniteVolumeAlgorithm<"<< dim;
          cout <<">::OutputResults: Variable range after advection: ";
+         const ios_base::fmtflags old_flags{ cout.flags() };
+         const streamsize         old_precision{ cout.precision() };
          cout << fixed << setprecision(5) << amin <<" to "<< amax << endl << endl;
+         cout.flags( old_flags );
+         cout.precision( old_precision );
       }
       
     return difference_to_last_output / max( amax - amin, 1.0e-20 );
@@ -1073,7 +1077,11 @@ double NodeCenteredFiniteVolumeAlgorithm<dim>::OutputResults( const PropertyData
     if ( show_range ) {  
          cout <<"\n\nNodeCenteredFiniteVolumeAlgorithm<"<< dim;
          cout <<">::OutputResults: Variable range after advection: ";
+         const ios_base::fmtflags old_flags{ cout.flags() };
+         const streamsize         old_precision{ cout.precision() };
          cout << fixed << setprecision(5) << amin <<" to "<< amax << endl << endl;
+         cout.flags( old_flags );
+         cout.precision( old_precision );
       }
       
     return difference_to_last_output / max( amax - amin, 1.0e-20 );
@@ -1184,7 +1192,11 @@ double NodeCenteredFiniteVolumeAlgorithm<dim>::OutputResultsWithL2NormRes( const
     if ( show_range ) {
          cout <<"\n\nNodeCenteredFiniteVolumeAlgorithm<"<< dim;
          cout <<">::OutputResultsWithL2NormRes: Variable range after advection: ";
+         const ios_base::fmtflags old_flags{ cout.flags() };
+         const streamsize         old_precision{ cout.precision() };
          cout << scientific << setprecision(5) << amin <<" to "<< amax << endl << endl;
+         cout.flags( old_flags );
+         cout.precision( old_precision );
       }
 
     return sqrt(difference_to_last_output) / max( amax - amin, 1.0e-20 );
@@ -1282,7 +1294,11 @@ double NodeCenteredFiniteVolumeAlgorithm<dim>::OutputResults_NonlinearNewtonRaph
       if ( show_range ) {
           cout <<"\n\nNodeCenteredFiniteVolumeAlgorithm<"<< typeid(double).name() <<","<< dim;
           cout <<">::RefreshResults: Variable range after advection: ";
+          const ios_base::fmtflags old_flags{ cout.flags() };
+          const streamsize         old_precision{ cout.precision() };
           cout << scientific << setprecision(5) << amin <<" to "<< amax << endl << endl;
+          cout.flags( old_flags );
+          cout.precision( old_precision );
       }
 
       return difference_to_last_output / max( amax - amin, 1.0e-20 );

@@ -229,11 +229,13 @@ namespace csmp
     i_guess  = t_dim/2;
     i_min    = 0;
     int        myi = 0;
+    const ios_base::fmtflags old_flags{ cout.flags() };
     cout.setf(ios::scientific);
     while( i_max-i_guess > 1)
       {
         if(mypress == storage_vector[i_guess+t_dim*pressure_index])
           {
+            cout.flags( old_flags );
             return storage_vector[i_guess]; // if p is exactly correct at i_guess
           }
         else if(mypress < storage_vector[i_guess+t_dim*pressure_index])
@@ -245,12 +247,14 @@ namespace csmp
         if(myi > 50)
           {
             cout << "CriticalCurveLookup::TfromP - not converged ..." << endl;
+            cout.flags( old_flags );
             return 0.0e0;
           }
       }
     if(mypress < storage_vector[i_guess+t_dim*pressure_index]) i_guess -= 1;
     pnorm = ( mypress-storage_vector[i_guess+t_dim*pressure_index] ) / 
       (storage_vector[i_guess+1+t_dim*pressure_index]-storage_vector[i_guess+t_dim*pressure_index]);
+    cout.flags( old_flags );
     return storage_vector[i_guess] + pnorm*(storage_vector[i_guess+1]-storage_vector[i_guess]);
   }
     

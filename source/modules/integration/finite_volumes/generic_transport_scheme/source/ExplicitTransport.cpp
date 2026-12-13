@@ -502,6 +502,8 @@ void ExplicitTransport<dim>::AdvectVariable( double time_interval )
     // 2. node-by-node evaluation of time increment (no new variable values are stored)
     double time_increment = TimeIncrement_CFL_Outflow( this->MaxTimeIncrement() );
 
+    const ios_base::fmtflags old_flags{ cout.flags() };
+    const streamsize         old_precision{ cout.precision() };
     cout <<"\nExplicitTransport<"<< fixed << setprecision(0) << dim <<">::AdvectVariable:";
     cout <<"\n\tTime interval         = "<< time_interval;
     cout <<"\n\tScaled time increment = "<< time_increment;
@@ -539,6 +541,8 @@ void ExplicitTransport<dim>::AdvectVariable( double time_interval )
       }
 
     cout <<"\nExplicitTransport::AdvectVariable: 'transport completed.\n";
+    cout.flags( old_flags );
+    cout.precision( old_precision );
 // TESTING
 double so1_min, so1_max;
 subdomain_.MinMaxOf( "concentration", so1_min, so1_max );

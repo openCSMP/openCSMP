@@ -475,6 +475,8 @@ The idea is to test the following member functions:
 void FiniteVolumeStencil_Test::orientationAndLengthOfNormalsTest()
  {
   if ( verbose_ ) cout << "TESTING: orientationAndLengthOfNormalsTest()" << endl;
+  const ios_base::fmtflags old_flags{ cout.flags() };
+  const streamsize         old_precision{ cout.precision() };
 
 	//for each element type, for each given facet, check if the normal is correct
  	
@@ -557,6 +559,8 @@ void FiniteVolumeStencil_Test::orientationAndLengthOfNormalsTest()
 		  	  _test(bEquivalent1 || bEquivalent2);
 		  }
   	}
+  cout.flags( old_flags );
+  cout.precision( old_precision );
  }
     
     struct FE_Transformation {
@@ -970,8 +974,11 @@ void FiniteVolumeStencil_Test::weightsOfSectorIntegrationPointsTest() // argumen
   			for ( auto j = 0U; j< vIterFVS->IntegrationPointsPerSector(); j++ )
         		fSumOfWeights += vIterFVS->SectorIntegrationWeight( iSector, j );
         
-      if ( verbose_ )
+      if ( verbose_ ) {
+        const streamsize old_precision{ cout.precision() };
         cout << "SUM OF WEIGHTS:" << setprecision(15) << fSumOfWeights << "vs." << mapFEMTypeToArea[(*vIterFEs)->ElementType()] << endl;
+        cout.precision( old_precision );
+      }
 		
 		  _equal( fSumOfWeights, mapFEMTypeToArea[(*vIterFEs)->ElementType()], 1.e-9);
   	}

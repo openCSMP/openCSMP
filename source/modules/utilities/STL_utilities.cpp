@@ -40,8 +40,10 @@ void printVector( const vector<vector<double> >& array )
     vector<double>::const_iterator             tit;
     size_t n;
 
+    const ios_base::fmtflags old_flags{ cout.flags() };
+    const streamsize         old_precision{ cout.precision() };
     cout.setf(ios::scientific);
-    long prec = cout.precision(2L);
+    cout.precision(2L);
     
     for ( n=0, it=array.begin(); it!=array.end(); it++, n++ ) {
          for ( tit=(*it).begin(); tit!=(*it).end(); tit++ ) cout << (*tit) <<" "; 
@@ -53,8 +55,8 @@ void printVector( const vector<vector<double> >& array )
       }
       
     cout << endl;  
-    cout.unsetf( ios::scientific );
-    cout.precision(prec);
+    cout.flags( old_flags );
+    cout.precision( old_precision );
 
  } // end printVector
 
@@ -77,8 +79,10 @@ void printVector( const char* headline, const vector<vector<double> >& array )
     size_t n;
 
     cout <<"\n"<< headline << endl;
+    const ios_base::fmtflags old_flags{ cout.flags() };
+    const streamsize         old_precision{ cout.precision() };
     cout.setf(ios::scientific);
-    long prec = cout.precision(2L);
+    cout.precision(2L);
     
     for ( n=0U, it=array.begin(); it!=array.end(); it++, n++ ) {
          for ( tit=(*it).begin(); tit!=(*it).end(); tit++ ) cout << (*tit) <<" "; 
@@ -90,8 +94,8 @@ void printVector( const char* headline, const vector<vector<double> >& array )
       }
       
     cout << endl;  
-    cout.unsetf( ios::scientific );
-    cout.precision(prec);
+    cout.flags( old_flags );
+    cout.precision( old_precision );
 
  } // end Print
 

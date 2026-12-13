@@ -263,7 +263,11 @@ void CVFEM_GeothermalCoolingMagmaChamber_Example<dim>::Run() {
         //! Duration of iteration
         auto stop_loop = std::chrono::high_resolution_clock::now();
         std::chrono::duration<double> time = (stop_loop - start_loop);
+        const ios_base::fmtflags old_flags{ cerr.flags() };
+        const streamsize         old_precision{ cerr.precision() };
         std::cerr << fixed << setprecision(2) << "\nIteration took:\t" << time.count() << " s " << std::endl;
+        cerr.flags( old_flags );
+        cerr.precision( old_precision );
         cerr << "////////////////////////" << endl << endl;
     } // end main while loop
 
@@ -1148,13 +1152,15 @@ void CVFEM_GeothermalCoolingMagmaChamber_Example<dim>::PrintProgressToScreen()
     std::cerr << std::endl << output_name_.c_str() << std::endl;
     std::cerr << "\nModel time:\t" << model_time / year << "  years" << std::endl;
 
+    const ios_base::fmtflags old_flags{ cerr.flags() };
+    const streamsize         old_precision{ cerr.precision() };
     if (dt/day >= 1.)  std::cerr << fixed << setprecision(2) << "Timestep:\t" << dt / day << "  days" << std::endl;
     else               std::cerr << fixed << setprecision(2) << "Timestep:\t" << dt / hour << "  hours" << std::endl;
 
     std::cerr << fixed << setprecision(2) << "Progress:\t" << model_time / max_time * 100 << "  %" << std::endl << std::endl;
 
-    std::cerr << defaultfloat;
-    std::cerr.precision(4);
+    cerr.flags( old_flags );
+    cerr.precision( old_precision );
 }
 
 

@@ -170,6 +170,9 @@ double analytical_pressure( double z, double t,
 */
 void AtmosphericPressureDiffusion_Example::Run()
 {
+    const ios_base::fmtflags old_flags{ cout.flags() };
+    const streamsize         old_precision{ cout.precision() };
+
     string example_name  = "AtmosphericPressureDiffusion_Example";
     string model_name    = "Jura-slope1";
     string variable_file = "CSMP_field_scale_mechanics_variables.txt";
@@ -1407,6 +1410,8 @@ void AtmosphericPressureDiffusion_Example::Run()
         cerr << "\nAtmosphericPressureDiffusion_Example: could not restore "
              << "working directory: " << ec.message() << "\n";
 
+    cout.flags( old_flags );
+    cout.precision( old_precision );
 } // Run()
 
 } // csmp

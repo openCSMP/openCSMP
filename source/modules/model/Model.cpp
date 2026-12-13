@@ -3500,8 +3500,12 @@ double printRangeOfVariable( const Model<dim>& sg,
  {
      double pmin, pmax;
      sg.MinMaxOf( var, pmin, pmax );
+     const ios_base::fmtflags old_flags{ cout.flags() };
+     const streamsize         old_precision{ cout.precision() };
      cout << scientific << setprecision(5) <<"\nRange of variable ["<< sg.Database().Unit(var) <<"]: '";
      cout << var <<"': "<< pmin <<" to "<< pmax << endl;
+     cout.flags( old_flags );
+     cout.precision( old_precision );
           
      if ( !max_or_min ) return pmin;
      return pmax;
@@ -3516,8 +3520,12 @@ double printRangeOfVariable( const Model<dim>& sg,
  {
      double  pmin, pmax;
      sg.MinMaxOf( var, pmin, pmax );
+     const ios_base::fmtflags old_flags{ cout.flags() };
+     const streamsize         old_precision{ cout.precision() };
      cout << scientific << setprecision(5) <<"\nRange of variable ["<< sg.Database().Unit(var) <<"]: '";
      cout << var <<"': "<< pmin <<" to "<< pmax << endl;
+     cout.flags( old_flags );
+     cout.precision( old_precision );
      
      // recording the measured variable value range at given timestep
      double& model_time( ModelTime::Instance().modelTime );
@@ -3584,8 +3592,12 @@ double printRangeOfVariable( const Model<dim>& sg,
           cerr <<"\nprintRangeOfVariable: '"<< group <<"' does not exist."<< endl;
           return numeric_limits<double>::signaling_NaN();
        }
+     const ios_base::fmtflags old_flags{ cout.flags() };
+     const streamsize         old_precision{ cout.precision() };
      cout << scientific << setprecision(5) <<"\nRange of variable ["<< sg.Database().Unit(var) <<"]: '";
      cout << var <<"' in subdomain of model '"<< group <<"': "<< pmin <<" to "<< pmax << endl;
+     cout.flags( old_flags );
+     cout.precision( old_precision );
           
      if ( !max_or_min ) return pmin;
      return pmax;
@@ -3636,8 +3648,12 @@ double printRangeOfVariable( const Model<dim>& sg,
           cerr <<"\nprintRangeOfVariable: '"<< group <<"' does not exist."<< endl;
           return numeric_limits<double>::signaling_NaN();
        }
+     const ios_base::fmtflags old_flags{ cout.flags() };
+     const streamsize         old_precision{ cout.precision() };
      cout << scientific << setprecision(5) <<"\nRange of variable ["<< sg.Database().Unit(var) <<"]: '";
      cout << var <<"': "<< pmin <<" to "<< pmax <<" in subdomain of model '"<< group <<"'"<< endl;
+     cout.flags( old_flags );
+     cout.precision( old_precision );
      
      // recording the measured variable value range at given timestep
      char info[100];

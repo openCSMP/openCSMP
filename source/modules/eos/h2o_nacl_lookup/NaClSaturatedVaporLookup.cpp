@@ -560,9 +560,11 @@ namespace csmp
         else
           {
             cout << "NaClSaturatedVaporLookup::NearVLHInterpolationLowT detected that T-P are rather in the VL field ...!\n";
+            const ios_base::fmtflags old_flags{ cout.flags() };
             cout.setf(ios::scientific);
             cout << "with a pressure difference of pcurrent - vlh_vapor.Pressure() = " << pcurrent - vlh_vapor.Pressure() << endl;
             cout << "returning bogus value ...\n";
+            cout.flags( old_flags );
             return 9.9e99;
           }
       }
@@ -733,9 +735,11 @@ namespace csmp
         else
           {
             cout << "NaClSaturatedVaporLookup::NearVLHInterpolationHighT detected that T-P are rather in the VL field ...!\n";
+            const ios_base::fmtflags old_flags{ cout.flags() };
             cout.setf(ios::scientific);
             cout << "with a pressure difference of pcurrent - vlh_vapor.Pressure() = " << pcurrent - vlh_vapor.Pressure() << endl;
             cout << "returning bogus value ...\n";
+            cout.flags( old_flags );
             return 9.9e99;
           }
       }

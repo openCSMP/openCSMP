@@ -886,6 +886,8 @@ void CVFEM_TopographyAir_Example::Run()
     double accumulated_step_seconds(0.), slowest_step_seconds(0.);
     size_t step_count(0U);
 
+    const ios_base::fmtflags old_flags{ cerr.flags() };
+    const streamsize         old_precision{ cerr.precision() };
     while (model_time <= max_time && !stop_sim)
     {
         const auto step_start = clock_type::now();
@@ -975,6 +977,8 @@ void CVFEM_TopographyAir_Example::Run()
         cerr << "\n  total in time loop:   " << accumulated_step_seconds << " s";
         cerr << "\n  total wall clock:     " << total_seconds << " s";
     }
+    cerr.flags( old_flags );
+    cerr.precision( old_precision );
 
     OutputAllVariableRanges(model, output_name, "end_of_run");
 

@@ -71,8 +71,17 @@ class NodeCenteredFiniteVolumeTransport {
     /// advection of one of two phases in two-phase flow handled by subclasses
     virtual double TransportPhase( TwoPhaseModel<dim>&, double time_interval );
 
-    // bijective mapping
-    // void MapFiniteVolumeVariableToFiniteElementSpace( const char* variable );
+    /// Bijective mapping for the second-order methods (Matthai et al. 2009, eqs. 6, 7 and 19): before the advected
+    /// variable is interpolated to the facet integration points, it is mapped from the piecewise constant
+    /// finite-volume representation to the piecewise linear finite-element one, see
+    /// MapFiniteVolumeVariableToFiniteElementSpace(). Off by default.
+    void UseBijectiveMapping( bool on ) noexcept { bijective_mapping_ = on; }
+    bool UsesBijectiveMapping() const noexcept { return bijective_mapping_; }
+
+    /// L2-projection of the advected variable from the finite volumes to the finite-element nodes of the region,
+    /// B c_fe = P c_fv with B = Int N_i N_j dV and P = Int N_i M_j dV; @a mapped receives one value per node of the
+    /// region in the order of Node::Idx(). The node variable itself is not changed.
+    void MapFiniteVolumeVariableToFiniteElementSpace( std::vector<double>& mapped );
 
     /// single phase, takes into account element shape in 3D
     virtual double AnisotropicCourantIncrement();
@@ -174,13 +183,16 @@ class NodeCenteredFiniteVolumeTransport {
     void MinMaxAdvectedProperty();
 
     void BackupFacetFluxes();
+    /// with bijective mapping: maps the current values of the advected variable for the interpolation to the facets
+    void UpdateMappedValues();
 
     void UpdateProjectedVelocitiesAndFluxBalances();
 
     bool FluxThroughBoundaryFiniteVolume( const Node<dim>* fv_ptr, double& inflow, double& flux_balance ) const;
 
     void AssignFluxBoundaryConditions( NodeCenteredFiniteVolumeAlgorithm<dim>& advection_algorithm,
-                                       bool use_t0_saturation ) const;
+                                       bool use_t0_saturation,
+                                       bool righthand_side_only=false ) const;
 
     // outputs the flux balance in each FV cell to the variable 'balance var' and integrates it
     void RecordFluxBalances( const char* balance_var,
@@ -234,6 +246,10 @@ protected:
     size_t max_nonlinear_limiting_case_iterations_;    ///< maximum number of nonlinear iterations in 2nd order scheme
 
     NodeCenteredFiniteVolumeAlgorithm<dim>*  baseAdvector_ = nullptr;
+    bool                                bijective_mapping_ = false;     ///< see UseBijectiveMapping()
+    std::vector<double>                 MAPPED;                         ///< advected variable mapped to the finite-element space
+    NodeCenteredFiniteVolumeAlgorithm<dim>*  mapping_algorithm_ = nullptr; ///< holds the matrix B of the mapping
+    bool                                facet_fluxes_at_t0_stored_ = false; ///< FACETFLUXES0 holds the fluxes of the previous step
     GenericNodePropertyGradientLimiter<dim>*  grad_advprop_limiter_ = nullptr;
 };
 

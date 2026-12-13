@@ -671,6 +671,8 @@ void CplusplusInCSMP_Example::Run()
                    ? ( val - p_min ) / range : 0.;
         };
 
+        const ios_base::fmtflags old_flags{ cout.flags() };
+        const streamsize         old_precision{ cout.precision() };
         cout << "  Original:   ";
         for ( double v : p )
             cout << fixed << setprecision(1) << setw(5) << v;
@@ -678,6 +680,8 @@ void CplusplusInCSMP_Example::Run()
         for ( double v : p )
             cout << fixed << setprecision(2) << setw(5) << normalise(v);
         cout << "\n";
+        cout.flags( old_flags );
+        cout.precision( old_precision );
         pause();
 
         keypoint(

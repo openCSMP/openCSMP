@@ -1408,6 +1408,8 @@ template<uint32_t dim>
 void HeterogeneityAndRateAwareModel<dim>::Out( uint32_t phase ) const
  {
     TwoPhaseModel<dim>::Out(phase);
+    const ios_base::fmtflags old_flags{ cout.flags() };
+    const streamsize         old_precision{ cout.precision() };
     cout <<"\nHeterogeneityAndRateAwareModel<"<< dim << ">::Out(rocktype="<< rocktype_ <<"): return values of functions: "<< endl;
     cout <<"\nelement properties:";
     cout <<"\n                                 velocity (m/s): "<< scientific << vt_;
@@ -1430,6 +1432,8 @@ void HeterogeneityAndRateAwareModel<dim>::Out( uint32_t phase ) const
     cout <<"\n                                        krn(sw): "<< scientific << krn_Phase();
     cout <<"\n                                         pc(sw): "<< scientific << pc_Phase();
     cout <<"\n                                     dpc/ds_max: "<< scientific << TwoPhaseModel<dim>::MAX_CAPILLARY_PRESSURE_SLOPE_ << endl << endl;
+    cout.flags( old_flags );
+    cout.precision( old_precision );
 
  } // end Out
  

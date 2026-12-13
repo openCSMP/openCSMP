@@ -890,7 +890,9 @@ void SparseMatrix::Out( long digits ) const
          return;
       }
 
-    long   prec(cout.precision(digits));
+    const ios_base::fmtflags old_flags{ cout.flags() };
+    const streamsize         old_precision{ cout.precision() };
+    cout.precision(digits);
     size_t pcols(1);
 
     cout <<"\nSparseMatrix::Out: entries (non-zero elements): "<< Entries();
@@ -917,10 +919,8 @@ void SparseMatrix::Out( long digits ) const
       }
     cout << endl << endl; 
 
-    if ( digits != 0 ) {
-         cout.unsetf( ios::scientific );
-         cout.precision(prec);
-      }
+    cout.flags( old_flags );
+    cout.precision( old_precision );
  }
 
 

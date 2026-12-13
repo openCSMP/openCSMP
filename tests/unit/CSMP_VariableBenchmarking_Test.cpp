@@ -72,9 +72,11 @@ void VariableBenchmarking_Test::run()
         const long long median_total  = timings[N_RUNS/2];
         const long long ns_per_op     = median_total / static_cast<long long>(N);
         
+        const ios_base::fmtflags old_flags{ cerr.flags() };
         cerr << "  " << left << setw(40) << name
              << setw(8) << right << ns_per_op << " ns/op  "
              << ( ns_per_op <= MAX_NS_PER_OP ? "PASS" : "FAIL" ) << endl;
+        cerr.flags( old_flags );
         
         return ns_per_op;
     };

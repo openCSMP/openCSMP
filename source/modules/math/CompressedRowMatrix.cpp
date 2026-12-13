@@ -552,14 +552,16 @@ void CompressedRowMatrix::InitializeSAMG( const SparseMatrix& A )
           if ( diag == UNSPECIFIED ) {
                cout <<"\nCompressedRowMatrix::Initialize: Error: Zero value(s) in matrix diagonal: ";
                cout <<"\nSparseMatrix (rows=columns="<< A.Rows() <<") Zero entries (i=j): "<< endl;
+               const ios_base::fmtflags old_flags{ cout.flags() };
+               const streamsize         old_precision{ cout.precision() };
                cout.setf(ios::scientific);
-               long prec = cout.precision(15U);
+               cout.precision(15U);
                for ( size_t i2{0}; i2 < A.Rows(); i2++ )
                  if ( fabs(A(i2,i2)) < numeric_limits<double>::epsilon() )
                    cout <<"\n\t"<< i2 <<": "<< A(i2,i2);
                cout << endl;
-               cout.unsetf( ios::scientific );
-               cout.precision(prec);
+               cout.flags( old_flags );
+               cout.precision( old_precision );
                A.Out();
                throw underflow_error("CompressedRowMatrix::Initialize: Error: Zero value(s) in matrix diagonal.");
             }
@@ -634,15 +636,17 @@ void CompressedRowMatrix::Initialize(const SparseMatrix& A)
         if (diag_pos == UNSPECIFIED) {
             cerr << "\nCompressedRowMatrix::Initialize: Error: Zero/Missing diagonal at row " << i << endl;
             // Detailed error reporting (limiting output for large matrices)
+            const ios_base::fmtflags old_flags{ cerr.flags() };
+            const streamsize         old_precision{ cerr.precision() };
             cerr.setf(ios::scientific);
-            long prec = cerr.precision(15U);
+            cerr.precision(15U);
             for (size_t i2 = 0; i2 < num_rows; i2++) {
                 if (fabs(A(i2, i2)) < numeric_limits<double>::epsilon()) {
                     cerr << "\tRow " << i2 << " diagonal: " << A(i2, i2) << "\n";
                 }
             }
-            cerr.unsetf(ios::scientific);
-            cerr.precision(prec);
+            cerr.flags( old_flags );
+            cerr.precision( old_precision );
             throw underflow_error("CompressedRowMatrix::Initialize: Zero value(s) in matrix diagonal.");
         }
 
@@ -1150,7 +1154,8 @@ void CompressedRowMatrix::Out(long digits) const
     cout << "\nmatrix elements 'a' (size=" << a.size() << "):\n";
 
     // --- Format and Precision Setup ---
-    long prec = static_cast<long>(cout.precision());
+    const ios_base::fmtflags old_flags{ cout.flags() };
+    const streamsize         old_precision{ cout.precision() };
     if (digits > 0) {
         cout.precision(digits);
         cout.setf(ios::scientific);
@@ -1171,10 +1176,8 @@ void CompressedRowMatrix::Out(long digits) const
     }
 
     // --- Restore Console State ---
-    if (digits > 0) {
-        cout.unsetf(ios::scientific);
-        cout.precision(prec);
-    }
+    cout.flags( old_flags );
+    cout.precision( old_precision );
     cout << endl << flush;
 }
 

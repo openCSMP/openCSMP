@@ -96,7 +96,7 @@ void PassiveAdvectionOfTracer_Example::Specifications()
     with finite volumes (for advection of concentration profile, φ ∂c/∂t + ∇·(vc) = 0)
 
     Menu: 1 = explicit O(1) (CFL multiplier fixed to 0.1), 2 = explicit O(2), 3 = implicit O(1),
-    4 = implicit O(2) in space, 5 = like 4 (the bijective-mapping flag is only reported, not used),
+    4 = implicit O(2) in space, 5 = like 4 with bijective mapping (NodeCenteredFiniteVolumeTransport::UseBijectiveMapping),
     6, 7 = tests of finite-volume flux balance, 8 = test of all NodeCenteredFiniteVolumeTransport methods.
 
     Methods 1-5 advect over the run duration given in the computational settings block of
@@ -439,6 +439,7 @@ void PassiveAdvectionOfTracer_Example::AdvectVariableSecondOrderImplicit( Model<
   NodeCenteredFiniteVolumeTransport<3U>  advector( "Model", sg,
                                                    "porosity", "concentration", "velocity",
                                                    "nodal fluid volume source", true, false );
+  advector.UseBijectiveMapping( bijective_mapping );
 
   cout <<"\n\nadvectVariableSecondOrderImplicit: Configuring TRANSPORT simulation: ";
   if ( bijective_mapping ) cout <<" IMPIMS with BIJECTIVE MAPPING."<< endl;
@@ -466,6 +467,7 @@ void PassiveAdvectionOfTracer_Example::AdvectVariableSecondOrderImplicit( Model<
     NodeCenteredFiniteVolumeTransport<3U>  advector( "Model", sg,
                                                      "porosity", "concentration", "velocity",
                                                      "nodal fluid volume source", true, true );
+    advector.UseBijectiveMapping( bijective_mapping );
 
     cout <<"\n\nadvectVariableSecondOrderImplicitSecondOrderInTime: Configuring TRANSPORT simulation: ";
     if ( bijective_mapping ) cout <<" IMPIMS with BIJECTIVE MAPPING."<< endl;
@@ -478,7 +480,7 @@ void PassiveAdvectionOfTracer_Example::AdvectVariableSecondOrderImplicit( Model<
     cout <<"\n\tMeasuring the time required to solve the advection problem."<< endl;
     clock_t ticks = clock();
     advanceThroughOutputTimes( settings,
-                               [&]( double dt ) { advector.AdvectVariable( dt, Courant_multiplier, bijective_mapping ); },
+                               [&]( double dt ) { advector.AdvectVariable( dt, Courant_multiplier, true, false ); },
                                [&]( int n )     { vtkOut.OutputDataToVTK( sg, "concentration", "concentration", n ); } );
     ticks = clock() - ticks;
     cout <<"\n\n\tCPU clock ticks used for advection: "<< ticks << endl;

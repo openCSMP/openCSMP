@@ -122,10 +122,10 @@ void StencilProcessor<dim>::InitializeFirstOrder( const FV_Parameter& param,
      psi1_.resize(e.Nodes());
      src_.resize(e.Nodes());
      nodal_src_.resize(e.Nodes());
-     if ( !(diff_key_.index == ULONG_MAX) )
+     if ( !(diff_key_ == csmp::Index()) )
        diff_coeff_ = e.Read( diff_key_ );
      bool velo_mult_flag;
-     if ( velo_mult_key_.index == ULONG_MAX )
+     if ( velo_mult_key_ == csmp::Index() )
         velo_mult_flag = false;
      else
         velo_mult_flag = true;
@@ -203,7 +203,7 @@ void StencilProcessor<dim>::ComputeBoundaryFluxMismatch(const FV_Parameter& para
      src_.resize(e.Nodes());
 
      bool velo_mult_flag;
-     if ( velo_mult_key_.index == ULONG_MAX )
+     if ( velo_mult_key_ == csmp::Index() )
         velo_mult_flag = false;
      else
         velo_mult_flag = true;
@@ -253,10 +253,10 @@ void StencilProcessor<dim>::InitializeSecondOrder( const FV_Parameter& param,
      sector_pore_volume_.resize(e.Nodes());
      psi1_.resize(e.Nodes());
      src_.resize(e.Nodes());
-     if ( !(diff_key_.index == ULONG_MAX) )
+     if ( !(diff_key_ == csmp::Index()) )
        diff_coeff_ = e.Read( diff_key_ );
      bool velo_mult_flag;
-     if ( velo_mult_key_.index == ULONG_MAX )
+     if ( velo_mult_key_ == csmp::Index() )
         velo_mult_flag = false;
      else
         velo_mult_flag = true;
@@ -277,7 +277,7 @@ void StencilProcessor<dim>::InitializeSecondOrder( const FV_Parameter& param,
      // --------------------------------------------------------------------
      for ( auto i{0U}; i<facets; i++ ) {
           // interpolating the property value to the (first) facet integration point
-          ipsi1_[i] = ( e ).PropertyValueAtFacetIntegrationPoint( i, 0U, adv1_key_ );
+          ipsi1_[i] = AdvectedVariableAtFacet( e, i );
 
           // integration of facet fluxes
           facet_flux_[i]  = param.FacetNormalVelocity( i );
@@ -295,6 +295,24 @@ void StencilProcessor<dim>::InitializeSecondOrder( const FV_Parameter& param,
        }
      
  } // end InitializeSecondOrder
+
+
+
+/**
+The advected variable at the (first) integration point of a finite-volume facet, interpolated with the
+finite-element interpolation functions (Matthai et al. 2009, eq. 19): from the node values, or, with
+bijective mapping, from the values mapped to the finite-element space, see InterpolateMappedValues().
+ */
+template<uint32_t dim>
+double StencilProcessor<dim>::AdvectedVariableAtFacet( const Element<dim>& e, uint32_t facet ) const
+ {
+     if ( mapped_values_ == nullptr ) return e.PropertyValueAtFacetIntegrationPoint( facet, 0U, adv1_key_ );
+
+     e.N_AtFacetIntegrationPoint( facet, 0U, facet_N_ );
+     double value{0.};
+     for ( uint32_t i{0U}; i<e.Nodes(); ++i ) value += facet_N_[i] * (*mapped_values_)[ e.N(i)->Idx() ];
+     return value;
+ } // end AdvectedVariableAtFacet
 
 
 
@@ -320,7 +338,7 @@ void StencilProcessor<dim>::InitializeAdvectedVariableValues( const Element<dim>
      const auto facets(e.FV()->Facets());
      psi1_.resize(e.Nodes());
 
-     if ( !(diff_key_.index == ULONG_MAX) ) diff_coeff_ = e.Read( diff_key_ );
+     if ( !(diff_key_ == csmp::Index()) ) diff_coeff_ = e.Read( diff_key_ );
 
      // getting all the node-property related information
      // -------------------------------------------------
@@ -333,7 +351,7 @@ void StencilProcessor<dim>::InitializeAdvectedVariableValues( const Element<dim>
      // interpolating advected variable to finite-volume facet integration points
      // -------------------------------------------------------------------------
      for ( auto i{0U}; i<facets; i++ )
-       ipsi1_[i] = (e).PropertyValueAtFacetIntegrationPoint( i, 0U, adv1_key_ );
+       ipsi1_[i] = AdvectedVariableAtFacet( e, i );
      
  } // end InitializeAdvectedPropertyValues
 
@@ -564,7 +582,7 @@ void  StencilProcessor<dim>::AccumulateImplicitTwoPhaseSolution1(
 
      const double dfds = relperm.AdvectionMultiplier();
      const double dGds = relperm.GravityMultiplier_dGds();
-     if ( !(diff_key_.index == ULONG_MAX) )
+     if ( !(diff_key_ == csmp::Index()) )
        diff_coeff_ = -relperm.CapillaryDiffusionMultiplier( );
        
      // some provisions for taking account of gravitational forces
@@ -645,7 +663,7 @@ void  StencilProcessor<dim>::AccumulateImplicitTwoPhaseSolution2(
 
      const double dfds = relperm.AdvectionMultiplier();
      const double dGds = relperm.GravityMultiplier_dGds();
-     if ( !(diff_key_.index == ULONG_MAX) )
+     if ( !(diff_key_ == csmp::Index()) )
        diff_coeff_ = -relperm.CapillaryDiffusionMultiplier();
 
      // some provisions for taking account of gravitational forces
@@ -695,7 +713,7 @@ void  StencilProcessor<dim>::AccumulateImplicitTwoPhaseSolution2(
      for ( auto i{0U}; i<e.FV()->Facets(); i++ )
      {
        // interpolating the property value to the (first) facet integration point
-       ipsi1_[i] = (e).PropertyValueAtFacetIntegrationPoint( i, 0U, adv1_key_ );
+       ipsi1_[i] = AdvectedVariableAtFacet( e, i );
 
        // integration of facet fluxes
        facet_flux_[i] = param.FacetNormalVelocity(i) * dfds;

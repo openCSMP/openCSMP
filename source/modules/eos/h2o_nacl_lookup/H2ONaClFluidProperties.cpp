@@ -2269,6 +2269,8 @@ void H2ONaClFluidProperties::DumpStatus(){
     if(bulk.state == LH) cerr << "LH\n";
     if(bulk.state == VLH) cerr << "VLH\n";
 
+    const ios_base::fmtflags old_flags{ cerr.flags() };
+    const streamsize         old_precision{ cerr.precision() };
     cerr.setf(ios::scientific);
     cerr.precision(20);
     cerr << "H2ONaClFluidProperties::DumpStatus() Properties for\tbulk\tliq\tvap\tsalt\n";
@@ -2287,6 +2289,8 @@ void H2ONaClFluidProperties::DumpStatus(){
     cerr << "mf      = " << bulk.mf    << "\t" << liq.mf    <<  "\t" << vap.mf    <<  "\t"  << salt.mf    << endl;
     cerr << "mu      = " << bulk.mu    << "\t" << liq.mu    <<  "\t" << vap.mu    <<  "\t"  << salt.mu    << endl;
 
+    cerr.flags( old_flags );
+    cerr.precision( old_precision );
     return;
 }
 

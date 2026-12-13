@@ -35,7 +35,7 @@ void StokesDiscrepancyMeasure_Example::Specifications()
                     "and the FEM pressure solution." );
     AddRequirement( "one_sphere_0.45_tetra (CSMP native format files), "
                     "one_sphere_0.45_tetra-configuration.txt (p = 5·10⁶ Pa at BACK, 10⁵ Pa at FRONT), "
-                    "PassiveAdvectionOfTracer_Example-variables.txt (variable file)" );
+                    "StokesDiscrepancyMeasure_Example-variables.txt (variable file)" );
 }
 
 
@@ -97,7 +97,7 @@ void StokesDiscrepancyMeasure_Example::Specifications()
     @section StokesDiscrepancyMeasure_Example_cpp_requirements Requirements
 
     - one_sphere_0.45_tetra  (CSMP native format files + one_sphere_0.45_tetra-configuration.txt)
-    - PassiveAdvectionOfTracer_Example-variables.txt          (variable definition file)
+    - StokesDiscrepancyMeasure_Example-variables.txt          (variable definition file)
 
     @author S.K. Matthai
 */
@@ -117,7 +117,7 @@ void StokesDiscrepancyMeasure_Example::Run()
     if ( !user_input.empty() ) model_name = user_input;
 
     const string file_name     = GetExampleFileName( __FILE__ );
-    const string variable_file = "PassiveAdvectionOfTracer_Example-variables.txt";
+    const string variable_file = "StokesDiscrepancyMeasure_Example-variables.txt";
     const string config_file   = model_name;
 
     CreateWorkingDirectoryAndCopyInputModelFiles( file_name, model_name,

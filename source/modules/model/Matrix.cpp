@@ -581,7 +581,8 @@ void Matrix::In()
 
 void Matrix::Out( long digits ) const
  {
-    long  prec(cout.precision(digits));
+    const ios_base::fmtflags old_flags{ cout.flags() };
+    const streamsize         old_precision{ cout.precision(digits) };
     cout <<"\nMatrix<double>::Out(): m="<< data.rows() <<", n="<< data.cols() << endl;
     if ( digits != 0U ) cout.setf(ios::scientific);
     size_t row_break, split_adoubleer(10U);
@@ -602,10 +603,8 @@ void Matrix::Out( long digits ) const
          cout << endl;
       }
       
-    if ( digits != 0U ) {
-         cout.unsetf( ios::scientific );
-         cout.precision(prec);
-      }
+    cout.flags( old_flags );
+    cout.precision( old_precision );
       
     cout << endl;    
     

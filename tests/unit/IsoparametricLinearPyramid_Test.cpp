@@ -38,6 +38,8 @@ void IsoparametricLinearPyramid_Test::run()
         elmt.CoordinateMatrix();
 
         cout << "\n\n=== DIAGNOSTIC: actual N values ===\n";
+        const ios_base::fmtflags old_flags{ cout.flags() };
+        const streamsize         old_precision{ cout.precision() };
         cout << fixed << setprecision(15);
         vector<double> nrst(5,0.);
         for (uint32_t ip=0; ip<5; ++ip) {
@@ -88,6 +90,8 @@ void IsoparametricLinearPyramid_Test::run()
             e8.Assign(4,&a4); e8.CoordinateMatrix();
             cout << "ref vol 8-pt: " << e8.Volume() << "  (expected " << 4./3. << ")\n";
         }
+        cout.flags( old_flags );
+        cout.precision( old_precision );
     }
     // -----------------------------------------------------------------------
     InterpolationFunctionAtIntegrationPointsTest();

@@ -758,6 +758,7 @@ double  FiniteElement::JacobianInverse()
          JINV(1,1)  =  dum;
          
          if ( detJ <= 0. ) {
+              const ios_base::fmtflags old_flags{ cerr.flags() };
               cerr <<"\n\nFiniteElement::JacobianInverse(2D): element "<< CurrentID() <<": erroneous determinant of 2D Jacobian matrix: ";
               cerr << std::defaultfloat << detJ << endl;
               cerr <<"\ncaused by element of type: "<< parseFiniteElementType(csp_fem_type) << endl;
@@ -768,6 +769,7 @@ double  FiniteElement::JacobianInverse()
                       cerr << XY(i,j) <<" ";
                   cerr << std::defaultfloat << endl;
                 }
+              cerr.flags( old_flags );
               cerr <<"(are the nodes perhaps numbered clockwise?), node coordinate matrix:";
               string file_name{ parseFiniteElementType( ElementType() ) };
               // to print a scalar, the data matrix only needs 1 row
@@ -788,6 +790,7 @@ double  FiniteElement::JacobianInverse()
                          JAC(0,2) * ( JAC(1,0) * JAC(2,1) - JAC(1,1) * JAC(2,0) );        
 
      if ( detJ <= 0. ) {
+          const ios_base::fmtflags old_flags{ cerr.flags() };
           std::cerr <<"\n\nFiniteElement::JacobianInverse(3D): element "<< CurrentID() <<": erroneous determinant of 3D Jacobian matrix: ";
           std::cerr << std::defaultfloat << detJ << std::endl;
           cerr <<"\ncaused by element of type: "<< parseFiniteElementType(csp_fem_type) << endl;
@@ -798,6 +801,7 @@ double  FiniteElement::JacobianInverse()
                   cerr << XY(i,j) <<" ";
               cerr << std::defaultfloat << endl;
             }
+          cerr.flags( old_flags );
           csmp_error.Note( WARNING, "FiniteElement::JacobianInverse:",
                             "the value of the Jacobian is negative; check node-numbering.");
        

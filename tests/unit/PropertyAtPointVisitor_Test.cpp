@@ -144,6 +144,7 @@ void PropertyAtPointVisitor_Test::IsoparametricLinear1DMesh_Test( const char* me
     // -----------------------------------
     // Comparison
     if ( verbose_ ) cout << "\nPropertyAtPointVisitor_Test:: Testing search algorihm in 1D ( "<<mesh_type<<" )..."<<endl;
+    const ios_base::fmtflags old_flags{ cout.flags() };
     cout.setf(ios_base::scientific);
     std::vector<double> NI;
     for(size_t i=0;i<pXYZ.size();i++)
@@ -168,6 +169,7 @@ void PropertyAtPointVisitor_Test::IsoparametricLinear1DMesh_Test( const char* me
     }
     // -----------------------------------
 
+    cout.flags( old_flags );
 }
 
 
@@ -236,6 +238,7 @@ void PropertyAtPointVisitor_Test::IsoparametricLinear2DMesh_Test( const char* me
     //------------------------------------
     // Comparison
     if ( verbose_ ) cout << "\nPropertyAtPointVisitor_Test:: Testing search algorihm in 2D ( "<<mesh_type<<" )..."<<endl;
+    const ios_base::fmtflags old_flags{ cout.flags() };
     cout.setf(ios_base::scientific);
     std::vector<double> NI;
     for(size_t i=0;i<pXYZ.size();i++)
@@ -261,6 +264,7 @@ void PropertyAtPointVisitor_Test::IsoparametricLinear2DMesh_Test( const char* me
     }
     //------------------------------------
 
+    cout.flags( old_flags );
 }
 
 
@@ -334,6 +338,7 @@ void PropertyAtPointVisitor_Test::IsoparametricLinear3DMesh_Test( const char* me
     //------------------------------------
     // Comparison
     if ( verbose_ ) cout << "\nPropertyAtPointVisitor_Test:: Testing search algorihm in 3D at Reigon ("<<mesh_type<<") ..."<<endl;
+    const ios_base::fmtflags old_flags{ cout.flags() };
     cout.setf(ios_base::scientific);
     std::vector<double> NI;
     for( size_t i=0;i<pXYZ.size();i++ )
@@ -359,6 +364,7 @@ void PropertyAtPointVisitor_Test::IsoparametricLinear3DMesh_Test( const char* me
     }
     //------------------------------------
 
+    cout.flags( old_flags );
 }
 
 

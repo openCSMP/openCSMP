@@ -2794,13 +2794,14 @@ void PDE_Integrator<dim,CELLTYPE,MATRIXTYPE>::Out() const
       cout << "\n\nSystem dimensions: "
            << G_.Rows() << " x " << G_.Cols() << "\n";
 
+      const std::ios_base::fmtflags old_flags{ cout.flags() };
       cout << std::boolalpha
            << "\n\tdegrees of freedom per node:        " << dof_per_node_
            << "\n\tsetup established:                  " << setup_established_
            << "\n\tretain matrix between steps:        " << retain_matrix_
            << "\n\ttime increment:                     " << time_increment_
-           << std::noboolalpha
            << "\n";
+      cout.flags( old_flags );
 
       if ( solver_ != nullptr )
           cout << "\nSolver: " << solver_->Name() << "\n";

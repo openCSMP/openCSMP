@@ -143,6 +143,7 @@ bool ModelBasics_Test::TestWriteModelToDiskAndReadBack()
      // tolerance based comparison
      // (co-iterating the maps and comparing the pressures)
      {
+        const streamsize old_precision{ cout.precision() };
         auto it1 = pressure_map.begin();
         auto it2 = restored_pressure_map.begin();
         for (; it1 != pressure_map.end() && it2 != restored_pressure_map.end(); ++it1, ++it2) {
@@ -162,6 +163,7 @@ bool ModelBasics_Test::TestWriteModelToDiskAndReadBack()
                  cout << std::setprecision(6);
              }
          }
+        cout.precision( old_precision );
      }
       
      // testing fundamental assumption made working with default initialisations of 'size_t'

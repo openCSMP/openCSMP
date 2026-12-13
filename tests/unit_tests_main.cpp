@@ -183,6 +183,7 @@
 #include "CSMP_VariableBenchmarking_Test.h"
 #include "ExactVersusNumericIntegrationSpeed_Test.h"
 #include "AnalyticElementFamilyDiffusion_Test.h"
+#include "LegacyTransportSchemes_Test.h"
 #include "FiniteVolumeStencilSpeed_Test.h"
 #include "JaggedArray3D_Comparison_Test.h"
 #include "PropertyStorageSpeed_Test.h"
@@ -524,6 +525,7 @@ int main()
       
       // steady-state diffusion on a mesh of all analytically integrated element types (cuboid, pyramid, tetrahedron, ...)
       composite.addTest( new AnalyticElementFamilyDiffusion_Test(verbose) );
+      composite.addTest( new LegacyTransportSchemes_Test(verbose) );
 
       // speed tests (run only in the optimised RELEASE version of the code)
 #ifdef NDEBUG

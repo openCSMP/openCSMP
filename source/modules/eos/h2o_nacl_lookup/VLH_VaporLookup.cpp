@@ -363,11 +363,13 @@ namespace csmp
           {
             i_max = it_p_max; i_min = 0; i_guess = it_p_max/2;
             int        myi = 0;
+            const ios_base::fmtflags old_flags{ cout.flags() };
             cout.setf(ios::scientific);
             while( i_max-i_guess > 1)
               {	
                 if(press == storage_vector[i_guess+tdim_times_pindex])
                   {
+                    cout.flags( old_flags );
                     return storage_vector[i_guess]; // if p is exactly correct at i_guess
                   }
                 else if(press < storage_vector[i_guess+tdim_times_pindex])
@@ -385,22 +387,26 @@ namespace csmp
                 if(myi > 50)
                   {
                     cerr << "VLH_VaporLookup::TfromP(const double& press) not converged ..." << endl;
+                    cout.flags( old_flags );
                     return 0.0e0;
                   }
               }
             if(press < storage_vector[i_guess+tdim_times_pindex]) i_guess -= 1;
             pnorm = ( press-storage_vector[i_guess+tdim_times_pindex] ) / (storage_vector[i_guess+1+tdim_times_pindex]-storage_vector[i_guess+tdim_times_pindex]);
+            cout.flags( old_flags );
             return storage_vector[i_guess] + pnorm*(storage_vector[i_guess+1]-storage_vector[i_guess]);
           }
       	else
           {
             i_max    = t_dim-1;  i_guess  = (it_p_max+i_max)/2;  i_min    = it_p_max+1;
             int        myi = 0;
+            const ios_base::fmtflags old_flags{ cout.flags() };
             cout.setf(ios::scientific);
             while( i_max-i_guess > 1)
               {	
                 if(press == storage_vector[i_guess+tdim_times_pindex])
                   {
+                    cout.flags( old_flags );
                     return storage_vector[i_guess]; // if p is exactly correct at i_guess
                   }
                 else if(press > storage_vector[i_guess+tdim_times_pindex])
@@ -417,11 +423,13 @@ namespace csmp
                 if(myi > 50)
                   {
                     cerr << "VLH_VaporLookup::TfromP(const double& press) not converged ..." << endl;
+                    cout.flags( old_flags );
                     return 0.0e0;
                   }
               }
             if(press > storage_vector[i_guess+tdim_times_pindex]) i_guess -= 1;
             pnorm = ( press-storage_vector[i_guess+tdim_times_pindex] ) / (storage_vector[i_guess+1+tdim_times_pindex]-storage_vector[i_guess+tdim_times_pindex]);
+            cout.flags( old_flags );
             return storage_vector[i_guess] + pnorm*(storage_vector[i_guess+1]-storage_vector[i_guess]);
           }
       }

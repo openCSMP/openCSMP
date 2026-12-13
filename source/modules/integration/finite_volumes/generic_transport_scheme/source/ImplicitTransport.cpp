@@ -186,6 +186,8 @@ void ImplicitTransport<dim>::AdvectVariable( double time_interval )
    double time_increment = TimeIncrementAndFluxBalance( this->MaxTimeIncrement() );
    
    const double one(1.);
+   const ios_base::fmtflags old_flags{ cout.flags() };
+   const streamsize         old_precision{ cout.precision() };
    cout <<"\nImplicitTransport<"<< fixed << setprecision(0) << dim <<">::AdvectVariable:";
    cout <<"\n\tTime interval         = "<< time_interval;
    cout <<"\n\tScaled time increment = "<< time_increment;
@@ -217,6 +219,8 @@ void ImplicitTransport<dim>::AdvectVariable( double time_interval )
      }
    
    cout <<"\nImplicitTransport::AdvectVariable: 'transport completed.\n";   
+   cout.flags( old_flags );
+   cout.precision( old_precision );
 
  } // end AdvectVariable
 

@@ -205,6 +205,8 @@ void GenericFiniteVolumeTransport_Test::TestBasics()
                        v_key(model.Database().StorageKey("velocity"));
    
      std::vector<double> DNR, DNS, DNT;
+     const ios_base::fmtflags old_flags{ cerr.flags() };
+     const streamsize         old_precision{ cerr.precision() };
      for ( auto it=model_domain.CellsBegin(); it!=model_domain.CellsEnd(); ++it )
        {
           const size_t nodes((*it)->Nodes());
@@ -302,6 +304,8 @@ void GenericFiniteVolumeTransport_Test::TestBasics()
            std::cerr << "Total flux parametric: " << total_flux_parametric << '\n';
            std::cerr << "Total facets: " << (*it)->Facets() << '\n';
        }
+     cerr.flags( old_flags );
+     cerr.precision( old_precision );
 
  } // end TestBasics
 

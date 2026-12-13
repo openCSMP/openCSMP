@@ -2337,6 +2337,8 @@ static void diagnosePrintAssembly( const vector<double>& K_gl,
                                    const vector<double>& S_gl,
                                    size_t N_DISP, size_t N_PRES )
 {
+    const ios_base::fmtflags old_flags{ cout.flags() };
+    const streamsize         old_precision{ cout.precision() };
     cout << fixed << setprecision(6);
 
     // --- K diagonal ---
@@ -2359,6 +2361,8 @@ static void diagnosePrintAssembly( const vector<double>& K_gl,
     for ( size_t i=0; i<N_PRES; ++i )
         cout << "  S(" << i << "," << i << ") = "
                   << S_gl[i*N_PRES+i] << "\n";
+    cout.flags( old_flags );
+    cout.precision( old_precision );
 }
 
 
@@ -3017,6 +3021,8 @@ void PDE_Integrator_Test::PrintTinyTestSystem( const CompressedRowMatrix& A_red,
         "u_x(1)", "u_y(1)", "u_y(2)", "u_x(4)", "p(4)"
     }};
 
+    const ios_base::fmtflags old_flags{ cout.flags() };
+    const streamsize         old_precision{ cout.precision() };
     cout << scientific << setprecision(6);
 
     // The pressure diagonal must be strictly positive
@@ -3042,6 +3048,8 @@ void PDE_Integrator_Test::PrintTinyTestSystem( const CompressedRowMatrix& A_red,
     for ( size_t i=0; i<5; ++i )
         cout << "  [" << i << "] " << scientific << fixed << setprecision(4) << b_red[i]
                   << "  (" << labels[i] << ")\n";
+    cout.flags( old_flags );
+    cout.precision( old_precision );
 }
 
 

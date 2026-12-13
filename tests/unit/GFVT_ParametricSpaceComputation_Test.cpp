@@ -281,6 +281,7 @@ void GFVT_ParametricSpaceComputation_Test::TestBasics()
               // 3. testing that the fluxes are the same
               // ---------------------------------------
               if constexpr ( verbose_ ) {
+                  const streamsize old_precision{ cout.precision() };
                   cout << setprecision(5);
                   cout << "velo physical   " << projected_velocity_physical << '\n';
                   cout << "velo parametric " << projected_velocity_parametric << '\n';
@@ -299,6 +300,7 @@ void GFVT_ParametricSpaceComputation_Test::TestBasics()
                   cout << "Total flux physical: " << total_flux_physical << '\n';
                   cout << "Total flux parametric: " << total_flux_parametric << '\n';
                   cout << "Total facets: " << (*it)->Facets() << '\n';
+                  cout.precision( old_precision );
               }
               
           } // end facet projections

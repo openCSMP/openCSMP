@@ -2205,8 +2205,12 @@ bool readBoundaryPropertyValuesAndConditions( Model<dim>& sg,
         }
 
         string group( " '" ); group += boundaryName; group += "' ";
+        const ios_base::fmtflags old_flags{ cout.flags() };
+        const streamsize         old_precision{ cout.precision() };
         cout << "\tinitialized" << setw( 35 ) << property << setw( 15 ) << left << unit << "in ";
         cout << setw( 25 ) << right << group << "to  " << sc() << endl;
+        cout.flags( old_flags );
+        cout.precision( old_precision );
       }
       else if ( prop_type == VECTOR )
       {
@@ -2233,9 +2237,13 @@ bool readBoundaryPropertyValuesAndConditions( Model<dim>& sg,
         }
 
         string group( " '" ); group += boundaryName; group += "' ";
+        const ios_base::fmtflags old_flags{ cout.flags() };
+        const streamsize         old_precision{ cout.precision() };
         cout << "\tinitialized" << setw( 35 ) << property << setw( 15 ) << left << unit << "in ";
         cout << setw( 25 ) << right << group << "to  ";
         printPropertyValue( vc ); cout << endl;
+        cout.flags( old_flags );
+        cout.precision( old_precision );
       }
       else if ( prop_type == TENSOR )
       {
@@ -2263,9 +2271,13 @@ bool readBoundaryPropertyValuesAndConditions( Model<dim>& sg,
         }
 
         string group( " '" ); group += boundaryName; group += "' ";
+        const ios_base::fmtflags old_flags{ cout.flags() };
+        const streamsize         old_precision{ cout.precision() };
         cout << "\tinitialized" << setw( 35 ) << property << setw( 15 ) << left << unit << "in ";
         cout << setw( 20 ) << right << group << "to  ";
         printPropertyValue( ts ); cout << endl;
+        cout.flags( old_flags );
+        cout.precision( old_precision );
       }
       else if ( prop_type == ARRAY )
       {
@@ -2292,9 +2304,13 @@ bool readBoundaryPropertyValuesAndConditions( Model<dim>& sg,
         }
 
         string group( " '" ); group += boundaryName; group += "' ";
+        const ios_base::fmtflags old_flags{ cout.flags() };
+        const streamsize         old_precision{ cout.precision() };
         cout << "\tinitialized" << setw( 35 ) << property << setw( 15 ) << left << unit << "in ";
         cout << setw( 25 ) << right << group << "to  ";
         printPropertyValue( av ); cout << endl;
+        cout.flags( old_flags );
+        cout.precision( old_precision );
       }
       else if ( prop_type == FLAGGEDARRAY )
       {
@@ -2324,9 +2340,13 @@ bool readBoundaryPropertyValuesAndConditions( Model<dim>& sg,
         }
 
         string group( " '" ); group += boundaryName; group += "' ";
+        const ios_base::fmtflags old_flags{ cout.flags() };
+        const streamsize         old_precision{ cout.precision() };
         cout << "\tinitialized" << setw( 35 ) << property << setw( 15 ) << left << unit << "in ";
         cout << setw( 25 ) << right << group << "to  ";
         printPropertyValue( fv ); cout << endl;
+        cout.flags( old_flags );
+        cout.precision( old_precision );
       }
     }
     ifs.getline( text_line, line_length );
@@ -2739,8 +2759,12 @@ bool readBoundaryPropertyValues( Model<dim>& model,
         if ( verbose )
         {
           string group( " '" ); group += boundaryName; group += "' ";
+          const ios_base::fmtflags old_flags{ cout.flags() };
+          const streamsize         old_precision{ cout.precision() };
           cout << "\tinitialized" << setw( 35 ) << property << setw( 15 ) << left << unit << "in ";
           cout << setw( 25 ) << right << group << "to  " << sc() << endl;
+          cout.flags( old_flags );
+          cout.precision( old_precision );
         }
       }
       else if ( prop_type == VECTOR )
@@ -2765,9 +2789,13 @@ bool readBoundaryPropertyValues( Model<dim>& model,
         if ( verbose )
         {
           string group( " '" ); group += boundaryName; group += "' ";
+          const ios_base::fmtflags old_flags{ cout.flags() };
+          const streamsize         old_precision{ cout.precision() };
           cout << "\tinitialized" << setw( 35 ) << property << setw( 15 ) << left << unit << "in ";
           cout << setw( 25 ) << right << group << "to  ";
           printPropertyValue( vc ); cout << endl;
+          cout.flags( old_flags );
+          cout.precision( old_precision );
         }
       }
       else if ( prop_type == TENSOR )
@@ -2795,9 +2823,13 @@ bool readBoundaryPropertyValues( Model<dim>& model,
         if ( verbose )
         {
           string group( " '" ); group += boundaryName; group += "' ";
+          const ios_base::fmtflags old_flags{ cout.flags() };
+          const streamsize         old_precision{ cout.precision() };
           cout << "\tinitialized" << setw( 35 ) << property << setw( 15 ) << left << unit << "in ";
           cout << setw( 20 ) << right << group << "to  ";
           printPropertyValue( ts ); cout << endl;
+          cout.flags( old_flags );
+          cout.precision( old_precision );
         }
       }
       else if ( prop_type == ARRAY )
@@ -2825,9 +2857,13 @@ bool readBoundaryPropertyValues( Model<dim>& model,
         if ( verbose )
         {
           string group( " '" ); group += boundaryName; group += "' ";
+          const ios_base::fmtflags old_flags{ cout.flags() };
+          const streamsize         old_precision{ cout.precision() };
           cout << "\tinitialized" << setw( 35 ) << property << setw( 15 ) << left << unit << "in ";
           cout << setw( 25 ) << right << group << "to  ";
           printPropertyValue( av ); cout << endl;
+          cout.flags( old_flags );
+          cout.precision( old_precision );
         }
       }
       else if ( prop_type == FLAGGEDARRAY )
@@ -2855,9 +2891,13 @@ bool readBoundaryPropertyValues( Model<dim>& model,
         if ( verbose )
         {
           string group( " '" ); group += boundaryName; group += "' ";
+          const ios_base::fmtflags old_flags{ cout.flags() };
+          const streamsize         old_precision{ cout.precision() };
           cout << "\tinitialized" << setw( 35 ) << property << setw( 15 ) << left << unit << "in ";
           cout << setw( 25 ) << right << group << "to  ";
           printPropertyValue( fv ); cout << endl;
+          cout.flags( old_flags );
+          cout.precision( old_precision );
         }
       }
     }
@@ -2978,8 +3018,12 @@ bool readRegionPropertyValues( Model<dim>& model,
         if ( verbose )
         {
           string group( " '" ); group += group_name; group += "' ";
+          const ios_base::fmtflags old_flags{ cout.flags() };
+          const streamsize         old_precision{ cout.precision() };
           cout << "\tinitialized" << setw( 35 ) << property << setw( 15 ) << left << unit << "in ";
           cout << setw( 25 ) << right << group << "to  " << sc() << endl;
+          cout.flags( old_flags );
+          cout.precision( old_precision );
         }
       }
       else if ( prop_type == VECTOR ) {
@@ -3004,9 +3048,13 @@ bool readRegionPropertyValues( Model<dim>& model,
         if ( verbose )
         {
           string group( " '" ); group += group_name; group += "' ";
+          const ios_base::fmtflags old_flags{ cout.flags() };
+          const streamsize         old_precision{ cout.precision() };
           cout << "\tinitialized" << setw( 35 ) << property << setw( 15 ) << left << unit << "in ";
           cout << setw( 25 ) << right << group << "to  ";
           printPropertyValue( vc ); cout << endl;
+          cout.flags( old_flags );
+          cout.precision( old_precision );
         }
       }
       else if ( prop_type == TENSOR ) {
@@ -3043,9 +3091,13 @@ bool readRegionPropertyValues( Model<dim>& model,
         if ( verbose )
         {
           string group( " '" ); group += group_name; group += "' ";
+          const ios_base::fmtflags old_flags{ cout.flags() };
+          const streamsize         old_precision{ cout.precision() };
           cout << "\tinitialized" << setw( 35 ) << property << setw( 15 ) << left << unit << "in ";
           cout << setw( 20 ) << right << group << "to  ";
           printPropertyValue( ts ); cout << endl;
+          cout.flags( old_flags );
+          cout.precision( old_precision );
         }
       }
       else if ( prop_type == ARRAY ) {
@@ -3073,9 +3125,13 @@ bool readRegionPropertyValues( Model<dim>& model,
         if ( verbose )
         {
           string group( " '" ); group += group_name; group += "' ";
+          const ios_base::fmtflags old_flags{ cout.flags() };
+          const streamsize         old_precision{ cout.precision() };
           cout << "\tinitialized" << setw( 35 ) << property << setw( 15 ) << left << unit << "in ";
           cout << setw( 25 ) << right << group << "to  ";
           printPropertyValue( av ); cout << endl;
+          cout.flags( old_flags );
+          cout.precision( old_precision );
         }
       }
       else if ( prop_type == FLAGGEDARRAY ) {
@@ -3103,9 +3159,13 @@ bool readRegionPropertyValues( Model<dim>& model,
         if ( verbose )
         {
           string group( " '" ); group += group_name; group += "' ";
+          const ios_base::fmtflags old_flags{ cout.flags() };
+          const streamsize         old_precision{ cout.precision() };
           cout << "\tinitialized" << setw( 35 ) << property << setw( 15 ) << left << unit << "in ";
           cout << setw( 25 ) << right << group << "to  ";
           printPropertyValue( fv ); cout << endl;
+          cout.flags( old_flags );
+          cout.precision( old_precision );
         }
       }
     }
@@ -3167,6 +3227,9 @@ bool readDefaultPropertyValues( Model<dim>& model,
 
   if ( verbose )
     cout << "\n\nAssigning initial property values..." << endl << endl;
+
+  const ios_base::fmtflags old_flags{ cout.flags() };
+  const streamsize         old_precision{ cout.precision() };
 
   do {
     if ( !isCommentLine( text_line ) )
@@ -3257,6 +3320,9 @@ bool readDefaultPropertyValues( Model<dim>& model,
     }
     ifs.getline( text_line, line_length );
   } while ( !isBlankLine( text_line ) && !ifs.eof() );
+
+  cout.flags( old_flags );
+  cout.precision( old_precision );
 
   return true;
 

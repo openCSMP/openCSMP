@@ -218,6 +218,8 @@ void SimulatorControl<dim>::PrintRangeOfVariablesToScreen()
     cout<<"--------------------------------------------------------"<<endl;
     cout<<" Printing property ranges."<<endl;
     cout<<" Input Variables."<<endl;
+    const ios_base::fmtflags old_flags{ cout.flags() };
+    const streamsize         old_precision{ cout.precision() };
     double pmin, pmax;
     const PropertyDatabase<dim>& p_ref = this->GetSS()->GetModel()->Database();
     for ( lit = litbeg; lit != litend; lit++){
@@ -240,6 +242,8 @@ void SimulatorControl<dim>::PrintRangeOfVariablesToScreen()
             cout << pmin <<" to "<< pmax <<" name: "<<(lit->name) <<" ["<< p_ref.Unit(lit->name.c_str()) <<"]: '"<<endl;
         }
     }
+    cout.flags( old_flags );
+    cout.precision( old_precision );
 }
 
 template <uint32_t dim>

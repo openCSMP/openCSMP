@@ -116,6 +116,7 @@ namespace csmp
       const double strainX( tensileForceInX/E );
       const double sigmaX( tensileForceInX/1. );
       cout << endl << endl;
+      const streamsize old_precision{ cout.precision() };
       cout << setprecision(6);//setiosflags(ios::fixed) << setprecision(2);
       cout <<"\nThe force in x is: "<< tensileForceInX << endl;
       cout <<"\nThe stiffness in x is: "<< E << endl;
@@ -128,6 +129,7 @@ namespace csmp
       const double strainXnum( (lengthPost-LENGTH)/LENGTH );
       cout <<"\nThe model has a strain in x of: "<< strainXnum << endl;
       cout << endl << endl;
+      cout.precision( old_precision );
 
       _equal( strainXnum, strainX, toleranceA );
   }

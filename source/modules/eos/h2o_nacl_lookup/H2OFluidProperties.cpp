@@ -481,6 +481,7 @@ namespace csmp
     if(bulk.state == V)  cerr << "V\n";
     if(bulk.state == VL) cerr << "VL\n";
       
+    const ios_base::fmtflags old_flags{ cerr.flags() };
     cerr.setf(ios::scientific);
     cerr << "H2OFluidProperties::DumpStatus() Properties for\tbulk\tliq\tvap\tsalt\n";
     cerr << "state   = " << bulk.state << "\t" << liq.state <<  "\t" << vap.state << endl;
@@ -496,6 +497,7 @@ namespace csmp
     cerr << "s       = " << bulk.s     << "\t" << liq.s     <<  "\t" << vap.s     << endl;
     cerr << "mf      = " << bulk.mf    << "\t" << liq.mf    <<  "\t" << vap.mf    << endl;
     cerr << "mu      = " << bulk.mu    << "\t" << liq.mu    <<  "\t" << vap.mu    << endl;
+    cerr.flags( old_flags );
       
     return;
   }

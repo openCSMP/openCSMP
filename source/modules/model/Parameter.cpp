@@ -80,6 +80,8 @@ void  Parameter::Range( double& vmin, double& vmax ) const noexcept
 
 ostream&  operator<<( ostream& stream, const Parameter& p )
  {
+    const ios_base::fmtflags old_flags{ stream.flags() };
+    const streamsize         old_precision{ stream.precision() };
     stream << endl << setiosflags( ios::left );
     if ( p.name.size() > 20 )
       stream << setw(static_cast<int>(p.name.size()+2)) << p.name;
@@ -92,11 +94,10 @@ ostream&  operator<<( ostream& stream, const Parameter& p )
     stream <<" range: ";
     stream.setf(ios::scientific);
     stream << setiosflags( ios::right );
-    const long prec = cout.precision(2);
+    stream.precision(2);
     stream << setw(9) << p.min <<" - "<< setw(9) << p.max <<", "<< p.key; 
-    stream.unsetf( ios::scientific );
-    stream.precision(prec);
-    stream << resetiosflags( ios::adjustfield );
+    stream.flags( old_flags );
+    stream.precision( old_precision );
     return stream;
  }
 

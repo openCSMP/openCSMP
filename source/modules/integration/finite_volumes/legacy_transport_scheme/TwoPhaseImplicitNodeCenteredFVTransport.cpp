@@ -596,7 +596,11 @@ double TwoPhaseImplicitNodeCenteredFVTransport<dim,STP>::AnisotropicCourantIncre
     if ( courant_increment >= max_time_increment ) { 
          cout <<"\nINFO, TwoPhaseImplicitNodeCenteredFVTransport::AnisotropicCourantIncrement (2-phase flow):";
          cout <<" calculated courant increment is larger than maximum permitted increment, there may be no flow in the model domain !";
+         const ios_base::fmtflags old_flags{ cout.flags() };
+         const streamsize         old_precision{ cout.precision() };
          cout <<"\n\tCFL is set to "<< fixed << setprecision(0) << max_time_increment << endl;
+         cout.flags( old_flags );
+         cout.precision( old_precision );
          return max_time_increment;
       }
     if ( courant_increment <= millisecond ) {
@@ -605,7 +609,11 @@ double TwoPhaseImplicitNodeCenteredFVTransport<dim,STP>::AnisotropicCourantIncre
       }
     else {
          cout <<"\nTwoPhaseImplicitNodeCenteredFVTransport::AnisotropicCourantIncrement (2-phase flow): ";
+         const ios_base::fmtflags old_flags{ cout.flags() };
+         const streamsize         old_precision{ cout.precision() };
          cout << fixed << setprecision(0) << courant_increment <<" and CFL multiplier: "<< this->cfl_multiplier_ << endl;
+         cout.flags( old_flags );
+         cout.precision( old_precision );
       }
       
     return courant_increment;
@@ -693,6 +701,8 @@ double  TwoPhaseImplicitNodeCenteredFVTransport<dim,STP>::TransportPhase( TwoPha
     // 2. applying CFL multiplication factor for overstepping
     double time(0.), time_increment = courant_increment * this->cfl_multiplier_;
 
+    const ios_base::fmtflags old_flags{ cout.flags() };
+    const streamsize         old_precision{ cout.precision() };
     cout <<"\nTwoPhaseImplicitNodeCenteredFVTransport<"<< fixed << setprecision(0) << dim <<",STP>::TransportPhase:";
     cout<<"\n\tTime interval     = "<< time_interval;
     cout<<"\n\tCourant increment = "<< courant_increment;
@@ -717,6 +727,8 @@ double  TwoPhaseImplicitNodeCenteredFVTransport<dim,STP>::TransportPhase( TwoPha
          substep++;
       }
     cout <<"\nTwoPhaseImplicitNodeCenteredFVTransport::TransportPhase: 'Advection completed.\n";
+    cout.flags( old_flags );
+    cout.precision( old_precision );
     return courant_increment;
 
  } // end TransportPhase

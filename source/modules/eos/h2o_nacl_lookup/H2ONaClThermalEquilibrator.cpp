@@ -815,6 +815,8 @@ void H2ONaClThermalEquilibrator::PrintStatusToCerr()
 
 void H2ONaClThermalEquilibrator::ErrorConditionsToScreen()
 {
+    const ios_base::fmtflags old_flags{ cerr.flags() };
+    const streamsize         old_precision{ cerr.precision() };
     cerr.setf(ios::scientific);
     cerr.precision(20);
     cerr << "--- H2ONaClThermalEquilibrator::ErrorConditionsToScreen() ---\n"
@@ -844,6 +846,8 @@ void H2ONaClThermalEquilibrator::ErrorConditionsToScreen()
          << "p           = " << p_current_ini   << "\n"
          << "H_current   = " << H_current_ini   << "\n"
          << "H_previous  = " << H_previous_ini  << "\n";
+    cerr.flags( old_flags );
+    cerr.precision( old_precision );
 }
 
 

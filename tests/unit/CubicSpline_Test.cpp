@@ -107,6 +107,8 @@ namespace csmp
              cout << "  x\tinput f(x) \t interpolation value" << endl;
              cout << "----------------------------------------------" << endl;
           }
+        const ios_base::fmtflags old_flags{ cout.flags() };
+        const streamsize         old_precision{ cout.precision() };
         for ( int i = 0; i < x.size(); i++ )
         {
            if ( verbose_ )
@@ -118,6 +120,8 @@ namespace csmp
            _equal( cspline2.Value(x[i]), fx[i], tolerance_ );
            _equal( cspline2_copy->Value(x[i]), fx[i], tolerance_ );
         }
+        cout.flags( old_flags );
+        cout.precision( old_precision );
     }
 
     void CubicSpline_Test::DerivativeTest()
@@ -127,6 +131,8 @@ namespace csmp
             cout << "  x\tinput df(x) \t derevitives" << endl;
             cout << "----------------------------------------------" << endl;
           }
+        const ios_base::fmtflags old_flags{ cout.flags() };
+        const streamsize         old_precision{ cout.precision() };
         for ( int i = 0; i < x.size(); i++ )
         {
            if ( verbose_ )
@@ -139,6 +145,8 @@ namespace csmp
            _equal( cspline2_copy->Derivative(x[i]), dfx[i], tolerance_ );
 
         }
+        cout.flags( old_flags );
+        cout.precision( old_precision );
     }
 
     void CubicSpline_Test::MaxDerivativeTest()
@@ -146,7 +154,11 @@ namespace csmp
         double mdv1 = cspline1.MaxDerivative();
         if ( verbose_ ) {
             cout << "\nMaximum Derivative of input data f'(x)";
+            const ios_base::fmtflags old_flags{ cout.flags() };
+            const streamsize         old_precision{ cout.precision() };
             cout << "\n" << setprecision(10) << mdv1 << fixed << endl;
+            cout.flags( old_flags );
+            cout.precision( old_precision );
           }
         _equal( cspline1.MaxDerivative(), dfx[0], tolerance_ );
         _equal( cspline1_copy.MaxDerivative(), dfx[0], tolerance_ );
@@ -159,7 +171,11 @@ namespace csmp
         double x_range = cspline1.Range_x();
         if ( verbose_ )  {
             cout << "\nRange of x data";
+            const ios_base::fmtflags old_flags{ cout.flags() };
+            const streamsize         old_precision{ cout.precision() };
             cout << "\n" << setprecision(10) << x_range << fixed << endl;
+            cout.flags( old_flags );
+            cout.precision( old_precision );
           }
         _test( cspline1.Range_x() == 5. );
         _test( cspline1_copy.Range_x() == 5. );
@@ -172,7 +188,11 @@ namespace csmp
         double fx_range = cspline1.Range_fx();
         if ( verbose_ ) {
             cout << "\nRange of f(x) data";
+            const ios_base::fmtflags old_flags{ cout.flags() };
+            const streamsize         old_precision{ cout.precision() };
             cout << "\n" << setprecision(20) << fx_range << fixed << endl;
+            cout.flags( old_flags );
+            cout.precision( old_precision );
           }
         _equal( cspline1.Range_fx(), ( fx[3]-fx[9] ), tolerance_ );
         _equal( cspline1_copy.Range_fx(), ( fx[3]-fx[9] ), tolerance_ );

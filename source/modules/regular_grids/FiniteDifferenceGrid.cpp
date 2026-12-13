@@ -1136,10 +1136,11 @@ void FiniteDifferenceGrid::SaveToJPGWithoutNAN( const char* filename,
 
     double old_min, old_max;
     DataMinMaxWithoutNAN( old_min, old_max, false );
+    const std::ios_base::fmtflags old_flags{ std::cout.flags() };
     std::cout.setf( std::ios::scientific );
     std::cout << "\nFiniteDifferenceGrid::SaveToJPGWithoutNAN: '" << filename
               << "' data range: " << old_min << " to " << old_max << std::endl;
-    std::cout.unsetf( std::ios::scientific );
+    std::cout.flags( old_flags );
 
     if ( old_min == old_max ) {
         write_uniform_value_file( name, old_max, timestep );
@@ -1222,10 +1223,11 @@ void FiniteDifferenceGrid::SaveToJPGWithoutNAN( const char* filename,
 
     double old_min, old_max;
     DataMinMaxWithoutNAN( old_min, old_max, false );
+    const std::ios_base::fmtflags old_flags{ std::cout.flags() };
     std::cout.setf( std::ios::scientific );
     std::cout << "\nFiniteDifferenceGrid::SaveToJPGWithoutNAN: '" << filename
               << "' data range: " << old_min << " to " << old_max << std::endl;
-    std::cout.unsetf( std::ios::scientific );
+    std::cout.flags( old_flags );
 
     // Clamp to prescribed range, warn if actual data exceeds it
     if ( vmin > old_min )
@@ -1317,10 +1319,11 @@ void FiniteDifferenceGrid::SaveToJPG( const char* filename,
 
     double old_min, old_max;
     DataMinMax( old_min, old_max, false );
+    const std::ios_base::fmtflags old_flags{ std::cout.flags() };
     std::cout.setf( std::ios::scientific );
     std::cout << "\nFiniteDifferenceGrid::SaveToJPG: '" << filename
               << "' data range: " << old_min << " to " << old_max << std::endl;
-    std::cout.unsetf( std::ios::scientific );
+    std::cout.flags( old_flags );
 
     if ( old_min == old_max ) {
         write_uniform_value_file( name, old_max, timestep );
@@ -1396,10 +1399,11 @@ void FiniteDifferenceGrid::SaveToJPG( const char* filename,
 
     double old_min, old_max;
     DataMinMax( old_min, old_max, false );
+    const std::ios_base::fmtflags old_flags{ std::cout.flags() };
     std::cout.setf( std::ios::scientific );
     std::cout << "\nFiniteDifferenceGrid::SaveToJPG: '" << filename
               << "' data range: " << old_min << " to " << old_max << std::endl;
-    std::cout.unsetf( std::ios::scientific );
+    std::cout.flags( old_flags );
 
     // Clamp to prescribed range, warn if actual data exceeds it
     if ( vmin > old_min )

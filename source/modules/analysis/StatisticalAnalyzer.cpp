@@ -1458,12 +1458,14 @@ void StatisticalAnalyzer<dim>::DefineBins( const char* bin_file,
 
     // feedback
     cout <<"\nStatisticalAnalyzer::DefineBins: defined the bins (ranges): "<< endl;
+    const ios_base::fmtflags old_flags{ cout.flags() };
     cout.setf( ios::scientific );
     typename HistogramBins::const_iterator  it;
     int i=1;
     for ( it=data.begin(); it!=data.end(); it++ )
      cout << i++ <<": "<< (*it).first <<" to "<< (*it).second << endl;
     cout << endl;
+    cout.flags( old_flags );
 
  } // end defineBins
 
@@ -1504,11 +1506,13 @@ void StatisticalAnalyzer<dim>::DefineBins( HistogramBins& bins, double first_val
     va_end( ap );
 
     cout <<"\nStatisticalAnalyzer::DefineBins: defined the bins (ranges): "<< endl;
+    const ios_base::fmtflags old_flags{ cout.flags() };
     cout.setf( ios::scientific );
     int32_t i(1);
     for ( typename HistogramBins::const_iterator it=bins.begin(); it!=bins.end(); it++ )
      cout << i++ <<": "<< (*it).first <<" to "<< (*it).second << endl;
     cout << endl;
+    cout.flags( old_flags );
 
  } // end defineBins
 
@@ -1543,12 +1547,14 @@ void StatisticalAnalyzer<dim>::DefineBins( const double minimum,
 
     // feedback
     cout <<"\nStatisticalAnalyzer::DefineBins: defined the bins (ranges): "<< endl;
+    const ios_base::fmtflags old_flags{ cout.flags() };
     cout.setf( ios::scientific );
     typename HistogramBins::const_iterator  it;
     int i=1;
     for ( it=data.begin(); it!=data.end(); it++ )
      cout << i++ <<": "<< (*it).first <<" to "<< (*it).second << endl;
     cout << endl;
+    cout.flags( old_flags );
 
  } // end defineBins
 

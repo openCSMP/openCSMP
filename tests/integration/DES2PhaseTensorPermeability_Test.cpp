@@ -531,6 +531,8 @@ void DES2PhaseTensorPermeability_Test::run()
 void DES2PhaseTensorPermeability_Test::Test_IsotropicTensorEqualsScalar()
  {
     cout <<"\n\nDES2PhaseTensorPermeability_Test::Test_IsotropicTensorEqualsScalar\n";
+    const ios_base::fmtflags old_flags{ cout.flags() };
+    const streamsize         old_precision{ cout.precision() };
     cout.precision(3);
     cout << scientific;
     const size_t intervals{ 4 };
@@ -556,6 +558,8 @@ void DES2PhaseTensorPermeability_Test::Test_IsotropicTensorEqualsScalar()
              _test( outcome[0].in_place > 0. );
              _test( difference < ( stepping == DES ? equal_tolerance_des : equal_tolerance_tds ) );
           }
+    cout.flags( old_flags );
+    cout.precision( old_precision );
  }
 
 

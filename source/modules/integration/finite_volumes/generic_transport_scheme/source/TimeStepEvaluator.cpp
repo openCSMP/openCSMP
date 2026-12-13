@@ -203,7 +203,11 @@ double  TimeStepEvaluator<dim,USER>::StreamlineCFL( const Element<dim>* const ei
     if ( courant_increment >= max_time_increment_ ) {
          cout <<"\nINFO, TimeStepEvaluator<dim>::StreamlineCFL (2-phase flow):";
          cout <<" calculated courant increment is larger than maximum permitted increment, there may be no flow in the model domain !";
+         const ios_base::fmtflags old_flags{ cout.flags() };
+         const streamsize         old_precision{ cout.precision() };
          cout <<"\n\tCFL is set to "<< fixed << setprecision(0) << max_time_increment_ << endl;
+         cout.flags( old_flags );
+         cout.precision( old_precision );
          return max_time_increment_;
       }
     if ( courant_increment <= millisecond ) {
@@ -212,7 +216,11 @@ double  TimeStepEvaluator<dim,USER>::StreamlineCFL( const Element<dim>* const ei
       }
     else {
          cout <<"\nTimeStepEvaluator<dim>::StreamlineCFL (2-phase flow): ";
+         const ios_base::fmtflags old_flags{ cout.flags() };
+         const streamsize         old_precision{ cout.precision() };
          cout << fixed << setprecision(0) << courant_increment <<" secs.\n";
+         cout.flags( old_flags );
+         cout.precision( old_precision );
       }
 
     return courant_increment * step_size_reduction_factor_;

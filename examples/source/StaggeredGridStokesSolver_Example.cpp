@@ -370,6 +370,8 @@ void StaggeredGridStokesSolver_Example::Run()
     quadratic_model.InputPropertyValue( "viscosity", makeScalar(ANY,viscosity) );
     // model porosity
     const double  porosity = pore_domain2.Volume() / quadratic_model.Region("Model").Volume();
+    const ios_base::fmtflags old_flags{ cout.flags() };
+    const streamsize         old_precision{ cout.precision() };
     cout <<"\n\n\nmodel: '"<<  quadratic_model.Name() <<"', porosity(computed): "<< std::fixed << std::setprecision(6) << porosity <<"\n";
     cout << std::scientific << std::setprecision(5);
     // permeability as measured in the 3 coordinate directions
@@ -472,7 +474,9 @@ void StaggeredGridStokesSolver_Example::Run()
       string binary_output_file_set_name2(quadratic_model.Name());
       binary_output_file_set_name2 += "_csmp_QFEM";
       quadratic_model.OutputToBinaryFile( binary_output_file_set_name2.c_str() );
-   
+
+      cout.flags( old_flags );
+      cout.precision( old_precision );
  } // end Run
 
 

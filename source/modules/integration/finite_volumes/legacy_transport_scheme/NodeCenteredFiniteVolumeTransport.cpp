@@ -179,6 +179,7 @@ template<uint32_t dim>
 NodeCenteredFiniteVolumeTransport<dim>::~NodeCenteredFiniteVolumeTransport()
 {
     delete baseAdvector_;
+    delete mapping_algorithm_;
     delete grad_advprop_limiter_;
 }
 
@@ -651,6 +652,7 @@ void NodeCenteredFiniteVolumeTransport<dim>::InitialAdvectedPropertyValues( cons
         SAT0[i] = gref_.N(i)->Read( adv_key );
 
     // LTDSATS0
+    UpdateMappedValues();
     for ( typename vector<Element<dim>*>::const_iterator
           eit=gref_.CellsBegin(); eit!=gref_.CellsEnd(); eit++ )
     {
@@ -749,6 +751,103 @@ void NodeCenteredFiniteVolumeTransport<dim>::MinMaxAdvectedProperty()
 
 } // end MinMaxAdvectedProperty
 
+
+
+
+/**
+Bijective mapping of Matthai et al. (2009), eqs. 6 and 7: the advected variable, which is piecewise constant on the
+finite volumes, is projected onto the piecewise linear (or higher-order) finite-element interpolation functions N,
+
+  Int N_i N_j dV  c_fe_j  =  Int N_i M_j dV  c_fv_j ,
+
+where M_j is one inside finite volume j and zero elsewhere. Both integrals are evaluated sector by sector with the
+sector integration points and volumes of the finite-volume stencils, so that the same quadrature is used on both
+sides. Nodes with a Dirichlet condition keep their value, and so do nodes without pore volume. The matrix is
+assembled in the first call and kept until the pore volumes are updated.
+
+@section NodeCenteredFiniteVolumeTransport_cpp_mapping_weighting Weighting
+The integrals are weighted with the pore volume of the sectors (porosity and, for lower-dimensional elements,
+thickness or aperture) instead of their bulk volume. Since these properties are constant on each element, this
+is the mapping of the paper wherever they are uniform. With the weighting, the mapping conserves the mass of the
+advected variable, Sum_sectors V_pore c_fe(x_sector) = Sum_sectors V_pore c_fv, and line, surface and volume
+elements can be combined.
+
+@param mapped  one value per node of the region, in the order of Node::Idx()
+ */
+template<uint32_t dim>
+void NodeCenteredFiniteVolumeTransport<dim>::MapFiniteVolumeVariableToFiniteElementSpace( std::vector<double>& mapped )
+{
+    if ( adv1_key_.type != SCALAR )
+        throw csmp::Exception( FATAL_ERROR, "NodeCenteredFiniteVolumeTransport<dim>::MapFiniteVolumeVariableToFiniteElementSpace",
+                               "the bijective mapping supports scalar variables only" );
+
+    const bool assemble_matrix( mapping_algorithm_ == nullptr );
+    if ( assemble_matrix ) {
+        mapping_algorithm_ = new NodeCenteredFiniteVolumeAlgorithm<dim>( gref_ );
+        mapping_algorithm_->Verbose( false );
+    }
+    NodeCenteredFiniteVolumeAlgorithm<dim>&  mapping( *mapping_algorithm_ );
+    mapping.ResetRHS( gref_.Nodes() );
+
+    std::vector<double>  N;
+    for ( typename vector<Element<dim>*>::const_iterator eit=gref_.CellsBegin(); eit!=gref_.CellsEnd(); ++eit )
+    {
+        const Element<dim>&  e( *(*eit) );
+        const FV_Parameter&  param( STENCIL_DATA[e.Idx()] );
+        const uint32_t       nodes( e.Nodes() ), points( e.IntegrationPointsPerSector() );
+
+        for ( uint32_t sector{0U}; sector<e.FV()->Sectors(); ++sector )
+        {
+            // the integration points of a sector share its pore volume, see the remark on the weighting above
+            const double  weight( param.SectorVolume( sector ) / points );
+            const double  fv_value( e.N(sector)->Read( adv1_key_ ) );
+            for ( uint32_t ip{0U}; ip<points; ++ip )
+            {
+                e.N_AtSectorIntegrationPoint( sector, ip );
+                N.assign( e.FE()->NRST.begin(), e.FE()->NRST.begin() + nodes );
+                for ( uint32_t i{0U}; i<nodes; ++i ) {
+                    const size_t  row( e.N(i)->Idx() );
+                    if ( e.N(i)->Status( adv1_key_ ) == DIRICH ) continue;
+                    mapping.AddToRHS( row, weight * N[i] * fv_value );
+                    for ( uint32_t j{0U}; j<nodes; ++j ) {
+                        // known values go to the righthand side
+                        if ( e.N(j)->Status( adv1_key_ ) == DIRICH )
+                            mapping.AddToRHS( row, -weight * N[i] * N[j] * e.N(j)->Read( adv1_key_ ) );
+                        else if ( assemble_matrix )
+                            mapping.AddToLHS( row, e.N(j)->Idx(), weight * N[i] * N[j] );
+                    }
+                }
+            }
+        }
+    }
+
+    // identity for the nodes with prescribed values and for those without pore volume
+    for ( size_t i{0U}; i<gref_.Nodes(); ++i )
+        if ( gref_.N(i)->Status( adv1_key_ ) == DIRICH || !(FVPOREVOL[i] > 0.) ) {
+            if ( assemble_matrix ) mapping.AddToLHS( i, i, 1. );
+            mapping.AddToRHS( i, gref_.N(i)->Read( adv1_key_ ) );
+        }
+
+    mapping.SolveMatrixEquation();
+    mapped = mapping.ResultVector();
+} // end MapFiniteVolumeVariableToFiniteElementSpace
+
+
+
+/**
+With bijective mapping, the current values of the advected variable are mapped to the finite-element space and
+handed to the stencil processor for the interpolation to the facet integration points.
+ */
+template<uint32_t dim>
+void NodeCenteredFiniteVolumeTransport<dim>::UpdateMappedValues()
+{
+    if ( !bijective_mapping_ ) {
+        stencil_.InterpolateMappedValues( nullptr );
+        return;
+    }
+    MapFiniteVolumeVariableToFiniteElementSpace( MAPPED );
+    stencil_.InterpolateMappedValues( &MAPPED );
+} // end UpdateMappedValues
 
 
 
@@ -1483,7 +1582,8 @@ This method is used in implicit advection calculations.
  */
 template<uint32_t dim>
 void NodeCenteredFiniteVolumeTransport<dim>::AssignFluxBoundaryConditions( NodeCenteredFiniteVolumeAlgorithm<dim>& advection_algorithm,
-                                                                           bool use_t0_saturation ) const
+                                                                           bool use_t0_saturation,
+                                                                           bool righthand_side_only ) const
 {
     double        inflow, flux_balance;
     const double  zero(0.);
@@ -1504,7 +1604,7 @@ void NodeCenteredFiniteVolumeTransport<dim>::AssignFluxBoundaryConditions( NodeC
                     advection_algorithm.AddToRHS( i, gref_.N(i)->Read( adv1_key_ ) * inflow );
             }
             // outflow compensation
-            else if ( inflow < zero )
+            else if ( inflow < zero && !righthand_side_only )
                 // no minus sign, since this contribution is added to the LHS
                 advection_algorithm.AddToLHS( i, i, -inflow );
         }
@@ -1516,7 +1616,7 @@ void NodeCenteredFiniteVolumeTransport<dim>::AssignFluxBoundaryConditions( NodeC
                 else
                     advection_algorithm.AddToRHS( i, gref_.N(i)->Read( adv1_key_ ) * flux_balance );
             }
-            else if ( flux_balance < zero )
+            else if ( flux_balance < zero && !righthand_side_only )
                 advection_algorithm.AddToLHS( i, i, -flux_balance );
         }
     }
@@ -1767,6 +1867,8 @@ double NodeCenteredFiniteVolumeTransport<dim>::AdvectVariable( double time_inter
     if ( update_pore_volumes ) {
         InitializeFiniteVolumeData();
         InitializeArraysForFirstOrderMethod();
+        delete mapping_algorithm_; // the matrix of the bijective mapping depends on the pore volumes
+        mapping_algorithm_ = nullptr;
     }
 
     // 2. compute the CFL condition to identify value for overstepping
@@ -1861,6 +1963,8 @@ void NodeCenteredFiniteVolumeTransport<dim>::AdvectVariableSingleStep( double ti
     if ( update_pore_volumes ) {
         InitializeFiniteVolumeData();
         InitializeArraysForFirstOrderMethod();
+        delete mapping_algorithm_; // the matrix of the bijective mapping depends on the pore volumes
+        mapping_algorithm_ = nullptr;
     }
 
     // 2. compute solution
@@ -2026,6 +2130,7 @@ void NodeCenteredFiniteVolumeTransport<dim>::AdvectVariable2ndOrder(
 
         MinMaxAdvectedProperty();
 
+        UpdateMappedValues();
         for ( typename vector<Element<dim>*>::const_iterator eit=gref_.CellsBegin(); eit!=gref_.CellsEnd(); eit++ )
         {
             // 2.0 global to local ID conversion
@@ -2089,14 +2194,17 @@ void NodeCenteredFiniteVolumeTransport<dim>::AdvectVariable2ndOrder(
                 advector.ResetRHS( this->gref_.Nodes() );
 
                 MinMaxAdvectedProperty();
+                UpdateMappedValues();
 
                 for ( typename vector<Element<dim>*>::const_iterator
                       eit=gref_.CellsBegin(); eit!=gref_.CellsEnd(); eit++ ){
                     // 3.0 global to local ID conversion
                     stencil_.eidx_ = (*eit)->Idx();
 
-                    // 3.1 computing upstream and interpolating advected property values to FV segments
-                    stencil_.InitializeAdvectedVariableValues( *(*eit) ); // O.K.
+                    // 3.1 facet fluxes and sector pore volumes of THIS element (the stencil processor is shared by all
+                    //     elements and holds those of the element processed last), upstream values of the advected
+                    //     variable and its interpolation to the facets
+                    stencil_.InitializeSecondOrder( STENCIL_DATA[stencil_.eidx_], *(*eit) );
 
                     // 3.2  update and compute values of advected variable at faces (spatial limiting)
                     stencil_.IsotropicallyLimitTransportProperties(*(*eit), SMINMAX);
@@ -2128,6 +2236,7 @@ void NodeCenteredFiniteVolumeTransport<dim>::AdvectVariable2ndOrder(
                 //cout <<"\n\n\nIterateAdvectionEquation: Change since last iteration: "<< res << endl;
 
                 if ( res < this->target_nonlinear_limiting_case_residual_) break;
+                ++iter;
             }
 
         }
@@ -2166,6 +2275,7 @@ void NodeCenteredFiniteVolumeTransport<dim>::AdvectVariable2ndOrder(
         this->grad_advprop_limiter_->CalculateGenericNodalGradient();
         this->grad_advprop_limiter_->CalculateSlopeLimiter( this->gref_, this->SMINMAX );
 
+        UpdateMappedValues();
         for ( typename vector<Element<dim>*>::const_iterator eit=gref_.CellsBegin(); eit!=gref_.CellsEnd(); eit++ )
         {
             // 2.0 global to local ID conversion
@@ -2233,17 +2343,23 @@ void NodeCenteredFiniteVolumeTransport<dim>::AdvectVariable2ndOrder(
 
                 this->grad_advprop_limiter_->CalculateGenericNodalGradient();
                 this->grad_advprop_limiter_->CalculateSlopeLimiter( this->gref_, this->SMINMAX );
+                UpdateMappedValues();
 
                 for ( typename vector<Element<dim>*>::const_iterator
                       eit=gref_.CellsBegin(); eit!=gref_.CellsEnd(); eit++ ){
                     // 3.0 global to local ID conversion
                     stencil_.eidx_ = (*eit)->Idx();
 
-                    // 3.1 computing upstream and interpolating advected property values to FV segments
-                    stencil_.InitializeAdvectedVariableValues( *(*eit) ); // O.K.
+                    // 3.1 facet fluxes and sector pore volumes of THIS element (the stencil processor is shared by all
+                    //     elements and holds those of the element processed last), upstream values of the advected
+                    //     variable and its interpolation to the facets
+                    stencil_.InitializeSecondOrder( STENCIL_DATA[stencil_.eidx_], *(*eit) );
 
                     // 3.2  update and compute values of advected variable at faces (spatial limiting)
                     stencil_.ApplyLeastSquareMethodToLimitTransportProperties(*(*eit), SMINMAX, this->mass_center_key_,this->grad_advprop_key_,this->grad_advprop_limiter_key_);
+
+                    // 3.3 account for the storage
+                    advector.AccumulateRHS( stencil_, SAT0, time_increment );
 
                     // 3.4 add first-order Backward Euler solution to RHS
                     //     the latest first-order solution is used here
@@ -2269,6 +2385,7 @@ void NodeCenteredFiniteVolumeTransport<dim>::AdvectVariable2ndOrder(
                 //cout <<"\n\n\nIterateAdvectionEquation: Change since last iteration: "<< res << endl;
 
                 if ( res < this->target_nonlinear_limiting_case_residual_) break;
+                ++iter;
             }
 
         }
@@ -2300,7 +2417,8 @@ void NodeCenteredFiniteVolumeTransport<dim>::AdvectVariable2ndOrderInSpaceAndTim
         double time_increment,
         bool with_flux_balance_correction )
 {
-    static bool first_call(true);
+    // fluxes of the previous time level: those of this step when the method is used for the first time
+    if ( !facet_fluxes_at_t0_stored_ ) { BackupFacetFluxes(); facet_fluxes_at_t0_stored_ = true; }
 
     if (adv1_key_.type != SCALAR)
         throw csmp::Exception(FATAL_ERROR,"NodeCenteredFiniteVolumeTransport<dim>::AdvectVariable2ndOrderInSpaceAndTime"," Second order advection does not support another variable type other than SCALAR.");
@@ -2315,6 +2433,7 @@ void NodeCenteredFiniteVolumeTransport<dim>::AdvectVariable2ndOrderInSpaceAndTim
     // --------------------------------------------------------------------------------------
     double             change_after_iteration;
     const size_t   iterations(100U);
+    std::vector<std::vector<double> >  previous_theta; // theta values of each element, only used from iteration 50
 
     // diffusion is taken into account if the diffusion key is initialized
     const bool with_diffusion( (diff_key_ == csmp::Index()) ? false : true );
@@ -2325,27 +2444,27 @@ void NodeCenteredFiniteVolumeTransport<dim>::AdvectVariable2ndOrderInSpaceAndTim
 
         for ( size_t iteration=1; iteration<=iterations; iteration++ )
         {
-            cout <<"\n\n\n\n\nNodeCenteredFiniteVolumeTransport<"<<  dim;
-            cout <<">::AdvectVariable2ndOrderInSpaceAndTime: non-linear iteration "<< iteration <<" of "<< iterations;
+            if ( Verbose() ) {
+                 cout <<"\nNodeCenteredFiniteVolumeTransport<"<<  dim;
+                 cout <<">::AdvectVariable2ndOrderInSpaceAndTime: non-linear iteration "<< iteration <<" of "<< iterations;
+              }
+            UpdateMappedValues();
             for ( typename vector<Element<dim>*>::const_iterator eit=gref_.CellsBegin(); eit!=gref_.CellsEnd(); eit++ )
             {
                 // 2.0 global to local ID conversion
                 stencil_.eidx_ = (*eit)->Idx();
 
-                // 2.1 during FIRST ITERATION: computing facet fluxes and interpolating saturations in FV sectors
+                // 2.1 facet fluxes and sector pore volumes of THIS element (the stencil processor is shared by all
+                //     elements and holds those of the element processed last), upstream values of the advected
+                //     variable and its interpolation to the facets
+                stencil_.InitializeSecondOrder( STENCIL_DATA[stencil_.eidx_], *(*eit) );
+
+                // 2.2 the matrix does not change during the iteration and is accumulated once: FV volumes/dt,
+                //     first-order fluxes and the conductance matrix for diffusion
                 if ( iteration == 1U ) {
-                    stencil_.InitializeSecondOrder( STENCIL_DATA[stencil_.eidx_], *(*eit) ); // O.K.
-                    // initializing t0 value arrays for higher-order solution procedure
-                    if ( first_call ) FACETFLUXES0[stencil_.eidx_] = stencil_.facet_flux_;
-
-                    // 2.2 FV volumes/dt and first-order fluxes are accumulated into lefthand side (matrix)
-                    advector.AccumulateLHS( stencil_, time_increment ); // O.K.
+                    advector.AccumulateLHS( stencil_, time_increment );
+                    if ( with_diffusion ) advector.AccumulateIntegral_DNT_op_DN_dV_LHS( stencil_ );
                 }
-                else
-                    // 2.3 computing upstream and interpolating advected property values to FV segments
-                    stencil_.InitializeAdvectedVariableValues( *(*eit) ); // O.K.
-
-                if ( with_diffusion ) advector.AccumulateIntegral_DNT_op_DN_dV_LHS( stencil_ );
                 // alternative formulation for diffusion
                 //if ( with_diffusion ) advector.AccumulateIntegral_DN_op_dS_LHS( stencil_ );
 
@@ -2353,12 +2472,20 @@ void NodeCenteredFiniteVolumeTransport<dim>::AdvectVariable2ndOrderInSpaceAndTim
                 stencil_.IsotropicallyLimitTransportProperties( *(*eit), SMINMAX ); // O.K.
 
                 // 2.5 compute theta limiter for each face
+                //     from iteration 50 onwards theta may increase but not decrease; this needs the values
+                //     that THIS element had in the previous iteration
                 if ( iteration < 50U )
                     stencil_.EvaluateThetaValues( *(*eit), FVPOREVOL, SAT0,
                                                   FACETFLUXES0, LTDSATS0, time_increment, false );
-                else
+                else {
+                    if ( previous_theta.empty() ) previous_theta.resize( gref_.Cells() );
+                    std::vector<double>& theta_before( previous_theta[stencil_.eidx_] );
+                    const bool           use_max_theta( !theta_before.empty() );
+                    if ( use_max_theta ) stencil_.theta_ = theta_before;
                     stencil_.EvaluateThetaValues( *(*eit), FVPOREVOL, SAT0,
-                                                  FACETFLUXES0, LTDSATS0, time_increment, true ); // true = max theta is chosen
+                                                  FACETFLUXES0, LTDSATS0, time_increment, use_max_theta );
+                    theta_before = stencil_.theta_;
+                }
 
                 // 2.6 previous solution multiplied by storage and divided by time increment is
                 //     accumulated into righthandside for Backward-Euler time stepping
@@ -2381,8 +2508,8 @@ void NodeCenteredFiniteVolumeTransport<dim>::AdvectVariable2ndOrderInSpaceAndTim
                 // model and region boundaries (to left and righthand side)
                 AssignFluxBoundaryConditions( advector, SecondOrderInTime() );
             }
-            // model and region boundaries (to righthand side only)
-            else AssignFluxBoundaryConditions( advector, SecondOrderInTime() );
+            // model and region boundaries (to righthand side only, the matrix is kept)
+            else AssignFluxBoundaryConditions( advector, SecondOrderInTime(), true );
 
             // 2.9 algebraic multigrid solver is applied to compute FV saturations
             advector.SolveMatrixEquation(); // O.K.
@@ -2395,7 +2522,7 @@ void NodeCenteredFiniteVolumeTransport<dim>::AdvectVariable2ndOrderInSpaceAndTim
             else                           change_after_iteration = advector.OutputResults( pref_, adv1_key_, false ); // O.K.
 
             // measuring convergence
-            cout <<"\n\n\nIterateAdvectionEquation: Change since last iteration: "<< change_after_iteration << endl;
+            if ( Verbose() ) cout <<"\nIterateAdvectionEquation: Change since last iteration: "<< change_after_iteration << endl;
             //      	 if ( change_after_iteration < 1.0e-3 && iteration >= 3U ) break;
             if ( change_after_iteration < 1.0e-3 ) break;
 
@@ -2411,27 +2538,27 @@ void NodeCenteredFiniteVolumeTransport<dim>::AdvectVariable2ndOrderInSpaceAndTim
 
         for ( size_t iteration=1; iteration<=iterations; iteration++ )
         {
-            cout <<"\n\n\n\n\nNodeCenteredFiniteVolumeTransport<"<<  dim;
-            cout <<">::AdvectVariable2ndOrderInSpaceAndTime: non-linear iteration "<< iteration <<" of "<< iterations;
+            if ( Verbose() ) {
+                 cout <<"\nNodeCenteredFiniteVolumeTransport<"<<  dim;
+                 cout <<">::AdvectVariable2ndOrderInSpaceAndTime: non-linear iteration "<< iteration <<" of "<< iterations;
+              }
+            UpdateMappedValues();
             for ( typename vector<Element<dim>*>::const_iterator eit=gref_.CellsBegin(); eit!=gref_.CellsEnd(); eit++ )
             {
                 // 2.0 global to local ID conversion
                 stencil_.eidx_ = (*eit)->Idx();
 
-                // 2.1 during FIRST ITERATION: computing facet fluxes and interpolating saturations in FV sectors
+                // 2.1 facet fluxes and sector pore volumes of THIS element (the stencil processor is shared by all
+                //     elements and holds those of the element processed last), upstream values of the advected
+                //     variable and its interpolation to the facets
+                stencil_.InitializeSecondOrder( STENCIL_DATA[stencil_.eidx_], *(*eit) );
+
+                // 2.2 the matrix does not change during the iteration and is accumulated once: FV volumes/dt,
+                //     first-order fluxes and the conductance matrix for diffusion
                 if ( iteration == 1U ) {
-                    stencil_.InitializeSecondOrder( STENCIL_DATA[stencil_.eidx_], *(*eit) ); // O.K.
-                    // initializing t0 value arrays for higher-order solution procedure
-                    if ( first_call ) FACETFLUXES0[stencil_.eidx_] = stencil_.facet_flux_;
-
-                    // 2.2 FV volumes/dt and first-order fluxes are accumulated into lefthand side (matrix)
-                    advector.AccumulateLHS( stencil_, time_increment ); // O.K.
+                    advector.AccumulateLHS( stencil_, time_increment );
+                    if ( with_diffusion ) advector.AccumulateIntegral_DNT_op_DN_dV_LHS( stencil_ );
                 }
-                else
-                    // 2.3 computing upstream and interpolating advected property values to FV segments
-                    stencil_.InitializeAdvectedVariableValues( *(*eit) ); // O.K.
-
-                if ( with_diffusion ) advector.AccumulateIntegral_DNT_op_DN_dV_LHS( stencil_ );
                 // alternative formulation for diffusion
                 //if ( with_diffusion ) advector.AccumulateIntegral_DN_op_dS_LHS( stencil_ );
 
@@ -2439,12 +2566,20 @@ void NodeCenteredFiniteVolumeTransport<dim>::AdvectVariable2ndOrderInSpaceAndTim
                 stencil_.ApplyLeastSquareMethodToLimitTransportProperties(*(*eit), SMINMAX, this->mass_center_key_,this->grad_advprop_key_,this->grad_advprop_limiter_key_);
 
                 // 2.5 compute theta limiter for each face
+                //     from iteration 50 onwards theta may increase but not decrease; this needs the values
+                //     that THIS element had in the previous iteration
                 if ( iteration < 50U )
                     stencil_.EvaluateThetaValues( *(*eit), FVPOREVOL, SAT0,
                                                   FACETFLUXES0, LTDSATS0, time_increment, false );
-                else
+                else {
+                    if ( previous_theta.empty() ) previous_theta.resize( gref_.Cells() );
+                    std::vector<double>& theta_before( previous_theta[stencil_.eidx_] );
+                    const bool           use_max_theta( !theta_before.empty() );
+                    if ( use_max_theta ) stencil_.theta_ = theta_before;
                     stencil_.EvaluateThetaValues( *(*eit), FVPOREVOL, SAT0,
-                                                  FACETFLUXES0, LTDSATS0, time_increment, true ); // true = max theta is chosen
+                                                  FACETFLUXES0, LTDSATS0, time_increment, use_max_theta );
+                    theta_before = stencil_.theta_;
+                }
 
                 // 2.6 previous solution multiplied by storage and divided by time increment is
                 //     accumulated into righthandside for Backward-Euler time stepping
@@ -2452,6 +2587,10 @@ void NodeCenteredFiniteVolumeTransport<dim>::AdvectVariable2ndOrderInSpaceAndTim
 
                 // 2.7 higher-order saturations (and sources and sinks) are accumulated into righthand side
                 advector.AccumulateHigherOrderRHS( stencil_, FACETFLUXES0, LTDSATS0 );
+
+                // 2.8 add first-order Backward Euler solution to RHS
+                //     the latest first-order solution is used here
+                advector.AddToRHS( stencil_ );
 
             } // end of accumulation
 
@@ -2463,8 +2602,8 @@ void NodeCenteredFiniteVolumeTransport<dim>::AdvectVariable2ndOrderInSpaceAndTim
                 // model and region boundaries (to left and righthand side)
                 AssignFluxBoundaryConditions( advector, SecondOrderInTime() );
             }
-            // model and region boundaries (to righthand side only)
-            else AssignFluxBoundaryConditions( advector, SecondOrderInTime() );
+            // model and region boundaries (to righthand side only, the matrix is kept)
+            else AssignFluxBoundaryConditions( advector, SecondOrderInTime(), true );
 
             // 2.9 algebraic multigrid solver is applied to compute FV saturations
             advector.SolveMatrixEquation(); // O.K.
@@ -2477,7 +2616,7 @@ void NodeCenteredFiniteVolumeTransport<dim>::AdvectVariable2ndOrderInSpaceAndTim
             else                           change_after_iteration = advector.OutputResults( pref_, adv1_key_, false ); // O.K.
 
             // measuring convergence
-            cout <<"\n\n\nIterateAdvectionEquation: Change since last iteration: "<< change_after_iteration << endl;
+            if ( Verbose() ) cout <<"\nIterateAdvectionEquation: Change since last iteration: "<< change_after_iteration << endl;
             //      	 if ( change_after_iteration < 1.0e-3 && iteration >= 3U ) break;
             if ( change_after_iteration < 1.0e-3 ) break;
 
@@ -2490,7 +2629,6 @@ void NodeCenteredFiniteVolumeTransport<dim>::AdvectVariable2ndOrderInSpaceAndTim
 
     advector.ResetLHS( gref_.Nodes() );
 
-    first_call = false;
 
 } // end AdvectVariable2ndOrderInSpaceAndTime
 
