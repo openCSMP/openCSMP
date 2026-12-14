@@ -11,6 +11,10 @@ namespace csmp {
 
 /** @brief Primitive handler for command line and file input/output 
     of user-defined input parameters during runs (input may also be read from file)
+
+    Input that does not fit the requested answer (e.g. text where a number is expected) is discarded and the
+    question is asked again. At the end of the input (stdin closed, or a redirected file or pipe exhausted) the
+    Yes/No and Record...() methods throw a csmp::Exception, since no answer can arrive any more.
     
     @author Stephan K. Matthai
     @date 1996

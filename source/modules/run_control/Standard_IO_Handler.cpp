@@ -3,11 +3,42 @@
 // SPDX-License-Identifier: LGPL-3.0-only
 
 #include "Standard_IO_Handler.h"
+#include "Exception.h"
+
+#include <iostream>
+#include <limits>
 
 
 using namespace std;
 
 namespace csmp {
+
+namespace {
+
+/**
+   Reads one answer of type T from stdin; the prompt has been printed by the caller.
+
+   - If the read fails because the input does not fit T (e.g. text where a number is expected, possibly left behind
+     by an earlier read elsewhere), the error state is cleared, the rest of the line is discarded and the prompt is
+     printed again. Without this, every later read from cin would fail as well.
+   - At the end of the input (stdin closed, or a file or pipe exhausted) no answer can ever arrive: a csmp::Exception
+     is thrown instead of asking again.
+*/
+template<typename T>
+T ReadAnswer( const char* method, const string& prompt )
+ {
+    T  value{};
+    while ( !( cin >> value ) ) {
+         if ( cin.eof() )
+           throw csmp::Exception( FATAL_ERROR, method, "no answer to '" + prompt + "': end of input reached" );
+         cin.clear();
+         cin.ignore( numeric_limits<streamsize>::max(), '\n' );
+         cout <<"\n(invalid input, please try again) "<< prompt <<" ";
+      }
+    return value;
+ }
+
+} // anonymous namespace
 
 /**Default constructor
 
@@ -39,40 +70,31 @@ Standard_IO_Handler::~Standard_IO_Handler()
 /** Prompts the user for yes/no input
 
 @param question Question to be asked
-@returns true if user replies 'yes'
+@param help_message text shown when the user answers '?' (default: the handler's default help)
+@returns true if user replies 'y' or 'Y', false for 'n' or 'N'; any other answer repeats the question
+@throw csmp::Exception at the end of the input (see ReadAnswer()), instead of asking forever
 */
 bool Standard_IO_Handler::YesNo( const string& question, const char* help_message )
   {
-    bool  answer = false;
-    char  choice;
-    
     const char* help = help_message == nullptr ? default_help_.c_str() : help_message;
-    /* USER YES/NO PROMPT */
-    quest : { cout << endl; // make sure cout buffer is flushed before printing question
-              cout << "\n"<< question << " [y/n/?] ";
-              cin >> choice;
-              int i = choice;
-              if      ( i == 89 || i == 121 ) answer = true;  // Y || y
-              else if ( i == 78 || i == 110 ) answer = false; // F || f
-              else if ( i == 63 ) // ?
-                {
-                   cout << help << endl;
-                   goto quest;
-                }
-              else
-                {
-                   goto quest; 
-                }
-            } // END QUESTION
+    const string prompt( question + " [y/n/?]" );
+
+    bool answer{ false };
+    for (;;) {
+         cout << endl; // make sure cout buffer is flushed before printing question
+         cout <<"\n"<< prompt <<" ";
+         const char choice = ReadAnswer<char>( "Standard_IO_Handler::YesNo", prompt );
+         if      ( choice == 'y' || choice == 'Y' ) { answer = true;  break; }
+         else if ( choice == 'n' || choice == 'N' ) { answer = false; break; }
+         else if ( choice == '?' )                  cout << help << endl;
+      }
 
     string  communication(question);
     communication += " -> ";
-    if ( choice == 'y' ) communication += "true.";
-    else                 communication += "false.";
+    communication += answer ? "true." : "false.";
     input_output.push_back(communication);
-    
-    return ( answer );
 
+    return answer;
   } // end yes_no
 
 
@@ -148,13 +170,13 @@ void Standard_IO_Handler::Protocol( const char* info, double parameter )
 
 @param question The question that is to be prompted
 @return The user input
+@throw csmp::Exception at the end of the input; input that does not fit is rejected and the question repeated
 */
 
 double Standard_IO_Handler::RecordChoice( const char* question )
  {
     cout <<"\n"<< question <<" ";
-    double result;
-    cin >> result;
+    const double result = ReadAnswer<double>( "Standard_IO_Handler::RecordChoice", question );
 
     string  communication(question);
     char    num[50];
@@ -174,17 +196,17 @@ double Standard_IO_Handler::RecordChoice( const char* question )
 
 @param question The question that is to be prompted
 @return The user input
+@throw csmp::Exception at the end of the input; input that does not fit is rejected and the question repeated
 */
 
 long Standard_IO_Handler::RecordIntChoice( const char* question )
  {
     cout <<"\n"<< question <<" ";
-    long   result;
-    cin >> result;
+    const long result = ReadAnswer<long>( "Standard_IO_Handler::RecordIntChoice", question );
 
     string  communication(question);
     char    num[50];
-    snprintf( num, sizeof(num), "%lu", result );
+    snprintf( num, sizeof(num), "%ld", result );
     communication += " -> ";
     communication += num;
     input_output.push_back(communication);
@@ -199,6 +221,7 @@ long Standard_IO_Handler::RecordIntChoice( const char* question )
 
 @param question The question that is to be prompted
 @return The boolean user input, true if 'yes'
+@throw csmp::Exception at the end of the input (see YesNo())
 
 */
 bool Standard_IO_Handler::RecordLogicalChoice( const char* question )
@@ -222,13 +245,13 @@ bool Standard_IO_Handler::RecordLogicalChoice( const char* question )
 
 @param question The question that is to be prompted
 @return The user's response, up to the first white space
+@throw csmp::Exception at the end of the input
 
 */
 string Standard_IO_Handler::RecordLiteralChoice( const char* question )
  {
     cout <<"\n"<< question <<" ";
-    string result;
-    cin >> result;
+    const string result = ReadAnswer<string>( "Standard_IO_Handler::RecordLiteralChoice", question );
 
     string  communication(question);
     communication += " answer -> ";
@@ -243,6 +266,7 @@ string Standard_IO_Handler::RecordLiteralChoice( const char* question )
 
 @param question The question that is to be prompted
 @return The user's response, including white spaces, up to carriage return
+@throw csmp::Exception at the end of the input
 
 */
 string Standard_IO_Handler::RecordMultipleLiteralChoice( const char* question )
@@ -250,7 +274,9 @@ string Standard_IO_Handler::RecordMultipleLiteralChoice( const char* question )
     cout <<"\n"<< question <<" ";
     string result;
     cin.ignore( 256, '\n' ); // required to get rid of '\n' in buffer when user pressed 'enter' key
-    getline( cin, result );
+    if ( !getline( cin, result ) )
+      throw csmp::Exception( FATAL_ERROR, "Standard_IO_Handler::RecordMultipleLiteralChoice",
+                             "no answer to '" + string( question ) + "': end of input reached" );
 
     string  communication(question);
     communication += " answer -> ";
