@@ -177,8 +177,9 @@ void Interfaces_Example::Run()
         cout << "      5.) FracBox" << endl;
         cout << "      6.) 3D_box" << endl;
         cout << "      7.) tubes_quadra_linearized" << endl;
-        cout << "      8.) build all above models" << endl;
-        cout << "      9.) specify another model name" << endl;
+        cout << "      8.) fault_boundary_test" << endl;
+        cout << "      9.) build all above models" << endl;
+        cout << "     10.) specify another model name" << endl;
         int sub_option(0U);
         cin >> sub_option;
         if (sub_option == 1) BuildFromANSYS3DModel("hex2_3");
@@ -188,7 +189,8 @@ void Interfaces_Example::Run()
         else if (sub_option == 5) BuildFromANSYS3DModel("FracBox");
         else if (sub_option == 6) BuildFromANSYS3DModel("3D_box");
         else if (sub_option == 7) BuildFromANSYS3DModel("tubes_quadra_linearized");
-        else if (sub_option == 8) {
+        else if (sub_option == 8) BuildFromANSYS3DModel("fault_boundary_test");
+        else if (sub_option == 9) {
           BuildFromANSYS3DModel("hex2_3");
           BuildFromANSYS3DModel("prism_test");
           BuildFromANSYS3DModel("fracs4");
@@ -196,7 +198,8 @@ void Interfaces_Example::Run()
           BuildFromANSYS3DModel("FracBox");
           BuildFromANSYS3DModel("3D_box");
           BuildFromANSYS3DModel("tubes_quadra_linearized");
-        } else if (sub_option == 9) {
+          BuildFromANSYS3DModel("fault_boundary_test");
+        } else if (sub_option == 10) {
           cerr << "\n        Please type in a model name" << endl;
           string model_name;
           cin >> model_name;
@@ -439,6 +442,7 @@ void Interfaces_Example::Run()
       BuildFromANSYS3DModel("FracBox");
       BuildFromANSYS3DModel("3D_box");
       BuildFromANSYS3DModel("tubes_quadra_linearized");
+      BuildFromANSYS3DModel("fault_boundary_test");
 
       BuildFromTRIANGLEModel("well.1");
       BuildFromTRIANGLEModel("veins_20k.1");
