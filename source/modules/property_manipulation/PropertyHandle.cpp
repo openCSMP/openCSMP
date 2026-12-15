@@ -199,7 +199,10 @@ PropertyHandle<dim>::PropertyHandle( const PropertyHandle<dim>& other )
 template<uint32_t dim>
 PropertyHandle<dim>::~PropertyHandle()
 {
-    if ( owns_variable_ && model_.Database().IsDefined( var_name_.c_str() ) )
+    // a variable of a variable set included in the program (see VariableSetsContaining()) is kept:
+    // Model::DeleteProperty() refuses to delete it and a destructor must not throw
+    if ( owns_variable_ && model_.Database().IsDefined( var_name_.c_str() )
+         && VariableSetsContaining( var_name_ ).empty() )
       model_.DeleteProperty( var_name_.c_str() );
 }
 

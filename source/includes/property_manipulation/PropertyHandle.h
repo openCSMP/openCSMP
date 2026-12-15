@@ -237,7 +237,12 @@ public:
 
     /**
     Destroys any variable created by this handle, provided it still
-    exists in the model database.
+    exists in the model database. A variable that belongs to a variable
+    set included in the program (see VariableSetsContaining()) is kept,
+    since Model::DeleteProperty() refuses to delete it.
+
+    @attention the handle refers to its Model: it must be destroyed
+    before the Model, i.e. it must not be static or otherwise outlive it.
     */
     ~PropertyHandle();
 
@@ -770,7 +775,8 @@ private:
 
     /**
     True if and only if this handle created the variable. Controls
-    whether the destructor calls model_.DeleteProperty.
+    whether the destructor calls model_.DeleteProperty (not for variables
+    of a variable set included in the program).
     */
     bool                 owns_variable_;
 };
