@@ -1,0 +1,51 @@
+3D_box - test model (25 x 25 x 5 m, 5935 tetrahedra) for thermal circulation, read by ThermalConvectionETHZ_Example
+
+# Block 2: default property values and initial conditions for the entire model
+# (the example reads blocks 2, 3, 5 and 6 and the computational settings; values must lie within the
+#  ranges of compressible_flow-variables.txt; items are separated by tabs)
+permeability				1.0e-12
+porosity				0.25
+rock compressibility			1.0e-10
+total compressibility		1.3e-7
+rock heat capacity			1000.0
+heat source				0.0
+nodal heat source			0.0
+rock density				2650.0
+thermal conductivity			2.
+face thermal conductivity		2.
+fluid volume source			0.0
+nodal fluid volume source		0.0
+fluid mass source			0.0
+# initial fluid pressure, refined by the steady-state pressure iterations of the example
+fluid pressure			1.00E+07
+fluid density				998.2
+density liquid			998.2
+fluid viscosity			6.5e-4
+fluid heat capacity			4182.
+thickness				1.0
+temperature				25.0
+# gravity acts in -Y direction (the example also sets this vector in code)
+gravity vector			0.0	-9.80665	0.0
+basal heat flow			0.
+enthalpy liquid			100.
+test variable				0.
+zero node				0.
+
+# Block 3: property values of model subregions (none: the only region is MATRIX.4)
+# MATRIX.4	complete	permeability	1.0e-12
+
+# Block 5: essential conditions of regions (none)
+#WELL1		complete	temperature		DIRICH
+#WELL1		complete	fluid pressure	DIRICH
+
+# Block 6: values and conditions on the csmp::Boundary objects of the mesh (TOP, BOTTOM, LEFT, RIGHT, FRONT, BACK)
+# fixed temperature and pressure at the top, basal heat flow of 50 mW/m2 into the bottom
+TOP	complete	Dirichlet	temperature	25.
+TOP	complete	Dirichlet	fluid pressure	1.00E+07
+BOTTOM	complete	NEUMANN		basal heat flow	0.05
+# LEFT	complete	Neumann		basal heat flow	0.8
+
+# computational settings: the time loop of the example runs until the duration (s) is reached
+time stepping		aggressive
+duration		1.0E9
+output time		1.0E1

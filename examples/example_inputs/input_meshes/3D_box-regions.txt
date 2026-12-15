@@ -1,0 +1,9 @@
+3D_box: 25 x 25 x 5 m test model (ICEM CFD), ThermalConvectionETHZ_Example
+no properties
+MATRIX.4
+TOP
+BOTTOM
+FRONT
+BACK
+LEFT
+RIGHT

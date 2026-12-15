@@ -50,8 +50,6 @@
 #include "Standard_IO_Handler.h"
 #include "InputDataManager.h"
 #include "ComputationalSettings.h"
-//#include "RegionMonitor.h"
-
 
 using namespace std;
 namespace csmp {
@@ -69,9 +67,9 @@ namespace csmp {
                     "FE temperature equation (lumped heat capacity, nodal heat sources), explicit node-centred FV advection "
                     "of fluid mass and enthalpy, thermal fluid-rock equilibration at the FV sector integration points, "
                     "FE pressure equation (lumped total compressibility, nodal fluid sources), fluid property update" );
-    AddDescription( "VTK output of p, T, densities, mass flux, sources etc. at every time step" );
+    AddDescription( "VTK output of p, T, densities, mass flux, sources etc. every 20 time steps and at the end of the run" );
     AddDescription( "source file in: ThermalConvectionETHZ_Example.cpp" );
-    AddRequirement( "ANSYS mesh 3D_box (3D_box.asc, 3D_box.dat), variables file compressible_flow-variables.txt, "
+    AddRequirement( "ANSYS mesh 3D_box (3D_box.asc, 3D_box.dat, 3D_box-regions.txt), variables file compressible_flow-variables.txt, "
                     "configuration file 3D_box-configuration.txt (must also define the run duration)" );
   }
 
@@ -117,6 +115,9 @@ namespace csmp {
     CreateWorkingDirectoryAndCopyInputFiles( GetExampleFileName(__FILE__),
                                              { "input_meshes/" + geometry_name + ".asc",
                                                "input_meshes/" + geometry_name + ".dat",
+                                               // keeps only the listed regions: drops the ICEM edge curves (BAR_2) that
+                                               // are not part of any region after the equidimensional check
+                                               "input_meshes/" + regions_name + "-regions.txt",
                                                "variables_and_configuration_files/" + vars_name,
                                                "variables_and_configuration_files/" + config_name + "-configuration.txt" } );
 
@@ -241,7 +242,7 @@ namespace csmp {
     #ifdef CSMP_WITH_SAMG_SOLVER
     SAMG_Settings pressure_settings;
     //pressure_settings.SetSolverInstance(1);
-    PDE_Integrator<DIM,Element>  transient_pressure( *(new SAMG_Solver(&settings)) );
+    PDE_Integrator<DIM,Element>  transient_pressure( *(new SAMG_Solver(&pressure_settings)) );
     #else
     CSMP_DEFAULT_LINEAR_SOLVER   solver;
     PDE_Integrator<DIM,Element>  transient_pressure(solver);
@@ -250,12 +251,14 @@ namespace csmp {
 
     NumIntegral_dNT_op_dV<DIM>     gravity( model->Database(), "gravity term times density", "fluid pressure" );
     gravity.AddAccumulateLater();
-    gravity.MultiplyWithTimeIncrement(true);
+    // a flux divergence like the conductance term: not scaled by 1/Δt (only the storage terms are)
+    gravity.MultiplyWithTimeIncrement(false);
     NumIntegral_NT_rhsop_N_dV<DIM>    element_fluid_source( model->Database(), "fluid volume source", "fluid pressure" );
     element_fluid_source.AddAccumulateLater();
-    // to account for absolute nodal fluid contributions due to PVT property effects
+    // to account for absolute nodal fluid contributions due to PVT property effects:
+    // the source is the fluid mass (kg) gained by the finite volume during Δt, converted to a rate (kg/s) by 1/Δt
     PointSource_rhsop<DIM>         node_total_source( model->Database(), "nodal fluid volume source", "fluid pressure" );
-    node_total_source.MultiplyWithTimeIncrement(false);
+    node_total_source.MultiplyWithTimeIncrement(true);
     node_total_source.LumpedFormulation( true );
     node_total_source.AddAccumulateLater();
 
@@ -287,9 +290,10 @@ namespace csmp {
     NumIntegral_NT_rhsop_N_dV<DIM>    heat_source( model->Database(), "heat source", "temperature" );
     heat_source.AddAccumulateLater();
 
+    // enthalpy (J) gained by the pore fluid of the finite volume through advection during Δt, converted to a rate (W) by 1/Δt
     PointSource_rhsop<DIM>         node_heat_source( model->Database(), "nodal heat source", "temperature" );
     node_heat_source.AddAccumulateLater();
-    node_heat_source.MultiplyWithTimeIncrement(false);
+    node_heat_source.MultiplyWithTimeIncrement(true);
     node_heat_source.LumpedFormulation( true );
     
     NumIntegral_NT_rhsop_N_dV<DIM>    thermal_capacitance_rhs( model->Database(), "total heat capacity", "temperature" );
@@ -350,11 +354,20 @@ namespace csmp {
     //! -------------------------------------------------------------
     monitorVariableRange( *model );
     double simulated_time(0.);
-  
+    constexpr long output_interval(20); // VTK output every 20 time steps
+    long loop_step(0);
+
     while ( simulated_time < run_settings.Duration() )
       {
-        cout <<"\nmain: time-stepping loop; step: "<< time_step << endl;
-        double time_increment = mass_advector.AnisotropicCourantIncrement();
+        ++loop_step;
+        // Courant-limited time increment; the last step ends exactly at the run duration
+        double time_increment = std::min( mass_advector.AnisotropicCourantIncrement(),
+                                          run_settings.Duration() - simulated_time );
+        simulated_time += time_increment;
+        model_time      = simulated_time;
+        const bool output_step( loop_step % output_interval == 0 || simulated_time >= run_settings.Duration() );
+        cout <<"\nmain: time-stepping loop; step: "<< loop_step <<", time increment: "<< time_increment
+             <<" s, model time: "<< simulated_time <<" s ("<< simulated_time / 3.15576e7 <<" years)"<< endl;
         // 1. transient temperature (starting with an initialized model with updated fluid properties)
         transient_temperature.TimeIncrement( 1. / time_increment );
         transient_temperature.IntegrateOver( *model, computation_domain );
@@ -368,32 +381,19 @@ namespace csmp {
         
         // 3. thermal equilibration
         thermalEquilibrationAtSectorIntegrationPoints( *model, computation_domain, water );
-        monitorVariableRange( *model );
         // 4. calculation of source/sink coupling term with the pressure equation
         nodalSourceOperands( *model, computation_domain, water, time_increment );
-        monitorVariableRange( *model );        
         // 5. solve transient pressure equation
         transient_pressure.TimeIncrement( 1. / time_increment );
         transient_pressure.IntegrateOver( *model, computation_domain );
-        monitorVariableRange( *model );
         transientFluidProperties( *model, computation_domain, water );
-        monitorVariableRange( *model );
         transientOperands( *model, computation_domain, water );
-        monitorVariableRange( *model );
         massFlux( *model, computation_domain );
-        cerr << "\nafter massFlux:\n";
-        printRangeOfVariable( *model, "fluid pressure" );
-        printRangeOfVariable( *model, "nodal fluid volume source" );
-        printRangeOfVariable( *model, "density difference" );
-        printRangeOfVariable( *model, "mass conductivity");
-        printRangeOfVariable( *model, "gravity term times density");
-        printRangeOfVariable( *model, "Darcy velocity" );
-        printRangeOfVariable( *model, "total compressibility" );
-        printRangeOfVariable( *model, "density liquid" );
-        printRangeOfVariable( *model, "fluid density" );
-        cerr << endl;
-        // 6. output results at selected time intervals
-        outputToVTK( *model, vtk_output, ++time_step );
+        // 6. output results every output_interval time steps and at the end of the run
+        if ( output_step ) {
+          monitorVariableRange( *model );
+          outputToVTK( *model, vtk_output, ++time_step );
+        }
       }
   
     delete model;
@@ -613,6 +613,7 @@ namespace csmp {
     
     const csmp::Index mt_key  = model.Database().StorageKey("fluid density");
     const csmp::Index rho_key = model.Database().StorageKey("density liquid");
+    const csmp::Index drho_key= model.Database().StorageKey("density difference");
     const csmp::Index mu_key  = model.Database().StorageKey("fluid viscosity");
     const csmp::Index bf_key  = model.Database().StorageKey("fluid compressibility");
     const csmp::Index cpf_key = model.Database().StorageKey("fluid heat capacity");
@@ -629,6 +630,8 @@ namespace csmp {
         const double T  = (*nit)->Read( T_key );
         (*nit)->Store( FVT_key, makeScalar(PLAIN, T ) );
         (*nit)->Store( mt_key,  makeScalar(PLAIN, water.Density( T, p )) );
+        (*nit)->Store( rho_key, makeScalar(PLAIN, water.Density( T, p )) );
+        (*nit)->Store( drho_key, makeScalar(PLAIN, 0.) );
         (*nit)->Store( mu_key,  makeScalar(PLAIN, water.Viscosity( T, p ) ) );
         (*nit)->Store( bf_key,  makeScalar(PLAIN, water.Compressibility( T, p ) ) );
         (*nit)->Store( cpf_key, makeScalar(PLAIN, water.HeatCapacity( T, p ) ) );
@@ -1002,19 +1005,20 @@ namespace csmp {
         (*nit)->Store( FVT_key, makeScalar(PLAIN,0.) );
         double FVT =(*nit)->Read( T_key );
         
+        // FV heat capacity (mass weighted) and enthalpy change (pore-volume weighted) of the sectors
         double  FV_CPT(0.);
         double  FV_dH(0.);
         // looping over the sectors of the current FV
         for ( uint32_t i=0U; i<(*nit)->Parents(); ++i ) {
           const uint32_t sector = (*nit)->ParentNodeNumber(i);
           const Element<3U>* const eptr((*nit)->Parent(i));
-          // weighting the sector contributions taking their porosity into account
           const double mweight = eptr->Read( sector, 0U, smW_key );
           const double vweight = eptr->Read( sector, 0U, sW_key );
           FV_CPT += mweight * eptr->Read( sector, 0U, CPTS_key );
-          FV_dH  += vweight * eptr->Read( sector, 0U, hCSlp_key ) * eptr->Read( phi_key );
+          FV_dH  += vweight * eptr->Read( sector, 0U, dhs_key ) * eptr->Read( phi_key );
         }
-        (*nit)->Store( FVT_key, makeScalar(PLAIN, FVT + FV_CPT/FV_dH ) );
+        // temperature change of the FV after equilibration: ΔT = φΔh / (ρc)_t
+        (*nit)->Store( FVT_key, makeScalar(PLAIN, FVT + FV_dH/FV_CPT ) );
       }
     
   } // end thermalEquilibrationAtSectorIntegrationPoints
@@ -1092,7 +1096,7 @@ namespace csmp {
   {
     // required input variables
     const csmp::Index p_key   = model.Database().StorageKey("fluid pressure");
-    const csmp::Index gt_key  = model.Database().StorageKey("gravity term");
+    const csmp::Index rhogt_key = model.Database().StorageKey("gravity term times density"); // (ρ²k/μ) g
     const csmp::Index mc_key  = model.Database().StorageKey("mass conductivity"); // ρk/μ
     const csmp::Index rho_key = model.Database().StorageKey("density liquid");
     // output variables of this function
@@ -1119,9 +1123,9 @@ namespace csmp {
               for ( uint32_t k=0U; k<3U; ++k )
                 vflux(k) += K * -DN(k,j) * (*it)->N(j)->Read( p_key );
          
-            // gravity-related component of the flux
-            // -------------------------------------
-            (*it)->Read( i, gt_key, gflux );
+            // gravity-related component of the mass flux, (ρ²k/μ) g
+            // ----------------------------------------------------
+            (*it)->Read( i, rhogt_key, gflux );
 
             // adding pressure components together obtaining the mass flux term
             vflux += gflux;
