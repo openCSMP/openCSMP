@@ -12,6 +12,12 @@ namespace csmp {
 /**
     Model for  the construction from ANSYS ICEM 3D box-shaped and irregular meshes (including fracture-only DFN models).
     Additional "-regions.txt" file is required to select the mesh domains that shall be incorporated into the CSMP model.
+
+    @attention the mesh is reduced to the regions listed in '<regions_file_prefix>-regions.txt' only if this
+    file exists in the working directory. Without it, all elements of the mesh stay in the model, including
+    lower-dimensional elements that the import removes from equidimensional regions (e.g. the BAR_2 edge curves
+    of ICEM boundary families). These then become line or surface elements of region "Model" and distort volume
+    integrals and Courant time steps. The constructor taking a regions file prefix warns if the file is missing.
  
     @attention if the variables "element number" and / or "node number" are in the variables file,
     they will be initialised with the data from the original VSet.
@@ -24,27 +30,28 @@ namespace csmp {
 class ANSYS_Model3D : public Model<3U> {
   public:
     /// input from ANSYS *.asc, *.dat, and *-variable.txt files.
-    /// also loads -regions file using prefix from the configuration file
+    /// The mesh is reduced to the regions listed in '<regions_file_prefix>-regions.txt';
+    /// a WARNING is issued if this file does not exist (then all elements of the mesh are kept).
     ANSYS_Model3D( const char* icem_file_set,
                    const char* regions_file_prefix,
                    const char* variable_file,
-                   bool binary_file = true );   ///< true = reduce regions according to regions file, false = does not reduce regions
+                   bool binary_file = true );   ///< true = connectivity file *.dat is binary, false = *.dat is ASCII
 
     /// (non-)isoparametric input from ANSYS *.asc, *.dat and *-variable.txt files
     ANSYS_Model3D( bool isoparametric,
                    const char* icem_file_set,
                    const char* variable_file,
-                   bool binary_file = true  );   ///< true = reduce regions according to regions file, false = does not reduce regions
+                   bool binary_file = true  );   ///< true = connectivity file *.dat is binary, false = *.dat is ASCII
 
     /// input from ANSYS *.asc, *.dat and *-variable.txt files
     ANSYS_Model3D( const char* icem_file_set,
                    const char* variable_file,
-                   bool binary_file = true );    ///< true = reduce regions according to regions file, false = does not reduce regions
+                   bool binary_file = true );    ///< true = connectivity file *.dat is binary, false = *.dat is ASCII
 
     /// input from ANSYS *.asc, *.dat files
     /// creates empty property database
     ANSYS_Model3D( const char* icem_file_set,
-                   bool binary_file = true );    ///< true = reduce regions according to regions file, false = does not reduce regions
+                   bool binary_file = true );    ///< true = connectivity file *.dat is binary, false = *.dat is ASCII
 
     /// To rebuild model from CSMP native binary file do not use an ANSYS model
     virtual ~ANSYS_Model3D() = default;

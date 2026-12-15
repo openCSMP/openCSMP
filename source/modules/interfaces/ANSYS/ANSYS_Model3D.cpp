@@ -23,6 +23,15 @@ The model is built from the 'icem_file_set' '*.asc' and '*.dat',
 variables file, and the configuration file prefix is used to read the regions file.
 Uses the method Initialize.
 
+@param binary_file true if the connectivity file '*.dat' is binary, false if it is ASCII
+
+@section ANSYS_Model3D_cpp_messages_1 Messages
+
+A WARNING is issued if '<regions_file_prefix>-regions.txt' does not exist in the working directory.
+The mesh is then not reduced to the listed regions, so that all its elements stay in the model, including
+lower-dimensional elements that the import removed from equidimensional regions (e.g. the BAR_2 edge
+curves of ICEM boundary families).
+
 Added by: Julian E. Mindel 16-03-2012
 */
 
@@ -32,6 +41,13 @@ ANSYS_Model3D::ANSYS_Model3D( const char* icem_file_set,
                               bool binary_file )
   : Model<3U>( variable_file )
 {
+  if ( !doesDomainsFileExist( regions_file_prefix ) ) {
+    const string regions_file{ string( regions_file_prefix ) + "-regions.txt" };
+    ErrorHandler::Instance().Note( WARNING, "ANSYS_Model3D::ANSYS_Model3D:", regions_file.c_str(),
+                                  "regions file not found: the mesh is not reduced to the listed regions, so all of its elements "
+                                  "stay in the model, including lower-dimensional ones that are not part of any region "
+                                  "(e.g. BAR_2 edge curves of ICEM boundary families)" );
+  }
   this->Name( icem_file_set );
   InitializeANSYS( icem_file_set,
                    regions_file_prefix,
