@@ -17,6 +17,12 @@ namespace csmp
         ~Index_Test();
         void IndexOperatorsTest(Index&);
         void run();
+
+        /// registration of copied, moved and assigned Index objects with the IndexTracker of the PropertyDatabase
+        void IndexTrackingTest();
+
+        /// operator< agrees with operator==; conversion of an Index to an INDEX
+        void IndexOrderingTest();
     private:
     };
 }

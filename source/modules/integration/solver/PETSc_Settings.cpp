@@ -11,7 +11,7 @@
 
 namespace csmp {
 
-void PETSc_Settings::SetKSPType(const string& value)
+void PETSc_Settings::SetKSPType(const std::string& value)
 {
     ksp_type_ = value;
 }
@@ -57,12 +57,12 @@ void PETSc_Settings::SetGMRESRestart(int value)
 }
 
 
-const string& PETSc_Settings::GetKSPType() const
+const std::string& PETSc_Settings::GetKSPType() const
 {
     return ksp_type_;
 }
 
-const string& PETSc_Settings::GetPCType() const
+const std::string& PETSc_Settings::GetPCType() const
 {
     return pc_type_;
 }

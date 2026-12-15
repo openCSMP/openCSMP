@@ -31,6 +31,12 @@ namespace csmp
       /// ReadVector, ReadTensor, ReadArray directly returning csmp variables (skm 12/24)
       void runExtensionsForDeclarativeProgramming();
       void runExtensionsForDeclarativeProgramming_INDEX();
+
+      /// sector and facet integration point variables on a storee without finite volume stencil (no sectors, no facets)
+      void runStoreeWithoutFiniteVolumeStencil();
+
+      /// moving a storage takes the containers over; none is copied
+      void runMoveOperations();
     };
 
   } // csmp

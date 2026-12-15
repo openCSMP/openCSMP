@@ -22,7 +22,6 @@
 
 #include "Air.h"
 
-using namespace std;
 
 
 namespace csmp

@@ -10,6 +10,10 @@
 #include "Element.h"
 #include "LinearTriangle.h"
 #include "LinearTetrahedron.h"
+#include "Face.h"
+#include "InterFace.h"
+#include <type_traits>
+#include <utility>
 #include "vsetMakers.h"
 
 using namespace std;
@@ -953,6 +957,120 @@ void LocalVariableStorage_Test::runExtensionsForDeclarativeProgramming_INDEX()
   
 
 
+// Compile-time check: the finite volume integration point accessors for INDEX keys accept every sector and facet
+// placement, also the last one of their list (INTER_FACE_FACET_INTEGRATION_POINT).
+template<PLACEMENT place, template<uint32_t> class STOREE>
+using ScalarReadAtFiniteVolumeIntegrationPoint = double (LocalVariableStorage<3U,STOREE>::*)( uint32_t, uint32_t, const INDEX<SCALAR,place>& ) const;
+
+[[maybe_unused]] static const ScalarReadAtFiniteVolumeIntegrationPoint<SECTOR_INTEGRATION_POINT,Element>
+  readAtSector = &LocalVariableStorage<3U,Element>::template Read<SECTOR_INTEGRATION_POINT>;
+[[maybe_unused]] static const ScalarReadAtFiniteVolumeIntegrationPoint<FACET_INTEGRATION_POINT,Element>
+  readAtFacet = &LocalVariableStorage<3U,Element>::template Read<FACET_INTEGRATION_POINT>;
+[[maybe_unused]] static const ScalarReadAtFiniteVolumeIntegrationPoint<FACE_SECTOR_INTEGRATION_POINT,Face>
+  readAtFaceSector = &LocalVariableStorage<3U,Face>::template Read<FACE_SECTOR_INTEGRATION_POINT>;
+[[maybe_unused]] static const ScalarReadAtFiniteVolumeIntegrationPoint<FACE_FACET_INTEGRATION_POINT,Face>
+  readAtFaceFacet = &LocalVariableStorage<3U,Face>::template Read<FACE_FACET_INTEGRATION_POINT>;
+[[maybe_unused]] static const ScalarReadAtFiniteVolumeIntegrationPoint<INTER_FACE_SECTOR_INTEGRATION_POINT,InterFace>
+  readAtInterFaceSector = &LocalVariableStorage<3U,InterFace>::template Read<INTER_FACE_SECTOR_INTEGRATION_POINT>;
+[[maybe_unused]] static const ScalarReadAtFiniteVolumeIntegrationPoint<INTER_FACE_FACET_INTEGRATION_POINT,InterFace>
+  readAtInterFaceFacet = &LocalVariableStorage<3U,InterFace>::template Read<INTER_FACE_FACET_INTEGRATION_POINT>;
+
+
+
+/**
+    An element without finite volume stencil has no sectors and no facets, and therefore no records of the variables
+    placed on them. Adding and removing such a variable must leave its storage as it is.
+*/
+void LocalVariableStorage_Test::runStoreeWithoutFiniteVolumeStencil()
+  {
+    LinearTriangle triangle;
+    Element<2U>    e( &triangle ); // no finite volume stencil
+    _test( e.Sectors() == 0U );
+    _test( e.Facets() == 0U );
+
+    // two scalars on the element; one scalar on the sectors and one on the facets
+    const LocalVariables      lv( 2, 0, 0, 0, 0, 0, 0, 2, 2 );
+    IntegrationPointVariables ipv;
+    ipv.ipvSector = LocalVariables( 1, 0, 0, 0, 0, 0, 0, 1, 1 );
+    ipv.ipvFacet  = LocalVariables( 1, 0, 0, 0, 0, 0, 0, 1, 1 );
+    e.ResizePropertyStorage( lv, ipv );
+    _test( e.LVS().data.size() == 2U );
+    _test( e.LVS().flags.size() == 2U );
+
+    const Index ks0( SCALAR, ELEMENT, 0, 1, 1, 0, 0, lv, ipv ), ks1( SCALAR, ELEMENT, 1, 1, 1, 1, 1, lv, ipv );
+    const Index ksector( SCALAR, SECTOR_INTEGRATION_POINT, 0, 1, 1, 0, 0, lv, ipv );
+    const Index kfacet( SCALAR, FACET_INTEGRATION_POINT, 0, 1, 1, 0, 0, lv, ipv );
+    const ScalarVariable s0( DIRICH, 5. ), s1( NEUMANN, 7. );
+    e.Store( ks0, s0 );
+    e.Store( ks1, s1 );
+
+    auto unchanged = [&]() {
+        ScalarVariable s;
+        bool same( e.LVS().data.size() == 2U && e.LVS().flags.size() == 2U );
+        e.Read( ks0, s ); same = same && s == s0;
+        e.Read( ks1, s ); same = same && s == s1;
+        return same;
+      };
+
+    e.AddProperty( ksector );
+    _test( unchanged() );
+    e.AddProperty( kfacet );
+    _test( unchanged() );
+    e.DeleteProperty( ksector );
+    _test( unchanged() );
+    e.DeleteProperty( kfacet );
+    _test( unchanged() );
+  }
+
+
+
+/**
+    Moving the data of a storage hands its containers over.
+*/
+void LocalVariableStorage_Test::runMoveOperations()
+  {
+    using Storage = LocalVariableStorage<2U,Element>;
+    static_assert( std::is_nothrow_move_constructible_v<Storage::Data>, "LocalVariableStorage::Data: the move constructor must not throw" );
+    static_assert( std::is_nothrow_move_assignable_v<Storage::Data>, "LocalVariableStorage::Data: the move assignment must not throw" );
+    static_assert( std::is_nothrow_move_constructible_v<Storage>, "LocalVariableStorage: the move constructor must not throw" );
+
+    LinearTriangle triangle;
+    Element<2U>    a( &triangle ), b( &triangle );
+    const LocalVariables lv( 3, 0, 0, 0, 0, 0, 0, 3, 3 );
+    a.ResizePropertyStorage( lv );
+    b.ResizePropertyStorage( lv );
+    const Index ks( SCALAR, ELEMENT, 1, 1, 1, 1, 1, lv );
+    a.Store( ks, ScalarVariable( DIRICH, 11. ) );
+
+    // LVS() refers to the containers of the storage
+    _test( &a.LVS() == &a.LVS() );
+    _test( a.LVS().data.data() == a.LVS().data.data() );
+
+    // copy: b gets containers of its own with the same content
+    b.LVS( a.LVS() );
+    _test( b.LVS().data.data() != a.LVS().data.data() );
+    _test( b.Read( ks ) == 11. );
+
+    // move: b takes over the containers of the temporary
+    Storage::Data data( a.LVS() );
+    const double* const        values( data.data.data() );
+    const VARIABLE_FLAG* const flags( data.flags.data() );
+    b.LVS( std::move(data) );
+    _test( b.LVS().data.data() == values );
+    _test( b.LVS().flags.data() == flags );
+    _test( b.Read( ks ) == 11. );
+    _test( b.Status( ks ) == DIRICH );
+
+    // move construction of the Data
+    Storage::Data source( a.LVS() );
+    const double* const sourceValues( source.data.data() );
+    const Storage::Data target( std::move(source) );
+    _test( target.data.data() == sourceValues );
+    _test( target.data.size() == 3U );
+  }
+
+
+
 void LocalVariableStorage_Test::run()
   {
     runTest<1>();
@@ -962,6 +1080,8 @@ void LocalVariableStorage_Test::run()
     runExtensionsForDeclarativeProgramming();
     run3D_with_templatized_INDEX();
     runExtensionsForDeclarativeProgramming_INDEX();
+    runStoreeWithoutFiniteVolumeStencil();
+    runMoveOperations();
 
     //cout << endl << "Size of LocalVariableStorage: " << sizeof(LocalVariableStorage<3,Element<3> >) << endl;
   }

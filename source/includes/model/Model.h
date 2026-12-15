@@ -506,13 +506,13 @@ void stripDomainEdgesFor( Model<2U>&, const char* el_prop );
 
 /// initialise TOPOTYPE flags and returns # nodes on faces, edges, and vertices (primitive types of a B-REP)
 template<uint32_t dim>
-tuple<size_t,size_t,size_t> initialise_BREP_TopologyFlags( Model<dim>& );
+std::tuple<size_t,size_t,size_t> initialise_BREP_TopologyFlags( Model<dim>& );
 
 // alternative methods not fully tested on corner cases
 template<uint32_t dim>
-tuple<size_t,size_t,size_t> initialise_BREP_TopologyFlags_vs2( Model<2>& );
+std::tuple<size_t,size_t,size_t> initialise_BREP_TopologyFlags_vs2( Model<2>& );
 template<uint32_t dim>
-tuple<size_t,size_t,size_t> initialise_BREP_TopologyFlags_vs2( Model<3>& );
+std::tuple<size_t,size_t,size_t> initialise_BREP_TopologyFlags_vs2( Model<3>& );
 
 /// compares the mesh connectivity in the model with that of the input vset; returns true if both have the same
 template<uint32_t dim>

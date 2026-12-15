@@ -124,8 +124,7 @@ void IndexTracker::Detach( string parameterName )
       if( it->second == parameterName )
         {
           it->first->Attach(nullptr);
-          trackedIndices_.erase(it);
-          it = trackedIndices_.begin();
+          it = trackedIndices_.erase(it);
         }
       else
         ++it;

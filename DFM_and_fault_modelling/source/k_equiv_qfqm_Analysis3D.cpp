@@ -9,12 +9,16 @@
 #include "Boundary.h"
 #include "Model.h"
 
+#ifdef CSMP_WITH_SAMG_SOLVER
 #include "SAMG_Settings.h"
 #include "SAMG_Solver.h"
+#endif
+#include "LinearSolver.h"
 
 // PDE integration
 #include "SteadyStateDiffusor.h"
-#include "NumIntegral_NT_op_N_dV.h"
+#include "NumIntegral_dNT_op_dN_dV.h"
+#include "NumIntegral_NT_rhsop_N_dV.h"
 
 // Interrelations
 #include "ConstantFactor.h"
@@ -452,10 +456,10 @@ static int k_equiv_qfqm_Analysis3D( const char* model_name, bool with_vtk_output
 // ------------------------------------------------------------------------------------
 // 4. Steady-state fluid pressure algorithm [K]{p} = {Q}
 // ------------------------------------------------------------------------------------
-  SAMG_Settings  settings;
-
   SteadyStateDiffusor<3U,Element>  fluid_pressure( model, "hydraulic conductivity", "fluid pressure", "fluid volume source" );
 
+  // SAMG settings; with PETSc, SteadyStateDiffusor::AdjustSolverSettings() selects CG + GAMG
+#ifdef CSMP_WITH_SAMG_SOLVER
   // targeting SAMG DLL 1 for this pressure solver
   fluid_pressure.GetSolverSettings().SetSolverInstance(1);
   // iout
@@ -480,6 +484,7 @@ static int k_equiv_qfqm_Analysis3D( const char* model_name, bool with_vtk_output
   // set filename for SAMG file output other than default "level", idmp > 1 is required
   fluid_pressure.GetSolverSettings().Set_filnam_dump( "ReservoirSimulator_steady_state_p" );
 #endif
+#endif // CSMP_WITH_SAMG_SOLVER
 
 
 
@@ -704,11 +709,11 @@ void computeApertureDistribution( Model<3U>& sg, const char* groupname )
     gref.InputPropertyValue( "permeability",       perm, COMPLETE );
     gref.InputPropertyValue( "fluid volume source", src, COMPLETE );
     // 2. the computation
-    SAMG_Solver solver;
+    CSMP_DEFAULT_LINEAR_SOLVER  solver;
     PDE_Integrator<3U,Element>  aperture( solver );
 
     NumIntegral_dNT_op_dN_dV<3U>  conductance( sg.Database(), "conductivity",   "fluid pressure", "fluid pressure" );
-    NumIntegral_NT_op_N_dV<3U>    source( sg.Database(), "fluid volume source", "fluid pressure" );
+    NumIntegral_NT_rhsop_N_dV<3U> source( sg.Database(), "fluid volume source", "fluid pressure" );
     aperture.Add( &conductance );
     aperture.Add( &source );
     aperture.IntegrateOver( gref );

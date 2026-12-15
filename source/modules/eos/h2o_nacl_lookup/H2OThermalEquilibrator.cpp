@@ -129,7 +129,7 @@ H2OThermalEquilibrator::H2OThermalEquilibrator(
     //   (tmax - tmin) * 0.5^icrit_max  <=  epsilon
     //   icrit_max = ceil( log(epsilon / (tmax-tmin)) / log(0.5) )
     // +1 for rounding, +1 safety, +10 for the weighted (secant-style) steps.
-    double n_halvings = log(numeric_limits<double>::epsilon() / (tmax - tmin))
+    double n_halvings = log(std::numeric_limits<double>::epsilon() / (tmax - tmin))
                         / log(0.5);
     icrit_max = static_cast<int>(n_halvings) + 1 + 1 + 10;
 
@@ -261,7 +261,7 @@ void H2OThermalEquilibrator::Equilibrate()
         InitialValues();
         // InitialValues() may converge immediately (sets equilibrated=true and returns)
         if( definitelyLessThan(fabs(resid), convergence_criterion * bulkprops.h,
-                               numeric_limits<double>::epsilon()) )
+                               std::numeric_limits<double>::epsilon()) )
         {
             AssignAllPropertiesViaReport();
             equilibrated = true;
@@ -286,7 +286,7 @@ void H2OThermalEquilibrator::Equilibrate()
         // STEP B: Convergence check.
         // Criterion: |resid| < convergence_criterion * h_fluid  (fractional enthalpy).
         if( definitelyLessThan(fabs(resid), convergence_criterion * bulkprops.h,
-                               numeric_limits<double>::epsilon()) )
+                               std::numeric_limits<double>::epsilon()) )
         {
             // Optional: nudge temperature if converged state has unphysical
             // properties (e.g. negative viscosity near the critical point).
@@ -303,14 +303,14 @@ void H2OThermalEquilibrator::Equilibrate()
                     t_eq            += sign * 0.05;
                     temp_correction += sign * 0.05;
                     H_test = ComputeTotalEnthalpyAtTemperature(t_eq);
-                    cerr << "temp_correction applied: " << temp_correction
+                    std::cerr << "temp_correction applied: " << temp_correction
                          << " (resid " << (resid >= 0. ? "+" : "-") << ")\n";
                     AssignAllPropertiesViaReport();
-                    cerr << "Properties check " << (properties_check_fail ? "FAIL" : "PASS") << "\n";
+                    std::cerr << "Properties check " << (properties_check_fail ? "FAIL" : "PASS") << "\n";
                 }
 
                 if(properties_check_fail)
-                    cerr << "H2OThermalEquilibrator: converged but fluid properties still unphysical\n";
+                    std::cerr << "H2OThermalEquilibrator: converged but fluid properties still unphysical\n";
             }
 
             AssignAllPropertiesViaReport();
@@ -321,7 +321,7 @@ void H2OThermalEquilibrator::Equilibrate()
         // STEP C: Degenerate bracket (tmin == tmax) — accept as converged.
         // When the bracket collapses to numerical precision without meeting the
         // strict criterion, the current solution is the best achievable.
-        if( essentiallyEqual(tmin, tmax, numeric_limits<double>::epsilon()) )
+        if( essentiallyEqual(tmin, tmax, std::numeric_limits<double>::epsilon()) )
         {
             AssignAllPropertiesViaReport();
             equilibrated = true;
@@ -334,7 +334,7 @@ void H2OThermalEquilibrator::Equilibrate()
         // Speed-up path: reuses H_test for the updated bound (saves one call).
         if(!convergence_speed_up)
         {
-            if( definitelyLessThan(H_test, H_current_eq, numeric_limits<double>::epsilon()) )
+            if( definitelyLessThan(H_test, H_current_eq, std::numeric_limits<double>::epsilon()) )
                 tmin = t_eq;
             else
                 tmax = t_eq;
@@ -344,7 +344,7 @@ void H2OThermalEquilibrator::Equilibrate()
         }
         else
         {
-            if( definitelyLessThan(H_test, H_current_eq, numeric_limits<double>::epsilon()) )
+            if( definitelyLessThan(H_test, H_current_eq, std::numeric_limits<double>::epsilon()) )
             {
                 tmin = t_eq;   Hmin = H_test;
             }
@@ -357,7 +357,7 @@ void H2OThermalEquilibrator::Equilibrate()
         }
 
         // STEP E: Bracket inversion guard
-        if( definitelyGreaterThan(tmin, tmax, numeric_limits<double>::epsilon()) )
+        if( definitelyGreaterThan(tmin, tmax, std::numeric_limits<double>::epsilon()) )
         {
             csmp_error.Note(FATAL_ERROR,
                             "H2OThermalEquilibrator::Equilibrate()",
@@ -444,7 +444,7 @@ void H2OThermalEquilibrator::CheckForTminTmaxOutOfRange()
 {
     if( tmin < 5.0 || tmin > 1000.0 || tmax < 5.0 || tmax > 1000.0 )
     {
-        cerr << "H2OThermalEquilibrator: tmin/tmax out of range "
+        std::cerr << "H2OThermalEquilibrator: tmin/tmax out of range "
              << "(tmin = " << tmin << ", tmax = " << tmax << ")\n";
         fluid.InitializeToBogus();
         equilibrated = false;
@@ -461,12 +461,12 @@ void H2OThermalEquilibrator::CheckForTminTmaxOutOfRange()
 // =============================================================================
 void H2OThermalEquilibrator::ErrorCheckHmin(const int& i)
 {
-    if( definitelyLessThan(H_current_eq, Hmin, numeric_limits<double>::epsilon()) )
+    if( definitelyLessThan(H_current_eq, Hmin, std::numeric_limits<double>::epsilon()) )
     {
-        cerr << "tmin = " << tmin << "\ntmax = " << tmax
+        std::cerr << "tmin = " << tmin << "\ntmax = " << tmax
              << "\nHmin = " << Hmin << "\nHmax = " << Hmax
              << "\nH_current_eq = " << H_current_eq << "\n";
-        ostringstream msg;
+        std::ostringstream msg;
         msg << "iteration #" << i << ": H_current_eq < Hmin at tmin = " << tmin
             << " C.  Check domain initialisation.";
         csmp_error.Note(FATAL_ERROR, "H2OThermalEquilibrator::Equilibrate()", msg.str());
@@ -475,7 +475,7 @@ void H2OThermalEquilibrator::ErrorCheckHmin(const int& i)
 
 void H2OThermalEquilibrator::ErrorCheckHmax(const int& i)
 {
-    if( definitelyGreaterThan(H_current_eq, Hmax, numeric_limits<double>::epsilon()) )
+    if( definitelyGreaterThan(H_current_eq, Hmax, std::numeric_limits<double>::epsilon()) )
     {
         // Compute useful derived quantities for diagnosis
         const double H_rock_at_tmax  = with_rock_liquidus_solidus
@@ -496,7 +496,7 @@ void H2OThermalEquilibrator::ErrorCheckHmax(const int& i)
         const double h_fluid_at_tprev = (mass_fluid_eq > 0.)
                                             ? H_fluid_at_tprev / mass_fluid_eq : 0.;
 
-        cerr << "\nH2OThermalEquilibrator::ErrorCheckHmax:"
+        std::cerr << "\nH2OThermalEquilibrator::ErrorCheckHmax:"
              << "\n  -- Bracket --"
              << "\n  tmin              = " << tmin
              << "\n  tmax              = " << tmax
@@ -526,9 +526,9 @@ void H2OThermalEquilibrator::ErrorCheckHmax(const int& i)
              << "\n  enable_air_phase  = " << enable_air_phase
              << "\n  fixed_t           = " << fixed_t
              << "\n  convergence_su    = " << convergence_speed_up
-             << endl;
+             << std::endl;
 
-        ostringstream msg;
+        std::ostringstream msg;
         msg << "iteration #" << i << ": H_current_eq > Hmax at tmax = " << tmax
             << " C.  Check domain initialisation.";
         csmp_error.Note(FATAL_ERROR, "H2OThermalEquilibrator::Equilibrate()", msg.str());
@@ -545,7 +545,7 @@ void H2OThermalEquilibrator::ErrorCheckHmax(const int& i)
 // =============================================================================
 void H2OThermalEquilibrator::FluidPropertiesErrorCheck()
 {
-    auto neg = [](double v){ return definitelyLessThan(v, 0.0, numeric_limits<double>::epsilon()); };
+    auto neg = [](double v){ return definitelyLessThan(v, 0.0, std::numeric_limits<double>::epsilon()); };
 
     properties_check_fail =
         neg(bulkprops.t)   || neg(bulkprops.p)  || neg(bulkprops.x) ||
@@ -567,7 +567,7 @@ void H2OThermalEquilibrator::FluidPropertiesErrorCheck()
     {
         auto p = [](const char* lbl, const Fluidproperties& f)
         {
-            cerr << lbl << ".t = "    << f.t    << "  .p = "   << f.p
+            std::cerr << lbl << ".t = "    << f.t    << "  .p = "   << f.p
                  << "  .rho = "       << f.rho  << "  .h = "   << f.h
                  << "  .cp = "        << f.cp   << "  .beta = "<< f.beta
                  << "  .s = "         << f.s    << "  .mf = "  << f.mf
@@ -633,9 +633,9 @@ void H2OThermalEquilibrator::InitialValues()
     auto minRockCp = [&](double ta, double tb) -> double
     {
         if(with_rock_liquidus_solidus)
-            return min(rock.HeatCapacity(ta, tl, ts), rock.HeatCapacity(tb, tl, ts));
+            return std::min(rock.HeatCapacity(ta, tl, ts), rock.HeatCapacity(tb, tl, ts));
         else
-            return min(rock.HeatCapacity(ta), rock.HeatCapacity(tb));
+            return std::min(rock.HeatCapacity(ta), rock.HeatCapacity(tb));
     };
 
     // Helper: try t_try as the solution; return true and set equilibrated if it converges
@@ -645,7 +645,7 @@ void H2OThermalEquilibrator::InitialValues()
         H_test = ComputeTotalEnthalpyAtTemperature(t_eq);
         resid  = H_current_eq - H_test;
         if( definitelyLessThan(fabs(resid), convergence_criterion * bulkprops.h,
-                               numeric_limits<double>::epsilon()) )
+                               std::numeric_limits<double>::epsilon()) )
         {
             AssignAllPropertiesViaReport();
             equilibrated = true;
@@ -682,13 +682,13 @@ void H2OThermalEquilibrator::InitialValues()
                     / (mass_rock_eq * minRockCp(t_eq, H_test < H_current_eq ? tmax : tmin));
         if(mass_rock_eq <= 0.) dT = 1.;
 
-        if( definitelyLessThan(H_test, H_current_eq, numeric_limits<double>::epsilon()) )
+        if( definitelyLessThan(H_test, H_current_eq, std::numeric_limits<double>::epsilon()) )
         {
             // Solution is hotter than t_previous
             tmin = t_eq;   Hmin = H_test;
             tmax = std::min(1000., tmin + dT);
             Hmax = ComputeTotalEnthalpyAtTemperature(tmax);
-            while( definitelyLessThan(Hmax, H_current_eq, numeric_limits<double>::epsilon()) )
+            while( definitelyLessThan(Hmax, H_current_eq, std::numeric_limits<double>::epsilon()) )
             {
                 tmax = std::min(1000., tmax + dT);
                 Hmax = ComputeTotalEnthalpyAtTemperature(tmax);
@@ -700,7 +700,7 @@ void H2OThermalEquilibrator::InitialValues()
             tmax = t_eq;   Hmax = H_test;
             tmin = std::max(5., tmax - dT);
             Hmin = ComputeTotalEnthalpyAtTemperature(tmin);
-            while( definitelyLessThan(H_current_eq, Hmin, numeric_limits<double>::epsilon()) )
+            while( definitelyLessThan(H_current_eq, Hmin, std::numeric_limits<double>::epsilon()) )
             {
                 tmin = std::max(5., tmin - dT);
                 Hmin = ComputeTotalEnthalpyAtTemperature(tmin);
@@ -715,13 +715,13 @@ void H2OThermalEquilibrator::InitialValues()
         // ErrorCheck fires. Without this, the crash happens inside InitialValues()
         // before control returns to Equilibrate().
         while (definitelyGreaterThan(H_current_eq, Hmax,
-                                     numeric_limits<double>::epsilon()) && tmax < 990.)
+                                     std::numeric_limits<double>::epsilon()) && tmax < 990.)
         {
             tmax = std::min(990., tmax + 1.0);
             Hmax = ComputeTotalEnthalpyAtTemperature(tmax);
         }
         while (definitelyLessThan(H_current_eq, Hmin,
-                                  numeric_limits<double>::epsilon()) && tmin > 5.)
+                                  std::numeric_limits<double>::epsilon()) && tmin > 5.)
         {
             tmin = std::max(5., tmin - 1.0);
             Hmin = ComputeTotalEnthalpyAtTemperature(tmin);
@@ -740,7 +740,7 @@ void H2OThermalEquilibrator::InitialValues()
 
     if( tryConverge(t_boil) ) return;
 
-    if( definitelyLessThan(H_test, H_current_eq, numeric_limits<double>::epsilon()) )
+    if( definitelyLessThan(H_test, H_current_eq, std::numeric_limits<double>::epsilon()) )
     {
         // ── VAPOR field: solution is at T > t_boil ────────────────────────────
         if( tryConverge(t_previous_eq) ) return;
@@ -749,7 +749,7 @@ void H2OThermalEquilibrator::InitialValues()
                     / (mass_rock_eq * minRockCp(t_eq, tmax));
         if(mass_rock_eq <= 0.) dT = 1.;
 
-        if( definitelyLessThan(H_test, H_current_eq, numeric_limits<double>::epsilon()) )
+        if( definitelyLessThan(H_test, H_current_eq, std::numeric_limits<double>::epsilon()) )
         {
             // t_previous is also below solution → tmin = max(t_previous, t_boil)
             if(t_eq > t_boil)
@@ -762,7 +762,7 @@ void H2OThermalEquilibrator::InitialValues()
             }
             tmax = std::min(1000., t_eq + dT);
             Hmax = ComputeTotalEnthalpyAtTemperature(tmax);
-            while( definitelyLessThan(Hmax, H_current_eq, numeric_limits<double>::epsilon()) )
+            while( definitelyLessThan(Hmax, H_current_eq, std::numeric_limits<double>::epsilon()) )
             {
                 tmax = std::min(1000., tmax + dT);
                 Hmax = ComputeTotalEnthalpyAtTemperature(tmax);
@@ -781,7 +781,7 @@ void H2OThermalEquilibrator::InitialValues()
             {
                 tmin = t_boil;   Hmin = HatBoilVapor(t_boil);
             }
-            while( definitelyLessThan(H_current_eq, Hmin, numeric_limits<double>::epsilon()) )
+            while( definitelyLessThan(H_current_eq, Hmin, std::numeric_limits<double>::epsilon()) )
             {
                 tmin = std::max(5., tmin - dT);
                 Hmin = ComputeTotalEnthalpyAtTemperature(tmin);
@@ -797,7 +797,7 @@ void H2OThermalEquilibrator::InitialValues()
                     / (mass_rock_eq * minRockCp(t_eq, tmin));
         if(mass_rock_eq <= 0.) dT = 1.;
 
-        if( definitelyLessThan(H_test, H_current_eq, numeric_limits<double>::epsilon()) )
+        if( definitelyLessThan(H_test, H_current_eq, std::numeric_limits<double>::epsilon()) )
         {
             // t_previous is below solution → tmin = t_previous
             tmin = t_eq;   Hmin = H_test;
@@ -810,7 +810,7 @@ void H2OThermalEquilibrator::InitialValues()
             {
                 tmax = t_boil;   Hmax = HatBoilLiquid(t_boil);
             }
-            while( definitelyLessThan(Hmax, H_current_eq, numeric_limits<double>::epsilon()) )
+            while( definitelyLessThan(Hmax, H_current_eq, std::numeric_limits<double>::epsilon()) )
             {
                 tmax = std::min(1000., tmax + dT);
                 Hmax = ComputeTotalEnthalpyAtTemperature(tmax);
@@ -829,7 +829,7 @@ void H2OThermalEquilibrator::InitialValues()
             }
             tmin = std::max(5., t_eq - dT);
             Hmin = ComputeTotalEnthalpyAtTemperature(tmin);
-            while( definitelyLessThan(H_current_eq, Hmin, numeric_limits<double>::epsilon()) )
+            while( definitelyLessThan(H_current_eq, Hmin, std::numeric_limits<double>::epsilon()) )
             {
                 tmin = std::max(5., tmin - dT);
                 Hmin = ComputeTotalEnthalpyAtTemperature(tmin);
@@ -850,13 +850,13 @@ void H2OThermalEquilibrator::InitialValues()
     // from phase boundaries, and 1°C steps will cross any boundary within
     // a few iterations.
     while (definitelyGreaterThan(H_current_eq, Hmax,
-                                 numeric_limits<double>::epsilon()) && tmax < 990.)
+                                 std::numeric_limits<double>::epsilon()) && tmax < 990.)
     {
         tmax = std::min(990., tmax + 1.0);
         Hmax = ComputeTotalEnthalpyAtTemperature(tmax);
     }
     while (definitelyLessThan(H_current_eq, Hmin,
-                              numeric_limits<double>::epsilon()) && tmin > 5.)
+                              std::numeric_limits<double>::epsilon()) && tmin > 5.)
     {
         tmin = std::max(5., tmin - 1.0);
         Hmin = ComputeTotalEnthalpyAtTemperature(tmin);

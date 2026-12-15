@@ -5,6 +5,7 @@
 #ifndef LOCAL_VARIABLE_STORAGE_H
 #define LOCAL_VARIABLE_STORAGE_H
 
+#include <utility>
 #include "LocalVariableStorageIndexArithmetic.h"
 #include "Index.h"
 #include "ScalarVariable.h"
@@ -17,7 +18,6 @@
 
 //#define CSMP_VARIABLE_STORAGE_DEBUG
 
-using namespace std;
 
 namespace csmp {
 
@@ -67,8 +67,8 @@ class LocalVariableStorage {
     LocalVariableStorage( const LocalVariables& );
     LocalVariableStorage( const LocalVariables&, const IntegrationPointVariables& );
     
-    LocalVariableStorage( const LocalVariableStorage<dim,STOREE>& );
-    LocalVariableStorage( LocalVariableStorage<dim,STOREE>&& );
+    LocalVariableStorage( const LocalVariableStorage<dim,STOREE>& ) = default;
+    LocalVariableStorage( LocalVariableStorage<dim,STOREE>&& ) noexcept = default;   ///< takes the containers over, no copy
     
     // comparison of data stored with another storage
     bool operator==( const LocalVariableStorage<dim,STOREE>& ) const;
@@ -236,7 +236,6 @@ class LocalVariableStorage {
     void AssertPlacement( const csmp::Index& ) const;
     void AssertIntegrationPointPlacement( const csmp::Index& ) const;
     void AssertFiniteVolumeIntegrationPointPlacement( const csmp::Index& ) const;
-    void StoreLocalState( const LocalVariables& lv );
 #endif
 
   public:
@@ -245,53 +244,17 @@ class LocalVariableStorage {
         typedef std::vector<double>        DataContainer;
         FlagContainer flags;
         DataContainer data;
-#ifdef NDEBUG
-        Data() : flags(0U), data(0U) {}
-        Data( const Data& data ) : flags{data.flags}, data{data.data} {}
-        Data( Data&& data ) : flags{data.flags}, data{data.data} {}
-        Data& operator=( const Data& d ) { if ( this != &d ) { flags=d.flags; data=d.data; } return *this; }
-        Data& operator=( Data&& d ) { flags=d.flags; data=d.data; return *this; }
-#else // for debugging more information is kept in storage
-        Data() : flags(1,ANY), data(1,1e-30), scalars{1}, vectors{0}, tensors{0},
-                 arrays{0}, flaggedArrays{0}, arrayLength{0}, flaggedArrayLength{0}
-          {}
-        Data( const Data& d ) : flags{d.flags}, data{d.data},
-             scalars{d.scalars}, vectors{d.vectors}, tensors{d.tensors},
-             arrays{d.arrays}, flaggedArrays{d.flaggedArrays},
-             arrayLength{d.arrayLength}, flaggedArrayLength{d.flaggedArrayLength}
-          {}
-        Data( const Data&& d ) : flags{d.flags}, data{d.data},
-             scalars{d.scalars}, vectors{d.vectors}, tensors{d.tensors},
-             arrays{d.arrays}, flaggedArrays{d.flaggedArrays},
-             arrayLength{d.arrayLength}, flaggedArrayLength{d.flaggedArrayLength}
-          {}
-        Data& operator=( const Data& d ) { if ( this != &d ) {
-              flags=d.flags; data=d.data; scalars=d.scalars; vectors=d.vectors; tensors=d.tensors;
-              arrays=d.arrays; flaggedArrays=d.flaggedArrays; arrayLength=d.arrayLength; flaggedArrayLength=d.flaggedArrayLength; }
-              return *this;
-           }
-        Data& operator=( Data&& d ) { if ( this != &d ) {
-              flags=d.flags; data=d.data; scalars=d.scalars; vectors=d.vectors; tensors=d.tensors;
-              arrays=d.arrays; flaggedArrays=d.flaggedArrays; arrayLength=d.arrayLength; flaggedArrayLength=d.flaggedArrayLength; }
-              return *this;
-           }
-        int_type scalars,            ///< scalar variables stored at the site this policy is associated with
-                 vectors,            ///< vector variables at this site
-                 tensors,            ///< tensor variables at this site
-                 arrays,             ///< array variables at this site
-                 flaggedArrays;      ///< flagged array variables at this site
-                 int_type arrayLength, ///< length of array variables associated with this site @todo only one size?
-                 flaggedArrayLength; ///< length of flagged array variables @todo only one size?
-
-#endif // end debugging version of Data
+        // Copy and move are those of the containers (implicitly declared): a move takes the containers over.
+        // The members are the same with and without NDEBUG, so that code built for debugging and optimised code
+        // agree on the size of a storee.
       };
 
     /// copy or move supplied data into storage
     void LVS( const Data& data ) { data_ = data; }
-    void LVS( Data&& data ) { data_ = data; }
+    void LVS( Data&& data ) noexcept { data_ = std::move(data); }
     
-    /// return copy of the data container for misc operations (will use rcopy elision
-    const Data LVS() const { return data_; }
+    /// the data and flag containers (no copy is made; copy the result to keep it)
+    const Data& LVS() const noexcept { return data_; }
 
   private:
     /// Computes final data and flag offsets for FV integration point access
@@ -356,7 +319,7 @@ template<PLACEMENT place>
 inline double LocalVariableStorage<dim,STOREE>::Read( const csmp::INDEX<SCALAR,place>& idx ) const
  {
     static_assert( TypeMatchesVariablePlacement<STOREE,place>::value, "LocalVariableStorage: STOREE type does not match PLACEMENT enumeration" );
-    assert( idx.index < data_.scalars );
+    assert( idx.dataOffset < data_.data.size() );
 #if defined(DEBUG) && defined(CSMP_VARIABLE_STORAGE_DEBUG)
  assert( idx.dataOffset < data_.data.size() );
 #endif
@@ -374,7 +337,7 @@ inline void LocalVariableStorage<dim,STOREE>::Read( const csmp::INDEX<SCALAR,pla
  {
     static_assert( TypeMatchesVariablePlacement<STOREE,place>::value, "LocalVariableStorage: STOREE type does not match PLACEMENT enumeration" );
     static_assert( TypeMatchesVariableType<ScalarVariable,SCALAR>::value, "LocalVariableStorage: variable type does not match VARIABLE_TYPE enumeration" );
-    assert( idx.index < data_.scalars );
+    assert( idx.dataOffset < data_.data.size() );
 #if defined(DEBUG) && defined(CSMP_VARIABLE_STORAGE_DEBUG)
  assert( idx.dataOffset < data_.data.size() );
  assert( idx.flagOffset < data_.flags.size() );
@@ -391,7 +354,7 @@ inline void LocalVariableStorage<dim,STOREE>::Store( const csmp::INDEX<SCALAR,pl
  {
     static_assert( TypeMatchesVariablePlacement<STOREE,place>::value, "LocalVariableStorage: STOREE type does not match PLACEMENT enumeration" );
     static_assert( TypeMatchesVariableType<ScalarVariable,SCALAR>::value, "LocalVariableStorage: variable type does not match VARIABLE_TYPE enumeration" );
-    assert( idx.index < data_.scalars );
+    assert( idx.dataOffset < data_.data.size() );
 #if defined(DEBUG) && defined(CSMP_VARIABLE_STORAGE_DEBUG)
  assert( idx.flagOffset < data_.flags.size() );
  assert( idx.dataOffset < data_.data.size() );
@@ -439,7 +402,7 @@ VectorVariable<dim> LocalVariableStorage<dim,STOREE>::ReadVector( const csmp::In
  AssertPlacement(idx);
 #endif
  assert( idx.type == VECTOR );
- assert( idx.index < data_.vectors );
+ assert( idx.dataOffset + idx.dataDepth <= data_.data.size() );
  assert( (idx.flagOffset+dim-1) < data_.flags.size() );
  assert( (idx.dataOffset+dim-1) < data_.data.size() );
 
@@ -461,7 +424,7 @@ TensorVariable<dim> LocalVariableStorage<dim,STOREE>::ReadTensor( const csmp::In
  AssertPlacement(idx);
 #endif
  assert( idx.type == TENSOR );
- assert( idx.index < data_.tensors );
+ assert( idx.dataOffset + idx.dataDepth <= data_.data.size() );
  assert( (idx.flagOffset+dim-1) < data_.flags.size() );
  assert( (idx.dataOffset+dim*dim-1) < data_.data.size() );
 
@@ -485,7 +448,7 @@ TensorVariable<dim> LocalVariableStorage<dim,STOREE>::ReadTensor( const csmp::In
  
 
 template<uint32_t dim, template<uint32_t> class STOREE>
-vector<double> LocalVariableStorage<dim,STOREE>::ReadArray( const csmp::Index& idx ) const
+std::vector<double> LocalVariableStorage<dim,STOREE>::ReadArray( const csmp::Index& idx ) const
  {
 #if !defined(NDEBUG) && defined(CSMP_VARIABLE_STORAGE_DEBUG)
  AssertPlacement(idx);
@@ -638,7 +601,7 @@ inline void LocalVariableStorage<dim,STOREE>::Store( const csmp::INDEX<VECTOR,pl
     static_assert( TypeMatchesVariablePlacement<STOREE,place>::value, "LocalVariableStorage: STOREE type does not match PLACEMENT enumeration" );
     static_assert( TemplateTypeMatchesVariableType<VectorVariable,VECTOR>::value, "LocalVariableStorage: variable type does not match VARIABLE_TYPE enumeration" );
 #if defined(DEBUG) && defined(CSMP_VARIABLE_STORAGE_DEBUG)
- assert( idx.index < data_.vectors );
+ assert( idx.dataOffset + idx.dataDepth <= data_.data.size() );
 #endif
 #ifdef VARIABLE_STORAGE_DEBUG
  assert( (idx.flagOffset+dim-1) < data_.flags.size() );
@@ -658,7 +621,7 @@ inline void LocalVariableStorage<dim,STOREE>::Read( const csmp::INDEX<VECTOR,pla
  {
     static_assert( TypeMatchesVariablePlacement<STOREE,place>::value, "LocalVariableStorage: STOREE type does not match PLACEMENT enumeration" );
     static_assert( TemplateTypeMatchesVariableType<VectorVariable,VECTOR>::value, "LocalVariableStorage: variable type does not match VARIABLE_TYPE enumeration" );
-    assert( idx.index < data_.vectors );
+    assert( idx.dataOffset + idx.dataDepth <= data_.data.size() );
 
 #if defined(DEBUG) && defined(CSMP_VARIABLE_STORAGE_DEBUG)
  assert( (idx.flagOffset+dim-1) < data_.flags.size() );
@@ -678,7 +641,7 @@ inline void LocalVariableStorage<dim,STOREE>::Store( const csmp::INDEX<TENSOR,pl
  {
     static_assert( TypeMatchesVariablePlacement<STOREE,place>::value, "LocalVariableStorage: STOREE type does not match PLACEMENT enumeration" );
     static_assert( TemplateTypeMatchesVariableType<TensorVariable,TENSOR>::value, "LocalVariableStorage: variable type does not match VARIABLE_TYPE enumeration" );
-    assert( idx.index < data_.tensors );
+    assert( idx.dataOffset + idx.dataDepth <= data_.data.size() );
 
 #if defined(DEBUG) && defined(CSMP_VARIABLE_STORAGE_DEBUG)
   assert( (idx.flagOffset+dim-1) < data_.flags.size() );
@@ -702,7 +665,7 @@ inline void LocalVariableStorage<dim,STOREE>::Read( const csmp::INDEX<TENSOR,pla
  {
     static_assert( TypeMatchesVariablePlacement<STOREE,place>::value, "LocalVariableStorage: STOREE type does not match PLACEMENT enumeration" );
     static_assert( TemplateTypeMatchesVariableType<TensorVariable,TENSOR>::value, "LocalVariableStorage: variable type does not match VARIABLE_TYPE enumeration" );
-    assert( idx.index < data_.tensors );
+    assert( idx.dataOffset + idx.dataDepth <= data_.data.size() );
 
 #if defined(DEBUG) && defined(CSMP_VARIABLE_STORAGE_DEBUG)
  assert( (idx.flagOffset+dim-1) < data_.flags.size() );
@@ -825,11 +788,11 @@ template<uint32_t dim, template<uint32_t> class STOREE>
 template<PLACEMENT place> 
 inline double LocalVariableStorage<dim,STOREE>::Read( uint32_t ip, const csmp::INDEX<SCALAR,place>& idx ) const
   {
-    const int_type offset(DATA_OFFSET_IP);
+    const int_type offset(localVariableDispatch::integrationPointDataOffset( idx, ip ));
 
     static_assert( place == ELEMENT_INTEGRATION_POINT || place == FACE_INTEGRATION_POINT || place == INTER_FACE_INTEGRATION_POINT, "LocalVariableStorage: STOREE type does not match IP PLACEMENT enumeration" );
     static_assert( TypeMatchesVariableType<ScalarVariable,SCALAR>::value, "LocalVariableStorage: variable type does not match VARIABLE_TYPE enumeration" );
-    assert( ip < IPS_SI );
+    assert( ip < localVariableDispatch::integrationPoints( static_cast<const STOREE<dim>*>(this) ) );
     assert( offset < data_.data.size() );
 
     return data_.data[offset];
@@ -841,12 +804,12 @@ template<uint32_t dim, template<uint32_t> class STOREE>
 template<PLACEMENT place> 
 inline void LocalVariableStorage<dim,STOREE>::Read( uint32_t ip, const csmp::INDEX<SCALAR,place>& idx, ScalarVariable& sc ) const
   {
-    const int_type offset(DATA_OFFSET_IP);
-    const int_type flagOffset(FLAG_OFFSET_IP);
+    const int_type offset(localVariableDispatch::integrationPointDataOffset( idx, ip ));
+    const int_type flagOffset(localVariableDispatch::integrationPointFlagOffset( idx, ip ));
 
     static_assert( place == ELEMENT_INTEGRATION_POINT || place == FACE_INTEGRATION_POINT || place == INTER_FACE_INTEGRATION_POINT, "LocalVariableStorage: STOREE type does not match IP PLACEMENT enumeration" );
     static_assert( TypeMatchesVariableType<ScalarVariable,SCALAR>::value, "LocalVariableStorage: variable type does not match VARIABLE_TYPE enumeration" );
-    assert( ip < IPS_SI );
+    assert( ip < localVariableDispatch::integrationPoints( static_cast<const STOREE<dim>*>(this) ) );
     assert( offset < data_.data.size() );
     assert( flagOffset < data_.flags.size() );
 
@@ -860,12 +823,12 @@ template<uint32_t dim, template<uint32_t> class STOREE>
 template<PLACEMENT place> 
 inline void LocalVariableStorage<dim,STOREE>::Store( uint32_t ip, const csmp::INDEX<SCALAR,place>& idx, const ScalarVariable& sc )
   {
-    const int_type offset(DATA_OFFSET_IP);
-    const int_type flagOffset(FLAG_OFFSET_IP);
+    const int_type offset(localVariableDispatch::integrationPointDataOffset( idx, ip ));
+    const int_type flagOffset(localVariableDispatch::integrationPointFlagOffset( idx, ip ));
 
     static_assert( place == ELEMENT_INTEGRATION_POINT || place == FACE_INTEGRATION_POINT || place == INTER_FACE_INTEGRATION_POINT, "LocalVariableStorage: STOREE type does not match IP PLACEMENT enumeration" );
     static_assert( TypeMatchesVariableType<ScalarVariable,SCALAR>::value, "LocalVariableStorage: variable type does not match VARIABLE_TYPE enumeration" );
-    assert( ip < IPS_SI );
+    assert( ip < localVariableDispatch::integrationPoints( static_cast<const STOREE<dim>*>(this) ) );
     assert( offset < data_.data.size() );
     assert( flagOffset < data_.flags.size() );
 
@@ -879,11 +842,11 @@ template<uint32_t dim, template<uint32_t> class STOREE>
 template<PLACEMENT place> 
 inline VARIABLE_FLAG LocalVariableStorage<dim,STOREE>::Status( uint32_t ip, const csmp::INDEX<SCALAR,place>& idx ) const
   {
-    const int_type flagOffset(FLAG_OFFSET_IP);
+    const int_type flagOffset(localVariableDispatch::integrationPointFlagOffset( idx, ip ));
 
     static_assert( place == ELEMENT_INTEGRATION_POINT || place == FACE_INTEGRATION_POINT || place == INTER_FACE_INTEGRATION_POINT, "LocalVariableStorage: STOREE type does not match IP PLACEMENT enumeration" );
     static_assert( TypeMatchesVariableType<ScalarVariable,SCALAR>::value, "LocalVariableStorage: variable type does not match VARIABLE_TYPE enumeration" );
-    assert( ip < IPS_SI );
+    assert( ip < localVariableDispatch::integrationPoints( static_cast<const STOREE<dim>*>(this) ) );
     assert( flagOffset < data_.flags.size() );
 
     return data_.flags[flagOffset];
@@ -895,11 +858,11 @@ template<uint32_t dim, template<uint32_t> class STOREE>
 template<PLACEMENT place> 
 inline VARIABLE_FLAG LocalVariableStorage<dim,STOREE>::Status( uint32_t ip, const csmp::INDEX<ARRAY,place>& idx ) const
   {
-    const int_type flagOffset(FLAG_OFFSET_IP);
+    const int_type flagOffset(localVariableDispatch::integrationPointFlagOffset( idx, ip ));
 
     static_assert( place == ELEMENT_INTEGRATION_POINT || place == FACE_INTEGRATION_POINT || place == INTER_FACE_INTEGRATION_POINT, "LocalVariableStorage: STOREE type does not match IP PLACEMENT enumeration" );
     static_assert( TypeMatchesVariableType<ArrayVariable,ARRAY>::value, "LocalVariableStorage: variable type does not match VARIABLE_TYPE enumeration" );
-    assert( ip < IPS_SI );
+    assert( ip < localVariableDispatch::integrationPoints( static_cast<const STOREE<dim>*>(this) ) );
     assert( flagOffset < data_.flags.size() );
 
     return data_.flags[flagOffset];
@@ -912,11 +875,11 @@ template<uint32_t dim, template<uint32_t> class STOREE>
 template<PLACEMENT place> 
 inline VARIABLE_FLAG LocalVariableStorage<dim,STOREE>::Status( uint32_t ip, const csmp::INDEX<VECTOR,place>& idx, int_type i ) const
   {
-    const int_type flagOffset(FLAG_OFFSET_IP);
+    const int_type flagOffset(localVariableDispatch::integrationPointFlagOffset( idx, ip ));
 
     static_assert( place == ELEMENT_INTEGRATION_POINT || place == FACE_INTEGRATION_POINT || place == INTER_FACE_INTEGRATION_POINT, "LocalVariableStorage: STOREE type does not match IP PLACEMENT enumeration" );
     static_assert( TemplateTypeMatchesVariableType<VectorVariable,VECTOR>::value, "LocalVariableStorage: variable type does not match VARIABLE_TYPE enumeration" );
-    assert( ip < IPS_SI );
+    assert( ip < localVariableDispatch::integrationPoints( static_cast<const STOREE<dim>*>(this) ) );
     assert( i < dim );
     assert( flagOffset+i < data_.flags.size() );
 
@@ -929,11 +892,11 @@ template<uint32_t dim, template<uint32_t> class STOREE>
 template<PLACEMENT place> 
 inline VARIABLE_FLAG LocalVariableStorage<dim,STOREE>::Status( uint32_t ip, const csmp::INDEX<TENSOR,place>& idx, int_type i ) const
   {
-    const int_type flagOffset(FLAG_OFFSET_IP);
+    const int_type flagOffset(localVariableDispatch::integrationPointFlagOffset( idx, ip ));
 
     static_assert( place == ELEMENT_INTEGRATION_POINT || place == FACE_INTEGRATION_POINT || place == INTER_FACE_INTEGRATION_POINT, "LocalVariableStorage: STOREE type does not match IP PLACEMENT enumeration" );
     static_assert( TemplateTypeMatchesVariableType<TensorVariable,TENSOR>::value, "LocalVariableStorage: variable type does not match VARIABLE_TYPE enumeration" );
-    assert( ip < IPS_SI );
+    assert( ip < localVariableDispatch::integrationPoints( static_cast<const STOREE<dim>*>(this) ) );
     assert( i < dim );
     assert( flagOffset+i < data_.flags.size() );
 
@@ -945,11 +908,11 @@ template<uint32_t dim, template<uint32_t> class STOREE>
 template<PLACEMENT place> 
 inline VARIABLE_FLAG LocalVariableStorage<dim,STOREE>::Status( uint32_t ip, const csmp::INDEX<FLAGGEDARRAY,place>& idx, int_type i ) const
   {
-    const int_type flagOffset(FLAG_OFFSET_IP);
+    const int_type flagOffset(localVariableDispatch::integrationPointFlagOffset( idx, ip ));
 
     static_assert( place == ELEMENT_INTEGRATION_POINT || place == FACE_INTEGRATION_POINT || place == INTER_FACE_INTEGRATION_POINT, "LocalVariableStorage: STOREE type does not match IP PLACEMENT enumeration" );
     static_assert( TypeMatchesVariableType<FlaggedArrayVariable,FLAGGEDARRAY>::value, "LocalVariableStorage: variable type does not match VARIABLE_TYPE enumeration" );
-    assert( ip < IPS_SI );
+    assert( ip < localVariableDispatch::integrationPoints( static_cast<const STOREE<dim>*>(this) ) );
     const int_type array_length(idx.flagDepth);
     assert( i < array_length );
     assert( flagOffset+i < data_.flags.size() );
@@ -965,11 +928,11 @@ template<uint32_t dim, template<uint32_t> class STOREE>
 template<PLACEMENT place> 
 inline void LocalVariableStorage<dim,STOREE>::Status( uint32_t ip, const csmp::INDEX<SCALAR,place>& idx, VARIABLE_FLAG flag )
   {
-    const int_type flagOffset(FLAG_OFFSET_IP);
+    const int_type flagOffset(localVariableDispatch::integrationPointFlagOffset( idx, ip ));
 
     static_assert( place == ELEMENT_INTEGRATION_POINT || place == FACE_INTEGRATION_POINT || place == INTER_FACE_INTEGRATION_POINT, "LocalVariableStorage: STOREE type does not match IP PLACEMENT enumeration" );
     static_assert( TypeMatchesVariableType<ScalarVariable,SCALAR>::value, "LocalVariableStorage: variable type does not match VARIABLE_TYPE enumeration" );
-    assert( ip < IPS_SI );
+    assert( ip < localVariableDispatch::integrationPoints( static_cast<const STOREE<dim>*>(this) ) );
     assert( flagOffset < data_.flags.size() );
 
     data_.flags[flagOffset] = flag;
@@ -980,11 +943,11 @@ template<uint32_t dim, template<uint32_t> class STOREE>
 template<PLACEMENT place> 
 inline void LocalVariableStorage<dim,STOREE>::Status( uint32_t ip, const csmp::INDEX<ARRAY,place>& idx, VARIABLE_FLAG flag )
   {
-    const int_type flagOffset(FLAG_OFFSET_IP);
+    const int_type flagOffset(localVariableDispatch::integrationPointFlagOffset( idx, ip ));
 
     static_assert( place == ELEMENT_INTEGRATION_POINT || place == FACE_INTEGRATION_POINT || place == INTER_FACE_INTEGRATION_POINT, "LocalVariableStorage: STOREE type does not match IP PLACEMENT enumeration" );
     static_assert( TypeMatchesVariableType<ArrayVariable,ARRAY>::value, "LocalVariableStorage: variable type does not match VARIABLE_TYPE enumeration" );
-    assert( ip < IPS_SI );
+    assert( ip < localVariableDispatch::integrationPoints( static_cast<const STOREE<dim>*>(this) ) );
     assert( flagOffset < data_.flags.size() );
 
     data_.flags[flagOffset] = flag;
@@ -996,11 +959,11 @@ template<uint32_t dim, template<uint32_t> class STOREE>
 template<PLACEMENT place> 
 inline void LocalVariableStorage<dim,STOREE>::Status( uint32_t ip, const csmp::INDEX<VECTOR,place>& idx, int_type i, VARIABLE_FLAG flag )
   {
-    const int_type flagOffset(FLAG_OFFSET_IP);
+    const int_type flagOffset(localVariableDispatch::integrationPointFlagOffset( idx, ip ));
 
     static_assert( place == ELEMENT_INTEGRATION_POINT || place == FACE_INTEGRATION_POINT || place == INTER_FACE_INTEGRATION_POINT, "LocalVariableStorage: STOREE type does not match IP PLACEMENT enumeration" );
     static_assert( TemplateTypeMatchesVariableType<VectorVariable,VECTOR>::value, "LocalVariableStorage: variable type does not match VARIABLE_TYPE enumeration" );
-    assert( ip < IPS_SI );
+    assert( ip < localVariableDispatch::integrationPoints( static_cast<const STOREE<dim>*>(this) ) );
     assert( i < dim );
     assert( flagOffset+i < data_.flags.size() );
 
@@ -1012,11 +975,11 @@ template<uint32_t dim, template<uint32_t> class STOREE>
 template<PLACEMENT place> 
 inline void LocalVariableStorage<dim,STOREE>::Status( uint32_t ip, const csmp::INDEX<TENSOR,place>& idx, int_type i, VARIABLE_FLAG flag )
   {
-    const int_type flagOffset(FLAG_OFFSET_IP);
+    const int_type flagOffset(localVariableDispatch::integrationPointFlagOffset( idx, ip ));
 
     static_assert( place == ELEMENT_INTEGRATION_POINT || place == FACE_INTEGRATION_POINT || place == INTER_FACE_INTEGRATION_POINT, "LocalVariableStorage: STOREE type does not match IP PLACEMENT enumeration" );
     static_assert( TemplateTypeMatchesVariableType<TensorVariable,TENSOR>::value, "LocalVariableStorage: variable type does not match VARIABLE_TYPE enumeration" );
-    assert( ip < IPS_SI );
+    assert( ip < localVariableDispatch::integrationPoints( static_cast<const STOREE<dim>*>(this) ) );
     assert( i < dim );
     assert( flagOffset+i < data_.flags.size() );
 
@@ -1028,12 +991,12 @@ template<uint32_t dim, template<uint32_t> class STOREE>
 template<PLACEMENT place> 
 inline void LocalVariableStorage<dim,STOREE>::Status( uint32_t ip, const csmp::INDEX<FLAGGEDARRAY,place>& idx, int_type i, VARIABLE_FLAG flag )
   {
-    const int_type flagOffset(FLAG_OFFSET_IP);
+    const int_type flagOffset(localVariableDispatch::integrationPointFlagOffset( idx, ip ));
 
     static_assert( place == ELEMENT_INTEGRATION_POINT || place == FACE_INTEGRATION_POINT || place == INTER_FACE_INTEGRATION_POINT, "LocalVariableStorage: STOREE type does not match IP PLACEMENT enumeration" );
     static_assert( TypeMatchesVariableType<FlaggedArrayVariable,FLAGGEDARRAY>::value, "LocalVariableStorage: variable type does not match VARIABLE_TYPE enumeration" );
 #ifndef NDEBUG
-  assert( ip < IPS_SI );
+  assert( ip < localVariableDispatch::integrationPoints( static_cast<const STOREE<dim>*>(this) ) );
   const int_type array_length(idx.flagDepth);
   assert( i < array_length );
   assert( flagOffset+i < data_.flags.size() );
@@ -1048,12 +1011,12 @@ template<uint32_t dim, template<uint32_t> class STOREE>
 template<PLACEMENT place> 
 inline void LocalVariableStorage<dim,STOREE>::Store( uint32_t ip, const csmp::INDEX<VECTOR,place>& idx, const VectorVariable<dim>& vc )
   {
-    const int_type offset(DATA_OFFSET_IP);
-    const int_type flagOffset(FLAG_OFFSET_IP);
+    const int_type offset(localVariableDispatch::integrationPointDataOffset( idx, ip ));
+    const int_type flagOffset(localVariableDispatch::integrationPointFlagOffset( idx, ip ));
 
     static_assert( place == ELEMENT_INTEGRATION_POINT || place == FACE_INTEGRATION_POINT || place == INTER_FACE_INTEGRATION_POINT, "LocalVariableStorage: STOREE type does not match IP PLACEMENT enumeration" );
     static_assert( TemplateTypeMatchesVariableType<VectorVariable,VECTOR>::value, "LocalVariableStorage: variable type does not match VARIABLE_TYPE enumeration" );
-    assert( ip < IPS_SI );
+    assert( ip < localVariableDispatch::integrationPoints( static_cast<const STOREE<dim>*>(this) ) );
     assert( offset+dim-1 < data_.data.size() );
     assert( flagOffset+dim-1 < data_.flags.size() );
 
@@ -1069,12 +1032,12 @@ template<uint32_t dim, template<uint32_t> class STOREE>
 template<PLACEMENT place> 
 inline void LocalVariableStorage<dim,STOREE>::Read( uint32_t ip, const csmp::INDEX<VECTOR,place>& idx, VectorVariable<dim>& vc ) const
   {
-    const int_type offset(DATA_OFFSET_IP);
-    const int_type flagOffset(FLAG_OFFSET_IP);
+    const int_type offset(localVariableDispatch::integrationPointDataOffset( idx, ip ));
+    const int_type flagOffset(localVariableDispatch::integrationPointFlagOffset( idx, ip ));
 
     static_assert( place == ELEMENT_INTEGRATION_POINT || place == FACE_INTEGRATION_POINT || place == INTER_FACE_INTEGRATION_POINT, "LocalVariableStorage: STOREE type does not match IP PLACEMENT enumeration" );
     static_assert( TemplateTypeMatchesVariableType<VectorVariable,VECTOR>::value, "LocalVariableStorage: variable type does not match VARIABLE_TYPE enumeration" );
-    assert( ip < IPS_SI );
+    assert( ip < localVariableDispatch::integrationPoints( static_cast<const STOREE<dim>*>(this) ) );
     assert( offset+dim-1 < data_.data.size() );
     assert( flagOffset+dim-1 < data_.flags.size() );
 
@@ -1090,12 +1053,12 @@ template<uint32_t dim, template<uint32_t> class STOREE>
 template<PLACEMENT place> 
 inline void LocalVariableStorage<dim,STOREE>::Store( uint32_t ip, const csmp::INDEX<TENSOR,place>& idx, const TensorVariable<dim>& ts )
   {
-    const int_type offset(DATA_OFFSET_IP);
-    const int_type flagOffset(FLAG_OFFSET_IP);
+    const int_type offset(localVariableDispatch::integrationPointDataOffset( idx, ip ));
+    const int_type flagOffset(localVariableDispatch::integrationPointFlagOffset( idx, ip ));
 
     static_assert( place == ELEMENT_INTEGRATION_POINT || place == FACE_INTEGRATION_POINT || place == INTER_FACE_INTEGRATION_POINT, "LocalVariableStorage: STOREE type does not match IP PLACEMENT enumeration" );
     static_assert( TemplateTypeMatchesVariableType<TensorVariable,TENSOR>::value, "LocalVariableStorage: variable type does not match VARIABLE_TYPE enumeration" );
-    assert( ip < IPS_SI );
+    assert( ip < localVariableDispatch::integrationPoints( static_cast<const STOREE<dim>*>(this) ) );
     assert( offset+dim*dim-1 < data_.data.size() );
     assert( flagOffset+dim-1 < data_.flags.size() );
 
@@ -1113,12 +1076,12 @@ template<uint32_t dim, template<uint32_t> class STOREE>
 template<PLACEMENT place> 
 inline void LocalVariableStorage<dim,STOREE>::Read( uint32_t ip, const csmp::INDEX<TENSOR,place>& idx, TensorVariable<dim>& ts ) const
   {
-    const int_type offset(DATA_OFFSET_IP);
-    const int_type flagOffset(FLAG_OFFSET_IP);
+    const int_type offset(localVariableDispatch::integrationPointDataOffset( idx, ip ));
+    const int_type flagOffset(localVariableDispatch::integrationPointFlagOffset( idx, ip ));
 
     static_assert( place == ELEMENT_INTEGRATION_POINT || place == FACE_INTEGRATION_POINT || place == INTER_FACE_INTEGRATION_POINT, "LocalVariableStorage: STOREE type does not match IP PLACEMENT enumeration" );
     static_assert( TemplateTypeMatchesVariableType<TensorVariable,TENSOR>::value, "LocalVariableStorage: variable type does not match VARIABLE_TYPE enumeration" );
-    assert( ip < IPS_SI );
+    assert( ip < localVariableDispatch::integrationPoints( static_cast<const STOREE<dim>*>(this) ) );
     assert( offset+dim*dim-1 < data_.data.size() );
     assert( flagOffset+dim-1 < data_.flags.size() );
 
@@ -1135,13 +1098,13 @@ template<uint32_t dim, template<uint32_t> class STOREE>
 template<PLACEMENT place> 
 inline void LocalVariableStorage<dim,STOREE>::Store( uint32_t ip, const csmp::INDEX<ARRAY,place>& idx, const ArrayVariable& av )
   {
-    const int_type offset(DATA_OFFSET_IP);
-    const int_type flagOffset(FLAG_OFFSET_IP);
+    const int_type offset(localVariableDispatch::integrationPointDataOffset( idx, ip ));
+    const int_type flagOffset(localVariableDispatch::integrationPointFlagOffset( idx, ip ));
     const int_type arraySize( idx.dataDepth );
 
     static_assert( place == ELEMENT_INTEGRATION_POINT || place == FACE_INTEGRATION_POINT || place == INTER_FACE_INTEGRATION_POINT, "LocalVariableStorage: STOREE type does not match IP PLACEMENT enumeration" );
     static_assert( TypeMatchesVariableType<ArrayVariable,ARRAY>::value, "LocalVariableStorage: variable type does not match VARIABLE_TYPE enumeration" );
-    assert( ip < IPS_SI );
+    assert( ip < localVariableDispatch::integrationPoints( static_cast<const STOREE<dim>*>(this) ) );
     assert( av.Size() == idx.dataDepth );
     assert( offset+arraySize-1 < data_.data.size() );
     assert( flagOffset< data_.flags.size() );
@@ -1157,13 +1120,13 @@ template<uint32_t dim, template<uint32_t> class STOREE>
 template<PLACEMENT place> 
 inline void LocalVariableStorage<dim,STOREE>::Read( uint32_t ip, const csmp::INDEX<ARRAY,place>& idx, ArrayVariable& av ) const
   {
-    const int_type offset(DATA_OFFSET_IP);
-    const int_type flagOffset(FLAG_OFFSET_IP);
+    const int_type offset(localVariableDispatch::integrationPointDataOffset( idx, ip ));
+    const int_type flagOffset(localVariableDispatch::integrationPointFlagOffset( idx, ip ));
     const int_type arraySize( idx.dataDepth );
 
     static_assert( place == ELEMENT_INTEGRATION_POINT || place == FACE_INTEGRATION_POINT || place == INTER_FACE_INTEGRATION_POINT, "LocalVariableStorage: STOREE type does not match IP PLACEMENT enumeration" );
     static_assert( TypeMatchesVariableType<ArrayVariable,ARRAY>::value, "LocalVariableStorage: variable type does not match VARIABLE_TYPE enumeration" );
-    assert( ip < IPS_SI );
+    assert( ip < localVariableDispatch::integrationPoints( static_cast<const STOREE<dim>*>(this) ) );
     assert( av.Size() == idx.dataDepth );
     assert( offset+arraySize-1 < data_.data.size() );
     assert( flagOffset < data_.flags.size() );
@@ -1180,13 +1143,13 @@ template<uint32_t dim, template<uint32_t> class STOREE>
 template<PLACEMENT place> 
 inline void LocalVariableStorage<dim,STOREE>::Store( uint32_t ip, const csmp::INDEX<FLAGGEDARRAY,place>& idx, const FlaggedArrayVariable& av )
   {
-    const int_type offset(DATA_OFFSET_IP);
-    const int_type flagOffset(FLAG_OFFSET_IP);
+    const int_type offset(localVariableDispatch::integrationPointDataOffset( idx, ip ));
+    const int_type flagOffset(localVariableDispatch::integrationPointFlagOffset( idx, ip ));
     const int_type arraySize( idx.dataDepth );
 
     static_assert( place == ELEMENT_INTEGRATION_POINT || place == FACE_INTEGRATION_POINT || place == INTER_FACE_INTEGRATION_POINT, "LocalVariableStorage: STOREE type does not match IP PLACEMENT enumeration" );
     static_assert( TypeMatchesVariableType<FlaggedArrayVariable,FLAGGEDARRAY>::value, "LocalVariableStorage: variable type does not match VARIABLE_TYPE enumeration" );
-    assert( ip < IPS_SI );
+    assert( ip < localVariableDispatch::integrationPoints( static_cast<const STOREE<dim>*>(this) ) );
     assert( av.Size() == idx.dataDepth );
     assert( offset+arraySize-1 < data_.data.size() );
     assert( flagOffset+arraySize-1 < data_.flags.size() );
@@ -1204,13 +1167,13 @@ template<uint32_t dim, template<uint32_t> class STOREE>
 template<PLACEMENT place> 
 inline void LocalVariableStorage<dim,STOREE>::Read( uint32_t ip, const csmp::INDEX<FLAGGEDARRAY,place>& idx, FlaggedArrayVariable& av ) const
   {
-    const int_type offset(DATA_OFFSET_IP);
-    const int_type flagOffset(FLAG_OFFSET_IP);
+    const int_type offset(localVariableDispatch::integrationPointDataOffset( idx, ip ));
+    const int_type flagOffset(localVariableDispatch::integrationPointFlagOffset( idx, ip ));
     const int_type arraySize( idx.dataDepth );
 
     static_assert( place == ELEMENT_INTEGRATION_POINT || place == FACE_INTEGRATION_POINT || place == INTER_FACE_INTEGRATION_POINT, "LocalVariableStorage: STOREE type does not match IP PLACEMENT enumeration" );
     static_assert( TypeMatchesVariableType<FlaggedArrayVariable,FLAGGEDARRAY>::value, "LocalVariableStorage: variable type does not match VARIABLE_TYPE enumeration" );
-    assert( ip < IPS_SI );
+    assert( ip < localVariableDispatch::integrationPoints( static_cast<const STOREE<dim>*>(this) ) );
     assert( av.Size() == idx.dataDepth );
     assert( offset+arraySize-1 < data_.data.size() );
     assert( flagOffset+arraySize-1 < data_.flags.size() );
@@ -1236,7 +1199,7 @@ inline double LocalVariableStorage<dim,STOREE>::Read( uint32_t sector_or_facet, 
     static_assert( TypeMatchesVariableType<ScalarVariable,SCALAR>::value, "LocalVariableStorage: variable type does not match VARIABLE_TYPE enumeration" );
     static_assert( place == SECTOR_INTEGRATION_POINT || place == FACET_INTEGRATION_POINT ||
                    place == FACE_SECTOR_INTEGRATION_POINT || place == INTER_FACE_SECTOR_INTEGRATION_POINT ||
-                   place == FACE_FACET_INTEGRATION_POINT || idx.place == INTER_FACE_FACET_INTEGRATION_POINT,
+                   place == FACE_FACET_INTEGRATION_POINT || place == INTER_FACE_FACET_INTEGRATION_POINT,
                   "LocalVariableStorage: STOREE type does not match VARIABLE placement" );
 
     // offset to first instance of idx variable in the data vector
@@ -1261,7 +1224,7 @@ inline void LocalVariableStorage<dim,STOREE>::Read( uint32_t sector_or_facet, ui
     static_assert( TypeMatchesVariableType<ScalarVariable,SCALAR>::value, "LocalVariableStorage: variable type does not match VARIABLE_TYPE enumeration" );
     static_assert( place == SECTOR_INTEGRATION_POINT || place == FACET_INTEGRATION_POINT ||
                    place == FACE_SECTOR_INTEGRATION_POINT || place == INTER_FACE_SECTOR_INTEGRATION_POINT ||
-                   place == FACE_FACET_INTEGRATION_POINT || idx.place == INTER_FACE_FACET_INTEGRATION_POINT,
+                   place == FACE_FACET_INTEGRATION_POINT || place == INTER_FACE_FACET_INTEGRATION_POINT,
                   "LocalVariableStorage: STOREE type does not match VARIABLE placement" );
 
     const STOREE<dim>* const storeePtr = static_cast<const STOREE<dim>*>(this);
@@ -1291,7 +1254,7 @@ inline void LocalVariableStorage<dim,STOREE>::Store( uint32_t sector_or_facet, u
     static_assert( TypeMatchesVariableType<ScalarVariable,SCALAR>::value, "LocalVariableStorage: variable type does not match VARIABLE_TYPE enumeration" );
     static_assert( place == SECTOR_INTEGRATION_POINT || place == FACET_INTEGRATION_POINT ||
                    place == FACE_SECTOR_INTEGRATION_POINT || place == INTER_FACE_SECTOR_INTEGRATION_POINT ||
-                   place == FACE_FACET_INTEGRATION_POINT || idx.place == INTER_FACE_FACET_INTEGRATION_POINT,
+                   place == FACE_FACET_INTEGRATION_POINT || place == INTER_FACE_FACET_INTEGRATION_POINT,
                   "LocalVariableStorage: STOREE type does not match VARIABLE placement" );
 
     const STOREE<dim>* const storeePtr = static_cast<const STOREE<dim>*>(this);
@@ -1322,7 +1285,7 @@ inline VARIABLE_FLAG LocalVariableStorage<dim,STOREE>::Status( uint32_t sector_o
     static_assert( TypeMatchesVariableType<ScalarVariable,SCALAR>::value, "LocalVariableStorage: variable type does not match VARIABLE_TYPE enumeration" );
     static_assert( place == SECTOR_INTEGRATION_POINT || place == FACET_INTEGRATION_POINT ||
                    place == FACE_SECTOR_INTEGRATION_POINT || place == INTER_FACE_SECTOR_INTEGRATION_POINT ||
-                   place == FACE_FACET_INTEGRATION_POINT || idx.place == INTER_FACE_FACET_INTEGRATION_POINT,
+                   place == FACE_FACET_INTEGRATION_POINT || place == INTER_FACE_FACET_INTEGRATION_POINT,
                   "LocalVariableStorage: STOREE type does not match VARIABLE placement" );
 
     const STOREE<dim>* const storeePtr = static_cast<const STOREE<dim>*>(this);
@@ -1344,7 +1307,7 @@ inline VARIABLE_FLAG LocalVariableStorage<dim,STOREE>::Status( uint32_t sector_o
     static_assert( TypeMatchesVariableType<ArrayVariable,ARRAY>::value, "LocalVariableStorage: variable type does not match VARIABLE_TYPE enumeration" );
     static_assert( place == SECTOR_INTEGRATION_POINT || place == FACET_INTEGRATION_POINT ||
                    place == FACE_SECTOR_INTEGRATION_POINT || place == INTER_FACE_SECTOR_INTEGRATION_POINT ||
-                   place == FACE_FACET_INTEGRATION_POINT || idx.place == INTER_FACE_FACET_INTEGRATION_POINT,
+                   place == FACE_FACET_INTEGRATION_POINT || place == INTER_FACE_FACET_INTEGRATION_POINT,
                   "LocalVariableStorage: STOREE type does not match VARIABLE placement" );
 
     const STOREE<dim>* const storeePtr = static_cast<const STOREE<dim>*>(this);
@@ -1369,7 +1332,7 @@ inline VARIABLE_FLAG LocalVariableStorage<dim,STOREE>::Status( uint32_t sector_o
     static_assert( TemplateTypeMatchesVariableType<VectorVariable,VECTOR>::value, "LocalVariableStorage: variable type does not match VARIABLE_TYPE enumeration" );
     static_assert( place == SECTOR_INTEGRATION_POINT || place == FACET_INTEGRATION_POINT ||
                    place == FACE_SECTOR_INTEGRATION_POINT || place == INTER_FACE_SECTOR_INTEGRATION_POINT ||
-                   place == FACE_FACET_INTEGRATION_POINT || idx.place == INTER_FACE_FACET_INTEGRATION_POINT,
+                   place == FACE_FACET_INTEGRATION_POINT || place == INTER_FACE_FACET_INTEGRATION_POINT,
                   "LocalVariableStorage: STOREE type does not match VARIABLE placement" );
 
     const STOREE<dim>* const storeePtr = static_cast<const STOREE<dim>*>(this);
@@ -1395,7 +1358,7 @@ inline VARIABLE_FLAG LocalVariableStorage<dim,STOREE>::Status( uint32_t sector_o
     static_assert( TemplateTypeMatchesVariableType<TensorVariable,TENSOR>::value, "LocalVariableStorage: variable type does not match VARIABLE_TYPE enumeration" );
     static_assert( place == SECTOR_INTEGRATION_POINT || place == FACET_INTEGRATION_POINT ||
                    place == FACE_SECTOR_INTEGRATION_POINT || place == INTER_FACE_SECTOR_INTEGRATION_POINT ||
-                   place == FACE_FACET_INTEGRATION_POINT || idx.place == INTER_FACE_FACET_INTEGRATION_POINT,
+                   place == FACE_FACET_INTEGRATION_POINT || place == INTER_FACE_FACET_INTEGRATION_POINT,
                   "LocalVariableStorage: STOREE type does not match VARIABLE placement" );
 
     const STOREE<dim>* const storeePtr = static_cast<const STOREE<dim>*>(this);
@@ -1421,7 +1384,7 @@ inline VARIABLE_FLAG LocalVariableStorage<dim,STOREE>::Status( uint32_t sector_o
     static_assert( TypeMatchesVariableType<FlaggedArrayVariable,FLAGGEDARRAY>::value, "LocalVariableStorage: variable type does not match VARIABLE_TYPE enumeration" );
     static_assert( place == SECTOR_INTEGRATION_POINT || place == FACET_INTEGRATION_POINT ||
                    place == FACE_SECTOR_INTEGRATION_POINT || place == INTER_FACE_SECTOR_INTEGRATION_POINT ||
-                   place == FACE_FACET_INTEGRATION_POINT || idx.place == INTER_FACE_FACET_INTEGRATION_POINT,
+                   place == FACE_FACET_INTEGRATION_POINT || place == INTER_FACE_FACET_INTEGRATION_POINT,
                   "LocalVariableStorage: STOREE type does not match VARIABLE placement" );
 
     const STOREE<dim>* const storeePtr = static_cast<const STOREE<dim>*>(this);
@@ -1450,7 +1413,7 @@ inline void LocalVariableStorage<dim,STOREE>::Status( uint32_t sector_or_facet, 
     static_assert( TypeMatchesVariableType<ScalarVariable,SCALAR>::value, "LocalVariableStorage: variable type does not match VARIABLE_TYPE enumeration" );
     static_assert( place == SECTOR_INTEGRATION_POINT || place == FACET_INTEGRATION_POINT ||
                    place == FACE_SECTOR_INTEGRATION_POINT || place == INTER_FACE_SECTOR_INTEGRATION_POINT ||
-                   place == FACE_FACET_INTEGRATION_POINT || idx.place == INTER_FACE_FACET_INTEGRATION_POINT,
+                   place == FACE_FACET_INTEGRATION_POINT || place == INTER_FACE_FACET_INTEGRATION_POINT,
                   "LocalVariableStorage: STOREE type does not match VARIABLE placement" );
 
     const STOREE<dim>* const storeePtr = static_cast<const STOREE<dim>*>(this);
@@ -1475,7 +1438,7 @@ inline void LocalVariableStorage<dim,STOREE>::Status( uint32_t sector_or_facet, 
     static_assert( TypeMatchesVariableType<ArrayVariable,ARRAY>::value, "LocalVariableStorage: variable type does not match VARIABLE_TYPE enumeration" );
     static_assert( place == SECTOR_INTEGRATION_POINT || place == FACET_INTEGRATION_POINT ||
                    place == FACE_SECTOR_INTEGRATION_POINT || place == INTER_FACE_SECTOR_INTEGRATION_POINT ||
-                   place == FACE_FACET_INTEGRATION_POINT || idx.place == INTER_FACE_FACET_INTEGRATION_POINT,
+                   place == FACE_FACET_INTEGRATION_POINT || place == INTER_FACE_FACET_INTEGRATION_POINT,
                   "LocalVariableStorage: STOREE type does not match VARIABLE placement" );
 
     const STOREE<dim>* const storeePtr = static_cast<const STOREE<dim>*>(this);
@@ -1501,7 +1464,7 @@ inline void LocalVariableStorage<dim,STOREE>::Status( uint32_t sector_or_facet, 
     static_assert( TemplateTypeMatchesVariableType<VectorVariable,VECTOR>::value, "LocalVariableStorage: variable type does not match VARIABLE_TYPE enumeration" );
     static_assert( place == SECTOR_INTEGRATION_POINT || place == FACET_INTEGRATION_POINT ||
                    place == FACE_SECTOR_INTEGRATION_POINT || place == INTER_FACE_SECTOR_INTEGRATION_POINT ||
-                   place == FACE_FACET_INTEGRATION_POINT || idx.place == INTER_FACE_FACET_INTEGRATION_POINT,
+                   place == FACE_FACET_INTEGRATION_POINT || place == INTER_FACE_FACET_INTEGRATION_POINT,
                   "LocalVariableStorage: STOREE type does not match VARIABLE placement" );
 
     const STOREE<dim>* const storeePtr = static_cast<const STOREE<dim>*>(this);
@@ -1526,7 +1489,7 @@ inline void LocalVariableStorage<dim,STOREE>::Status( uint32_t sector_or_facet, 
     static_assert( TemplateTypeMatchesVariableType<TensorVariable,TENSOR>::value, "LocalVariableStorage: variable type does not match VARIABLE_TYPE enumeration" );
     static_assert( place == SECTOR_INTEGRATION_POINT || place == FACET_INTEGRATION_POINT ||
                    place == FACE_SECTOR_INTEGRATION_POINT || place == INTER_FACE_SECTOR_INTEGRATION_POINT ||
-                   place == FACE_FACET_INTEGRATION_POINT || idx.place == INTER_FACE_FACET_INTEGRATION_POINT,
+                   place == FACE_FACET_INTEGRATION_POINT || place == INTER_FACE_FACET_INTEGRATION_POINT,
                   "LocalVariableStorage: STOREE type does not match VARIABLE placement" );
 
     const STOREE<dim>* const storeePtr = static_cast<const STOREE<dim>*>(this);
@@ -1551,7 +1514,7 @@ inline void LocalVariableStorage<dim,STOREE>::Status( uint32_t sector_or_facet, 
     static_assert( TypeMatchesVariableType<FlaggedArrayVariable,FLAGGEDARRAY>::value, "LocalVariableStorage: variable type does not match VARIABLE_TYPE enumeration" );
     static_assert( place == SECTOR_INTEGRATION_POINT || place == FACET_INTEGRATION_POINT ||
                    place == FACE_SECTOR_INTEGRATION_POINT || place == INTER_FACE_SECTOR_INTEGRATION_POINT ||
-                   place == FACE_FACET_INTEGRATION_POINT || idx.place == INTER_FACE_FACET_INTEGRATION_POINT,
+                   place == FACE_FACET_INTEGRATION_POINT || place == INTER_FACE_FACET_INTEGRATION_POINT,
                   "LocalVariableStorage: STOREE type does not match VARIABLE placement" );
 
     const STOREE<dim>* const storeePtr = static_cast<const STOREE<dim>*>(this);
@@ -1579,7 +1542,7 @@ inline void LocalVariableStorage<dim,STOREE>::Store( uint32_t sector_or_facet, u
     static_assert( TemplateTypeMatchesVariableType<VectorVariable,VECTOR>::value, "LocalVariableStorage: variable type does not match VARIABLE_TYPE enumeration" );
     static_assert( place == SECTOR_INTEGRATION_POINT || place == FACET_INTEGRATION_POINT ||
                    place == FACE_SECTOR_INTEGRATION_POINT || place == INTER_FACE_SECTOR_INTEGRATION_POINT ||
-                   place == FACE_FACET_INTEGRATION_POINT || idx.place == INTER_FACE_FACET_INTEGRATION_POINT,
+                   place == FACE_FACET_INTEGRATION_POINT || place == INTER_FACE_FACET_INTEGRATION_POINT,
                   "LocalVariableStorage: STOREE type does not match VARIABLE placement" );
 
     const STOREE<dim>* const storeePtr = static_cast<const STOREE<dim>*>(this);
@@ -1611,7 +1574,7 @@ inline void LocalVariableStorage<dim,STOREE>::Read( uint32_t sector_or_facet, ui
     static_assert( TemplateTypeMatchesVariableType<VectorVariable,VECTOR>::value, "LocalVariableStorage: variable type does not match VARIABLE_TYPE enumeration" );
     static_assert( place == SECTOR_INTEGRATION_POINT || place == FACET_INTEGRATION_POINT ||
                    place == FACE_SECTOR_INTEGRATION_POINT || place == INTER_FACE_SECTOR_INTEGRATION_POINT ||
-                   place == FACE_FACET_INTEGRATION_POINT || idx.place == INTER_FACE_FACET_INTEGRATION_POINT,
+                   place == FACE_FACET_INTEGRATION_POINT || place == INTER_FACE_FACET_INTEGRATION_POINT,
                   "LocalVariableStorage: STOREE type does not match VARIABLE placement" );
 
     const STOREE<dim>* const storeePtr = static_cast<const STOREE<dim>*>(this);
@@ -1643,7 +1606,7 @@ inline void LocalVariableStorage<dim,STOREE>::Store( uint32_t sector_or_facet, u
     static_assert( TemplateTypeMatchesVariableType<TensorVariable,TENSOR>::value, "LocalVariableStorage: variable type does not match VARIABLE_TYPE enumeration" );
     static_assert( place == SECTOR_INTEGRATION_POINT || place == FACET_INTEGRATION_POINT ||
                    place == FACE_SECTOR_INTEGRATION_POINT || place == INTER_FACE_SECTOR_INTEGRATION_POINT ||
-                   place == FACE_FACET_INTEGRATION_POINT || idx.place == INTER_FACE_FACET_INTEGRATION_POINT,
+                   place == FACE_FACET_INTEGRATION_POINT || place == INTER_FACE_FACET_INTEGRATION_POINT,
                   "LocalVariableStorage: STOREE type does not match VARIABLE placement" );
 
     const STOREE<dim>* const storeePtr = static_cast<const STOREE<dim>*>(this);
@@ -1674,7 +1637,7 @@ inline void LocalVariableStorage<dim,STOREE>::Read( uint32_t sector_or_facet, ui
     static_assert( TemplateTypeMatchesVariableType<TensorVariable,TENSOR>::value, "LocalVariableStorage: variable type does not match VARIABLE_TYPE enumeration" );
     static_assert( place == SECTOR_INTEGRATION_POINT || place == FACET_INTEGRATION_POINT ||
                    place == FACE_SECTOR_INTEGRATION_POINT || place == INTER_FACE_SECTOR_INTEGRATION_POINT ||
-                   place == FACE_FACET_INTEGRATION_POINT || idx.place == INTER_FACE_FACET_INTEGRATION_POINT,
+                   place == FACE_FACET_INTEGRATION_POINT || place == INTER_FACE_FACET_INTEGRATION_POINT,
                   "LocalVariableStorage: STOREE type does not match VARIABLE placement" );
 
     const STOREE<dim>* const storeePtr = static_cast<const STOREE<dim>*>(this);
@@ -1705,7 +1668,7 @@ inline void LocalVariableStorage<dim,STOREE>::Store( uint32_t sector_or_facet, u
     static_assert( TypeMatchesVariableType<ArrayVariable,ARRAY>::value, "LocalVariableStorage: variable type does not match VARIABLE_TYPE enumeration" );
     static_assert( place == SECTOR_INTEGRATION_POINT || place == FACET_INTEGRATION_POINT ||
                    place == FACE_SECTOR_INTEGRATION_POINT || place == INTER_FACE_SECTOR_INTEGRATION_POINT ||
-                   place == FACE_FACET_INTEGRATION_POINT || idx.place == INTER_FACE_FACET_INTEGRATION_POINT,
+                   place == FACE_FACET_INTEGRATION_POINT || place == INTER_FACE_FACET_INTEGRATION_POINT,
                   "LocalVariableStorage: STOREE type does not match VARIABLE placement" );
 
     const STOREE<dim>* const storeePtr = static_cast<const STOREE<dim>*>(this);
@@ -1739,7 +1702,7 @@ inline void LocalVariableStorage<dim,STOREE>::Read( uint32_t sector_or_facet, ui
     static_assert( TypeMatchesVariableType<ArrayVariable,ARRAY>::value, "LocalVariableStorage: variable type does not match VARIABLE_TYPE enumeration" );
     static_assert( place == SECTOR_INTEGRATION_POINT || place == FACET_INTEGRATION_POINT ||
                    place == FACE_SECTOR_INTEGRATION_POINT || place == INTER_FACE_SECTOR_INTEGRATION_POINT ||
-                   place == FACE_FACET_INTEGRATION_POINT || idx.place == INTER_FACE_FACET_INTEGRATION_POINT,
+                   place == FACE_FACET_INTEGRATION_POINT || place == INTER_FACE_FACET_INTEGRATION_POINT,
                   "LocalVariableStorage: STOREE type does not match VARIABLE placement" );
 
     const STOREE<dim>* const storeePtr = static_cast<const STOREE<dim>*>(this);
@@ -1772,7 +1735,7 @@ inline void LocalVariableStorage<dim,STOREE>::Store( uint32_t sector_or_facet, u
     static_assert( TypeMatchesVariableType<FlaggedArrayVariable,FLAGGEDARRAY>::value, "LocalVariableStorage: variable type does not match VARIABLE_TYPE enumeration" );
     static_assert( place == SECTOR_INTEGRATION_POINT || place == FACET_INTEGRATION_POINT ||
                    place == FACE_SECTOR_INTEGRATION_POINT || place == INTER_FACE_SECTOR_INTEGRATION_POINT ||
-                   place == FACE_FACET_INTEGRATION_POINT || idx.place == INTER_FACE_FACET_INTEGRATION_POINT,
+                   place == FACE_FACET_INTEGRATION_POINT || place == INTER_FACE_FACET_INTEGRATION_POINT,
                   "LocalVariableStorage: STOREE type does not match VARIABLE placement" );
 
     const STOREE<dim>* const storeePtr = static_cast<const STOREE<dim>*>(this);
@@ -1805,7 +1768,7 @@ inline void LocalVariableStorage<dim,STOREE>::Read( uint32_t sector_or_facet, ui
     static_assert( TypeMatchesVariableType<FlaggedArrayVariable,FLAGGEDARRAY>::value, "LocalVariableStorage: variable type does not match VARIABLE_TYPE enumeration" );
     static_assert( place == SECTOR_INTEGRATION_POINT || place == FACET_INTEGRATION_POINT ||
                    place == FACE_SECTOR_INTEGRATION_POINT || place == INTER_FACE_SECTOR_INTEGRATION_POINT ||
-                   place == FACE_FACET_INTEGRATION_POINT || idx.place == INTER_FACE_FACET_INTEGRATION_POINT,
+                   place == FACE_FACET_INTEGRATION_POINT || place == INTER_FACE_FACET_INTEGRATION_POINT,
                   "LocalVariableStorage: STOREE type does not match VARIABLE placement" );
 
     const STOREE<dim>* const storeePtr = static_cast<const STOREE<dim>*>(this);

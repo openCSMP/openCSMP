@@ -19,8 +19,12 @@ namespace csmp {
 
 /** comparator less
 
-Provides ordering required by map STL container.
+Provides ordering required by map STL container. Compares the members that identify a variable and its place in the
+storage: two Index objects are equivalent here if and only if operator== holds for these members.
 
+@attention an Index that is tracked by the PropertyDatabase changes when variables are added or deleted. Do not use
+           tracked Index objects as keys of a std::map or std::set across such changes; key such containers by the
+           name of the variable.
 */
 bool Index::operator<( const csmp::Index& i ) const noexcept
 {
@@ -30,8 +34,9 @@ bool Index::operator<( const csmp::Index& i ) const noexcept
     if ( index != i.index ) return index < i.index;
     if ( dataDepth  != i.dataDepth  ) return dataDepth  < i.dataDepth;
     if ( flagDepth  != i.flagDepth  ) return flagDepth  < i.flagDepth;
+    if ( dataOffset != i.dataOffset ) return dataOffset < i.dataOffset;
     if ( flagOffset != i.flagOffset ) return flagOffset < i.flagOffset;
-    return false;   // equal
+    return false;   // equivalent
 }
 
 
@@ -186,7 +191,12 @@ Index::Index( csmp::Index&& idx )
 
 
 
-/// Assignment operator
+/**
+    Copy assignment
+
+    Takes over the data of idx and its registration with the IndexTracker: afterwards this Index is tracked for the
+    same variable as idx, or not tracked at all if idx is not.
+*/
 Index&  Index::operator=( const csmp::Index& idx )
 {
   if ( this != &idx ) {
@@ -199,9 +209,11 @@ Index&  Index::operator=( const csmp::Index& idx )
       flagOffset                = idx.flagOffset;
       localVariables            = idx.localVariables;
       integrationPointVariables = idx.integrationPointVariables;
-      /// attach itself to IndexTracker and vice versa.
+      // The tracking follows the data: this Index gives up the variable it was registered for, and is registered for
+      // the variable of idx if idx is tracked. Left registered for its old variable, it would be turned back into that
+      // variable by the next update of the index references (PropertyDatabase::UpdateIndexReferences()).
+      Detach();
       if( idx.indexTracker ) {
-           Detach();
            // attach this Index to index tracker of the argument index
            idx.indexTracker->Attach( this, &idx );
            // vice versa
@@ -235,10 +247,9 @@ Index&  Index::operator=( csmp::Index&& idx )
     flagOffset                = idx.flagOffset;
     localVariables            = idx.localVariables;
     integrationPointVariables = idx.integrationPointVariables;
-    /// attach itself to IndexTracker and vice versa.
+    // the tracking follows the data, as in the copy assignment: give up the previous registration in any case
+    Detach();
     if( idx.indexTracker ) {
-         // give up previous index tracker
-         Detach();
          idx.indexTracker->Attach( this, &idx );
          // vice versa
          Attach( idx.indexTracker );

@@ -1898,6 +1898,10 @@ void PropertyDatabase<dim>::AttachIndices()
     // attach
     for( auto& prop : propList_ )
       {
+        // A key copied from another database is registered with the tracker of that database (a copy of an Index is
+        // tracked like its source): take it out there, or that tracker keeps a pointer to a key of this database.
+        if ( prop.second.key.indexTracker != nullptr && prop.second.key.indexTracker != &indexTracker_ )
+          prop.second.key.Detach();
         indexTracker_.Attach( &(prop.second.key), prop.second.name );
         prop.second.key.Attach(&indexTracker_);
       }

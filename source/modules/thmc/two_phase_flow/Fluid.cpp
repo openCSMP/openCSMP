@@ -107,8 +107,8 @@ double Fluid<dim,USER>::ViscosityRatio( Element<dim>* const e, uint32_t node ) c
     assert( e != nullptr );
     const double muw = e->N(node)->Read( User()->key_muH2O );
     const double mun = e->N(node)->Read( User()->key_muCO2 );
-    assert( !isnan(muw) );
-    assert( !isnan(mun) );
+    assert( !std::isnan(muw) );
+    assert( !std::isnan(mun) );
     return muw / mun;
  }
 
@@ -119,8 +119,8 @@ double Fluid<dim,USER>::ViscosityRatio( Element<dim>* const e ) const
     assert( e != nullptr );
     const double muw = e->PropertyValueAtBaryCenter( User()->key_muH2O );
     const double mun = e->PropertyValueAtBaryCenter( User()->key_muCO2 );
-    assert( !isnan(muw) );
-    assert( !isnan(mun) );
+    assert( !std::isnan(muw) );
+    assert( !std::isnan(mun) );
     return muw / mun;
  }
 
@@ -142,8 +142,8 @@ double Fluid<dim,USER>::MixtureDensity( Element<dim>* const e, uint32_t node ) c
     assert( e != nullptr );
     const double rhow = e->N(node)->Read( User()->key_rhoH2O );
     const double rhon = e->N(node)->Read( User()->key_rhoCO2 );
-    assert( !isnan(rhow) );
-    assert( !isnan(rhon) );
+    assert( !std::isnan(rhow) );
+    assert( !std::isnan(rhon) );
     return sw * rhow + (1. - sw) * rhon;
  }
 
@@ -155,8 +155,8 @@ double Fluid<dim,USER>::MixtureDensity( Element<dim>* const e ) const
     assert( e != nullptr );
     const double rhow = e->PropertyValueAtBaryCenter( User()->key_rhoH2O );
     const double rhon = e->PropertyValueAtBaryCenter( User()->key_rhoCO2 );
-    assert( !isnan(rhow) );
-    assert( !isnan(rhon) );
+    assert( !std::isnan(rhow) );
+    assert( !std::isnan(rhon) );
     return sw * rhow + (1. - sw) * rhon;
  }
 

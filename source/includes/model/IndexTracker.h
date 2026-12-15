@@ -65,9 +65,9 @@ class IndexTracker {
       /// print all  currently registered Index objects
       void Out() const;
       
-    protected:
-      // We do not want to issue a copy of this. Instead, create a new instance and assign variables.
-      IndexTracker( const IndexTracker& );
+      // A tracker is not copied: the Index objects it tracks point back to it. Create a new instance and attach to it.
+      IndexTracker( const IndexTracker& ) = delete;
+      IndexTracker& operator=( const IndexTracker& ) = delete;
 
     private:
      std::map<csmp::Index*,std::string> trackedIndices_; ///< Pointers to all indices and corresponding parameter name

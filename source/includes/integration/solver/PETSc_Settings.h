@@ -13,7 +13,6 @@
 #include "CSMP_definitions.h"
 #include "SolverSettings.h"
 
-using namespace std;
 
 namespace csmp {
 
@@ -133,8 +132,8 @@ public:
     ~PETSc_Settings() override = default;
 
     
-    void SetKSPType( const string& value );
-    void SetPCType(const string& value);
+    void SetKSPType( const std::string& value );
+    void SetPCType(const std::string& value);
     void SetRelativeTolerance(double value);
     void SetAbsoluteTolerance(double value);
     void SetMaximumIterations(int value);
@@ -144,8 +143,8 @@ public:
     /// number of iterations after which GMRES and FGMRES restart (KSPGMRESSetRestart()); ignored by other KSP types
     void SetGMRESRestart(int value);
 
-    const string& GetKSPType() const;
-    const string& GetPCType() const;
+    const std::string& GetKSPType() const;
+    const std::string& GetPCType() const;
     double GetRelativeTolerance() const;
     double GetAbsoluteTolerance() const;
     int GetMaximumIterations() const;

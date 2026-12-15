@@ -41,19 +41,6 @@ LocalVariableStorage<dim, STOREE>::LocalVariableStorage( const LocalVariables& l
 
 
 
-template<uint32_t dim, template<uint32_t> class STOREE>
-LocalVariableStorage<dim, STOREE>::LocalVariableStorage( const LocalVariableStorage<dim,STOREE>& lvs )
- : data_{lvs.data_}
- {}
- 
-
-template<uint32_t dim, template<uint32_t> class STOREE>
-LocalVariableStorage<dim, STOREE>:: LocalVariableStorage( LocalVariableStorage<dim,STOREE>&& lvs )
- : data_{lvs.data_}
- {}
-
-
-
 /// Goto overload for storees without IntegrationPointVariables
 template<uint32_t dim, template<uint32_t> class STOREE>
 bool LocalVariableStorage<dim,STOREE>::operator==( const LocalVariableStorage<dim,STOREE>& lvs ) const
@@ -72,11 +59,6 @@ template<uint32_t dim, template<uint32_t> class STOREE>
 void LocalVariableStorage<dim,STOREE>::ResizePropertyStorage( const LocalVariables& lv )
   {
     ResizePropertyStorage( lv.totalDataDepth, lv.totalFlagDepth );
-
-// initialise auxiliary parameters for debugging
-#ifndef NDEBUG
-    StoreLocalState(lv);
-#endif
   }
   
 
@@ -87,11 +69,6 @@ void LocalVariableStorage<dim,STOREE>::ResizePropertyStorage( const LocalVariabl
   {
     const auto newContainerSize = localVariableDispatch::containerNewSize( static_cast<const STOREE<dim>*>(this), lv, ipv );
     ResizePropertyStorage(newContainerSize.first, newContainerSize.second);
-
-// initialise auxiliary parameters for debugging
-#ifndef NDEBUG
-    StoreLocalState(lv);
-#endif
   }
 
 
@@ -152,18 +129,6 @@ void LocalVariableStorage<dim, STOREE>::AssertFiniteVolumeIntegrationPointPlacem
         idx.place == FACE_FACET_INTEGRATION_POINT || idx.place == INTER_FACE_FACET_INTEGRATION_POINT);
 }
 
-/// We store in debug only
-template<uint32_t dim, template<uint32_t> class STOREE>
-void LocalVariableStorage<dim, STOREE>::StoreLocalState(const LocalVariables& lv)
-{
-    data_.scalars = lv.scalars;
-    data_.vectors = lv.vectors;
-    data_.tensors = lv.tensors;
-    data_.arrays = lv.arrayCount;
-    data_.arrayLength = lv.arrayLength;
-    data_.flaggedArrays = lv.flaggedArrayCount;
-    data_.flaggedArrayLength = lv.flaggedArrayLength;
-}
 #endif
 
 
@@ -202,6 +167,12 @@ void LocalVariableStorage<dim,STOREE>::AddProperty( const csmp::Index& prop_key 
     const auto ipCycle2DataOffset{ newCycles2Data.first  };
     const auto ipCycle2FlagOffset{ newCycles2Data.second };
 
+    // A storee without a finite volume stencil has no sectors and facets (Sectors() and Facets() return zero) and holds
+    // no record of a variable placed on them: nothing to insert. The bounds below are indexed with nipCycles1-1 and must
+    // not be reached with zero cycles.
+    // @attention if the stencil is assigned later, the storage must be resized (ResizePropertyStorage) for these variables
+    if ( nipCycles1 == 0U ) return;
+
     // Data and Flag Bounds
     vector<vector<pair<int_type,int_type> > > dataBounds( nipCycles1, vector<pair<int_type,int_type>     >(nipCycles2+1,pair<int_type,int_type>(0,0)) );
     for ( int_type cycle1=0; cycle1<nipCycles1; ++cycle1  )
@@ -214,18 +185,6 @@ void LocalVariableStorage<dim,STOREE>::AddProperty( const csmp::Index& prop_key 
         dataBounds[cycle1][nipCycles2].first  = dataOffset+(cycle1+1)*ipCycle1DataOffset;
         dataBounds[cycle1][nipCycles2].second = dataOffset+(cycle1+1)*ipCycle1DataOffset;
     }
-    assert( nipCycles1 > 0
-        && "LocalVariableStorage::AddProperty: nipCycles1 is zero. "
-           "This means containerIPCycles returned a zero first cycle count "
-           "for the property being added. "
-           "For SECTOR_INTEGRATION_POINT and FACET_INTEGRATION_POINT "
-           "placements, the element sector/facet counts must be non-zero "
-           "at the time CreateProperty is called. "
-           "Check that the Index has a sector or facet integration point "
-           "placement, and that the mesh has been fully "
-           "initialised before creating sector or facet integration point "
-           "properties." );
-
     dataBounds[nipCycles1-1][nipCycles2].first  = dataSize;
     dataBounds[nipCycles1-1][nipCycles2].second = dataSize;
 
@@ -240,10 +199,6 @@ void LocalVariableStorage<dim,STOREE>::AddProperty( const csmp::Index& prop_key 
         flagBounds[cycle1][nipCycles2].first  = flagOffset+(cycle1+1)*ipCycle1FlagOffset;
         flagBounds[cycle1][nipCycles2].second = flagOffset+(cycle1+1)*ipCycle1FlagOffset;
     }
-
-    assert( nipCycles1 > 0
-        && "LocalVariableStorage::AddProperty: nipCycles1 is zero "
-           "for flagBounds. Same root cause as dataBounds assert above." );
 
     flagBounds[nipCycles1-1][nipCycles2].first  = flagSize;
     flagBounds[nipCycles1-1][nipCycles2].second = flagSize;
@@ -260,7 +215,7 @@ void LocalVariableStorage<dim,STOREE>::AddProperty( const csmp::Index& prop_key 
             const auto dataStart = dataBounds[cycle1][cycle2].second;
             const auto dataEnd   = dataBounds[cycle1][cycle2 + 1].second;
 
-            const int_type stride = (cycle1 + 1) * (cycle2 + 1) * dataDepth;
+            const int_type stride = (cycle1*nipCycles2 + cycle2 + 1) * dataDepth; // records inserted before this one
 
             for (int_type i = dataEnd; i != dataStart; ) {
                 --i;
@@ -280,7 +235,7 @@ void LocalVariableStorage<dim,STOREE>::AddProperty( const csmp::Index& prop_key 
             const auto flagsStart = flagBounds[cycle1][cycle2].second;
             const auto flagsEnd   = flagBounds[cycle1][cycle2 + 1].second;
 
-            const int_type stride = (cycle1 + 1) * (cycle2 + 1) * flagDepth;
+            const int_type stride = (cycle1*nipCycles2 + cycle2 + 1) * flagDepth;
 
             for (int_type i = flagsEnd; i != flagsStart; ) {
                 --i;
@@ -301,28 +256,6 @@ void LocalVariableStorage<dim,STOREE>::AddProperty( const csmp::Index& prop_key 
                 data_.flags[i] = ANY;
 
 
-#ifndef NDEBUG
-    // the Index only carries storage depths: update the variable counts kept for debugging (as in DeleteProperty)
-    if( !isPlacedOnIntegrationPoint( prop_key.place ) )
-    {
-        if( prop_key.type       == SCALAR )
-            ++data_.scalars;
-        else if( prop_key.type  == VECTOR )
-            ++data_.vectors;
-        else if( prop_key.type  == TENSOR )
-            ++data_.tensors;
-        else if( prop_key.type  == ARRAY )
-          {
-            ++data_.arrays;
-            data_.arrayLength += prop_key.dataDepth;
-          }
-        else if( prop_key.type  == FLAGGEDARRAY )
-          {
-            ++data_.flaggedArrays;
-            data_.flaggedArrayLength += prop_key.dataDepth;
-          }
-    }
-#endif
 } // end AddProperty
 
 
@@ -361,6 +294,10 @@ void LocalVariableStorage<dim,STOREE>::DeleteProperty( const csmp::Index& prop_k
         const pair<int_type,int_type> newCycles2Data = localVariableDispatch::containerIPCycle2Offset( storeePtr, prop_key );
         const int_type ipCycle2DataOffset    ( newCycles2Data.first  );
         const int_type ipCycle2FlagOffset    ( newCycles2Data.second );
+
+        // a storee without sectors or facets holds no record of a variable placed on them: nothing to remove
+        // (the bounds below are indexed with nipCycles1-1)
+        if ( nipCycles1 == 0U ) return;
 
         // Data and Flag Bounds
         vector<vector<pair<int_type,int_type> > > dataBounds( nipCycles1, vector<pair<int_type,int_type> >(nipCycles2+1,pair<int_type,int_type>(0,0)) );
@@ -420,27 +357,6 @@ void LocalVariableStorage<dim,STOREE>::DeleteProperty( const csmp::Index& prop_k
         const int_type newFlagSize( static_cast<int_type>(flagSize) - nipCycles1*nipCycles2*flagDepth );
         ResizePropertyStorage( newDataSize, newFlagSize );
 
-     #ifndef NDEBUG
-        if( !isPlacedOnIntegrationPoint( prop_key.place ) )
-        {
-            if( prop_key.type       == SCALAR )
-                --data_.scalars;
-            else if( prop_key.type  == VECTOR )
-                --data_.vectors;
-            else if( prop_key.type  == TENSOR )
-                --data_.tensors;
-            else if( prop_key.type  == ARRAY )
-              {
-                --data_.arrays;
-                data_.arrayLength -= prop_key.dataDepth;
-              }
-            else if( prop_key.type  == FLAGGEDARRAY )
-              {
-                --data_.flaggedArrays;
-                data_.flaggedArrayLength -= prop_key.dataDepth;
-              }
-        }
-     #endif
 
   } // end DeleteProperty
 
@@ -456,78 +372,19 @@ bool LocalVariableStorage<dim,STOREE>::EmptyLVS() const
 
 
 /**
-      revised SKM 5/6/2020 - Michael Liem highlighted output problem; not tested for vectors and tensors yet
-      
-      @attention this method only outputs variables stored on the Model
+    Writes the stored values and their flags to the console, in the order of storage: the local variables first
+    (scalars, vectors, tensors, arrays), then the records of the integration point variables. Which value belongs to
+    which variable follows from the Index of the variable (data and flag offsets).
 */
 template<uint32_t dim, template<uint32_t> class STOREE>
 void LocalVariableStorage<dim,STOREE>::OutLVS() const
   {
-    #ifndef NDEBUG
-    const PLACEMENT varPlacement = parsePlacement<dim,STOREE>(); 
-    cout <<"\nLocalVariableStorage<" << dim << ">::Out: ";
-    cout <<"\n\tstored scalar variables: ";
-    if ( data_.scalars > 0U ) {
-      csmp::Index  idx(SCALAR,varPlacement,0U);
-      while ( idx.index < data_.scalars ) {
-        double sc = Read( idx );
-        cout << endl <<"\t\t"<< sc;
-        idx.index++;
-        idx.dataOffset++;
-        }
-      }
-
-    if ( data_.vectors > 0U ) {
-      cout <<"\n\n\tstored vector variables: ";
-      csmp::Index  idx(VECTOR,varPlacement,0U);
-      VectorVariable<dim>  vc;
-      while ( idx.index < data_.vectors ) {
-        Read( idx, vc );
-        cout << endl <<"\t\t"<< vc;
-        idx.index++;
-        idx.dataOffset += idx.dataDepth;
-        }
-      }
-
-    if ( data_.tensors > 0U ) {
-      cout <<"\n\n\tstored tensor variables: ";
-      const int_type  tensors( data_.tensors );
-      csmp::Index  idx(TENSOR,varPlacement,0U);
-      TensorVariable<dim>  ts;
-      while ( idx.index < tensors ) {
-        Read( idx, ts );
-        cout << endl <<"\t\t"<< ts;
-        idx.index++;
-        idx.dataOffset += idx.dataDepth;
-        }
-      }
-      
-    if ( data_.arrays > 0U ) {
-        cout <<"\n\n\tstored array variables: ";
-        const int_type  array_variables( data_.arrays );
-        for ( int_type i{0U}; i<array_variables; ++i )
-          {
-             csmp::Index    idx(ARRAY,varPlacement,i);
-             ArrayVariable  ary( idx.dataDepth ); 
-             Read( idx, ary );
-             cout << endl <<"\t\t"<< ary;
-          }
-      }
-      
-    if ( data_.flaggedArrays > 0U ) {
-        cout <<"\n\n\tstored array variables: ";
-        const int_type  flaggged_array_variables( data_.flaggedArrays );
-        for ( int_type i{0U}; i<flaggged_array_variables; ++i )
-          {
-             csmp::Index           idx(FLAGGEDARRAY,varPlacement,i);
-             FlaggedArrayVariable  ary( idx.dataDepth ); 
-             Read( idx, ary );
-             cout << endl <<"\t\t"<< ary;
-          }
-      }
-
+    cout <<"\nLocalVariableStorage<" << dim << ">::Out: "<< data_.data.size() <<" values, "<< data_.flags.size() <<" flags";
+    cout <<"\n\tvalues:";
+    for ( const double value : data_.data ) cout <<" "<< value;
+    cout <<"\n\tflags: ";
+    for ( const VARIABLE_FLAG flag : data_.flags ) cout <<" "<< static_cast<int>(flag);
     cout << endl;
-    #endif
   }
 
 
@@ -544,7 +401,7 @@ double LocalVariableStorage<dim,STOREE>::Read( const csmp::Index& idx ) const
  AssertPlacement(idx);
 #endif
  assert( idx.type == SCALAR );
- assert( idx.index < data_.scalars );
+ assert( idx.dataOffset < data_.data.size() );
  assert( idx.dataOffset < data_.data.size() );
     return data_.data[idx.dataOffset];
  }
@@ -558,7 +415,7 @@ void LocalVariableStorage<dim,STOREE>::Read( const csmp::Index& idx, ScalarVaria
  AssertPlacement(idx);
 #endif
  assert( idx.type == SCALAR );
- assert( idx.index < data_.scalars );
+ assert( idx.dataOffset < data_.data.size() );
  assert( idx.dataOffset < data_.data.size() );
  assert( idx.flagOffset < data_.flags.size() );
     sc.Flag() = data_.flags[idx.flagOffset];
@@ -574,7 +431,7 @@ void LocalVariableStorage<dim,STOREE>::Store( const csmp::Index& idx, const Scal
  AssertPlacement(idx);
 #endif
  assert( idx.type == SCALAR );
- assert( idx.index < data_.scalars );
+ assert( idx.dataOffset < data_.data.size() );
  assert( idx.flagOffset < data_.flags.size() );
  assert( idx.dataOffset < data_.data.size() );
 
@@ -646,7 +503,7 @@ void LocalVariableStorage<dim,STOREE>::Store( const csmp::Index& idx, const Vect
  AssertPlacement(idx);
 #endif
  assert( idx.type == VECTOR );
- assert( idx.index < data_.vectors );
+ assert( idx.dataOffset + idx.dataDepth <= data_.data.size() );
  assert( (idx.flagOffset+dim-1) < data_.flags.size() );
  assert( (idx.dataOffset+dim-1) < data_.data.size() );
 
@@ -665,7 +522,7 @@ void LocalVariableStorage<dim,STOREE>::Read( const csmp::Index& idx, VectorVaria
  AssertPlacement(idx);
 #endif
  assert( idx.type == VECTOR );
- assert( idx.index < data_.vectors );
+ assert( idx.dataOffset + idx.dataDepth <= data_.data.size() );
  assert( (idx.flagOffset+dim-1) < data_.flags.size() );
  assert( (idx.dataOffset+dim-1) < data_.data.size() );
 
@@ -684,7 +541,7 @@ void LocalVariableStorage<dim,STOREE>::Store( const csmp::Index& idx, const Tens
  AssertPlacement(idx);
 #endif
   assert( idx.type == TENSOR );
-  assert( idx.index < data_.tensors );
+  assert( idx.dataOffset + idx.dataDepth <= data_.data.size() );
   assert( (idx.flagOffset+dim-1) < data_.flags.size() );
   assert( (idx.dataOffset+dim*dim-1) < data_.data.size() );
 
@@ -707,7 +564,7 @@ void LocalVariableStorage<dim,STOREE>::Read( const csmp::Index& idx, TensorVaria
  AssertPlacement(idx);
 #endif
  assert( idx.type == TENSOR );
- assert( idx.index < data_.tensors );
+ assert( idx.dataOffset + idx.dataDepth <= data_.data.size() );
  assert( (idx.flagOffset+dim-1) < data_.flags.size() );
  assert( (idx.dataOffset+dim*dim-1) < data_.data.size() );
 
@@ -816,7 +673,7 @@ void LocalVariableStorage<dim,STOREE>::Read( const csmp::Index& idx, FlaggedArra
 template<uint32_t dim, template<uint32_t> class STOREE>
 double LocalVariableStorage<dim,STOREE>::Read( uint32_t ip, const csmp::Index& idx ) const
   {
-    const uint32_t offset(DATA_OFFSET_IP);
+    const uint32_t offset(localVariableDispatch::integrationPointDataOffset( idx, ip ));
 
 #if defined(DEBUG) && defined(CSMP_VARIABLE_STORAGE_DEBUG)
   AssertIntegrationPointPlacement(idx);
@@ -832,8 +689,8 @@ double LocalVariableStorage<dim,STOREE>::Read( uint32_t ip, const csmp::Index& i
 template<uint32_t dim, template<uint32_t> class STOREE>
 void LocalVariableStorage<dim,STOREE>::Read( uint32_t ip, const csmp::Index& idx, ScalarVariable& sc ) const
   {
-    const uint32_t offset(DATA_OFFSET_IP);
-    const uint32_t flagOffset(FLAG_OFFSET_IP);
+    const uint32_t offset(localVariableDispatch::integrationPointDataOffset( idx, ip ));
+    const uint32_t flagOffset(localVariableDispatch::integrationPointFlagOffset( idx, ip ));
 
 #if defined(DEBUG) && defined(CSMP_VARIABLE_STORAGE_DEBUG)
   AssertIntegrationPointPlacement(idx);
@@ -851,8 +708,8 @@ void LocalVariableStorage<dim,STOREE>::Read( uint32_t ip, const csmp::Index& idx
 template<uint32_t dim, template<uint32_t> class STOREE>
 void LocalVariableStorage<dim,STOREE>::Store( uint32_t ip, const csmp::Index& idx, const ScalarVariable& sc )
   {
-    const uint32_t offset(DATA_OFFSET_IP);
-    const uint32_t flagOffset(FLAG_OFFSET_IP);
+    const uint32_t offset(localVariableDispatch::integrationPointDataOffset( idx, ip ));
+    const uint32_t flagOffset(localVariableDispatch::integrationPointFlagOffset( idx, ip ));
 
 #if defined(DEBUG) && defined(CSMP_VARIABLE_STORAGE_DEBUG)
   AssertIntegrationPointPlacement(idx);
@@ -870,7 +727,7 @@ void LocalVariableStorage<dim,STOREE>::Store( uint32_t ip, const csmp::Index& id
 template<uint32_t dim, template<uint32_t> class STOREE>
 VARIABLE_FLAG LocalVariableStorage<dim,STOREE>::Status( uint32_t ip, const csmp::Index& idx ) const
   {
-    const uint32_t flagOffset(FLAG_OFFSET_IP);
+    const uint32_t flagOffset(localVariableDispatch::integrationPointFlagOffset( idx, ip ));
 
 #if defined(DEBUG) && defined(CSMP_VARIABLE_STORAGE_DEBUG)
   AssertIntegrationPointPlacement(idx);
@@ -886,7 +743,7 @@ VARIABLE_FLAG LocalVariableStorage<dim,STOREE>::Status( uint32_t ip, const csmp:
 template<uint32_t dim, template<uint32_t> class STOREE>
 VARIABLE_FLAG LocalVariableStorage<dim,STOREE>::Status( uint32_t ip, const csmp::Index& idx, int_type i ) const
   {
-    const uint32_t flagOffset(FLAG_OFFSET_IP);
+    const uint32_t flagOffset(localVariableDispatch::integrationPointFlagOffset( idx, ip ));
 
 #if defined(DEBUG) && defined(CSMP_VARIABLE_STORAGE_DEBUG)
   AssertIntegrationPointPlacement(idx);
@@ -903,7 +760,7 @@ VARIABLE_FLAG LocalVariableStorage<dim,STOREE>::Status( uint32_t ip, const csmp:
 template<uint32_t dim, template<uint32_t> class STOREE>
 void LocalVariableStorage<dim,STOREE>::Status( uint32_t ip, const csmp::Index& idx, VARIABLE_FLAG flag )
   {
-    const uint32_t flagOffset(FLAG_OFFSET_IP);
+    const uint32_t flagOffset(localVariableDispatch::integrationPointFlagOffset( idx, ip ));
 
 #if defined(DEBUG) && defined(CSMP_VARIABLE_STORAGE_DEBUG)
   AssertIntegrationPointPlacement(idx);
@@ -919,7 +776,7 @@ void LocalVariableStorage<dim,STOREE>::Status( uint32_t ip, const csmp::Index& i
 template<uint32_t dim, template<uint32_t> class STOREE>
 void LocalVariableStorage<dim,STOREE>::Status( uint32_t ip, const csmp::Index& idx, int_type i, VARIABLE_FLAG flag )
   {
-    const uint32_t flagOffset(FLAG_OFFSET_IP);
+    const uint32_t flagOffset(localVariableDispatch::integrationPointFlagOffset( idx, ip ));
 
 #if defined(DEBUG) && defined(CSMP_VARIABLE_STORAGE_DEBUG)
   AssertIntegrationPointPlacement(idx);
@@ -936,8 +793,8 @@ void LocalVariableStorage<dim,STOREE>::Status( uint32_t ip, const csmp::Index& i
 template<uint32_t dim, template<uint32_t> class STOREE>
 void LocalVariableStorage<dim,STOREE>::Store( uint32_t ip, const csmp::Index& idx, const VectorVariable<dim>& vc )
   {
-    const uint32_t offset(DATA_OFFSET_IP);
-    const uint32_t flagOffset(FLAG_OFFSET_IP);
+    const uint32_t offset(localVariableDispatch::integrationPointDataOffset( idx, ip ));
+    const uint32_t flagOffset(localVariableDispatch::integrationPointFlagOffset( idx, ip ));
 
 #if defined(DEBUG) && defined(CSMP_VARIABLE_STORAGE_DEBUG)
   AssertIntegrationPointPlacement(idx);
@@ -957,8 +814,8 @@ void LocalVariableStorage<dim,STOREE>::Store( uint32_t ip, const csmp::Index& id
 template<uint32_t dim, template<uint32_t> class STOREE>
 void LocalVariableStorage<dim,STOREE>::Read( uint32_t ip, const csmp::Index& idx, VectorVariable<dim>& vc ) const
   {
-    const uint32_t offset(DATA_OFFSET_IP);
-    const uint32_t flagOffset(FLAG_OFFSET_IP);
+    const uint32_t offset(localVariableDispatch::integrationPointDataOffset( idx, ip ));
+    const uint32_t flagOffset(localVariableDispatch::integrationPointFlagOffset( idx, ip ));
 
 #if defined(DEBUG) && defined(CSMP_VARIABLE_STORAGE_DEBUG)
   AssertIntegrationPointPlacement(idx);
@@ -978,8 +835,8 @@ void LocalVariableStorage<dim,STOREE>::Read( uint32_t ip, const csmp::Index& idx
 template<uint32_t dim, template<uint32_t> class STOREE>
 void LocalVariableStorage<dim,STOREE>::Store( uint32_t ip, const csmp::Index& idx, const TensorVariable<dim>& ts )
   {
-    const uint32_t offset(DATA_OFFSET_IP);
-    const uint32_t flagOffset(FLAG_OFFSET_IP);
+    const uint32_t offset(localVariableDispatch::integrationPointDataOffset( idx, ip ));
+    const uint32_t flagOffset(localVariableDispatch::integrationPointFlagOffset( idx, ip ));
 
 #if defined(DEBUG) && defined(CSMP_VARIABLE_STORAGE_DEBUG)
   AssertIntegrationPointPlacement(idx);
@@ -1001,8 +858,8 @@ void LocalVariableStorage<dim,STOREE>::Store( uint32_t ip, const csmp::Index& id
 template<uint32_t dim, template<uint32_t> class STOREE>
 void LocalVariableStorage<dim,STOREE>::Read( uint32_t ip, const csmp::Index& idx, TensorVariable<dim>& ts ) const
   {
-    const uint32_t offset(DATA_OFFSET_IP);
-    const uint32_t flagOffset(FLAG_OFFSET_IP);
+    const uint32_t offset(localVariableDispatch::integrationPointDataOffset( idx, ip ));
+    const uint32_t flagOffset(localVariableDispatch::integrationPointFlagOffset( idx, ip ));
 
 #if defined(DEBUG) && defined(CSMP_VARIABLE_STORAGE_DEBUG)
   AssertIntegrationPointPlacement(idx);
@@ -1023,8 +880,8 @@ void LocalVariableStorage<dim,STOREE>::Read( uint32_t ip, const csmp::Index& idx
 template<uint32_t dim, template<uint32_t> class STOREE>
 void LocalVariableStorage<dim,STOREE>::Store( uint32_t ip, const csmp::Index& idx, const ArrayVariable& av )
   {
-    const uint32_t offset(DATA_OFFSET_IP);
-    const uint32_t flagOffset(FLAG_OFFSET_IP);
+    const uint32_t offset(localVariableDispatch::integrationPointDataOffset( idx, ip ));
+    const uint32_t flagOffset(localVariableDispatch::integrationPointFlagOffset( idx, ip ));
     const uint32_t arraySize( idx.dataDepth );
 
 #if defined(DEBUG) && defined(CSMP_VARIABLE_STORAGE_DEBUG)
@@ -1045,8 +902,8 @@ void LocalVariableStorage<dim,STOREE>::Store( uint32_t ip, const csmp::Index& id
 template<uint32_t dim, template<uint32_t> class STOREE>
 void LocalVariableStorage<dim,STOREE>::Read( uint32_t ip, const csmp::Index& idx, ArrayVariable& av ) const
   {
-    const uint32_t offset(DATA_OFFSET_IP);
-    const uint32_t flagOffset(FLAG_OFFSET_IP);
+    const uint32_t offset(localVariableDispatch::integrationPointDataOffset( idx, ip ));
+    const uint32_t flagOffset(localVariableDispatch::integrationPointFlagOffset( idx, ip ));
     const uint32_t arraySize( idx.dataDepth );
 
 #if defined(DEBUG) && defined(CSMP_VARIABLE_STORAGE_DEBUG)
@@ -1068,8 +925,8 @@ void LocalVariableStorage<dim,STOREE>::Read( uint32_t ip, const csmp::Index& idx
 template<uint32_t dim, template<uint32_t> class STOREE>
 void LocalVariableStorage<dim,STOREE>::Store( uint32_t ip, const csmp::Index& idx, const FlaggedArrayVariable& av )
   {
-    const uint32_t offset(DATA_OFFSET_IP);
-    const uint32_t flagOffset(FLAG_OFFSET_IP);
+    const uint32_t offset(localVariableDispatch::integrationPointDataOffset( idx, ip ));
+    const uint32_t flagOffset(localVariableDispatch::integrationPointFlagOffset( idx, ip ));
     const uint32_t arraySize( idx.dataDepth );
 
 #if defined(DEBUG) && defined(CSMP_VARIABLE_STORAGE_DEBUG)
@@ -1092,8 +949,8 @@ void LocalVariableStorage<dim,STOREE>::Store( uint32_t ip, const csmp::Index& id
 template<uint32_t dim, template<uint32_t> class STOREE>
 void LocalVariableStorage<dim,STOREE>::Read( uint32_t ip, const csmp::Index& idx, FlaggedArrayVariable& av ) const
   {
-    const uint32_t offset(DATA_OFFSET_IP);
-    const uint32_t flagOffset(FLAG_OFFSET_IP);
+    const uint32_t offset(localVariableDispatch::integrationPointDataOffset( idx, ip ));
+    const uint32_t flagOffset(localVariableDispatch::integrationPointFlagOffset( idx, ip ));
     const uint32_t arraySize( idx.dataDepth );
 
 #if defined(DEBUG) && defined(CSMP_VARIABLE_STORAGE_DEBUG)
@@ -1162,8 +1019,8 @@ bool LocalVariableStorage<dim,STOREE>::IsWithinRange( const csmp::Index& idx,
 template<uint32_t dim, template<uint32_t> class STOREE>
 VectorVariable<dim> LocalVariableStorage<dim,STOREE>::ReadVector( uint32_t ip, const csmp::Index& idx ) const
  {
-    const uint32_t dataOffset(DATA_OFFSET_IP);
-    const uint32_t flagOffset(FLAG_OFFSET_IP);
+    const uint32_t dataOffset(localVariableDispatch::integrationPointDataOffset( idx, ip ));
+    const uint32_t flagOffset(localVariableDispatch::integrationPointFlagOffset( idx, ip ));
 
 #if !defined(NDEBUG) && defined(CSMP_VARIABLE_STORAGE_DEBUG)
   AssertIntegrationPointPlacement(idx);
@@ -1188,8 +1045,8 @@ VectorVariable<dim> LocalVariableStorage<dim,STOREE>::ReadVector( uint32_t ip, c
 template<uint32_t dim, template<uint32_t> class STOREE>
 TensorVariable<dim> LocalVariableStorage<dim,STOREE>::ReadTensor( uint32_t ip, const csmp::Index& idx ) const
  {
-    const uint32_t dataOffset(DATA_OFFSET_IP);
-    const uint32_t flagOffset(FLAG_OFFSET_IP);
+    const uint32_t dataOffset(localVariableDispatch::integrationPointDataOffset( idx, ip ));
+    const uint32_t flagOffset(localVariableDispatch::integrationPointFlagOffset( idx, ip ));
 
 #if !defined(NDEBUG) && defined(CSMP_VARIABLE_STORAGE_DEBUG)
   AssertIntegrationPointPlacement(idx);
@@ -1217,7 +1074,7 @@ TensorVariable<dim> LocalVariableStorage<dim,STOREE>::ReadTensor( uint32_t ip, c
 template<uint32_t dim, template<uint32_t> class STOREE>
 vector<double> LocalVariableStorage<dim,STOREE>::ReadArray( uint32_t ip, const csmp::Index& idx ) const
  {
-    const uint32_t dataOffset(DATA_OFFSET_IP);
+    const uint32_t dataOffset(localVariableDispatch::integrationPointDataOffset( idx, ip ));
     const uint32_t arraySize( idx.dataDepth );
 
 #if !defined(NDEBUG) && defined(CSMP_VARIABLE_STORAGE_DEBUG)

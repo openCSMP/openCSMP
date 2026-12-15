@@ -311,7 +311,7 @@ inline void CompressedRowMatrix::Assign(size_t i, size_t j, double val)
     const size_t row_end   = static_cast<size_t>(ia[i+1]);
 
     if (row_start == row_end) {
-        throw runtime_error("CompressedRowMatrix::Assign: Error: Row is empty.");
+        throw std::runtime_error("CompressedRowMatrix::Assign: Error: Row is empty.");
     }
 
     // 1. TRUE DIAGONAL-FIRST OPTIMIZATION (O(1) execution)
@@ -345,15 +345,15 @@ inline void CompressedRowMatrix::Assign(size_t i, size_t j, double val)
     }
 
     // 3. ERROR HANDLING
-    cerr << "\nCompressedRowMatrix::Assign: Error: Cannot find target element i=" 
-         << i << ", j=" << j << endl;
-    cerr << "candidate col IDs in the row are:" << endl;
+    std::cerr << "\nCompressedRowMatrix::Assign: Error: Cannot find target element i=" 
+         << i << ", j=" << j << std::endl;
+    std::cerr << "candidate col IDs in the row are:" << std::endl;
     for (size_t index = row_start; index < row_end; ++index) {
-        cerr << ja[index] << ", ";
+        std::cerr << ja[index] << ", ";
     }
-    cerr << endl;
+    std::cerr << std::endl;
     
-    throw runtime_error("CompressedRowMatrix::Assign: Error: Cannot find target element in the compressed row matrix.");
+    throw std::runtime_error("CompressedRowMatrix::Assign: Error: Cannot find target element in the compressed row matrix.");
 }
 
 
@@ -371,7 +371,7 @@ inline void CompressedRowMatrix::Add(size_t i, size_t j, double val)
     const size_t row_end   = static_cast<size_t>(ia[i+1]);
 
     if (row_start == row_end) {
-        throw runtime_error("CompressedRowMatrix::Add: Error: Row is empty.");
+        throw std::runtime_error("CompressedRowMatrix::Add: Error: Row is empty.");
     }
 
     // 2. TRUE DIAGONAL-FIRST OPTIMIZATION (O(1) execution)
@@ -405,15 +405,15 @@ inline void CompressedRowMatrix::Add(size_t i, size_t j, double val)
     }
 
     // 4. ERROR HANDLING
-    cerr << "\nCompressedRowMatrix::Add: Error: Cannot find target element i=" 
-         << i << ", j=" << j << endl;
-    cerr << "candidate col IDs in the row are:" << endl;
+    std::cerr << "\nCompressedRowMatrix::Add: Error: Cannot find target element i=" 
+         << i << ", j=" << j << std::endl;
+    std::cerr << "candidate col IDs in the row are:" << std::endl;
     for (size_t index = row_start; index < row_end; ++index) {
-        cerr << ja[index] << ", ";
+        std::cerr << ja[index] << ", ";
     }
-    cerr << endl;
+    std::cerr << std::endl;
 
-    throw runtime_error("CompressedRowMatrix::Add: Error: Cannot find target element in the compressed row matrix.");
+    throw std::runtime_error("CompressedRowMatrix::Add: Error: Cannot find target element in the compressed row matrix.");
 }
 
 

@@ -45,10 +45,10 @@ SYSTEM_STATE PhaseStateFinder_H2O_CO2_NaCl::Equilibrate()
     bulk_xnacl /= molenorm;
     if(fabs(bulk_xh2o+bulk_xco2+bulk_xnacl-1.) > 2.*std::numeric_limits<double>::epsilon())
     {
-        cerr << "Error PhaseStateFinder_H2O_CO2_NaCl::Equilibrate() :\n";
-        cerr << "Some of mole fractions of bulk composition differs from 1 beyond numeric precision.\n";
-        cerr << "Actual difference is " << bulk_xh2o+bulk_xco2+bulk_xnacl-1. << endl;
-        cerr << "Please enter any character to continue or terminate the program : "; char mychar; cin >> mychar;
+        std::cerr << "Error PhaseStateFinder_H2O_CO2_NaCl::Equilibrate() :\n";
+        std::cerr << "Some of mole fractions of bulk composition differs from 1 beyond numeric precision.\n";
+        std::cerr << "Actual difference is " << bulk_xh2o+bulk_xco2+bulk_xnacl-1. << std::endl;
+        std::cerr << "Please enter any character to continue or terminate the program : "; char mychar; std::cin >> mychar;
     }
     // b) Cartesian coordinates of bulk composition: x_bulkcomp, y_bulkcomp
     ConvertMolefractionToCartesian(x_bulkcomp, y_bulkcomp, bulk_xh2o, bulk_xco2, bulk_xnacl);
@@ -410,9 +410,9 @@ void PhaseStateFinder_H2O_CO2_NaCl::ConvertMolefractionToCartesian( double& para
 
 void PhaseStateFinder_H2O_CO2_NaCl::InputComposition()
 {
-    cout << "Please enter mole fractions at point of interest (xnacl will be computed from xh2o and xco2):\n";
-    cout << "xh2o = "; cin >> bulk_xh2o;
-    cout << "xco2 = "; cin >> bulk_xco2;
+    std::cout << "Please enter mole fractions at point of interest (xnacl will be computed from xh2o and xco2):\n";
+    std::cout << "xh2o = "; std::cin >> bulk_xh2o;
+    std::cout << "xco2 = "; std::cin >> bulk_xco2;
     bulk_xnacl = 1.0-bulk_xh2o-bulk_xco2;
     ConvertMolefractionToCartesian(x_bulkcomp, y_bulkcomp, bulk_xh2o, bulk_xco2, bulk_xnacl);
 }
@@ -421,8 +421,8 @@ void PhaseStateFinder_H2O_CO2_NaCl::InputComposition()
 
 void PhaseStateFinder_H2O_CO2_NaCl::InputXcompYcomp()
 {
-    cout << "x = "; cin >> x_bulkcomp;
-    cout << "y = "; cin >> y_bulkcomp;
+    std::cout << "x = "; std::cin >> x_bulkcomp;
+    std::cout << "y = "; std::cin >> y_bulkcomp;
 }
 
 
@@ -516,9 +516,9 @@ void PhaseStateFinder_H2O_CO2_NaCl::SetCornerPointsTriangularRegions( SYSTEM_STA
         x[2] = nacl_x; y[2] = nacl_y;
         break;
     default:
-        cerr << "ERROR: PhaseStateFinder_H2O_CO2_NaCl::SetCornerPointsTriangularRegions(state mystate):\n";
-        cerr << "parameter mystate must be aq_salt (=3), carb_salt (=5), or aq_carb_salt (=6)\n";
-        cerr << "state provided was " << parseState(mystate) << endl;
+        std::cerr << "ERROR: PhaseStateFinder_H2O_CO2_NaCl::SetCornerPointsTriangularRegions(state mystate):\n";
+        std::cerr << "parameter mystate must be aq_salt (=3), carb_salt (=5), or aq_carb_salt (=6)\n";
+        std::cerr << "state provided was " << parseState(mystate) << std::endl;
     }
     return;
 }
@@ -529,10 +529,10 @@ void PhaseStateFinder_H2O_CO2_NaCl::DisplayFractions( SYSTEM_STATE state )
 {
     SetCornerPointsTriangularRegions(state);
     double xh2o,xco2,xnacl;
-    cout << "xh2o : "; cin >> xh2o;
-    cout << "xco2 : "; cin >> xco2;
+    std::cout << "xh2o : "; std::cin >> xh2o;
+    std::cout << "xco2 : "; std::cin >> xco2;
     xnacl = 1.0-xh2o-xco2;
-    cout << "xnacl: " << xnacl << endl;
+    std::cout << "xnacl: " << xnacl << std::endl;
     ConvertMolefractionToCartesian(x_bulkcomp, y_bulkcomp, xh2o, xco2, xnacl);
     EvaluateFractionsInTriangularRegion();
 }
@@ -619,28 +619,28 @@ std::string parseState( SYSTEM_STATE phase_state )
 */
 void PhaseStateFinder_H2O_CO2_NaCl::Out( bool print_private_state ) const
  {
-    cout <<"\nPhaseStateFinder_H2O_CO2_NaCl::Out: current values:";
+    std::cout <<"\nPhaseStateFinder_H2O_CO2_NaCl::Out: current values:";
      // Access to results, always run Equilibrate before
-    cout <<"\n\tmass of carbonic phase (kg): "<<  massCarbonicPhase();
-    cout <<"\n\tdensity (kg/m3):             "<<  rho_carb();
-    cout <<"\n\tviscosity (Pa.s):            "<<  mu_carb();
-    cout <<"\n\tcompressibility (1/Pa):      "<<  beta_carb();
-    cout <<"\n\tmass fraction CO2:           "<<  Y_co2();
-    cout <<"\n\tmass fraction H2O:           "<<  Y_h2o();
+    std::cout <<"\n\tmass of carbonic phase (kg): "<<  massCarbonicPhase();
+    std::cout <<"\n\tdensity (kg/m3):             "<<  rho_carb();
+    std::cout <<"\n\tviscosity (Pa.s):            "<<  mu_carb();
+    std::cout <<"\n\tcompressibility (1/Pa):      "<<  beta_carb();
+    std::cout <<"\n\tmass fraction CO2:           "<<  Y_co2();
+    std::cout <<"\n\tmass fraction H2O:           "<<  Y_h2o();
 
-    cout <<"\n\tmass of aqueous phase (kg):  "<<  massAqueousPhase();
-    cout <<"\n\tdensity (kg/m3):             "<<  rho_aq();
-    cout <<"\n\tviscosity (Pa.s):            "<<  mu_aq();
-    cout <<"\n\tcompressibility (1/Pa):      "<<  beta_aq();
-    cout <<"\n\tmass fraction H2O:           "<<  X_h2o();
-    cout <<"\n\tmass fraction CO2:           "<<  X_co2();
-    cout <<"\n\tmass fraction NaCl:          "<<  X_nacl();
-    cout <<"\n\tdiffusivity of CO2 (m2/s):   "<<  D_Co2();
+    std::cout <<"\n\tmass of aqueous phase (kg):  "<<  massAqueousPhase();
+    std::cout <<"\n\tdensity (kg/m3):             "<<  rho_aq();
+    std::cout <<"\n\tviscosity (Pa.s):            "<<  mu_aq();
+    std::cout <<"\n\tcompressibility (1/Pa):      "<<  beta_aq();
+    std::cout <<"\n\tmass fraction H2O:           "<<  X_h2o();
+    std::cout <<"\n\tmass fraction CO2:           "<<  X_co2();
+    std::cout <<"\n\tmass fraction NaCl:          "<<  X_nacl();
+    std::cout <<"\n\tdiffusivity of CO2 (m2/s):   "<<  D_Co2();
 
-    cout <<"\n\tmass of halite (salt) (kg):  "<<  massHalite();
+    std::cout <<"\n\tmass of halite (salt) (kg):  "<<  massHalite();
  
     if ( print_private_state )
-     cerr <<"\nPhaseStateFinder_H2O_CO2_NaCl::Out: private state cannot be printed yet.\n";
+     std::cerr <<"\nPhaseStateFinder_H2O_CO2_NaCl::Out: private state cannot be printed yet.\n";
     
 } // end Out
 

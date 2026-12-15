@@ -12,7 +12,6 @@
 #include <vector>
 #include"CSMP_definitions.h"
 
-using namespace std;
 
 namespace csmp {
 
@@ -252,7 +251,7 @@ class EOS_CO2H2ONaCl_Spycher04 {
 
 
     //  Auxilliary Functions
-    complex<double>  complex_acos(const complex<double> & x);
+    std::complex<double>  complex_acos(const std::complex<double> & x);
 
 
     //  Transport Properties

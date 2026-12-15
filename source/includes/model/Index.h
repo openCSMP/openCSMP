@@ -5,6 +5,8 @@
 #ifndef CSMP_INDEX_H
 #define CSMP_INDEX_H
 
+#include <cassert>
+#include <utility>
 #include <iostream>
 #include <fstream>
 #include <climits>
@@ -223,8 +225,19 @@ struct INDEX : public Index {
               
    INDEX() : Index() {}
    explicit INDEX( int_type i ) : Index(ty,pl,i) {}
-   explicit INDEX( csmp::Index& idx ) : Index(idx) {}
-   explicit INDEX( csmp::Index&& idx ) : Index(idx) {}
+
+   /// conversion of an Index; its type and placement must be those of this INDEX, unless it is undefined
+   explicit INDEX( const csmp::Index& idx ) : Index(idx) { AssertTypeAndPlacement(); }
+   explicit INDEX( csmp::Index&& idx ) : Index( std::move(idx) ) { AssertTypeAndPlacement(); }
+
+ private:
+   /// The accessors of LocalVariableStorage select their code by ty and pl at compile time: an Index of another
+   /// type or placement would be read with the wrong index arithmetic.
+   void AssertTypeAndPlacement() const
+    {
+       assert( ( !IsDefined() || ( type == ty && place == pl ) )
+            && "INDEX<type,placement>: constructed from an Index of another variable type or placement" );
+    }
 };
 
 // console input and output

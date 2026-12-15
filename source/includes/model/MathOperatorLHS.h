@@ -199,7 +199,7 @@ class MathOperatorLHS {
      */
     void ReadBasicOperandValues( const CELL<dim>& e,
                                  uint32_t         n_nodes,
-                                 vector<double>&  vals ) const
+                                 std::vector<double>&  vals ) const
     {
         switch ( this->BasicOperandType() )
         {
@@ -257,7 +257,7 @@ class MathOperatorLHS {
             }
 
             default:
-              throw logic_error( "ERROR, MathOperatorLHS::ReadBasicOperandValues: Undefined basic operand variable type" );
+              throw std::logic_error( "ERROR, MathOperatorLHS::ReadBasicOperandValues: Undefined basic operand variable type" );
         }
     }
 };
