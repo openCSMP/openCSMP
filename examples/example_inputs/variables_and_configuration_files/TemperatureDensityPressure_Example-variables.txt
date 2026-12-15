@@ -1,6 +1,6 @@
 name	MParameter	unit	index	min.	max.	place
 									
-energy source			QE	J kg-1 s-1	1	-1.00E+00	1.00E+00	element
+energy source			QE	W m-3	1	-1.00E+00	1.00E+00	element
 fluid pressure			PF	Pa		1	0.00E+00	1.00E+10	node
 fluid pressure analytic		PFA	Pa		1	0.00E+00	1.00E+10	node
 fluid compressibility		B	Pa-1		1	0.00E+00	1.00E-03	node

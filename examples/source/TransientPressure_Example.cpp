@@ -162,9 +162,11 @@ void TransientPressure_Example::Run()
 
   // 7. Let the user specify a drawdown rate and change the source/sink term in the well area
   // -----------------------------------------------------------------------------------------
-  ScalarVariable  pumping_rate;
-  cout << "\nEnter the pumping rate (Units: m3 m-2 s-1, try 1.0e-05 to start with. Positive rate: injection, negative rate: extraction) " << endl;
-  cin  >> pumping_rate();
+  // checked against the range of 'fluid volume source' in TransientPressure_Example-variables.txt
+  double q_min{0.}, q_max{0.};
+  model.Database().RangeOf( "fluid volume source", q_min, q_max );
+  const ScalarVariable  pumping_rate( PLAIN, stdio.RecordChoice( "Enter the pumping rate (Units: m3 m-2 s-1, try 1.0e-05 to start with. "
+                                                                 "Positive rate: injection, negative rate: extraction):", q_min, q_max ) );
   model.Region("well").InputPropertyValue( "fluid volume source", pumping_rate );
 
 

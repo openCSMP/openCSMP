@@ -48,7 +48,7 @@ void RhinoMesh_Example::Specifications()
   AddDescription( "initial concentration c = 3 in the box 20 ≤ x,y ≤ 80 m, 10 ≤ z ≤ 40 m" );
   AddDescription( "transport ∂(φc)/∂t + ∇·(vc) = 0 with the node-centred finite-volume scheme (second order in space and time)" );
   AddDescription( "prompts: model name (ENTER = 'example20'), then advection time and CFL multiplier" );
-  AddRequirement( "file set: Rhino output files 'example20.raw' and 'example20.3dm' (input_meshes); variables file: 'example20.txt'");
+  AddRequirement( "file set: Rhino output files 'example20.raw' and 'example20.3dm' (input_meshes); variables file: 'RhinoMesh_Example-variables.txt'");
 } 
 
 
@@ -64,7 +64,7 @@ void RhinoMesh_Example::Run()
      getline(cin, model_name);
      if (model_name.length() == 0) model_name = "example20";
 
-     std::string variables_file("example20.txt");
+     std::string variables_file("RhinoMesh_Example-variables.txt");
 
      // create a working directory with current example name, go into this directory, and copy input files into it.
      CopyInputFiles(model_name, variables_file);
@@ -88,7 +88,7 @@ void RhinoMesh_Example::Run()
         pushBack( permdata, makeScalar( PLAIN, 1.0e-12 ) );
       mesh_container.AddData( "permeability", permdata );
 
-      Model<3U>  model3D( mesh_container, "example20.txt" );
+      Model<3U>  model3D( mesh_container, "RhinoMesh_Example-variables.txt" );
       mesh_container.Erase();
 
       printModelDimensions( model3D, true );

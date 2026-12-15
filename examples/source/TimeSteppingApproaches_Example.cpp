@@ -9,6 +9,7 @@
 #include "Region.h"
 #include "PDE_Integrator.h"
 #include "CSMP_highLevelUtilities.h"
+#include "Standard_IO_Handler.h"
 #include "ModelTime.h"
 
 // fluid pressure algorithm and velocity computation
@@ -49,7 +50,7 @@ void TimeSteppingApproaches_Example::Specifications()
   AddDescription( "illustration of two Crank-Nicolson variants and Backward-Euler time discretization of the 1D pressure equation S ∂p/∂t − ∂/∂x((k/μ) ∂p/∂x) = Q" );
   AddDescription( "10 m long model of 10 linear bars, k = 10⁻¹⁴ m² (last element 10⁻⁹ m²), μ = 10⁻³ Pa·s, S = 10⁻⁹ Pa⁻¹; prompts: left/right pressure, run time (years), Δt (s) and ramp factor, scheme (1-3)" );
   AddDescription( "output: Maple files of the fluid pressure for every time step" );
-  AddRequirement( "variable file example22.txt; no mesh files (the 1D mesh is built in the code)" );
+  AddRequirement( "variable file TimeSteppingApproaches_Example-variables.txt; no mesh files (the 1D mesh is built in the code)" );
   AddDescription( "source in: TimeSteppingApproaches_Example.cpp" );
 }
 
@@ -72,7 +73,7 @@ void TimeSteppingApproaches_Example::Run()
 
   string file_name = GetExampleFileName(__FILE__);
   //create of directory with current example name and go into this directory
-  string variable_file = "example22.txt";
+  string variable_file = "TimeSteppingApproaches_Example-variables.txt";
   string model_name; //empty- no model files will be copied
   //create of directory with current example name, go into this directory, and copy input files into it.
   CreateWorkingDirectoryAndCopyInputModelFiles(file_name, model_name, variable_file);
@@ -99,7 +100,7 @@ void TimeSteppingApproaches_Example::Run()
 
    // 2. Building the 1D Region named 'model'
    // --------------------------------------------
-   Model<DIM>  model( mesh_topology, mesh_container, "example22.txt", false );
+   Model<DIM>  model( mesh_topology, mesh_container, "TimeSteppingApproaches_Example-variables.txt", false );
 
 
    // 3. Input of material properties and initial conditions
@@ -123,9 +124,12 @@ void TimeSteppingApproaches_Example::Run()
 
    // 5. Initial pressure (= right pressure) and Dirichlet boundary conditions for pressure
    // -------------------------------------------------------------
-   cout <<"\nmain: Enter left and right fluid pressure: ";
-   double pleft, pright;
-   cin >> pleft >> pright;
+   // checked against the range of 'fluid pressure' in TimeSteppingApproaches_Example-variables.txt
+   Standard_IO_Handler  io;
+   double p_min{0.}, p_max{0.};
+   model.Database().RangeOf( "fluid pressure", p_min, p_max );
+   const double pleft  = io.RecordChoice( "main: Enter the left fluid pressure (Pa):",  p_min, p_max );
+   const double pright = io.RecordChoice( "main: Enter the right fluid pressure (Pa):", p_min, p_max );
 
    model.InputPropertyValue( "fluid pressure", makeScalar(PLAIN,pright) );
    model.InputBoundaryValue( CNR1, "fluid pressure", makeScalar(DIRICH, pleft) );

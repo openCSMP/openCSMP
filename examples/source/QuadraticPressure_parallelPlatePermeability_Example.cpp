@@ -41,7 +41,7 @@ void QuadraticPressure_parallelPlatePermeability_Example::Specifications()
   AddDescription( "quadratic (6-node) triangular finite elements; Darcy velocity v = −(k/μ) ∇p and volume flux output to VTK" );
   AddDescription( "prompt: model name (ENTER = 'veins_20k.1', CSMP native format model)" );
   AddDescription( "source in: QuadraticPressure_parallelPlatePermeability_Example.cpp" );
-  AddRequirement( "CSMP native format model 'veins_20k.1' (quadratic triangles), variable file (example2.txt)");
+  AddRequirement( "CSMP native format model 'veins_20k.1' (quadratic triangles), variable file (QuadraticPressure_parallelPlatePermeability_Example-variables.txt)");
 }
 
 
@@ -82,7 +82,7 @@ void QuadraticPressure_parallelPlatePermeability_Example::Run()
 
     // 2. model construction using IsoparametricQuadraticTriangle elements
     // -------------------------------------------------------------------
-    Model<2U>  model( mesh_container, "example2.txt" );
+    Model<2U>  model( mesh_container, "QuadraticPressure_parallelPlatePermeability_Example-variables.txt" );
     mesh_container.Erase();
 #else
     // ------------------------------------------------------------
@@ -96,7 +96,7 @@ void QuadraticPressure_parallelPlatePermeability_Example::Run()
 
     //find the name of current example source file
     string file_name = GetExampleFileName(__FILE__);
-    string variable_file = "example2.txt";
+    string variable_file = "QuadraticPressure_parallelPlatePermeability_Example-variables.txt";
     //create of directory with current example name, go into this directory, and copy input files into it.
     CreateWorkingDirectoryAndCopyInputModelFiles(file_name, model_name, variable_file);
     //reads model from CSMP's native binary files, but creating (additional) storage based on supplied variable file

@@ -46,7 +46,7 @@ void PressureDiffusion_Example::Specifications()
    AddDescription( "new LEFT pressure as percentage of 6 MPa" );
    AddDescription( "output: fluid-pressure, velocity, volume-flux VTK files (0 = steady state, 1,2,... = time steps)" );
    AddDescription( "source in: PressureDiffusion_Example.cpp" );
-   AddRequirement( "CSMP native format model 'frac30.1', example3.txt(variable file)");
+   AddRequirement( "CSMP native format model 'frac30.1', PressureDiffusion_Example-variables.txt(variable file)");
 }
 
 
@@ -102,7 +102,7 @@ void PressureDiffusion_Example::Run()
     // -----------------------------------------------------------
     // to get isoparametric elements
     VSetConverter<2U>().ConvertElementTypesToOnesUsingLocalCoordinateSystem( mesh_container );
-    Model<2U>  model( mesh_container, "example3.txt" );
+    Model<2U>  model( mesh_container, "PressureDiffusion_Example-variables.txt" );
     mesh_container.Erase();
     */
 
@@ -115,7 +115,7 @@ void PressureDiffusion_Example::Run()
 
     //find the name of current example source file
     string file_name = GetExampleFileName(__FILE__);
-    string variable_file = "example3.txt";
+    string variable_file = "PressureDiffusion_Example-variables.txt";
     //create of directory with current example name, go into this directory, and copy input files into it.
     CreateWorkingDirectoryAndCopyInputModelFiles(file_name, model_name, variable_file);
     //reads model from CSMP's native binary files, but creating (additional) storage based on supplied variable file
@@ -234,16 +234,20 @@ void PressureDiffusion_Example::Run()
     // 12.  Let the user define storativity and change of the left-hand side fluid pressure
     //      and input the new storativity value and fluid pressure dirichlet boundary conditions
     // -----------------------------------------------------------------------------------------
-    double storativity, pressure_change, new_pressure;
-    cout << "\nEnter the storativity in m3 m-3 Pa-1 (physically meaningful values are in the range of 1.0e-06 to 1.0e-12): "<< endl;
-    cin  >> storativity;
+    // the inputs are checked against the ranges of the variables in PressureDiffusion_Example-variables.txt
+    Standard_IO_Handler  io;
+    double s_min{0.}, s_max{0.}, p_min{0.}, p_max{0.};
+    model.Database().RangeOf( "storativity",    s_min, s_max );
+    model.Database().RangeOf( "fluid pressure", p_min, p_max );
+    const double storativity = io.RecordChoice( "Enter the storativity in m3 m-3 Pa-1:", s_min, s_max );
     // input the storativity to the Model
     model.InputPropertyValue( "storativity", makeScalar(PLAIN,storativity) );
 
     // NB: the value entered is the new LEFT pressure as percentage of the initial 6 MPa (e.g. 10 → 0.6 MPa)
-    cout << "\nEnter the pressure change on the left side of the model in percent: "<< endl;
-    cin  >> pressure_change;
-    new_pressure = pressure_change * (pressure_left/100.);
+    // permitted: percentages for which the new pressure is within the range of 'fluid pressure'
+    const double pressure_change = io.RecordChoice( "Enter the new pressure on the left side of the model in percent of the initial pressure:",
+                                                    100. * p_min / pressure_left, 100. * p_max / pressure_left );
+    const double new_pressure = pressure_change * (pressure_left/100.);
     cout << "\nNew pressure on the left-hand side boundary is " << new_pressure << " Pa " << endl;
     // input the new left-hand side pressure (pressure_change % of 6 MPa) as Dirichlet condition
     model.InputBoundaryValue( LEFT, "fluid pressure", makeScalar(DIRICH,new_pressure) );

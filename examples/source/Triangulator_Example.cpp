@@ -54,7 +54,7 @@ void Triangulator_Example::Specifications()
   AddDescription( "Uses Triangulator to make 2D linear triangular FE mesh from color-coded image in text file");
   AddDescription( "Performs steady-state fluid pressure computation −∇·(k/μ ∇p) = Q on the mesh, then recomputes it in region 'granite' with a source term" );
   AddDescription( "source file in: Triangulator_Example.cpp" );
-  AddRequirement( "color-coded image text file granite_model1 (bitmaps_and_other/), variable file example1.txt (variables_and_configuration_files/)" );
+  AddRequirement( "color-coded image text file granite_model1 (bitmaps_and_other/), variable file Triangulator_Example-variables.txt (variables_and_configuration_files/)" );
 }
 
 
@@ -139,12 +139,12 @@ void Triangulator_Example::Run()
   cout <<"\nAssigned Y range: "<< zero <<" to "<< extent2 << " meter." << endl;
 
   // 1. The Model is built from the mesh based on the color coded image
-  //    (variables defined in example1.txt)
+  //    (variables defined in Triangulator_Example-variables.txt)
   // -------------------------------------------------------------------
   // moving to directory that contains variables file
   current_path("../variables_and_configuration_files");
 
-  Model<2U>  model( vset, "example1.txt" );
+  Model<2U>  model( vset, "Triangulator_Example-variables.txt" );
   
   // now up to create a working directory
   current_path("../../");

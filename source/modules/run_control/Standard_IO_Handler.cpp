@@ -7,6 +7,7 @@
 
 #include <iostream>
 #include <limits>
+#include <sstream>
 
 
 using namespace std;
@@ -192,7 +193,50 @@ double Standard_IO_Handler::RecordChoice( const char* question )
 
 
 
- /** Records user choice to the protocol cache
+ /** Records user choice within a permitted range to the protocol cache
+
+The range is appended to the question. A value outside [min,max] is rejected and the question repeated, as is
+input that is not a number. Typical use: the range of a variable of the model, i.e. the minimum and maximum given in
+the variables file,
+
+@code
+double min, max;
+model.Database().RangeOf( "storativity", min, max );
+const double storativity = io.RecordChoice( "Enter the storativity (Pa-1):", min, max );
+@endcode
+
+@param question The question that is to be prompted
+@param min smallest permitted value
+@param max largest permitted value
+@return The user input, min <= input <= max
+@throw csmp::Exception at the end of the input
+*/
+double Standard_IO_Handler::RecordChoice( const char* question, double min, double max )
+ {
+    ostringstream  prompt;
+    prompt << question <<" ["<< min <<" to "<< max <<"]";
+    cout <<"\n"<< prompt.str() <<" ";
+    double result = ReadAnswer<double>( "Standard_IO_Handler::RecordChoice", prompt.str() );
+    while ( !( result >= min && result <= max ) ) { // also rejects NaN
+         cout <<"\n("<< result <<" is outside the permitted range, please try again) "<< prompt.str() <<" ";
+         result = ReadAnswer<double>( "Standard_IO_Handler::RecordChoice", prompt.str() );
+      }
+
+    string  communication(question);
+    char    num[50];
+    snprintf( num, sizeof(num), "%lf", result );
+    communication += " -> ";
+    communication += num;
+    input_output.push_back(communication);
+
+    return result;
+ }
+
+
+
+
+
+/** Records user choice to the protocol cache
 
 @param question The question that is to be prompted
 @return The user input

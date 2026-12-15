@@ -52,7 +52,7 @@ void YourExampleClass::Initialize()
   AddDescription( "computes steady state pressure distribution" );
   AddDescription( "2D reservoir profile" );
   AddRequirement( "image(granite_model1)" );
-  AddRequirement( "configuration(example1.txt)" );
+  AddRequirement( "variables file (MyExample-variables.txt)" );
 } // Initialize()
 
 void Example1ForSuite::Execute()

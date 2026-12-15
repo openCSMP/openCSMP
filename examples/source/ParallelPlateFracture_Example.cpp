@@ -51,7 +51,7 @@ void ParallelPlateFracture_Example::Specifications()
   AddDescription( "source in: ParallelPlateFracture_Example.cpp" );
   AddRequirement( "CSMP native format model 'veins_20k.1' (prompted, default) in csmp_native_format_models" );
   AddRequirement( "  (generated from the Triangle files input_meshes/veins_20k.1.* by 'Build CSMP native format models using various interfaces')" );
-  AddRequirement( "example2.txt (variable file) and flux_histogram.bins (histogram bins) in variables_and_configuration_files" );
+  AddRequirement( "ParallelPlateFracture_Example-variables.txt (variable file) and flux_histogram.bins (histogram bins) in variables_and_configuration_files" );
 }
 
 
@@ -116,7 +116,7 @@ void ParallelPlateFracture_Example::Run()
          TRIANGLE_Interface  mesh_interface;
          mesh_interface.ReadTriangle2DMesh( file_name.c_str(), mesh_container, isoparametric, extra_checks );
          if ( option2 == 2 ) VSetConverter<2U>().ConvertLinearToQuadraticTriangles( mesh_container );
-         model = new Model<2U>( mesh_container, "example2.txt" );
+         model = new Model<2U>( mesh_container, "ParallelPlateFracture_Example-variables.txt" );
       }
     // or else use an ANSYS mesh
     else {
@@ -132,7 +132,7 @@ void ParallelPlateFracture_Example::Run()
          // mesh_container.ScaleCoordinateToRange( 'x', 0., 0.005 );
          // mesh_container.ScaleCoordinateToRange( 'y', 0., 0.007 );
          if ( option2 == 2 ) VSetConverter<2U>().ConvertLinearToQuadraticTriangles( mesh_container );
-         model = new Model<2U>( mesh_topology, mesh_container, "example2.txt", true );
+         model = new Model<2U>( mesh_topology, mesh_container, "ParallelPlateFracture_Example-variables.txt", true );
       }
     mesh_container.Erase();
     */
@@ -148,7 +148,7 @@ void ParallelPlateFracture_Example::Run()
 
     //find the name of current example source file
     string file_name = GetExampleFileName(__FILE__);
-    string variable_file = "example2.txt";
+    string variable_file = "ParallelPlateFracture_Example-variables.txt";
     //create of directory with current example name, go into this directory, and copy input files into it.
     CreateWorkingDirectoryAndCopyInputModelFiles(file_name, model_name, variable_file);
     // sampling intervals of the volume-flux histograms (StatisticalAnalyzer::DefineBins() below)
@@ -291,7 +291,7 @@ void ParallelPlateFracture_Example::Run()
     // 13. Read in VSet file and build a second Model 'model_from_vset'
     // ---------------------------------------------------------------------------
     input_model.InputFrom( "example2", model_time );
-    Model<2U>  model_from_vset( input_model, "example2.txt" );
+    Model<2U>  model_from_vset( input_model, "ParallelPlateFracture_Example-variables.txt" );
 
 
     // 14. Dirichlet conditions on the LEFT and RIGHT boundaries such that the

@@ -31,6 +31,9 @@ class Standard_IO_Handler {
   
     /// prompts user to enter a floating point value which is collected from stdin returned
     double    RecordChoice( const char* question );
+
+    /// prompts user to enter a floating point value within [min,max], e.g. the range of a variable (PropertyDatabase::RangeOf())
+    double    RecordChoice( const char* question, double min, double max );
   
     /// prompts user to enter an integer value which is collected from stdin returned
     long        RecordIntChoice( const char* question );

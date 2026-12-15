@@ -57,7 +57,7 @@ void StreamFunction_Example::Specifications()
   AddDescription( "solves ∇·((k/μ)∇p) + Q = 0 (quadratic triangles), then the streamfunction ψ from ∇·((μ/k)∇ψ) = rhs built from the rotated (orthogonal) pressure gradient with ψ = 0 and ψ = total throughput on the two boundaries parallel to flow" );
   AddDescription( "prompts: flow direction (1 = X, 2 = Y) for the effective permeability; optional permeability sensitivity test for one region" );
   AddRequirement( "file set: 'example21.1' (CSMP native format), example21.1-configuration.txt");
-  AddRequirement( "variable file (example21.txt), histogram bins 'example21_histogram.bins'");
+  AddRequirement( "variable file (StreamFunction_Example-variables.txt), histogram bins 'example21_histogram.bins'");
 }
 
 
@@ -108,7 +108,7 @@ void StreamFunction_Example::Run()
  // ------------------------------------------------------------------------------------
   // to get isoparametric elements
    VSetConverter<2U>().ConvertElementTypesToOnesUsingLocalCoordinateSystem( mesh_container );
-   Model<2U>  model( mesh_container, "example21.txt" );
+   Model<2U>  model( mesh_container, "StreamFunction_Example-variables.txt" );
    mesh_container.Erase();
    */
 
@@ -123,7 +123,7 @@ void StreamFunction_Example::Run()
 
   //find the name of current example source file
   string file_name = GetExampleFileName(__FILE__);
-  string variable_file = "example21.txt";
+  string variable_file = "StreamFunction_Example-variables.txt";
   string config_file = model_name;
   //create of directory with current example name, go into this directory, and copy input files into it.
   CreateWorkingDirectoryAndCopyInputModelFiles(file_name, model_name, variable_file, config_file);
@@ -338,13 +338,19 @@ void  StreamFunction_Example::AnalyseSensitivity( Model<2U>& model, const char* 
                                                   PDE_Integrator<2U,Element>& algo )
  {
     assert( model.Database().Type("permeability") == SCALAR );
+    // the new k must be within the range of 'permeability' in StreamFunction_Example-variables.txt; -1 ends the loop
+    double k_min{0.}, k_max{0.};
+    model.Database().RangeOf( "permeability", k_min, k_max );
     for ( ;; ) {
           double average_k = model.Region(region).Average( "permeability" );
           cout <<"\nanalyze_sensitivity: Current average permeability, k = "<< average_k;
-          cout <<"; enter new k value (-1. to break loop): ";
-          ScalarVariable  perm;
-          cin >> perm();
-          if ( perm() < 0. ) break;
+          const double k = io.RecordChoice( "analyze_sensitivity: enter new k value (-1. to break loop):", -1., k_max );
+          if ( k < 0. ) break;
+          if ( k < k_min ) {
+            cout <<"\nanalyze_sensitivity: k = "<< k <<" is below the minimum permeability "<< k_min <<", please try again";
+            continue;
+          }
+          const ScalarVariable  perm( PLAIN, k );
           model.Region(region).InputPropertyValue( "permeability", perm, COMPLETE );
           model.Apply( itr );
           model.Apply( algo );

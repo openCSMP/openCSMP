@@ -35,7 +35,7 @@ void RegionProperties_Example::Specifications()
    AddDescription( "computes K = k/μ (μ = 1.6·10⁻³ Pa·s) on the element integration points ('hydraulic conductivity')" );
    AddDescription( "and a REGION property 'average permeability' (arithmetic mean of 'permeability')" );
    AddDescription( "output: hydraulic-conductivity.txt, permeability0.vtk, fluid-pressure0.vtk, hydraulic-conductivity0.vtk" );
-   AddRequirement( "example1.txt" );
+   AddRequirement( "RegionProperties_Example-variables.txt" );
 } 
 
 
@@ -56,7 +56,7 @@ void RegionProperties_Example::Run()
     filesystem::current_path(example_name);
 
     //copy variable file into working directory
-    string variable_file ("example1.txt" );
+    string variable_file ("RegionProperties_Example-variables.txt" );
     string path = "../../example_inputs/variables_and_configuration_files/";
     string file_name = path + variable_file;
     if (filesystem::exists(file_name)) filesystem::copy(file_name, "./");
@@ -93,8 +93,8 @@ void RegionProperties_Example::Run()
     elms.erase( elms.begin(), elms.end() );
     mesh_topology.Out();
  
-    // constructing the model from the ModelTopology and the VSet (variables from example1.txt)
-    Model<DIM>  model( mesh_topology, mesh_container, "example1.txt", true );
+    // constructing the model from the ModelTopology and the VSet (variables from RegionProperties_Example-variables.txt)
+    Model<DIM>  model( mesh_topology, mesh_container, "RegionProperties_Example-variables.txt", true );
 
 
     // assigning material properties 

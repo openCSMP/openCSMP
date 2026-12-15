@@ -41,7 +41,7 @@ void TopographyDrivenFlow_Example::Specifications()
   AddDescription( "solves ∇·((k/μ)(∇p − ρg)) + Q = 0 for the absolute fluid pressure (ρ = 1000 kg/m³, μ = 1.6·10⁻³ Pa·s, p = 101325 Pa on TOP), then hydraulic head and Darcy velocity" );
   AddDescription( "output: text columns and VTK files of velocity, log₁₀ conductivity, hydraulic head, absolute fluid pressure, nodal velocity" );
   AddDescription( "source in: TopographyDrivenFlow_Example.cpp" );
-  AddRequirement( "file set: 'topo.1' (CSMP native format, contains the permeability), example16.txt (variable file)");
+  AddRequirement( "file set: 'topo.1' (CSMP native format, contains the permeability), TopographyDrivenFlow_Example-variables.txt (variable file)");
 }
 
 // TODO: use correct terminology (hydraulic head etc.) instead of fluid pressure
@@ -74,7 +74,7 @@ void TopographyDrivenFlow_Example::Run()
     cout <<"\nmain: Enter name of 'Triangle' input file set: ";
     cin >> file_name;
     mesh_interface.ReadTriangle2DMesh( file_name, mesh_container );
-    Model<2U>  model( mesh_container, "example16.txt" );
+    Model<2U>  model( mesh_container, "TopographyDrivenFlow_Example-variables.txt" );
     */
 
     // ------------------------------------------------------------
@@ -88,7 +88,7 @@ void TopographyDrivenFlow_Example::Run()
 
     //find the name of current example source file
     string file_name = GetExampleFileName(__FILE__);
-    string variable_file = "example16.txt";
+    string variable_file = "TopographyDrivenFlow_Example-variables.txt";
     //create of directory with current example name, go into this directory, and copy input files into it.
     CreateWorkingDirectoryAndCopyInputModelFiles(file_name, model_name, variable_file);
     //reads model from CSMP's native binary files, but creating (additional) storage based on supplied variable file
