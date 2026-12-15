@@ -577,7 +577,7 @@ void  ExplicitTransport_Test::TestFlowThroughModel( const char* model, bool pres
     // 1.3 integrating this initial tracer concentration
     Region<3U>&  model_domain = model_ptr_->Region("Model");
     const bool   multiply_with_porosity(true);
-    const double initial_concentration = model_domain.VolumeIntegral_x_Thickness( "concentration",  multiply_with_porosity );
+    const double initial_concentration = model_domain.Integral_x_Thickness( "concentration",  multiply_with_porosity );
  
     // 1.4 transporting for trice the time
     transport.AdvectVariable( time_interval * 3. );
@@ -585,7 +585,7 @@ void  ExplicitTransport_Test::TestFlowThroughModel( const char* model, bool pres
     vtk_output.OutputDataToVTK( *model_ptr_, "concentration", "concentration", 3, true );
 
     // 1.5 integration final tracer concentration and comparing total amount of tracer
-    const double final_concentration = model_domain.VolumeIntegral_x_Thickness( "concentration",  multiply_with_porosity );
+    const double final_concentration = model_domain.Integral_x_Thickness( "concentration",  multiply_with_porosity );
  
     // testing
     // -------

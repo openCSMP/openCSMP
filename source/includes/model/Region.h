@@ -233,11 +233,11 @@ class Region final : public ModelSubDomain<dim, Element>,
     /// returns either the area of a surface region, the length of a line region or the region's volume
     double  Volume( bool multiply_with_porosity = false ) const;
 
-    /// integration over volume elements
-    double  VolumeIntegral( const char* property, bool multiply_with_porosity, bool verbose = true ) const;
+    /// integral of a property over the highest-dimensional elements: over a length, area or volume (see Volume())
+    double  Integral( const char* property, bool multiply_with_porosity, bool verbose = true ) const;
 
-    /// integration over volume and surface elements using thickness attribute (=1 for volume elements)
-    double  VolumeIntegral_x_Thickness( const char* property, bool multiply_with_porosity = false ) const;
+    /// integral of a property over all elements, each weighted with its 'thickness' attribute (=1 for elements of the model dimension)
+    double  Integral_x_Thickness( const char* property, bool multiply_with_porosity = false ) const;
 
     // ----------------------------------------
     // screen output

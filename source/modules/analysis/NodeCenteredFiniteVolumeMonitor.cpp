@@ -50,7 +50,7 @@ void NodeCenteredFiniteVolumeMonitor<dim>::MonitorPropertyIntegrals( const Model
     
     // 0. integrating the property
     const Region<dim>&  domain(sg.Region("Model"));
-    double integratedPropertyValue = domain.VolumeIntegral_x_Thickness( output_variable.c_str(), consider_porosity );
+    double integratedPropertyValue = domain.Integral_x_Thickness( output_variable.c_str(), consider_porosity );
     assert( !isnan( integratedPropertyValue) );
     integrals.push_back( make_pair( model_time, integratedPropertyValue ) );
 

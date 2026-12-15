@@ -343,7 +343,7 @@ namespace csmp {
     printRangeOfVariable( *model, "sector weight" );
     // verifying model volume
     computation_domain.InputPropertyValue( "test variable", makeScalar(ANY,1.));
-    cerr <<"\nmain: model volume: "<< computation_domain.VolumeIntegral( "test variable", false, false ) <<" m3.\n";
+    cerr <<"\nmain: model volume: "<< computation_domain.Integral( "test variable", false, false ) <<" m3.\n";
 
     // nodal fluid density and enthalpy content and 'previous sector enthalpy content'
     initialFluidProperties( *model, computation_domain, water );

@@ -321,15 +321,15 @@ void RegionMonitor<dim>::ScalarPropertyIntegrals( const Model<dim>& sg, double t
             if ( include_thickness_attribute_ )
             {
                 if ( pore_volume_integral_ )
-                    integral = (*git).second.VolumeIntegral_x_Thickness( (*lit).c_str(), true );
+                    integral = (*git).second.Integral_x_Thickness( (*lit).c_str(), true );
                 else
-                    integral = (*git).second.VolumeIntegral_x_Thickness( (*lit).c_str(), false );
+                    integral = (*git).second.Integral_x_Thickness( (*lit).c_str(), false );
             }
             else {
                 if ( pore_volume_integral_ )
-                    integral = (*git).second.VolumeIntegral( (*lit).c_str(), true );
+                    integral = (*git).second.Integral( (*lit).c_str(), true );
                 else
-                    integral = (*git).second.VolumeIntegral( (*lit).c_str(), false );
+                    integral = (*git).second.Integral( (*lit).c_str(), false );
             }
             // normalization
             if ( divide_by_volume_ ) {
@@ -351,15 +351,15 @@ void RegionMonitor<dim>::ScalarPropertyIntegrals( const Model<dim>& sg, double t
                 if ( include_thickness_attribute_ )
                 {
                     if ( pore_volume_integral_ )
-                        integral = (*git).second.VolumeIntegral_x_Thickness( (*lit).c_str(), true );
+                        integral = (*git).second.Integral_x_Thickness( (*lit).c_str(), true );
                     else
-                        integral = (*git).second.VolumeIntegral_x_Thickness( (*lit).c_str(), false );
+                        integral = (*git).second.Integral_x_Thickness( (*lit).c_str(), false );
                 }
                 else {
                     if ( pore_volume_integral_ )
-                        integral = (*git).second.VolumeIntegral( (*lit).c_str(), true );
+                        integral = (*git).second.Integral( (*lit).c_str(), true );
                     else
-                        integral = (*git).second.VolumeIntegral( (*lit).c_str(), false );
+                        integral = (*git).second.Integral( (*lit).c_str(), false );
                 }
                 // normalization
                 if ( divide_by_volume_ ) {

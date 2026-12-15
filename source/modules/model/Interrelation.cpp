@@ -262,7 +262,7 @@ void  Interrelation<dim>::Apply( Model<dim>& sg )
                           throw Exception( ERROR, "Interrelation<dim>::Apply(Model)", name_.c_str(),
                                           "only SCALAR non-REGION variables can be involved in REGION calculations ");
                        
-                        (*oiter).second = (*git).second.VolumeIntegral( sg.Database().Name(prop_key) ,false) / (*git).second.Volume();
+                        (*oiter).second = (*git).second.Integral( sg.Database().Name(prop_key) ,false) / (*git).second.Volume();
                      }
                    
                  } // end looping through operands
@@ -349,7 +349,7 @@ void  Interrelation<dim>::Apply( Model<dim>& sg )
                           throw Exception( ERROR, "Interrelation<dim>::Apply(Model)", name_.c_str(),
                                           "only SCALAR non-REGION variables can be involved in REGION calculations ");
                        
-                        (*oiter).second = (*git).second.VolumeIntegral( sg.Database().Name(prop_key) ,false) / (*git).second.Volume();
+                        (*oiter).second = (*git).second.Integral( sg.Database().Name(prop_key) ,false) / (*git).second.Volume();
                      }
                    
                  } // end looping through operands

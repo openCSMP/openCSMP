@@ -369,15 +369,15 @@ void SimulatorMonitor<dim>::ScalarPropertyIntegrals(vector<double>& rowdata)
             string regionname=(*git).first;
             if ( include_thickness_attribute_ ) {
                 if ( multiply_integrand_with_porosity_.find(*lit)!=multiply_integrand_with_porosity_.end() )
-                    integral = (*git).second.VolumeIntegral_x_Thickness( (*lit).c_str(), true );
+                    integral = (*git).second.Integral_x_Thickness( (*lit).c_str(), true );
                 else
-                    integral = (*git).second.VolumeIntegral_x_Thickness( (*lit).c_str(), false );
+                    integral = (*git).second.Integral_x_Thickness( (*lit).c_str(), false );
             }
             else {
                 if ( multiply_integrand_with_porosity_.find(*lit)!=multiply_integrand_with_porosity_.end() )
-                    integral = (*git).second.VolumeIntegral( (*lit).c_str(), true );
+                    integral = (*git).second.Integral( (*lit).c_str(), true );
                 else
-                    integral = (*git).second.VolumeIntegral( (*lit).c_str(), false );
+                    integral = (*git).second.Integral( (*lit).c_str(), false );
             }
 
             if (divide_by_region_volume_.find(*lit)!=divide_by_region_volume_.end())
@@ -409,15 +409,15 @@ void SimulatorMonitor<dim>::ScalarPropertyIntegrals(vector<double>& rowdata)
 
             if ( include_thickness_attribute_ ) {
                 if ( multiply_integrand_with_porosity_.find(*lit)!=multiply_integrand_with_porosity_.end() )
-                    integral = (*git).second.VolumeIntegral_x_Thickness( (*lit).c_str(), true );
+                    integral = (*git).second.Integral_x_Thickness( (*lit).c_str(), true );
                 else
-                    integral = (*git).second.VolumeIntegral_x_Thickness( (*lit).c_str(), false );
+                    integral = (*git).second.Integral_x_Thickness( (*lit).c_str(), false );
             }
             else {
                 if ( multiply_integrand_with_porosity_.find(*lit)!=multiply_integrand_with_porosity_.end() )
-                    integral = (*git).second.VolumeIntegral( (*lit).c_str(), true );
+                    integral = (*git).second.Integral( (*lit).c_str(), true );
                 else
-                    integral = (*git).second.VolumeIntegral( (*lit).c_str(), false );
+                    integral = (*git).second.Integral( (*lit).c_str(), false );
             }
 
             if (divide_by_region_volume_.find(*lit)!=divide_by_region_volume_.end())

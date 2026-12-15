@@ -651,17 +651,17 @@ void SimulatorSetup<dim>::SetupWellRatesBasedOnRateVariables()
                         (*eit)->Store(this->Database().StorageKey(mit->second.second.c_str()) ,makeScalar(PLAIN,vflowrate()/wellvolume));
 
                     if (!containsLineElements(model_->Region((*sit).c_str()))) {
-                        if (fabs(vflowrate() - model_->Region((*sit).c_str()).VolumeIntegral( mit->second.second.c_str(),false,this->Verbose())) > 10.e-15) {
-                            cout<<" rate: "<<vflowrate<< " well: "<<(*sit)<<" integrated dist. rate: "<<model_->Region((*sit).c_str()).VolumeIntegral(mit->second.second.c_str(),false,false)<<endl;
-                            cout<<" rate diff: "<<vflowrate-model_->Region((*sit).c_str()).VolumeIntegral(mit->second.second.c_str(),false,false)<<endl;
+                        if (fabs(vflowrate() - model_->Region((*sit).c_str()).Integral( mit->second.second.c_str(),false,this->Verbose())) > 10.e-15) {
+                            cout<<" rate: "<<vflowrate<< " well: "<<(*sit)<<" integrated dist. rate: "<<model_->Region((*sit).c_str()).Integral(mit->second.second.c_str(),false,false)<<endl;
+                            cout<<" rate diff: "<<vflowrate-model_->Region((*sit).c_str()).Integral(mit->second.second.c_str(),false,false)<<endl;
                             throw csmp::Exception( ERROR, "SimulatorSetup::SetupWellsBasedOnRates()",
                                                    "distribution of well rate for 2D or 3D  elements to 'fluid volume source' " );
                         }
                     }
                     else{
-                        if (fabs(vflowrate() - model_->Region((*sit).c_str()).VolumeIntegral(mit->second.second.c_str(),false,this->Verbose())) > 10.e-15) {
-                            cout<<" rate: "<<vflowrate<< " well: "<<(*sit)<<" integrated dist. rate: "<<model_->Region((*sit).c_str()).VolumeIntegral(mit->second.second.c_str(),false,false)<<endl;
-                            cout<<" rate diff: "<<vflowrate-model_->Region((*sit).c_str()).VolumeIntegral( mit->second.second.c_str(),false,false)<<endl;
+                        if (fabs(vflowrate() - model_->Region((*sit).c_str()).Integral(mit->second.second.c_str(),false,this->Verbose())) > 10.e-15) {
+                            cout<<" rate: "<<vflowrate<< " well: "<<(*sit)<<" integrated dist. rate: "<<model_->Region((*sit).c_str()).Integral(mit->second.second.c_str(),false,false)<<endl;
+                            cout<<" rate diff: "<<vflowrate-model_->Region((*sit).c_str()).Integral( mit->second.second.c_str(),false,false)<<endl;
                             throw csmp::Exception( ERROR, "SimulatorSetup::SetupWellsBasedOnRates()",
                                                    "distribution of well rate to 'fluid volume source' does not pass check." );
                         }

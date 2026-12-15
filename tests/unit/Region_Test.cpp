@@ -44,7 +44,7 @@ namespace csmp {
     @todo check again for code coverage: a number of important methods are not tested yet like:
          CreateBetween()
          CorrectLowDimRegionOrientation()
-         VolumeIntegral_x_Thickness()
+         Integral_x_Thickness()
  
 */
 void Region_Test::run()

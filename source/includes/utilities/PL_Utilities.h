@@ -119,7 +119,7 @@ template<uint32_t dim>
 double regionInflow( Model<dim>& model, csmp::Region<dim>& region )
   {
   model.ExtrapolateCellToNodeProperty("volume flux", "nodal volume flux" );
-  return  region.VolumeIntegral( "nodal volume flux" ,false);
+  return  region.Integral( "nodal volume flux" ,false);
   }
 
 /// establishes 'velocity' and 'volume flux' for a single phase system ('conductivity'), beware of surface elements

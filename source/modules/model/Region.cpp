@@ -2452,12 +2452,25 @@ remaining_elements.clear();
 
 
 /**
-Returns the area (2D) or the volume (3D) which is occupied by the sum of
-elements which constitute the Region.
+Returns the measure (length, area or volume) of the elements of the Region that have the highest
+spatial dimension present in it.
 
 If regions consist of elements from multiple space dimensions, the highest
 ones are used only: Thus, the volume of a 3D group "Model" will exclude
-potential surface elements.
+potential surface and line elements. The unit of the result depends on the model
+dimension and on the elements contained in the Region:
+
+| model dimension | elements in the Region            | returns                    |
+|-----------------|-----------------------------------|----------------------------|
+| 1D              | lines                             | length of the lines        |
+| 2D              | surfaces (and lines)              | area of the surfaces       |
+| 2D              | lines only                        | length of the lines        |
+| 3D              | volumes (and surfaces, lines)     | volume of the volumes      |
+| 3D              | surfaces (and lines), no volumes  | area of the surfaces       |
+| 3D              | lines only                        | length of the lines        |
+
+@param multiply_with_porosity if true, each element measure is multiplied with the element property 'porosity'
+(pore volume, pore area or pore length).
 
 @section Region_cpp_implementation_6 Implementation
 
@@ -2623,237 +2636,206 @@ double Region<dim>::SurfaceArea() const
 
 
 /**
-Integrates variable over all elements contained in the Region and returns
-the result as volume integral of the variable.
+Integrates a property over the elements of the Region that have the highest spatial dimension
+present in it, with respect to their own measure (see Volume()).
 
-Optionally, the integrated variable can be multiplied with the 'porosity',
-assuming that this property is piecewise contant from element to element,
-i.e. an element property.
+@param property name of a scalar NODE, ELEMENT_INTEGRATION_POINT, ELEMENT or REGION property, or of a
+       VECTOR ELEMENT property, whose length is integrated.
+@param multiply_with_porosity if true, every element contribution is multiplied with the element property
+       'porosity' (piecewise constant from element to element).
+@param verbose if true, an INFO message is issued if the Region contains elements of more than one spatial
+       dimension, of which only the highest-dimensional ones contribute.
 
-@attention method should only be applied to volumetric regions.
+@return \f$\int_\Omega v\,d\Omega\f$ (or \f$\int_\Omega \phi\,v\,d\Omega\f$) where \f$d\Omega\f$ is the measure of the
+highest-dimensional elements of the Region. The unit of the result therefore depends on the model dimension
+and on the elements contained in the Region:
+
+| model dimension | elements in the Region            | elements integrated over | \f$d\Omega\f$ |
+|-----------------|-----------------------------------|--------------------------|---------------|
+| 1D              | lines                             | lines                    | length        |
+| 2D              | surfaces (and lines)              | surfaces                 | area          |
+| 2D              | lines only                        | lines                    | length        |
+| 3D              | volumes (and surfaces, lines)     | volumes                  | volume        |
+| 3D              | surfaces (and lines), no volumes  | surfaces                 | area          |
+| 3D              | lines only                        | lines                    | length        |
+
+Lower-dimensional elements of a mixed Region, e.g. fractures (surfaces) or wells and mesh edge curves (lines)
+in region "Model" of a 3D model, are ignored, as in Volume(). Use Integral_x_Thickness() to include them.
+
+A REGION property is multiplied with Volume().
+
+@return NaN, with an ERROR message, for a TENSOR property, a VECTOR property not placed on the elements, or an
+empty Region.
+
+@throw csmp::Exception (ERROR) for properties placed elsewhere than on nodes, element integration points,
+elements or the Region.
 */
 template<uint32_t dim>
-double  Region<dim>::VolumeIntegral( const char* prop, bool multiply_with_porosity, bool verbose ) const
+double  Region<dim>::Integral( const char* property, bool multiply_with_porosity, bool verbose ) const
 {
-  csmp::Index prop_key = this->pref_.StorageKey( prop );
-
-  ErrorHandler&  csmp_error( ErrorHandler::Instance() );
+  ErrorHandler&     csmp_error( ErrorHandler::Instance() );
+  const csmp::Index prop_key( this->pref_.StorageKey( property ) );
 
   if ( prop_key.type == TENSOR ) {
-    csmp_error.Note( ERROR, "Region<dim>::VolumeIntegral:",
-                       "No rule to integrate tensor properties. Nothing was done" );
+    csmp_error.Note( ERROR, "Region<dim>::Integral:", "No rule to integrate tensor properties. Nothing was done" );
     return std::numeric_limits<double>::signaling_NaN();
   }
   if ( prop_key.type == VECTOR and prop_key.place != ELEMENT ) {
-    csmp_error.Note( ERROR, "Region<dim>::VolumeIntegral:",
-                       "Vector properties can only be integrated if they are placed on the element. Nothing was done" );
+    csmp_error.Note( ERROR, "Region<dim>::Integral:",
+                     "Vector properties can only be integrated if they are placed on the element. Nothing was done" );
     return std::numeric_limits<double>::signaling_NaN();
   }
   if ( this->cell_vec_.empty() ) {
-    csmp_error.Note( ERROR, "Region<dim>::VolumeIntegral", "Region is empty; returning NaN." );
+    csmp_error.Note( ERROR, "Region<dim>::Integral:", "Region is empty; returning NaN." );
     return std::numeric_limits<double>::signaling_NaN();
   }
 
-  if ( verbose ) {
-#ifndef NDEBUG
-    if ( dim == 2U && !(*this->cell_vec_.begin())->FE()->IsSurface() ) {
-      string info( this->Name() ); info += " ('"; info += prop; info += "')";
-      csmp_error.Note( WARNING, "Region<2>::VolumeIntegral:", info, "region is not a surface; integral may not be correct." );
-    }
-    if ( dim == 3U && !(*this->cell_vec_.begin())->FE()->IsVolume() ) {
-      string info( this->Name() ); info += " ('"; info += prop; info += "')";
-      csmp_error.Note( WARNING, "Region<3>::VolumeIntegral:", info, "region is not a volume, integral may not be correct." );
-    }
-#endif
-  }
-  // region properties
+  // region properties: the property value times the measure of the highest-dimensional elements
   if ( prop_key.place == REGION ) {
-    if ( prop_key.type == SCALAR )
-      return this->Read( prop_key ) * Volume( multiply_with_porosity );
-    else if ( prop_key.type == VECTOR ) {
+    if ( prop_key.type == VECTOR ) {
       VectorVariable<dim>  vc;
       this->Read( prop_key, vc );
       return vc.Length() * Volume( multiply_with_porosity );
     }
-    return std::numeric_limits<double>::signaling_NaN();
+    return this->Read( prop_key ) * Volume( multiply_with_porosity );
   }
 
-  double  integral( 0. );
+  if ( prop_key.place != NODE and prop_key.place != ELEMENT_INTEGRATION_POINT and prop_key.place != ELEMENT )
+    throw csmp::Exception( ERROR, "Region<dim>::Integral:",
+                           "only node, integration point, element or region properties can be integrated over the region" );
 
-  // node or integration point properties
-  if ( prop_key.place != ELEMENT )
-  {
-    csmp::Index phi_key = this->pref_.StorageKey( "porosity" );
-    // integration of nodal properties using the FEM framework
-    if ( prop_key.place == NODE or prop_key.place == ELEMENT_INTEGRATION_POINT ) {
-      if ( multiply_with_porosity ) {
-        for ( typename vector<csmp::Element<dim>*>::const_iterator
-              iter = this->cell_vec_.begin(); iter != this->cell_vec_.end(); iter++ )
-          integral += (*iter)->PropertyIntegral( prop_key ) * (*iter)->Read( phi_key );
-      }
-      else {
-        for ( typename vector<csmp::Element<dim>*>::const_iterator
-              iter = this->cell_vec_.begin(); iter != this->cell_vec_.end(); iter++ )
-          integral += (*iter)->PropertyIntegral( prop_key );
-      }
-      return integral;
-    }
+  // only the elements of the highest spatial dimension contained in the Region contribute
+  const auto [n_dimensions, highest_dimension] = this->SpatialDimensions();
+  if ( verbose and n_dimensions > 1 ) {
+    const string info( string( this->Name() ) + " ('" + property + "')" );
+    csmp_error.Note( INFO, "Region<dim>::Integral:", info,
+                     "region contains elements of several spatial dimensions; only the highest-dimensional ones are integrated over." );
+  }
+  const auto contributes = [highest_dimension]( const Element<dim>& e ) {
+    if constexpr ( dim == 1U ) return true; // a 1D model consists of line elements only
+    else if constexpr ( dim == 2U ) return highest_dimension == SURFACE ? e.IsSurface() : e.IsLine();
     else {
-      throw csmp::Exception( ERROR, "Region<dim>::VolumeIntegral",
-                             "only node, integration point or element properties can be integrated over the region" );
-      return std::numeric_limits<double>::quiet_NaN();
+      if ( highest_dimension == VOLUME )  return e.IsVolume();
+      if ( highest_dimension == SURFACE ) return e.IsSurface();
+      return e.IsLine();
     }
+  };
+
+  const csmp::Index phi_key( multiply_with_porosity ? this->pref_.StorageKey( "porosity" ) : csmp::Index() );
+  VectorVariable<dim>  vc;
+  double  integral( 0. );
+  for ( const auto* e : this->cell_vec_ ) {
+    if ( !contributes( *e ) ) continue;
+    double contribution;
+    if ( prop_key.place != ELEMENT )      contribution = e->PropertyIntegral( prop_key ); // node or integration point property
+    else if ( prop_key.type == SCALAR ) contribution = e->Read( prop_key ) * e->Volume();
+    else {
+      e->Read( prop_key, vc );
+      contribution = vc.Length() * e->Volume();
+    }
+    integral += multiply_with_porosity ? contribution * e->Read( phi_key ) : contribution;
   }
+  return integral;
 
-  else // element property
-  {
-    if ( prop_key.type == SCALAR ) {
-      if ( multiply_with_porosity ) {
-        csmp::Index phi_key = this->pref_.StorageKey( "porosity" );
-        for ( typename vector<csmp::Element<dim>*>::const_iterator
-              iter = this->cell_vec_.begin(); iter != this->cell_vec_.end(); iter++ )
-          integral += (*iter)->Read( prop_key ) * (*iter)->Volume() * (*iter)->Read( phi_key );
-      }
-      else
-        for ( typename vector<csmp::Element<dim>*>::const_iterator
-              iter = this->cell_vec_.begin(); iter != this->cell_vec_.end(); iter++ )
-          integral += (*iter)->Read( prop_key ) * (*iter)->Volume();
-    }
-    else { // VECTOR property
-      VectorVariable<dim>  vc;
-      if ( multiply_with_porosity ) {
-        csmp::Index phi_key = this->pref_.StorageKey( "porosity" );
-        for ( typename vector<csmp::Element<dim>*>::const_iterator
-              iter = this->cell_vec_.begin(); iter != this->cell_vec_.end(); iter++ ) {
-          (*iter)->Read( prop_key, vc );
-          integral += vc.Length() * (*iter)->Volume() * (*iter)->Read( phi_key );
-        }
-      }
-      else
-        for ( typename vector<csmp::Element<dim>*>::const_iterator
-              iter = this->cell_vec_.begin(); iter != this->cell_vec_.end(); iter++ ) {
-          (*iter)->Read( prop_key, vc );
-          integral += vc.Length() * (*iter)->Volume();
-        }
-    }
-    return integral;
-  }
-
-  return std::numeric_limits<double>::signaling_NaN();
-
-} // end VolumeIntegral
+} // end Integral
 
 
 
 
 
 /**
-Integrates property over the elements contained in the Region and returns
-the volume integral of the variable multiplied with the local element thickness.
-Element thickness must be equal to one for volumetric elements.
+Integrates a property over all elements of the Region, of whatever spatial dimension, multiplying the
+contribution of every element with its 'thickness' attribute. This makes the contributions of lower-dimensional
+elements, e.g. fractures represented by surface elements in a 3D model, comparable with those of the elements
+of the model dimension.
+
+@param property name of a scalar NODE, ELEMENT_INTEGRATION_POINT, ELEMENT or REGION property, or of a
+       VECTOR ELEMENT property, whose length is integrated.
+@param multiply_with_porosity if true, every element contribution is also multiplied with the element property
+       'porosity'.
+
+@return \f$\sum_e t_e \int_{\Omega_e} v\,d\Omega\f$ (or with \f$\phi_e\f$), where \f$d\Omega\f$ is the measure of each
+element (see Volume()) and \f$t_e\f$ its 'thickness'. The variable 'thickness' must be a SCALAR ELEMENT variable.
+It must be set to 1 for the elements that have the model dimension. For an element one dimension below the model
+dimension it is the aperture or width of the represented object, so that the contribution becomes a volume (3D)
+or an area (2D):
+
+| model dimension | element  | contribution                     |
+|-----------------|----------|----------------------------------|
+| 1D              | line     | length (t = 1)                   |
+| 2D              | surface  | area (t = 1)                     |
+| 2D              | line     | length × t = area                |
+| 3D              | volume   | volume (t = 1)                   |
+| 3D              | surface  | area × t = volume                |
+| 3D              | line     | length × t, an area, not a volume|
+
+@attention The thickness attribute is applied linearly to every element. Line elements in a 3D model, e.g. wells,
+therefore contribute length × t, which is not a volume: a cross-section rule for line elements is not defined yet.
+
+A REGION property is multiplied with the thickness-weighted measure of all elements of the Region.
+
+@return NaN, with an ERROR message, for a TENSOR property, a VECTOR property not placed on the elements, or an
+empty Region.
+
+@throw csmp::Exception (ERROR) if 'thickness' is not a SCALAR ELEMENT variable, or for properties placed elsewhere
+than on nodes, element integration points, elements or the Region.
 */
 template<uint32_t dim>
-double  Region<dim>::VolumeIntegral_x_Thickness( const char* prop, bool multiply_with_porosity ) const
+double  Region<dim>::Integral_x_Thickness( const char* property, bool multiply_with_porosity ) const
 {
-  csmp::Index prop_key = this->pref_.StorageKey( prop );
-  csmp::Index thic_key = this->pref_.StorageKey( "thickness" );
-  assert( thic_key.place == ELEMENT );
-  assert( thic_key.type == SCALAR );
+  ErrorHandler&     csmp_error( ErrorHandler::Instance() );
+  const csmp::Index prop_key( this->pref_.StorageKey( property ) );
+  const csmp::Index thic_key( this->pref_.StorageKey( "thickness" ) );
 
-  ErrorHandler&  csmp_error( ErrorHandler::Instance() );
-
+  if ( thic_key.place != ELEMENT or thic_key.type != SCALAR )
+    throw csmp::Exception( ERROR, "Region<dim>::Integral_x_Thickness:", "'thickness' must be a SCALAR ELEMENT variable" );
   if ( prop_key.type == TENSOR ) {
-    csmp_error.Note( ERROR, "Region<dim>::VolumeIntegral_x_Thickness",
-                       "No rule to integrate tensor properties. Nothing was done" );
+    csmp_error.Note( ERROR, "Region<dim>::Integral_x_Thickness:", "No rule to integrate tensor properties. Nothing was done" );
     return std::numeric_limits<double>::signaling_NaN();
   }
   if ( prop_key.type == VECTOR and prop_key.place != ELEMENT ) {
-    csmp_error.Note( ERROR, "Region<dim>::VolumeIntegral_x_Thickness",
-                       "Vector properties can only be integrated if they are placed on the element. Nothing was done" );
+    csmp_error.Note( ERROR, "Region<dim>::Integral_x_Thickness:",
+                     "Vector properties can only be integrated if they are placed on the element. Nothing was done" );
     return std::numeric_limits<double>::signaling_NaN();
   }
   if ( this->cell_vec_.empty() ) {
-    csmp_error.Note( ERROR, "Region<dim>::VolumeIntegral_x_Thickness", "Region is empty" );
+    csmp_error.Note( ERROR, "Region<dim>::Integral_x_Thickness:", "Region is empty; returning NaN." );
     return std::numeric_limits<double>::signaling_NaN();
   }
+  if ( prop_key.place != REGION and prop_key.place != NODE and prop_key.place != ELEMENT_INTEGRATION_POINT
+       and prop_key.place != ELEMENT )
+    throw csmp::Exception( ERROR, "Region<dim>::Integral_x_Thickness:",
+                           "only node, integration point, element or region properties can be integrated over the region" );
 
-  // region properties (no thickness multiplier is accounted for)
+  const csmp::Index phi_key( multiply_with_porosity ? this->pref_.StorageKey( "porosity" ) : csmp::Index() );
+  VectorVariable<dim>  vc;
+
+  // the value of a region property is constant: integrating the thickness-weighted element measures
+  double region_value( 1. );
   if ( prop_key.place == REGION ) {
-    csmp_error.Note( WARNING, "Region<dim>::VolumeIntegral_x_Thickness", "there is no thickness attribute for region variable, assuming t=1" );
-    if ( prop_key.type == SCALAR )
-      return this->Read( prop_key ) * Volume( multiply_with_porosity );
-    else if ( prop_key.type == VECTOR ) {
-      VectorVariable<dim>  vc;
+    if ( prop_key.type == VECTOR ) {
       this->Read( prop_key, vc );
-      return vc.Length() * Volume( multiply_with_porosity );
+      region_value = vc.Length();
     }
-    return std::numeric_limits<double>::signaling_NaN();
+    else region_value = this->Read( prop_key );
   }
 
   double  integral( 0. );
-
-  // node or integration point properties
-  if ( prop_key.place != ELEMENT )
-  {
-    csmp::Index phi_key = this->pref_.StorageKey( "porosity" );
-    // integration of nodal properties using the FEM framework
-    if ( prop_key.place == NODE or prop_key.place == ELEMENT_INTEGRATION_POINT ) {
-      if ( multiply_with_porosity ) {
-        for ( typename vector<csmp::Element<dim>*>::const_iterator
-              iter = this->cell_vec_.begin(); iter != this->cell_vec_.end(); iter++ )
-          integral += (*iter)->PropertyIntegral( prop_key ) * (*iter)->Read( phi_key ) * (*iter)->Read( thic_key );
-      }
-      else {
-        for ( typename vector<csmp::Element<dim>*>::const_iterator
-              iter = this->cell_vec_.begin(); iter != this->cell_vec_.end(); iter++ )
-          integral += (*iter)->PropertyIntegral( prop_key ) * (*iter)->Read( thic_key );
-      }
-      return integral;
-    }
+  for ( const auto* e : this->cell_vec_ ) {
+    double contribution;
+    if ( prop_key.place == REGION )       contribution = e->Volume();
+    else if ( prop_key.place != ELEMENT ) contribution = e->PropertyIntegral( prop_key ); // node or integration point property
+    else if ( prop_key.type == SCALAR )   contribution = e->Read( prop_key ) * e->Volume();
     else {
-      throw csmp::Exception( ERROR, "Region<dim>::VolumeIntegral_x_Thickness",
-                             "only node, integration point or element properties can be integrated over the region" );
-      return std::numeric_limits<double>::signaling_NaN();
+      e->Read( prop_key, vc );
+      contribution = vc.Length() * e->Volume();
     }
+    contribution *= e->Read( thic_key );
+    integral += multiply_with_porosity ? contribution * e->Read( phi_key ) : contribution;
   }
+  return region_value * integral;
 
-  else // element property
-  {
-    if ( prop_key.type == SCALAR ) {
-      if ( multiply_with_porosity ) {
-        csmp::Index phi_key = this->pref_.StorageKey( "porosity" );
-        for ( typename vector<csmp::Element<dim>*>::const_iterator
-              iter = this->cell_vec_.begin(); iter != this->cell_vec_.end(); iter++ )
-          integral += (*iter)->Read( prop_key ) * (*iter)->Volume() * (*iter)->Read( phi_key ) * (*iter)->Read( thic_key );
-      }
-      else
-        for ( typename vector<csmp::Element<dim>*>::const_iterator
-              iter = this->cell_vec_.begin(); iter != this->cell_vec_.end(); iter++ )
-          integral += (*iter)->Read( prop_key ) * (*iter)->Volume() * (*iter)->Read( thic_key );
-    }
-    else { // VECTOR property
-      VectorVariable<dim>  vc;
-      if ( multiply_with_porosity ) {
-        csmp::Index phi_key = this->pref_.StorageKey( "porosity" );
-        for ( typename vector<csmp::Element<dim>*>::const_iterator
-              iter = this->cell_vec_.begin(); iter != this->cell_vec_.end(); iter++ ) {
-          (*iter)->Read( prop_key, vc );
-          integral += vc.Length() * (*iter)->Volume() * (*iter)->Read( phi_key ) * (*iter)->Read( thic_key );
-        }
-      }
-      else
-        for ( typename vector<csmp::Element<dim>*>::const_iterator
-              iter = this->cell_vec_.begin(); iter != this->cell_vec_.end(); iter++ ) {
-          (*iter)->Read( prop_key, vc );
-          integral += vc.Length() * (*iter)->Volume() * (*iter)->Read( thic_key );
-        }
-    }
-    return integral;
-  }
-
-  return std::numeric_limits<double>::signaling_NaN();
-
-} // end VolumeIntegral_x_Thickness
+} // end Integral_x_Thickness
 
 
 

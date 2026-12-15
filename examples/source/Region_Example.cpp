@@ -314,7 +314,7 @@ void Region_Example::Run()
    cout <<"\nmain: surface area and volume of region: ";
    cout << model.Region("MATRIX").SurfaceArea() <<"  "<< model.Region("MATRIX").Volume() << endl;
    // test: O.K.                  ^^^^^^^^^^^                                   ^^^^^^
-   cout <<"\n\n\nmain: porosity volume integral: "<< model.Region("MATRIX").VolumeIntegral( "porosity" ,false) << endl;
+   cout <<"\n\n\nmain: porosity volume integral: "<< model.Region("MATRIX").Integral( "porosity" ,false) << endl;
    // test: O.K.                                                            ^^^^^^^^^^^^^^
 
    // region_flag options are COMPLETE, INTERIOR or PERIMETER
