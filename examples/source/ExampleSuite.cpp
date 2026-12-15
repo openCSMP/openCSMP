@@ -126,9 +126,22 @@ void ExampleSuite::UIExampleDetailsMenu( int exampleIndex,
     // examples change into their output directory (example_outputs/<name>/); return to
     // example_inputs/ afterwards so that the next example finds its input files
     const std::filesystem::path inputs_directory = std::filesystem::current_path();
-    example->Run();
+    // an exception raised by an example (e.g. a missing input file) stops only this example:
+    // it is reported and the user returns to the examples menu
+    bool completed( false );
+    try {
+      example->Run();
+      completed = true;
+    }
+    catch ( Exception& e ) {
+      *ostream_ << "\nExample '" << example->GetTitle() << "' stopped: " << e.What() << "\n\nDiagnostics:" << endl;
+      e.Out();
+    }
+    catch ( std::exception& e ) {
+      *ostream_ << "\nExample '" << example->GetTitle() << "' stopped: " << e.what() << endl;
+    }
     std::filesystem::current_path( inputs_directory );
-    OstreamDoubleUnderlined( "Example '" + example->GetTitle() + "' done..." );
+    OstreamDoubleUnderlined( "Example '" + example->GetTitle() + ( completed ? "' done..." : "' stopped..." ) );
     UIExamplesMenu( category );
   }
   else

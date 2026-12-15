@@ -273,6 +273,10 @@ int main( int argc, char* argv[] )
          cout <<"\nDiagnostics:"<< endl;
          ba.Out();
       }
+    // all other standard exceptions, e.g. std::runtime_error or std::filesystem::filesystem_error
+    catch( std::exception& ba ) {
+         cout <<"\nstd::exception: Error caused by: "<< ba.what() << endl;
+      }
 
 #ifndef NDEBUG
     cout <<"\nHit return to end program."<< endl;
