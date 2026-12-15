@@ -345,10 +345,10 @@ void SteadyStateHeatConduction_Example::Run()
     pause();
 
     subheading( "Live assignment" );
+    // The handle is declared in the scope of Run(), after the model: it keeps the variable it created
+    // until the end of the example and is destroyed before the model (a static handle would outlive it).
+    PropertyHandle<dim>  lambda( model, "thermal conductivity", SCALAR, ELEMENT );
     {
-        // NOTE: handle must be static, else variable will be deleted when it goes out of the subheading scope
-        static PropertyHandle<dim>  lambda( model, "thermal conductivity", SCALAR, ELEMENT );
-
         // Physical thermal conductivities [W/(m·K)]
         constexpr double lambda_top        = 1.5;  // porous shale
         constexpr double lambda_reservoir  = 4.0;  // quartz sandstone
@@ -375,8 +375,8 @@ void SteadyStateHeatConduction_Example::Run()
     pause();
 
     // Also assign zero heat source (needed by RHS operator)
+    PropertyHandle<dim>  heat_src( model, "heat source", SCALAR, ELEMENT );
     {
-        static PropertyHandle<dim>  heat_src( model, "heat source", SCALAR, ELEMENT );
         model.InputPropertyValue( "heat source", makeScalar(PLAIN, 0.) );
         output( "Set 'heat source' = 0 everywhere (no volumetric heat generation)." );
     }
@@ -446,9 +446,11 @@ void SteadyStateHeatConduction_Example::Run()
     pause();
 
     subheading( "Live assignment of boundary conditions" );
+    // handles for the unknown and the Neumann condition (in the scope of Run(), see above)
+    PropertyHandle<dim>  temperature( model, "temperature", SCALAR, NODE );
+    PropertyHandle<dim>  bhf( model, "basal heat flow", SCALAR, FACE );
     {
         // Initialise temperature to zero everywhere first
-        static PropertyHandle<dim>  temperature( model, "temperature", SCALAR, NODE );
         model.InputPropertyValue( "temperature", makeScalar(PLAIN, 0.) );
         output( "Initialised temperature = 0 everywhere." );
 
@@ -469,7 +471,6 @@ void SteadyStateHeatConduction_Example::Run()
 
         // Neumann: basal heat flow on BOTTOM faces
         constexpr double basal_heat_flow = 0.030;  // W/m² = 30 mW/m²
-        static PropertyHandle<dim>  bhf( model, "basal heat flow", SCALAR, FACE );
         model.Boundary("BOTTOM").InputPropertyValue( "basal heat flow", makeScalar(NEUMANN, basal_heat_flow) );
         output( "Set NEUMANN q = " + dbl_str(basal_heat_flow*1000.,1) + " mW/m² on BOTTOM boundary." );
 
