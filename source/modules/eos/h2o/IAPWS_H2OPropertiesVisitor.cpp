@@ -274,7 +274,7 @@ void IAPWS_H2OPropertiesVisitor<dim>::Visit( Node<dim>* n )
         cout << endl;
         failed = true;
         throw csmp::Exception( ERROR, "IAPWS_H2OPropertiesVisitor<fT>::Visit:",
-                               "Error in PROST, duming output, nothing is written to the nodes...");
+                               "Error in PROST, dumping output, nothing is written to the nodes...");
     }
     else {
         failed = false;
@@ -306,7 +306,7 @@ void IAPWS_H2OPropertiesVisitor<dim>::Visit( Node<dim>* n )
         cout << endl;
         alpha() = 0.0;
         throw csmp::Exception( ERROR, "IAPWS_H2OPropertiesVisitor<fT>::Visit:",
-                               "Error in PROST, duming output, expansivity is set to zero...");
+                               "Error in PROST, dumping output, expansivity is set to zero...");
     }
     
     else {
@@ -383,7 +383,7 @@ void IAPWS_H2OPropertiesVisitor<dim>::Visit( Element<dim>* e )
             cout << endl;
             failed = true;
             throw csmp::Exception( ERROR, "IAPWS_H2OPropertiesVisitor<fT>::Visit:",
-                                   "Error in PROST, duming output, nothing is written to the nodes...");
+                                   "Error in PROST, dumping output, nothing is written to the nodes...");
         }
         else {
             failed = false;
@@ -412,7 +412,7 @@ void IAPWS_H2OPropertiesVisitor<dim>::Visit( Element<dim>* e )
             cout << endl;
             alpha() = 0.0;
             throw csmp::Exception( ERROR, "IAPWS_H2OPropertiesVisitor<fT>::Visit:",
-                                   "Error in PROST, duming output, expansivity is set to zero...");
+                                   "Error in PROST, dumping output, expansivity is set to zero...");
         }
 
         else {

@@ -119,12 +119,33 @@ void TemperatureDensityPressure_Example::Run()
     model.InputPropertyValue( "fluid pressure",        makeScalar(PLAIN,101325.) ); // 1 bar
     model.InputPropertyValue( "thermal conductivity",  makeScalar(PLAIN,2.2) );
 
+    // reads a number typed in by the user and checks it against the range [min,max]; stops the example with
+    // a message if the input is not a number or outside the range
+    auto InputInRange = [&]( const string& quantity, double min, double max ) {
+        double value{0.};
+        if ( !( cin >> value ) )
+          throw csmp::Exception( ERROR, "TemperatureDensityPressure_Example::Run",
+                                 "the input for the " + quantity + " is not a number." );
+        if ( value < min || value > max )
+          throw csmp::Exception( ERROR, "TemperatureDensityPressure_Example::Run",
+                                 "the " + quantity + " " + to_string(value) + " is outside the permitted range ["
+                                 + to_string(min) + ", " + to_string(max) + "]." );
+        return value;
+    };
+    // the same for a variable of the model: the range is the one given in the variables file (example17.txt)
+    auto InputVariableInRange = [&]( const char* variable_name ) {
+        double min{0.}, max{0.};
+        model.Database().RangeOf( variable_name, min, max );
+        return InputInRange( string("variable '") + variable_name + "'", min, max );
+    };
+
 
     // 3. Dirichlet boundary conditions for pressure and temperature
     // -------------------------------------------------------------
     cout <<"\nmain: Enter top and bottom temperature, and radiogenic heat source for the model: ";
-    double T_top, T_bottom, heat_source;
-    cin >> T_top >> T_bottom >> heat_source;
+    const double T_top       = InputVariableInRange( "temperature" );
+    const double T_bottom    = InputVariableInRange( "temperature" );
+    const double heat_source = InputVariableInRange( "energy source" );
 
     model.InputBoundaryValue( CNR1, "temperature", makeScalar(DIRICH,T_bottom) );
     model.InputBoundaryValue( CNR2, "temperature", makeScalar(DIRICH,T_top) );
@@ -133,13 +154,9 @@ void TemperatureDensityPressure_Example::Run()
 
     // 4. compute vertical temperature profile
     // -------------------------------------------------------------
-    #ifdef CSMP_WITH_SAMG_SOLVER
-    SAMG_Solver solver;
-    PDE_Integrator<1U,Element>  temperature( solver );
-    #else
+    // the 1D systems of this example are small: they are solved directly (sparse LU decomposition)
     EigenSolver solver;
     PDE_Integrator<1U,Element>  temperature( solver );
-    #endif
 
     NumIntegral_dNT_lhsop_dN_dV<1U>  temperature_conductance( model.Database(), "thermal conductivity",  "temperature", "temperature" );
     NumIntegral_NT_rhsop_N_dV<1U> energy_source( model.Database(), "energy source", "temperature" );
@@ -172,24 +189,14 @@ void TemperatureDensityPressure_Example::Run()
 
     // 7. Set up the FE algorithm to compute the initial hydrostatic fluid pressure and velocities
     // --------------------------------------------------------------------------------------------
-#ifdef CSMP_WITH_SAMG_SOLVER
-    SAMG_Settings  settings;
-    SAMG_Solver    samg_solver(&settings);
-    PDE_Integrator<1U,Element>  hydrostatic_pressure(samg_solver);
-    // minimizing screen output
-    settings.Set_iout1( 0 );
-    settings.Set_iout2( 0 );
-    settings.Set_idmp( -1 );
-#else
-    CSMP_DEFAULT_LINEAR_SOLVER  linear_solver;
-    PDE_Integrator<1U,Element>  hydrostatic_pressure(linear_solver);
-#endif
+    PDE_Integrator<1U,Element>  hydrostatic_pressure( solver );
 
     NumIntegral_dNT_lhsop_dN_dV<1U>  hydrostatic_conductance( model.Database(), "conductivity",  "fluid pressure", "fluid pressure" );
 
     cout <<"\nmain: enter the acceleration of gravity (m/s²) in the area of interest: ";
-    double acc_gravity(9.81);
-    cin >> acc_gravity;
+    // not a variable of the model: checked against the range of g on Earth (9.78 at the equator, 9.83 m/s² at the poles,
+    // with a margin for local anomalies)
+    const double acc_gravity = InputInRange( "acceleration of gravity (m/s²)", 9.7, 9.9 );
     // unless specified otherwise, in a 1D model, gravity will automatically act in the x-direction
     NumIntegral_NT_op_dNi_dV<1U>  hydrostatic_gravity( model.Database(), "element fluid density",
                                                       "conductivity", "fluid pressure", acc_gravity );
@@ -204,8 +211,8 @@ void TemperatureDensityPressure_Example::Run()
     // fluid salinity is accounted for in the crudest fashion: the weight of the
     // total dissolved solids is simply added to the fluid density
     cout <<"\nmain: Enter the amount of total dissolved solids (ppm = g/tonne; normal seawater=35000 g/t): ";
-    double total_dissolved_solids(12000./1000.); // value is overwritten by the user input below (157500 ppm ≈ 157 kg salt per tonne)
-    cin >> total_dissolved_solids;
+    // not a variable of the model: from fresh water to the saturation of NaCl brine (about 264000 ppm at 20 °C)
+    double total_dissolved_solids = InputInRange( "total dissolved solids (ppm)", 0., 264000. );
     total_dissolved_solids /= 1000.; // g/t → kg/t ≈ kg/m³
     printRangeOfVariable( model, "element fluid density" );
     PropertyHandle<1U>  rhof( model, "element fluid density", SCALAR, ELEMENT );
