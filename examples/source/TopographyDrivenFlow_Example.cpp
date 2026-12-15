@@ -40,6 +40,7 @@ void TopographyDrivenFlow_Example::Specifications()
   AddDescription( "Topography-driven flow in a cross-sectional model for a steady-state fluid pressure distribution" );
   AddDescription( "solves ∇·((k/μ)(∇p − ρg)) + Q = 0 for the absolute fluid pressure (ρ = 1000 kg/m³, μ = 1.6·10⁻³ Pa·s, p = 101325 Pa on TOP), then hydraulic head and Darcy velocity" );
   AddDescription( "output: text columns and VTK files of velocity, log₁₀ conductivity, hydraulic head, absolute fluid pressure, nodal velocity" );
+  AddDescription( "linear solver: CG + GAMG (PETSc) for the symmetric positive definite pressure matrix; the default GMRES + ILU(0) does not converge for it (see the comment at the solver in the source and PETSc_Settings.h)" );
   AddDescription( "source in: TopographyDrivenFlow_Example.cpp" );
   AddRequirement( "file set: 'topo.1' (CSMP native format, contains the permeability), TopographyDrivenFlow_Example-variables.txt (variable file)");
 }
@@ -127,6 +128,15 @@ void TopographyDrivenFlow_Example::Run()
 #else
     CSMP_DEFAULT_LINEAR_SOLVER  linear_solver;
     PDE_Integrator<2U,Element>  steady_state_pressure(linear_solver);
+#endif
+
+    // Linear solver: the steady pressure equation ∇·((k/μ)∇p) + Q = 0 gives a symmetric positive definite matrix. For such matrices PETSc's
+    // conjugate-gradient method with algebraic multigrid preconditioning (CG + GAMG) is the recommended solver
+    // (see PETSc_Settings.h). The default, GMRES + ILU(0), is meant for any matrix; for this 78728-unknown system it does not
+    // converge within its 1000 iterations (KSP_DIVERGED_ITS), because ILU(0) is too weak a preconditioner for it.
+#if !defined(CSMP_WITH_SAMG_SOLVER) && defined(CSMP_WITH_PETSC_SOLVER) && !defined(CSMP_WITH_DUNE_ISTL)
+    linear_solver.GetSolverSettings()->SetKSPType( "cg" );
+    linear_solver.GetSolverSettings()->SetPCType( "gamg" );
 #endif
 
     // conductance matrix [K] on the lefthand side

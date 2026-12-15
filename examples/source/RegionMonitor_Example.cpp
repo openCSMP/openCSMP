@@ -59,6 +59,7 @@ void RegionMonitor_Example::Specifications()
      AddDescription( "a RegionMonitor records the integral of 'volume flux' and the range of 'fluid pressure' in every region");
      AddDescription( "output: gravels_klingbeil99_<region>_(REGION).vtu, ..._mtrl_properties_..., ..._simu_output_... (every 5 steps)");
      AddDescription( "and the monitor file gravels_klingbeil99-monitoring.txt");
+     AddDescription( "linear solver: GMRES + GAMG (PETSc); the default GMRES + ILU(0) does not converge for this pressure matrix and CG + GAMG is not robust for it (see the comment at the solver in the source and PETSc_Settings.h)" );
      AddDescription( "source in: RegionMonitor_Example.cpp" );
      AddRequirement( "ANSYS model 'gravels_klingbeil99' (any ANSYS model with multiple unique Region objects), its configuration file and 'RegionMonitor_Example-variables.txt'" );
   }
@@ -119,6 +120,16 @@ void RegionMonitor_Example::Run()
 #else
   CSMP_DEFAULT_LINEAR_SOLVER  linear_solver;
   transient_pressure.SetSolver( linear_solver );
+#endif
+
+  // Linear solver: the Backward-Euler pressure equation ([C] + Δt[K]){p}ⁿ⁺¹ = [C]{p}ⁿ + Δt{Q}ⁿ⁺¹ gives a symmetric
+  // positive definite matrix. The default, GMRES + ILU(0), does not converge for this 209406-unknown system within its
+  // 1000 iterations (KSP_DIVERGED_ITS), because ILU(0) is too weak a preconditioner for it. Algebraic multigrid (GAMG)
+  // is the right preconditioner, but not with CG, which is usually recommended for such matrices (see PETSc_Settings.h):
+  // CG requires a positive definite preconditioner, and for this matrix the GAMG preconditioner is not reliably so
+  // (CG stopped with KSP_DIVERGED_INDEFINITE_PC in most runs). GMRES does not require it and converges in < 80 iterations.
+#if !defined(CSMP_WITH_SAMG_SOLVER) && defined(CSMP_WITH_PETSC_SOLVER) && !defined(CSMP_WITH_DUNE_ISTL)
+  linear_solver.GetSolverSettings()->SetPCType( "gamg" );   // KSP type: default GMRES
 #endif
 
   NumIntegral_dNT_lhsop_dN_dV<dim> conductance( model.Database(), "conductivity",  "fluid pressure", "fluid pressure" );

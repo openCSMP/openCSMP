@@ -75,6 +75,7 @@ class SteadyStateDiffusor : public PDE_Integrator<dim,CELLTYPE> {
     /// K div^2 = q
     void ComputeSteadyState( ModelSubDomain<dim,CELLTYPE>& subDomain, bool verbose=false );
 
+    /// best solver settings for diffusion (SPD matrix): SAMG settings, or CG + GAMG with PETSc; applied at the first ComputeSteadyState() for PETSc
     virtual void AdjustSolverSettings();
 
 #ifdef CSMP_WITH_SAMG_SOLVER

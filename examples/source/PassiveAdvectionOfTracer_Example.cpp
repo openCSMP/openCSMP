@@ -82,6 +82,7 @@ void PassiveAdvectionOfTracer_Example::Specifications()
     AddDescription( "concentration written to VTK every 310 s); the run time scales with duration / (Courant increment" );
     AddDescription( "× multiplier); for prism_test the Courant increment is ≈ 14 s and the fastest pore velocity" );
     AddDescription( "≈ 6.5·10⁻³ m/s over the 10 m model" );
+    AddDescription( "linear solver: CG + GAMG (PETSc) for the symmetric positive definite pressure matrix; the default GMRES + ILU(0) does not converge for it (see the comment at the solver in the source and PETSc_Settings.h)" );
     AddRequirement( "source files: 'PassiveAdvectionOfTracer_Example.cpp' and '*.h'" );
     AddRequirement( "prism_test (csmp binary files), -configuration.txt, variables(PassiveAdvectionOfTracer_Example-variables.txt)");
   }
@@ -206,6 +207,9 @@ void PassiveAdvectionOfTracer_Example::Run()
  // -----------------------------------------------------------------------
  // 5. computing a steady-state fluid pressure distribution in the model, ∇·(K ∇p) + Q = 0
  // -----------------------------------------------------------------------
+  // Linear solver: SteadyStateDiffusor::AdjustSolverSettings() selects CG + GAMG for the symmetric positive definite
+  // pressure matrix when PETSc is the solver. The general default, GMRES + ILU(0), does not converge for this matrix within
+  // its 1000 iterations (KSP_DIVERGED_ITS): ILU(0) is too weak a preconditioner for it (see PETSc_Settings.h).
   SteadyStateDiffusor<3U,Element> steady_state_pressure( model3D,
                                                         "conductivity", "fluid pressure",
                                                         "fluid volume source" );

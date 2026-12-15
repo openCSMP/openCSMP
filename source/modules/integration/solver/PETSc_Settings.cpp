@@ -51,6 +51,11 @@ void PETSc_Settings::SetUseInitialGuess(bool value)
     use_initial_guess_ = value;
 }
 
+void PETSc_Settings::SetGMRESRestart(int value)
+{
+    gmres_restart_ = value;
+}
+
 
 const string& PETSc_Settings::GetKSPType() const
 {
@@ -90,6 +95,11 @@ bool PETSc_Settings::GetPrintConvergedReason() const
 bool PETSc_Settings::GetUseInitialGuess() const
 {
     return use_initial_guess_;
+}
+
+int PETSc_Settings::GetGMRESRestart() const
+{
+    return gmres_restart_;
 }
 
 } // end namespace csmp

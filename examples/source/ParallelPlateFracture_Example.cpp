@@ -48,6 +48,7 @@ void ParallelPlateFracture_Example::Specifications()
   AddDescription( "Model then gets saved to a binary VSet file ('example2'), rebuilt from it and the pressure recomputed" );
   AddDescription( "with a LEFT-RIGHT pressure gradient of ρ_w·g = 9806.65 Pa/m (p_RIGHT = 10⁵ Pa);" );
   AddDescription( "finally volume-flux histograms per region are written (Maple format)" );
+  AddDescription( "linear solver: GMRES + ILU(0) with relative tolerance 1e-8 instead of the default 1e-10, which it does not reach (see the comment at the solver in the source and PETSc_Settings.h)" );
   AddDescription( "source in: ParallelPlateFracture_Example.cpp" );
   AddRequirement( "CSMP native format model 'veins_20k.1' (prompted, default) in csmp_native_format_models" );
   AddRequirement( "  (generated from the Triangle files input_meshes/veins_20k.1.* by 'Build CSMP native format models using various interfaces')" );
@@ -238,6 +239,14 @@ void ParallelPlateFracture_Example::Run()
 #else
     CSMP_DEFAULT_LINEAR_SOLVER  linear_solver;
     PDE_Integrator<2U,Element>  total_pressure_quadratic(linear_solver);
+    // Linear solver: with quadratic elements, the pressure matrix of this 43373-unknown system is not suited to CG + GAMG
+    // (the preconditioner becomes indefinite, KSP_DIVERGED_INDEFINITE_PC), so the default GMRES + ILU(0) is used. It
+    // reduces the residual steadily but does not reach the default relative tolerance of 1e-10 within its 1000 iterations
+    // (KSP_DIVERGED_ITS); 1e-8 is reached and is accurate enough for the pressure and flux distribution shown here
+    // (see PETSc_Settings.h).
+#if !defined(CSMP_WITH_SAMG_SOLVER) && defined(CSMP_WITH_PETSC_SOLVER) && !defined(CSMP_WITH_DUNE_ISTL)
+    linear_solver.GetSolverSettings()->SetRelativeTolerance( 1.0e-8 );
+#endif
 #endif
 
     // conductance matrix [K] on the left-hand side

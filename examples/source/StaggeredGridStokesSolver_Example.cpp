@@ -59,6 +59,7 @@ void StaggeredGridStokesSolver_Example::Specifications() {
   AddRequirement( "Models must contain a region that denotes the pore space called 'PORES' \
                    and the intersection curves of the grain boundaries with the box boundaries." );
   AddRequirement( "This line-element region must be called 'PORE_EDGE'." );
+  AddDescription( "linear solver: CG + GAMG (PETSc) for the symmetric positive definite pressure matrix; the default GMRES + ILU(0) does not converge for it (see the comment at the solver in the source and PETSc_Settings.h)" );
   AddRequirement( "Input models used: 'spiral_quadra_linearized' (linear) and 'spiral_quadra' (quadratic); they only have BACK and FRONT boundaries, so only the Z direction is computed." );
   AddRequirement( "Variables files: staggered_grid_stokes_variables_p.txt, staggered_grid_stokes_variables_u.txt; histogram bins: pore_velocity_bins.bins" );
 }
@@ -125,6 +126,15 @@ void StaggeredGridStokesSolver_Example::Run()
     SAMG_Solver   solver(&settings);
 #else
     CSMP_DEFAULT_LINEAR_SOLVER solver;
+#endif
+    // Linear solver of the pressure steps: the pressure equation (∇²p with Dirichlet conditions at inlet and outlet)
+    // gives a symmetric positive definite matrix. For such matrices PETSc's conjugate-gradient method with algebraic
+    // multigrid preconditioning (CG + GAMG) is the recommended solver (see PETSc_Settings.h). The default, GMRES + ILU(0),
+    // is meant for any matrix; for this 85084-unknown system it does not converge within its 1000 iterations
+    // (KSP_DIVERGED_ITS), because ILU(0) is too weak a preconditioner for it.
+#if !defined(CSMP_WITH_SAMG_SOLVER) && defined(CSMP_WITH_PETSC_SOLVER) && !defined(CSMP_WITH_DUNE_ISTL)
+    solver.GetSolverSettings()->SetKSPType( "cg" );
+    solver.GetSolverSettings()->SetPCType( "gamg" );
 #endif
     // pressure map of linear model
     map<Point<3U>,array<double,3>>  pressure_linmodel;

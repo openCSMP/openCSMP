@@ -38,6 +38,7 @@ void ErrorMetric_Example::Specifications()
   AddDescription( "interpolation error estimate e = maxᵢ dᵢ²|λᵢ|/8 (Pa) with its error metric tensor M = Σ (dᵢ²|λᵢ|/8) vᵢvᵢᵀ;" );
   AddDescription( "results also in <model>_error_metric*.vtu (show M with ParaView's Tensor Glyph filter)" );
   AddRequirement( "CSMP native format model 'prism_test' (prompted, default) in csmp_native_format_models," );
+  AddDescription( "linear solver: CG + GAMG (PETSc) for the symmetric positive definite pressure matrix; the default GMRES + ILU(0) does not converge for it (see the comment at the solver in the source and PETSc_Settings.h)" );
   AddRequirement( "  prism_test-configuration.txt and ErrorMetric_Example-variables.txt (variable file) in variables_and_configuration_files" );
   AddRequirement( "  (model must contain regions 'Model', 'FRAC_VOLUMES' and 'MATRIX')" );
 }
@@ -117,6 +118,9 @@ void ErrorMetric_Example::Run()
    // -----------------------------------------------------------------------
    // 2. steady-state fluid pressure: −∇·((k/μ)∇p) = Q_v
    // -----------------------------------------------------------------------
+    // Linear solver: SteadyStateDiffusor::AdjustSolverSettings() selects CG + GAMG for the symmetric positive definite
+    // pressure matrix when PETSc is the solver. The general default, GMRES + ILU(0), does not converge for this matrix within
+    // its 1000 iterations (KSP_DIVERGED_ITS): ILU(0) is too weak a preconditioner for it (see PETSc_Settings.h).
     SteadyStateDiffusor<3U,Element> steady_state_pressure( model, "conductivity", "fluid pressure",
                                                                         "fluid volume source" );
 

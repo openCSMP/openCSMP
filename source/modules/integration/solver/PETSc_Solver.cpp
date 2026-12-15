@@ -106,6 +106,27 @@ void PETSc_Solver::ConfigureKSP(KSP ksp)
         PCSetType(pc, settings_->GetPCType().c_str())
     );
 
+    /*
+     * GMRES restart (ignored by KSP types other than GMRES and FGMRES) and zero-pivot tolerance of factorisation
+     * preconditioners (ignored by other PCs): only exact zeros count as zero pivots, since the entries of unscaled
+     * CSMP++ matrices can be smaller than PETSc's default tolerance (see PETSc_Settings.h).
+     */
+    const string& ksp_type = settings_->GetKSPType();
+    if (ksp_type == "gmres" || ksp_type == "fgmres") {
+        PetscCallAbort(
+            PETSC_COMM_SELF,
+            KSPGMRESSetRestart(ksp, settings_->GetGMRESRestart())
+        );
+    }
+
+    const string& pc_type = settings_->GetPCType();
+    if (pc_type == "ilu" || pc_type == "lu" || pc_type == "icc" || pc_type == "cholesky") {
+        PetscCallAbort(
+            PETSC_COMM_SELF,
+            PCFactorSetZeroPivot(pc, 0.0)
+        );
+    }
+
     PetscCallAbort(
         PETSC_COMM_SELF,
         KSPSetTolerances(

@@ -91,6 +91,41 @@ namespace csmp {
  
  `"preonly"` does not perform a Krylov iteration. It applies the selected preconditioner once and is therefore commonly combined with direct factorization preconditioners such as `"lu"` or `"cholesky"`.
  
+ @section PETSc_Settings_h_defaults Default settings and why they were chosen
+
+ | Setting | Default | Set/Get |
+ |---------|---------|---------|
+ | KSP type | `"gmres"` | SetKSPType() |
+ | PC type | `"ilu"` (ILU(0)) | SetPCType() |
+ | relative tolerance | 1e-10 | SetRelativeTolerance() |
+ | absolute tolerance | 1e-50 | SetAbsoluteTolerance() |
+ | maximum iterations | 1000 | SetMaximumIterations() |
+ | GMRES restart | 100 | SetGMRESRestart() |
+ | zero-pivot tolerance of factorisation PCs (ilu, lu, icc, cholesky) | 0 (only exact zeros) | none (set in PETSc_Solver) |
+
+ GMRES with ILU(0) makes no assumption about symmetry, so it is the default for all problems. Tests with the CSMP++
+ examples showed three obstacles with PETSc's own defaults; the defaults above remove the first and the last:
+
+ - GMRES restart: PETSc restarts GMRES every 30 iterations and thereby discards the Krylov space built so far. For
+   the weak ILU(0) preconditioner of typical CSMP++ matrices convergence then nearly stalls (e.g. the residual of a
+   2346-unknown pressure-diffusion system fell by only 10⁸ in 1000 iterations). A restart of 100 costs memory for 100
+   Krylov vectors but avoids the stall.
+ - Relative tolerance: the convergence test uses the preconditioned residual norm, which for unscaled CSMP++ matrices
+   (entries k/μ/Δx ≈ 10⁻¹⁵–10⁻¹¹) can be ten orders of magnitude larger than the true residual, so that 1e-10 is
+   sometimes not reached within the iteration limit. The default nevertheless stays at 1e-10: with 1e-8 the solutions
+   of the CSMP++ tests were off by about 1e-7, more than their checks of the discretisation allow. Where the default
+   is not reached, a solver may use a looser tolerance (SetRelativeTolerance(1e-8)), as ParallelPlateFracture_Example does.
+ - Zero pivots: PETSc treats a pivot below 2.2e-14 as zero, whereupon the factorisation fails (KSP_DIVERGED_PC_FAILED).
+   Because PETSc does not rescale the matrix, a matrix whose entries are all of order 10⁻¹⁵ fails although it is
+   perfectly regular. PETSc_Solver therefore sets the zero-pivot tolerance of factorisation preconditioners to 0.
+
+ For symmetric positive definite systems (pressure diffusion, heat conduction, Poisson problems) CG with GAMG is much
+ faster and more robust than the default (see the table above): set it with SetKSPType("cg") and SetPCType("gamg").
+ CG fails for nonsymmetric or indefinite matrices (advection, mechanics with certain boundary conditions, coupled
+ poromechanics), for which the default remains the right choice.
+
+ All settings can be overridden at run time by PETSc options, e.g. PETSC_OPTIONS="-ksp_type cg -pc_type gamg",
+ since PETSc_Solver calls KSPSetFromOptions() after applying them.
  */
 class PETSc_Settings : public SolverSettings {
 public:
@@ -106,6 +141,8 @@ public:
     void SetMonitorTrueResidual(bool value);
     void SetPrintConvergedReason(bool value);
     void SetUseInitialGuess(bool value);
+    /// number of iterations after which GMRES and FGMRES restart (KSPGMRESSetRestart()); ignored by other KSP types
+    void SetGMRESRestart(int value);
 
     const string& GetKSPType() const;
     const string& GetPCType() const;
@@ -115,6 +152,7 @@ public:
     bool GetMonitorTrueResidual() const;
     bool GetPrintConvergedReason() const;
     bool GetUseInitialGuess() const;
+    int GetGMRESRestart() const;
 
 private:
     
@@ -125,6 +163,7 @@ private:
     double absolute_tolerance_ = 1.0e-50;
 
     int maximum_iterations_ = 1000;
+    int gmres_restart_ = 100;
 
     bool monitor_true_residual_ = false;
     bool print_converged_reason_ = false;

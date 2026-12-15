@@ -609,8 +609,11 @@ void SteadyStateDiffusor<dim,CELLTYPE>::ComputeSteadyState( ModelSubDomain<dim,C
       }
 */
 #else
-   /// add extra functionality for alternative solver if needed
-   this->IntegrateOver(sd);
+    if ( firstCall_ ) {
+         AdjustSolverSettings();
+         firstCall_ = false;
+      }
+    this->IntegrateOver(sd);
 #endif
 
  } // ComputeSteadyState
@@ -638,6 +641,12 @@ void SteadyStateDiffusor<dim,CELLTYPE>::AdjustSolverSettings()
     //settings_.Set_idmp( 8 );          // define SAMG command and file output
     //settings_.Set_ioform( "f" );      // define SAMG file output format for reduced file size, idmp > 1 is required
     //settings_.Set_filnam_dump( "SAMG_Diffusion" ); // set filename for SAMG file output other than default "level", idmp > 1 is required
+#elif defined(CSMP_WITH_PETSC_SOLVER) && !defined(CSMP_WITH_DUNE_ISTL)
+   // The steady-state diffusion matrix is symmetric positive definite: conjugate gradients with algebraic multigrid
+   // (CG + GAMG) converge in a few dozen iterations, whereas the general default GMRES + ILU(0) may not converge within
+   // the iteration limit on larger meshes (see PETSc_Settings.h). PETSc options (PETSC_OPTIONS) still override this.
+    solver_.GetSolverSettings()->SetKSPType( "cg" );
+    solver_.GetSolverSettings()->SetPCType( "gamg" );
 #else
    /// add extra functionality for alternative solver if needed
 #endif
