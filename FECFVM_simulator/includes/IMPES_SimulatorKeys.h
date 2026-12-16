@@ -13,6 +13,10 @@ namespace csmp {
 
 template<uint32_t> class PropertyDatabase;
 
+/**
+    Storage keys of the variables that the simulator reads and writes in every step, looked up once from the
+    PropertyDatabase of the model (variables of 'IMPES-variables.txt').
+*/
 template<uint32_t dim>
 struct IMPES_SimulatorKeys
 {

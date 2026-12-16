@@ -14,7 +14,7 @@
 #include "ModelTime.h"
 #include "PropertyHandle.h"
 #include "VTK_Interface.h"
-#include "VariableOperations.h"
+#include "variableOperations.h"
 
 namespace csmp {
 
@@ -2184,10 +2184,10 @@ double ActiveElementTwoPhaseTransport<dim>::Transport(double total_time_incremen
 {
     std::cout << "\nActiveElementTwoPhaseTransport<" << dim << ">::Transport()\n";
 
-    typedef typename std::vector<ElementFace<dim>*>::iterator face_ptr_itr;
-    typedef typename std::vector<ControlVolumeElement<dim>*>::iterator CVE_ptr_itr;
-    typedef typename std::map<ControlVolumeElement<dim>*, double>::iterator m_cve_ptr_itr;
-    typedef typename std::set<ElementFace<dim>*>::iterator m_face_ptr_itr;
+    using face_ptr_itr = typename std::vector<ElementFace<dim>*>::iterator;
+    using CVE_ptr_itr = typename std::vector<ControlVolumeElement<dim>*>::iterator;
+    using m_cve_ptr_itr = typename std::map<ControlVolumeElement<dim>*, double>::iterator;
+    using m_face_ptr_itr = typename std::set<ElementFace<dim>*>::iterator;
 
     static bool first_time(true);
     static size_t deactivate_counter(1U);

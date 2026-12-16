@@ -15,6 +15,14 @@ template<uint32_t> class Node;
 template<uint32_t> class ElementFace;
 template<uint32_t> class ControlVolumeElement;
 
+/**
+    The part of a control volume element that belongs to the patch (CVE_Patch) of one of its nodes: the corner of
+    the element at that node, bounded by parts of the element faces that meet there.
+
+    Stores the areas of these face parts, their numbers in the patch, the volume of the sector and the sum of its
+    facet area vectors (the flow rate across the facets of the sector is Eq. 17 of Bazr-Afkan et al., 2014; Eq. 31 for
+    line sectors).
+*/
 template<uint32_t dim>
 class CVE_Sector {
 

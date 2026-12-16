@@ -8,6 +8,9 @@
 #include "ModelTime.h"
 #include "GlobalVerbose.h"
 #include "SignalHandler.h"
+#ifdef CSMP_WITH_PETSC_SOLVER
+#include <petscsys.h>
+#endif
 // 2019 stuff
 #include "LayeredCompositeProcessor1.h"
 
@@ -23,10 +26,6 @@ using namespace csmp;
  
      3. Population of and use of rate-dependent relperms in look-up table
  
-     X. Use of relperms in Shao's simular
- 
-     X. Speed-up of Shaho's simulator
- 
 */
 int main( int argc, char* argv[] )
 {
@@ -37,6 +36,11 @@ int main( int argc, char* argv[] )
     int choice(9999);
 
     ModelTime::Instance().modelTime = 0.;
+
+    // PETSc is the default linear solver unless SAMG is built too, see LinearSolver.h
+#ifdef CSMP_WITH_PETSC_SOLVER
+    PetscInitializeNoArguments();
+#endif
     
     signal(SIGINT, &signalHandler);
     
@@ -52,9 +56,8 @@ int main( int argc, char* argv[] )
     }
     else
     {
-      const char* cache(argv[1]);
-      model_name = cache;
-      choice = atoi(argv[2]);
+      model_name = argv[1];
+      if ( argc > 2 ) choice = atoi(argv[2]);
       
       cout << "\nName of simulation model: " << model_name << "\n";      
     }
@@ -188,6 +191,9 @@ int main( int argc, char* argv[] )
     }
 
     cout << "\nSimulation is done ...\n";
+#ifdef CSMP_WITH_PETSC_SOLVER
+    PetscFinalize();
+#endif
     return 0;
 
 }

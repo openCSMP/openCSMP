@@ -3,6 +3,7 @@
 // SPDX-License-Identifier: LGPL-3.0-only
 
 #include "IMPES_Setup.h"
+#include <sstream>
 #include <iostream>
 #include <fstream>
 #include <map>
@@ -176,25 +177,6 @@ template<uint32_t dim>
         bool output_once_keyword(false);
         bool output_always_keyword(false);
         
-        std::set<std::string> all_keywords;
-        
-        all_keywords.insert("DIVERGENCE_CORRECTION");
-        all_keywords.insert("NORM_SAT_CHANGE");
-        all_keywords.insert("MAX_SAT_CHANGE");
-        all_keywords.insert("CFL_MULTIPLIER");
-        all_keywords.insert("MAX_TRANSPORT_STEPS");
-        all_keywords.insert("MAX_TRANSPORT_TIME_SIZE");
-        all_keywords.insert("RELPERM_MODEL");
-        all_keywords.insert("FORMULATION");
-        all_keywords.insert("OUTPUT_ONCE");
-        all_keywords.insert("OUTPUT_ALWAYS");
-        all_keywords.insert("SOLUTION");
-        all_keywords.insert("ACTIVATION_CRITERIA");
-        all_keywords.insert("LIMITER");
-        all_keywords.insert("DEACTIVATION");
-#ifdef CSMP_WITH_SAMG_SOLVER
-        all_keywords.insert("SAMG_RECONSTRUCTION");
-#endif
         // creating the maps
         number_variables["DIVERGENCE_CORRECTION"] = (int) with_divergence_correction_;
         number_variables["NORM_SAT_CHANGE"] = normal_saturation_changes_;
@@ -205,9 +187,8 @@ template<uint32_t dim>
         number_variables["ACTIVATION_CRITERIA"] = activation_criteria_;
         number_variables["LIMITER"] = limiter_;
         number_variables["DEACTIVATION"] = deactivate_;
-#ifdef CSMP_WITH_SAMG_SOLVER
+        // read in every build so that one Numerical.txt serves all; the value is used only with the SAMG solver
         number_variables["SAMG_RECONSTRUCTION"] = samg_reconstruction_;
-#endif
         switch (relperm_model_)
         {
             case LINEARMODEL:
@@ -262,158 +243,74 @@ template<uint32_t dim>
             text_variables["SOLUTION"] = "Unknown!";
         }
 
-        std::string temp;
-        long position;
+        // Reading the file line by line. A line is
+        //  - a comment, starting with '#', or empty,
+        //  - a keyword followed by its value, separated by a tab or blanks, or
+        //  - after OUTPUT_ONCE or OUTPUT_ALWAYS: the name of a variable, one per line, until the next keyword.
+        // The file is not repositioned while it is read: the former scheme (tellg/seekg around each line) never
+        // reached the end of the file with C++11 and later, where seekg() clears the end-of-file state.
+        std::string            line;
+        std::set<std::string>* output_list( nullptr ); // the list that variable names are currently added to
 
         std::cout << "\n";
-        
-        // reading file and putting values in the maps
-        while (!numerical_file.eof())
+
+        while ( std::getline( numerical_file, line ) )
         {
-            position = numerical_file.tellg();
-            
-            getline(numerical_file, temp);
-            if (temp[0] == '#')
+            // trailing white space and the carriage return of files edited on Windows
+            while ( !line.empty() && ( line.back() == '\r' || line.back() == ' ' || line.back() == '\t' ) ) line.pop_back();
+            const std::string::size_type first( line.find_first_not_of( " \t" ) );
+            if ( first == std::string::npos || line[first] == '#' ) continue;
+
+            std::istringstream entries( line );
+            std::string        keyword;
+            entries >> keyword;
+
+            if ( const auto number = number_variables.find( keyword ); number != number_variables.end() )
             {
-                continue;
+                double value;
+                if ( entries >> value )
+                {
+                    number->second = value;
+                    std::cout << keyword << "\t" << value << "\n";
+                }
+                else std::cout << "Keyword " << keyword << " has no numeric value; its setting is kept.\n";
+                output_list = nullptr;
+            }
+            else if ( const auto text = text_variables.find( keyword ); text != text_variables.end() )
+            {
+                std::string value;
+                if ( entries >> value )
+                {
+                    text->second = value;
+                    std::cout << keyword << "\t" << value << "\n";
+                }
+                else std::cout << "Keyword " << keyword << " has no value; its setting is kept.\n";
+                output_list = nullptr;
+            }
+            else if ( keyword == "OUTPUT_ONCE" )
+            {
+                output_once_keyword = true;
+                output_list = &output_once;
+                std::cout << keyword << "\n";
+            }
+            else if ( keyword == "OUTPUT_ALWAYS" )
+            {
+                output_always_keyword = true;
+                output_list = &output_always;
+                std::cout << keyword << "\n";
+            }
+            else if ( output_list != nullptr )
+            {
+                // the name of a variable: the whole line, names contain blanks ('fluid pressure')
+                output_list->insert( line.substr( first ) );
+                std::cout << "\t" << line.substr( first ) << "\n";
             }
             else
             {
-                numerical_file.seekg(position);
-                
-                numerical_file >> temp;
-                
-                if (number_variables.find(temp) != number_variables.end())
-                {
-                    std::cout << temp << "\t";
-                    double value;
-                    
-                    numerical_file >> value;
-                    
-                    number_variables[temp] = value;
-                    
-                    std::cout << value << "\n";
-                    
-                    // to read the whole line and go to the next
-                    numerical_file.seekg(position);
-                    getline(numerical_file, temp);
-                    
-                    
-                }
-                else if (text_variables.find(temp) != text_variables.end())
-                {
-                    std::cout << temp << "\t";
-                    std::string value;
-                    
-                    numerical_file >> value;
-                    
-                    text_variables[temp] = value;
-                    
-                    std::cout << value << "\n";
-
-                    // to read the whole line and go to the next
-                    numerical_file.seekg(position);
-                    getline(numerical_file, temp);
-                    
-                
-                }
-                else if (temp == "OUTPUT_ONCE")
-                {
-                    output_once_keyword = true;
-                    
-                    numerical_file.seekg(position);
-                    getline(numerical_file, temp);
-                    
-                    std::cout << temp << "\t";
-                    
-                    do
-                    {
-                        position = numerical_file.tellg();
-                        getline(numerical_file, temp);
-                        
-                        if (temp[0] == '#')
-                        {
-                            continue;
-                        }
-                        else
-                        {
-                            if (all_keywords.find(temp) == all_keywords.end())
-                            {
-                                output_once.insert(temp);
-                            }
-                            
-                        }
-                       
-                        
-                    } while (!numerical_file.eof() && (all_keywords.find(temp) == all_keywords.end()));
-                    
-                    for (std::set<std::string>::iterator sit = output_once.begin(); sit != output_once.end(); sit++)
-                    {
-                        std::cout << (*sit) << "\t";
-                    }
-                    std::cout << "\n";
-                    
-                    if (all_keywords.find(temp) != all_keywords.end())
-                    {
-                        numerical_file.seekg(position);
-                        continue;
-                    }                    
-                
-                }
-                else if (temp == "OUTPUT_ALWAYS")
-                {
-                    output_always_keyword = true;
-                    
-                    numerical_file.seekg(position);
-                    getline(numerical_file, temp);
-                    
-                    std::cout << temp << "\t";
-                    
-                    do
-                    {
-                        position = numerical_file.tellg();
-                        getline(numerical_file, temp);
-                        
-                        if ( temp.empty() || temp[0] == '#')
-                        {
-                            continue;
-                        }
-                        else
-                        {
-                            if (all_keywords.find(temp) == all_keywords.end())
-                            {
-                                output_always.insert(temp);
-                            }
-                            
-                        }
-                       
-                        
-                    } while (!numerical_file.eof() && (all_keywords.find(temp) == all_keywords.end()));
-                    
-                    for (std::set<std::string>::iterator sit = output_always.begin(); sit != output_always.end(); sit++)
-                    {
-                        std::cout << (*sit) << "\t";
-                    }
-                    std::cout << "\n";
-                    
-                    if (all_keywords.find(temp) != all_keywords.end())
-                    {
-                        numerical_file.seekg(position);
-                        continue;
-                    }
-
-                }
-                else
-                {
-                    numerical_file.seekg(position);
-                    getline(numerical_file, temp);
-                    std::cout << "Unrecognized keyword! Skip the line...  " << temp << "\n";
-                }
-                
+                std::cout << "Unrecognized keyword! Skip the line...  " << line << "\n";
             }
-          
         }
-        
+
         // assigning the values to the variables
         with_divergence_correction_ = (bool) number_variables["DIVERGENCE_CORRECTION"];
         normal_saturation_changes_ = number_variables["NORM_SAT_CHANGE"];
@@ -424,9 +321,7 @@ template<uint32_t dim>
         activation_criteria_ = number_variables["ACTIVATION_CRITERIA"];
         limiter_ = number_variables["LIMITER"];
         deactivate_ = (size_t) number_variables["DEACTIVATION"];
-#ifdef CSMP_WITH_SAMG_SOLVER
         samg_reconstruction_ = (size_t) number_variables["SAMG_RECONSTRUCTION"];
-#endif
         if (text_variables["RELPERM_MODEL"] == "LINEARMODEL")
         {
             relperm_model_ = LINEARMODEL;

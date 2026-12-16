@@ -1,0 +1,137 @@
+'xsection-configuration.txt' test model for Shaho's simulator - Bachelor Thesis project
+
+#----------------------------------------------------------------
+# (1) global material properties
+#----------------------------------------------------------------
+# model is not at Reservoir Depth but BOTTOM is @ 0m and top @ +500m
+permeability				2.e-15
+porosity					0.1
+density water				1000.
+density oil				800.
+viscosity water				1.0e-4
+viscosity oil				2.0e-3
+saturation water			0.2
+saturation oil				0.8
+brooks corey parameter			2.
+entry pressure				1000.
+residual saturation wetting phase	0.1
+residual saturation non-wetting phase	0.25
+fluid pressure				2.0e7
+nodal fluid volume source		0.
+# oil saturation at inflow boundary
+saturation				0.
+boundary source				0.
+fluid volume source			0.
+oil volume source			0.
+water volume source			0.
+volume modifier				1.
+
+#----------------------------------------------------------------
+# (2) local material properties (of the fractures and matrix)
+#----------------------------------------------------------------
+GRAINSTONE	complete	rock type					9
+GRAINSTONE	complete	brooks corey parameter				3.
+GRAINSTONE	complete	permeability					8.0e-12
+GRAINSTONE	complete	porosity					0.3
+# 
+PACKSTONE	complete	rock type					10
+PACKSTONE	complete	brooks corey parameter				2.
+PACKSTONE	complete	permeability					1.0e-14
+PACKSTONE	complete	porosity					0.15
+# 
+MUDSTONE	complete	rock type					11
+MUDSTONE	complete	brooks corey parameter				1.
+MUDSTONE	complete	permeability					1.0e-16
+MUDSTONE	complete	porosity					0.09
+MUDSTONE	complete	saturation oil					0.
+MUDSTONE	complete	saturation water				1.
+# well inlet region 
+INJECTOR	complete	rock type					0
+INJECTOR	complete	volume modifier					0.01
+# NB: wells are just made much more permeable than the highest k rock that they are in contact with
+INJECTOR	complete	permeability					1.0e-7
+INJECTOR	complete	porosity					1.
+INJECTOR	complete	entry pressure					5.
+INJECTOR	complete	residual saturation non-wetting phase		0.
+INJECTOR	complete	residual saturation wetting phase		0.
+# INJECTOR	complete	oil volume source				0.
+INJECTOR	complete	water volume source				1.0e-5
+INJECTOR	complete	saturation oil					0.
+INJECTOR	complete	saturation water				1.0
+# well outlet region 
+PRODUCER	complete	rock type					0
+PRODUCER	complete	volume modifier					0.01
+PRODUCER	complete	permeability					1.0e-7
+PRODUCER	complete	porosity					1.
+PRODUCER	complete	entry pressure					5.
+PRODUCER	complete	residual saturation non-wetting phase		0.
+PRODUCER	complete	residual saturation wetting phase		0.
+PRODUCER	complete	fluid volume source				-1.0e-5
+
+#----------------------------------------------------------------
+# (4) essential conditions on model boundaries
+#----------------------------------------------------------------
+# model top at 2-km subsurface depth
+TOP	Dirichlet	fluid pressure	2.0e7		2.0e7
+# top, bottom, left and right are potential inflow boundaries, thus, saturations are fixed
+LEFT	Dirichlet	saturation	1.	1.
+RIGHT	Dirichlet	saturation	1.	1.
+BOTTOM	Dirichlet	saturation	1.	1.
+# top saturation is also fixed
+TOP	Dirichlet	saturation	0.8	0.8
+
+#----------------------------------------------------------------
+# (5) essential flags
+#----------------------------------------------------------------
+# INJECTOR	complete	saturation water	Dirichlet
+# INJECTOR	complete	saturation oil		Dirichlet
+
+#----------------------------------------------------------------
+# (6) computational settings
+#----------------------------------------------------------------
+time stepping	conservative
+duration	662256000.
+output time	1000.
+output time	2000.
+output time	10000.
+output time	50000.
+output time	100000.
+output time	864000
+output time	2592000
+output time	5184000
+output time	7776000
+output time	10368000
+output time	12960000
+output time	15552000
+output time	18144000
+output time	20736000
+output time	23328000
+output time	25920000
+output time	28512000
+output time	31536000.
+output time	63072000.
+output time	94608000.
+output time	126144000.
+output time	157680000.
+output time	189216000.
+output time	220752000.
+output time	252288000.
+output time	283824000.
+output time	315360000.
+output time	346896000.
+output time	378432000.
+output time	409968000.
+output time	441504000.
+output time	473040000.
+output time	504576000.
+output time	536112000.
+output time	567648000.
+output time	599184000.
+output time	630720000.
+output time	662256000.
+
+
+
+
+
+This is a very interesting scenario

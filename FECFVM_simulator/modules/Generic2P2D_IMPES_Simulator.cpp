@@ -61,14 +61,14 @@ Generic2P2D_IMPES_Simulator::Generic2P2D_IMPES_Simulator( const char* model_name
                                                           bool  ansys_model_true_or_csmp_binary_false,
                                                           IMPES_Setup<2>& setup)
  : modelName_     (model_name),
+   reservoirModel_(nullptr),
+   vtuOutput_     (nullptr),
    setup_         (setup),
-   reservoirModel_(NULL),
-   relpermModel_  (NULL),
-   pressureSolver_(NULL),
-   advector_      (NULL),
-   transportModel_(NULL),
-   propKeys_      (NULL),
-   vtuOutput_     (NULL)
+   propKeys_      (nullptr),
+   transportModel_(nullptr),
+   relpermModel_  (nullptr),
+   advector_      (nullptr),
+   pressureSolver_(nullptr)
  {
 	std::string variables_file("IMPES-variables.txt");
 
@@ -869,7 +869,7 @@ for ( auto it = sgref.CellsBegin(); it != sgref.CellsEnd(); ++it)
                 for ( auto it=sgref.CellsBegin(); it!=sgref.CellsEnd(); ++it)
                      (*it)->Store(propKeys_->ct_key, zero_vec);
                 
-                typedef std::vector<ElementFace<2U> >::iterator face_itr;
+                using face_itr = std::vector<ElementFace<2U> >::iterator;
                 
                 for (face_itr fit = transportModel_->LineFacesBegin(); fit != transportModel_->PointFacesBegin(); ++fit)
                 {                
@@ -1395,7 +1395,7 @@ void Generic2P2D_IMPES_Simulator::CorrectPressureBoundaryConditionBasedonHydrost
                 
                 if (boundary == LEFT || boundary == RIGHT)
                 {
-                    for (uint32_t i = (*eit)->Nodes() - 1U; i >= 0U; i--)
+                    for (uint32_t i = (*eit)->Nodes(); i-- > 0U; ) // from the last node to the first
                     {                
                         if ((*eit)->N(i)->AtBoundary() == LEFT || (*eit)->N(i)->AtBoundary() == CNR1 || (*eit)->N(i)->AtBoundary() == CNR4)
                         {
@@ -1502,9 +1502,8 @@ void Generic2P2D_IMPES_Simulator::CorrectPressureBoundaryConditionBasedonHydrost
             {
                 sgref.N(left_boundary_nodes[left_boundary_nodes.size() - 1U])->Store(propKeys_->pf_key, ScalarVariable(left_flag, pl));
 
-                for (size_t i = left_boundary_nodes.size() - 2U; i >= 0U; i--)
+                for (size_t i = left_boundary_nodes.size() - 1U; i-- > 0U; ) // from the second last node to the first
                 {
-                    if (i > left_boundary_nodes.size()) break;
                     
                     relpermModel_->Initialize(*sgref.E(left_boundary_elements[i].first));
                     relpermModel_->EffectiveSaturation();
@@ -1556,9 +1555,8 @@ void Generic2P2D_IMPES_Simulator::CorrectPressureBoundaryConditionBasedonHydrost
             {
                 sgref.N(right_boundary_nodes[right_boundary_nodes.size() - 1U])->Store(propKeys_->pf_key, ScalarVariable(right_flag, pr));
 
-                for (size_t i = right_boundary_nodes.size() - 2U; i >= 0U; i--)
+                for (size_t i = right_boundary_nodes.size() - 1U; i-- > 0U; ) // from the second last node to the first
                 {
-                    if (i > right_boundary_nodes.size()) break;
                     
                     relpermModel_->Initialize(*sgref.E(right_boundary_elements[i].first));
                     relpermModel_->EffectiveSaturation();
@@ -2614,7 +2612,6 @@ void Generic2P2D_IMPES_Simulator::OutputCapillaryPressureGradient(double time)
 void Generic2P2D_IMPES_Simulator::SolvePressure()
 {
     static bool   first_time{true};
-    static size_t counter{0};
 
     if (first_time)
       {

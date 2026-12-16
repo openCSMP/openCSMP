@@ -13,6 +13,13 @@ namespace csmp {
 
 template<uint32_t> class ControlVolumeElement;
 
+/**
+    Face between two control volume elements, or between one and the model boundary.
+
+    Holds the area, the unit normal (pointing from the inside to the outside volume), the placement on the model
+    boundary (BOX_BOUNDARY, NOT for interior faces) and a small array of values used by the transport scheme
+    (the fluxes through the face).
+*/
 template<uint32_t dim>
 class ElementFace
 {

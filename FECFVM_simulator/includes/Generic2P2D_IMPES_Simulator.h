@@ -24,6 +24,37 @@ template<uint32_t> class PropertyHandle;
 
 template<uint32_t> class VTU_Interface;
 
+/**
+    Driver of the FECFVM simulator: incompressible two-phase flow in two dimensions, solved sequentially (IMPES).
+
+    The simulator owns the model and the objects that act on it and runs the time loop:
+
+    1. ConfigureModel(), InitializeProperties(): the model is read from ANSYS files or CSMP binaries and
+       configured from '<model name>-configuration.txt'; the run-time settings come from IMPES_Setup.
+    2. ComputeFlowProperties(): mobilities and the gravity and capillary terms from the saturations of the
+       elements (TwoPhaseModel: linear, Brooks-Corey, van Genuchten or tabulated 'rock type.txt' curves).
+    3. SolvePressure(): finite element solution of the pressure equation (PressureSolver), followed by
+       ComputeTotalVelocity().
+    4. Explicit transport of the saturation, which is constant on each element, by the advector
+       (TwoPhaseElementBasedTransport or one of its active-region variants) on the finite volume mesh
+       held by TransportModel. Several transport steps are taken before the pressure is solved again.
+    5. Output: VTU files, fluids in place per region ('<model name>-FIP.txt'), fluid pressures, restart files.
+
+    Run() does all of this; CalculateEffectivePermeability() solves two single-phase problems instead and reports
+    the horizontal and vertical effective permeability of the model.
+
+    A CTRL-C on the console is caught (SignalHandler) and offers output, restart file and termination.
+
+    Reference for the method (equation numbers in the documentation of the other classes refer to it):
+    Bazr-Afkan, S., Matthäi, S.K., Mindel, J.E. (2014): The Finite-Element-Centered Finite-Volume Discretization
+    Method (FECFVM) for Multiphase Transport in Porous Media with Sharp Material Discontinuities. ECMOR XIV, 14th European
+    Conference on the Mathematics of Oil Recovery.
+    Time stepping and limiting: Bazr-Afkan, S. (2012), PhD thesis, Montanuniversitaet Leoben.
+
+    @see README.md in the directory of the simulator for the input files and keywords
+    @author Shaho Bazr-Afkan
+    @date 2012
+*/
 class Generic2P2D_IMPES_Simulator
 {
 public:

@@ -98,7 +98,7 @@ void ControlVolumeElement<dim>::ConstructControlVolumeElement(Node<dim>* node, s
     for (size_t i = 0U; i < controlVolumeElementFaces_.size(); i++)
     {
         controlVolumeElementFaces_[i] = 0;
-        controlVolumeElementFacesNormalDirection_[i] = std::numeric_limits<double>::quiet_NaN();
+        controlVolumeElementFacesNormalDirection_[i] = 0; // an int8_t (+1, -1; 0 = not assigned) cannot hold a NaN
     }
 
     localPropertyStorage_.resize(local_property_storage_size);

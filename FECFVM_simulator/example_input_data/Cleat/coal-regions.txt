@@ -1,0 +1,5 @@
+coal-regions.txt
+no properties
+MATRIX
+FRACTURES
+WELL

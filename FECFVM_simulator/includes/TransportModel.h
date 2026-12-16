@@ -18,6 +18,26 @@ namespace csmp {
 template<uint32_t> class Model;
 
 
+/**
+    The element-centred finite volume mesh on which the saturation is transported.
+
+    The saturation is constant on each finite element. The finite elements therefore serve as finite volumes,
+    wrapped as control volume elements (ControlVolumeElement, CVE):
+
+    - surface CVEs: the triangles and quadrilaterals of the matrix,
+    - line CVEs: the lower-dimensional elements that represent fractures, faults and wells,
+    - point CVEs: nodes where line elements meet.
+
+    Neighbouring CVEs share an ElementFace, which carries the flux between them. Around each node, the sectors
+    of the adjacent CVEs form a CVE_Patch; the fluxes through the faces inside a patch are computed from the
+    finite element velocity by solving a small system of equations per patch, which makes them conservative.
+
+    This is the discretization of Bazr-Afkan et al. (2014, full reference in Generic2P2D_IMPES_Simulator): the CVE_Patch is
+    the node-centred finite volume (NCFV) of that paper, the CVE_Sector its sector, the ElementFace the element face.
+
+    The collections are ordered so that interior objects come first and those on the model boundary last, each
+    sorted by dimension; the ...Begin(), Perimeter...Begin() and ...End() functions delimit these ranges.
+*/
 template<uint32_t dim>
 class TransportModel
 {

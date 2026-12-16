@@ -19,6 +19,23 @@ namespace csmp {
     template<uint32_t> class ControlVolumeElement;
     template<uint32_t> class IMPES_Setup;
 
+    /**
+        Explicit transport of the oil saturation, constant on each element, for all control volume elements of the
+        model (solution method IMPES).
+
+        ConstructFluxes() computes the total flux through each element face from the finite element velocity,
+        patch by patch (CVE_Patch). Transport() advances the saturation over a time interval in sub-steps that
+        respect the CFL criterion and the limits on saturation changes (IMPES_Setup), with upstream weighting of
+        the phase mobilities and optional gravity and capillary terms. Divergence() evaluates the divergence of
+        the flux field per element, which is used to account for sources and sinks (DIVERGENCE_CORRECTION).
+
+        Equations of Bazr-Afkan et al. (2014, full reference in Generic2P2D_IMPES_Simulator): ConstructFluxes() solves
+        Eqs. 14-18 (29-32 with line elements) on every patch and adds the two contributions to each element face
+        (Eq. 21). Transport() is the flux balance of the elements, Eq. 26, with the upstream mobilities of Algorithm 1
+        and Eq. 22.
+
+        The derived classes restrict the work to the part of the model in which the saturation changes.
+    */
     template<uint32_t dim>
     class TwoPhaseElementBasedTransport
     {

@@ -10,6 +10,11 @@
 
 void signalHandler(int sig_code);
 
+/**
+    Flags set when the user interrupts a run with CTRL-C. signalHandler() is registered for SIGINT in the main
+    program; it shows a menu (continue, output, write restart file, quit) and records the choice here. The
+    simulator polls the flags between steps, see Generic2P2D_IMPES_Simulator::ProcessPotentialSignals().
+*/
 class SignalHandler
 {
 public:
@@ -94,4 +99,4 @@ bool SignalHandler::SignalRaised()
 
 
 
-#endif
+#endif

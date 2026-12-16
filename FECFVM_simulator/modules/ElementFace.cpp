@@ -3,6 +3,7 @@
 // SPDX-License-Identifier: LGPL-3.0-only
 
 #include "ElementFace.h"
+#include <limits>
 #include "ControlVolumeElement.h"
 #include "Element.h"
 #include "Node.h"
@@ -58,7 +59,7 @@ void ElementFace<dim>::ConstructFace(ControlVolumeElement<dim>& CVE1, ControlVol
     
     localPropertyStorage_.resize(local_property_storage_size);
     for (size_t i = 0; i < localPropertyStorage_.size(); i++)
-        localPropertyStorage_[i] = std::strtod("NAN",NULL); 
+        localPropertyStorage_[i] = std::numeric_limits<double>::quiet_NaN(); 
         
     if (CVE1.ID() > CVE2.ID())
     {
@@ -165,7 +166,7 @@ void ElementFace<dim>::ConstructFace(ControlVolumeElement<dim>& CVE1, ControlVol
                 
                 // this should be modified via the interface of the class since for lower dimentional elements
                 // the thickness should be determined as an input parameter
-                elementFaceArea_ = std::strtod("NAN",NULL);
+                elementFaceArea_ = std::numeric_limits<double>::quiet_NaN();
                 
             }
             // if outside element is a 0D element
@@ -185,7 +186,7 @@ void ElementFace<dim>::ConstructFace(ControlVolumeElement<dim>& CVE1, ControlVol
                 
                 // this should be modified via the interface of the class since for lower dimentional elements
                 // the thickness should be determined as an input parameter
-                elementFaceArea_ = std::strtod("NAN",NULL);
+                elementFaceArea_ = std::numeric_limits<double>::quiet_NaN();
             
             }
             
@@ -328,7 +329,7 @@ void ElementFace<dim>::ConstructFace(ControlVolumeElement<dim>& CVE1, ControlVol
                                 
                 // this should be modified via the interface of the class since for lower dimentional elements
                 // the thickness should be determined as an input parameter
-                elementFaceArea_ = std::strtod("NAN",NULL);
+                elementFaceArea_ = std::numeric_limits<double>::quiet_NaN();
             
             } // end if line element has a node at a boundary
             
@@ -344,7 +345,7 @@ void ElementFace<dim>::ConstructFace(ControlVolumeElement<dim>& CVE1, ControlVol
             
             // this should be modified via the interface of the class since for lower dimentional elements
             // the thickness should be determined as an input parameter
-            elementFaceArea_ = std::strtod("NAN",NULL);
+            elementFaceArea_ = std::numeric_limits<double>::quiet_NaN();
             
         } // end if boundary element is a point element
         

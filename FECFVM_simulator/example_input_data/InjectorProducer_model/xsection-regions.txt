@@ -1,0 +1,11 @@
+'xsection-regions.txt' domain selection file
+no properties
+GRAINSTONE
+PACKSTONE
+MUDSTONE
+INJECTOR
+PRODUCER
+LEFT
+RIGHT
+TOP
+BOTTOM

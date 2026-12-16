@@ -1,0 +1,45 @@
+# Comments starts with hash(#) symbol in Numerical.txt file. Different keywords are explained below. 
+# Between the keyword and the value should ba a tab. The order of keywords are not important.
+# For variables that you don't specify here the default value will be used based on the setting.
+# It is very important to press enter at the end of each line, even the last line of the file.
+# ##################################################################################################
+# RELPERM_MODEL could be LINEARMODEL, BROOKSCOREY, VANGENUCHTEN or EXPERIMENTAL. Default is BROOKSCOREY
+# DIVERGENCE_CORRECTION could be 0 (false) or 1 (true). Default is 0
+# FORMULATION could be GLOBAL or PHASE. Default is GLOBAL
+# NORM_SAT_CHANGE specifies the normal saturation changes allowed in transport steps. Default is different for different settings.
+# MAX_SAT_CHANGE specifies the maximum saturation changes allowed in transport steps. Default is different for different settings.
+# CFL_MULTIPLIER specifies the CFL multipler for transport steps. It must be =< 1. Default is different for different settings.
+# MAX_TRANSPORT_STEPS specifies the maximum number of transport steps before updating the pressure. Default is different for different settings.
+# MAX_TRANSPORT_TIME_SIZE specifies the maximum allowed transport time interval before updating the pressure. Default is different for different settings.
+# SAMG_RECONSTRUCTION specifies the times that amg setup will be used. Default value is 10
+# SOLUTION specifies the solution method. Value can be IMPES, QEIMPES and QFIMPES. Default is IMPES
+# ACTIVATION_CRITERIA specifies a criteria which determines active cell and also will be used to deactivate cells. Default is 1.e-10
+# LIMITER specifies a criteria to activate new cells. Default is 1.e-3
+# DEATIVATE specifies the number of transport steps that should be done before looking for deactivate cells. Defaults is 0, means never deactivate
+# OUTPUT_ONCE specifies the properties that will be output to vtk once at the begining. Default is 'permeability'
+# OUTPUT_ALWAYS specifies the properties that will be output to vtk always. Defaults are 'fluid pressure', 'saturation oil' and 'velocity'
+# ##################################################################################################
+# BEGINING OF DATA ENTRY
+# ##################################################################################################
+RELPERM_MODEL		EXPERIMENTAL
+DIVERGENCE_CORRECTION	1
+FORMULATION		GLOBAL
+NORM_SAT_CHANGE		0.01
+MAX_SAT_CHANGE		0.025
+CFL_MULTIPLIER		0.95
+MAX_TRANSPORT_STEPS	25
+MAX_TRANSPORT_TIME_SIZE	1e3
+SOLUTION		QEIMPES
+ACTIVATION_CRITERIA	1.0E-10
+SAMG_RECONSTRUCTION	10
+LIMITER			0.001
+DEACTIVATION		0
+OUTPUT_ONCE
+permeability
+fluid pressure
+rock type
+OUTPUT_ALWAYS
+saturation oil
+fluid pressure
+velocity oil
+velocity

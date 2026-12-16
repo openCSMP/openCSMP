@@ -17,6 +17,15 @@ template<uint32_t> class ElementFace;
 template<uint32_t> class CVE_Patch;
 
 
+/**
+    A finite volume of the transport scheme: one finite element (surface or line element), or a node where line
+    elements meet (zero-dimensional volume).
+
+    It knows its faces (ElementFace) and on which side of each face it lies, its volume (including the
+    'volume modifier' of lower-dimensional elements), the patches (CVE_Patch) of its nodes, and it stores a small
+    array of values used by the transport scheme (fluxes, saturation changes). The 'active' flag marks volumes
+    that take part in the transport when only part of the model is advanced (QEIMPES, QFIMPES).
+*/
 template<uint32_t dim>
 class ControlVolumeElement
 {

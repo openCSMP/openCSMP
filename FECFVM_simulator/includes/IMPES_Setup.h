@@ -9,14 +9,26 @@
 
 namespace csmp {
 
+/// relative permeability and capillary pressure model (keyword RELPERM_MODEL); EXPERIMENTAL reads 'rock type.txt'
 enum RELPERM_MODEL {LINEARMODEL, BROOKSCOREY, VANGENUCHTEN, EXPERIMENTAL, HETEROGENEITY_AWARE };
 
+/// formulation of the pressure equation (keyword FORMULATION)
 enum FORMULATION {GLOBAL, PHASE};
 
+/// solution method (keyword SOLUTION): transport in all elements (IMPES), or only in active regions that are
+/// tracked by elements (QEIMPES) or by faces (QFIMPES)
 enum SOLUTION {IMPES, QEIMPES, QFIMPES};
 
 template<uint32_t> class PropertyDatabase;
 
+/**
+    Run-time settings of the simulator: forces, relative permeability model, formulation, solution method, limits
+    of the transport steps, and the variables written to VTU files.
+
+    DefaultSetting() chooses values that depend on the forces enabled; ReadSettingsFromFile() overrides them with
+    the keywords of the file 'Numerical.txt' if it is present (see README.md), and WriteVariableFile() writes the
+    variables file of the simulator ('IMPES-variables.txt') if it does not exist.
+*/
 template<uint32_t dim>
 class IMPES_Setup {
 

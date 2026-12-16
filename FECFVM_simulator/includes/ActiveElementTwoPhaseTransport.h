@@ -14,6 +14,14 @@ namespace csmp {
 
     template<uint32_t> class CVE_Patch;
 
+    /**
+        Transport restricted to active control volume elements (solution method QEIMPES).
+
+        Elements in which the saturation changes by more than the activation criterion are active; their
+        neighbours are monitored and activated when the front reaches them, and elements behind the front can be
+        deactivated again (IMPES_Setup: ACTIVATION_CRITERIA, LIMITER, DEACTIVATION). Fluxes are constructed and
+        saturations updated in the active regions only.
+    */
     template<uint32_t dim>
     class ActiveElementTwoPhaseTransport : public TwoPhaseElementBasedTransport<dim>
     {
@@ -32,9 +40,9 @@ namespace csmp {
                                        const char* element_total_production_volume_rate, // only negative values are allowed
                                        IMPES_Setup<dim>& setup);
 
-        ~ActiveElementTwoPhaseTransport();
+        ~ActiveElementTwoPhaseTransport() override;
 
-        virtual double                      Transport(double total_time_increment, TwoPhaseModel<dim>& flow_model);
+        double                              Transport(double total_time_increment, TwoPhaseModel<dim>& flow_model) override;
         
     private:
         void                                  FindActiveRegions(TwoPhaseModel<dim>& flow_model, const double activation_criteria);

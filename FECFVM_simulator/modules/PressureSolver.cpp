@@ -18,9 +18,9 @@ PressureSolver<dim, CELL>::PressureSolver( Model<dim>& sg, bool with_gravity, bo
 :  solver_(SAMG_Solver(&settings_)),
    PDE_Integrator<dim, CELL>(solver_),
    total_mobility_( sg.Database(), "total mobility", "fluid pressure", "fluid pressure" ),
-   nodal_source_( sg.Database(), "nodal fluid volume source", "fluid pressure" ),
    gravity_term_( sg.Database(), "gravity term", "fluid pressure" ),
-   capillary_term_( sg.Database(), "capillary term", "fluid pressure" )
+   capillary_term_( sg.Database(), "capillary term", "fluid pressure" ),
+   nodal_source_( sg.Database(), "nodal fluid volume source", "fluid pressure" )
 {
    	if ( !isoparametricElementMesh( sg ) )
   		throw csmp::Exception( FATAL_ERROR, "PressureSolver<dim>::(constructor):", 
@@ -75,9 +75,9 @@ template<uint32_t dim, template<uint32_t> class CELL>
 PressureSolver<dim, CELL>::PressureSolver( Model<dim>& sg, bool with_gravity, bool with_capillary )
 :  PDE_Integrator<dim, CELL>(solver_),
    total_mobility_( sg.Database(), "total mobility", "fluid pressure", "fluid pressure" ),
-   nodal_source_( sg.Database(), "nodal fluid volume source", "fluid pressure" ),
    gravity_term_( sg.Database(), "gravity term", "fluid pressure" ),
-   capillary_term_( sg.Database(), "capillary term", "fluid pressure" )
+   capillary_term_( sg.Database(), "capillary term", "fluid pressure" ),
+   nodal_source_( sg.Database(), "nodal fluid volume source", "fluid pressure" )
 {
 
    	if ( !isoparametricElementMesh( sg ) )
@@ -110,6 +110,14 @@ PressureSolver<dim, CELL>::PressureSolver( Model<dim>& sg, bool with_gravity, bo
     if ( cterm_key.place != ELEMENT  and  cterm_key.type != VECTOR )
       throw csmp::Exception( FATAL_ERROR, "PressureSolver<dim>::(constructor):",
                       "capillary term", "variable must be a vector placed on the element." );
+
+    // Linear solver: the pressure matrix is symmetric positive definite, and its coefficients span many orders of
+    // magnitude (wells and fractures against tight rock). PETSc's general default, GMRES + ILU(0), does not converge
+    // for such matrices; conjugate gradients with algebraic multigrid preconditioning do (see PETSc_Settings.h).
+#if defined(CSMP_WITH_PETSC_SOLVER) && !defined(CSMP_WITH_DUNE_ISTL)
+    solver_.GetSolverSettings()->SetKSPType( "cg" );
+    solver_.GetSolverSettings()->SetPCType( "gamg" );
+#endif
 
     this->Add( &total_mobility_ );
     this->Add( &nodal_source_ );

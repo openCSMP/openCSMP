@@ -2,17 +2,36 @@
 //
 // SPDX-License-Identifier: LGPL-3.0-only
 
+#include <cstdlib>
 #include "IMPES_Setup.h"
 #include "Generic2P2D_IMPES_Simulator.h"
 #include "ErrorHandler.h"
 #include "ModelTime.h"
 #include "GlobalVerbose.h"
 #include "SignalHandler.h"
+#ifdef CSMP_WITH_PETSC_SOLVER
+#include <petscsys.h>
+#endif
 
 using namespace std;
 using namespace csmp;
 
 
+/**
+    FECFVM simulator: incompressible two-phase flow (IMPES) on two-dimensional unstructured meshes with
+    lower-dimensional fractures and wells. See README.md in this directory for the input files and options.
+
+    Usage
+      csmp_FECFVM_simulator                          prompts for the model name and the type of simulation
+      csmp_FECFVM_simulator <model name>             prompts for the type of simulation
+      csmp_FECFVM_simulator <model name> <type>      type: 0 effective permeability, 1 viscous flow, 2 with gravity,
+                                                     3 with capillary forces, 4 with gravity and capillary forces
+
+    The program still asks on the console whether the model is read from ANSYS files or from CSMP binaries and,
+    if restart files (<model name>.rsg, .rsd) are present, whether to continue from them.
+
+    @return EXIT_SUCCESS, or EXIT_FAILURE if the simulation ended with an exception
+*/
 int main( int argc, char* argv[] )
 {
     bool cmdLineModelName(argc != 1);
@@ -22,6 +41,11 @@ int main( int argc, char* argv[] )
     int choice(9999);
 
     ModelTime::Instance().modelTime = 0.;
+
+    // PETSc is the default linear solver unless SAMG is built too, see LinearSolver.h
+#ifdef CSMP_WITH_PETSC_SOLVER
+    PetscInitializeNoArguments();
+#endif
     
     signal(SIGINT, &signalHandler);
     
@@ -40,9 +64,8 @@ int main( int argc, char* argv[] )
       }
     else
       {
-        const char* cache(argv[1]);
-        model_name = cache;
-        choice = atoi(argv[2]);
+        model_name = argv[1];
+        if ( argc > 2 ) choice = atoi(argv[2]); // otherwise the type of simulation is prompted for below
         cout << "\nName of simulation model: " << model_name << "\n";
       }
     
@@ -67,9 +90,11 @@ int main( int argc, char* argv[] )
           cout << "\nRestart data found at time " << restart_time <<
                    " sec. \nDo you want to continue simulation from restart data (y/n)? ";
           
+          // the answer is a character; reading it into the integer 'choice' made the restart unreachable
+          char answer('n');
           cin.clear();
-          cin >> choice;
-          switch (choice)
+          cin >> answer;
+          switch (answer)
             {
                 case 'y':
                 case 'Y':
@@ -145,6 +170,7 @@ int main( int argc, char* argv[] )
         
     }
 
+    int exit_code( EXIT_SUCCESS );
     try{
 
     IMPES_Setup<2> setup(gravity, capillary);
@@ -165,14 +191,19 @@ int main( int argc, char* argv[] )
     catch( csmp::Exception& exc )
     {
       cout << exc.What();
+      exit_code = EXIT_FAILURE;
     }    
     catch( std::exception& exc )
     {
       cout << exc.what();
+      exit_code = EXIT_FAILURE;
     }
 
-    cout << "\nSimulation is done ...\n";
-    return 0;
+    cout << ( exit_code == EXIT_SUCCESS ? "\nSimulation is done ...\n" : "\nSimulation ended with an error.\n" );
+#ifdef CSMP_WITH_PETSC_SOLVER
+    PetscFinalize();
+#endif
+    return exit_code;
 
 }
 

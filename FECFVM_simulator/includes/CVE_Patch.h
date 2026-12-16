@@ -14,6 +14,19 @@ template<uint32_t> class Node;
 template<uint32_t> class ControlVolumeElement;
 template<uint32_t> class ElementFace;
 
+/**
+    The sectors (CVE_Sector) of all control volume elements that share one node, and the element faces that meet
+    at this node.
+
+    On each patch the transport scheme solves a small system of equations for the fluxes through these faces, such
+    that the fluxes into and out of every sector balance. This gives conservative fluxes between elements from a
+    finite element velocity field that is not continuous across them.
+
+    In Bazr-Afkan et al. (2014, full reference in Generic2P2D_IMPES_Simulator) the patch is the node-centred finite volume
+    (NCFV): one balance equation per sector (Eq. 14; Eq. 30 for line sectors), closed by one auxiliary equation per
+    sub-patch delimited by line elements, which weights the finite element fluxes with the inverse permeability
+    (Eqs. 18 and 32). A patch has sectors + sub-patches - 1 faces, i.e. unknowns (Eq. 29).
+*/
 template<uint32_t dim>
 class CVE_Patch {
   public:

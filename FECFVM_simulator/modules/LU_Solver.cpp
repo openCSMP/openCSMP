@@ -3,6 +3,7 @@
 // SPDX-License-Identifier: LGPL-3.0-only
 
 #include "LU_Solver.h"
+#include <stdexcept>
 #include <cmath>
 
 using namespace std;
@@ -39,9 +40,10 @@ void LU_Solver::Solve(DenseMatrix<DM_MIN>& A,
 /** LU decomposition
 */
 void LU_Solver::ludcmp(DenseMatrix<DM_MIN>& a,
-                       uint32_t n,
+                       uint32_t no_unknowns,
                        std::vector<uint32_t>& indx)
 {
+      const int32_t n( static_cast<int32_t>(no_unknowns) ); // the loops below count with signed integers
       vector<double> vv(n, 0.);
       int32_t i, j, k;
       double d(1.);
@@ -51,7 +53,7 @@ void LU_Solver::ludcmp(DenseMatrix<DM_MIN>& a,
           big = 0.;
           for(j=0; j<n; j++)
               if((cache = abs(a( i,j ))) > big) big = cache;
-          if(big == 0.) throw("LU decomposition Solver: Singular Matrix!");
+          if(big == 0.) throw std::runtime_error("LU_Solver::ludcmp: singular matrix");
           vv[i] = 1./big;
       }
 
@@ -95,11 +97,12 @@ void LU_Solver::ludcmp(DenseMatrix<DM_MIN>& a,
 /** substitution and establishing of solution vector x
 */
 void LU_Solver::lubksb(DenseMatrix<DM_MIN>& a,
-                       uint32_t n,
+                       uint32_t no_unknowns,
                        std::vector<uint32_t>& indx,
                        std::vector<double>& x,
                        std::vector<double>& b )
 {
+      const int32_t n( static_cast<int32_t>(no_unknowns) ); // the back substitution counts down to zero
       int32_t i, j, ip, ii(0);
       double sum;
 

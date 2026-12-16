@@ -21,12 +21,25 @@ namespace csmp {
 
 template<uint32_t> class Model;
 
+/**
+    Finite element integrator of the pressure equation of incompressible two-phase flow,
+
+      div( lambda_t k grad p ) = q + gravity term + capillary term ,
+
+    (Eqs. 9 and 13 of Bazr-Afkan et al., 2014; full reference in Generic2P2D_IMPES_Simulator), assembled from the
+    operators for the 'total mobility', the 'gravity term', the 'capillary term' and the 'nodal fluid volume source'.
+    The gravity and capillary operators are added if these forces are enabled.
+    The linear solver is SAMG if it is built, otherwise the default solver of the library (LinearSolver.h); with PETSc
+    it is set to conjugate gradients with algebraic multigrid preconditioning (CG + GAMG).
+
+    @attention requires a mesh of isoparametric elements
+*/
 template<uint32_t dim, template<uint32_t> class CELL>
 class PressureSolver : public PDE_Integrator<dim,CELL>
   {
   public:
       PressureSolver( Model<dim>&, bool with_gravity, bool with_capillary );
-      virtual ~PressureSolver();
+      ~PressureSolver() override;
 
 #ifdef CSMP_WITH_SAMG_SOLVER
       SAMG_Settings& PressureSolverSettings();

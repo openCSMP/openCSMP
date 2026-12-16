@@ -14,6 +14,14 @@ namespace csmp {
 
     template<uint32_t> class CVE_Patch;
 
+    /**
+        Transport restricted to active regions that are tracked through the fluxes of their faces (solution
+        method QFIMPES).
+
+        As in ActiveElementTwoPhaseTransport only part of the model is advanced; here the faces around the active
+        elements are monitored by their flux, and a change of that flux beyond the limiter activates the elements
+        behind them.
+    */
     template<uint32_t dim>
     class ActiveFaceTwoPhaseTransport : public TwoPhaseElementBasedTransport<dim>
     {
@@ -32,9 +40,9 @@ namespace csmp {
                                     const char* element_total_production_volume_rate, // only negative values are allowed
                                     IMPES_Setup<dim>& setup);
 
-        ~ActiveFaceTwoPhaseTransport();
+        ~ActiveFaceTwoPhaseTransport() override;
 
-        virtual double                      Transport(double total_time_increment, TwoPhaseModel<dim>& flow_model);
+        double                              Transport(double total_time_increment, TwoPhaseModel<dim>& flow_model) override;
 
     private:
         void                                  FindActiveRegions(TwoPhaseModel<dim>& flow_model, const double activation_criteria);

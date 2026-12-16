@@ -8,7 +8,7 @@
 #include "TwoPhaseModel.h"
 #include "SignalHandler.h"
 #include "IMPES_Setup.h"
-#include "VariableOperations.h"
+#include "variableOperations.h"
 
 namespace csmp {
 
@@ -1352,8 +1352,8 @@ double ActiveFaceTwoPhaseTransport<dim>::Transport(double total_time_increment, 
 {
     std::cout << "\nActiveFaceTwoPhaseTransport<" << dim << ">::Transport()\n";
 
-    typedef typename std::vector<ElementFace<dim>*>::iterator face_ptr_itr;
-    typedef typename std::vector<ControlVolumeElement<dim>*>::iterator CVE_ptr_itr;
+    using face_ptr_itr = typename std::vector<ElementFace<dim>*>::iterator;
+    using CVE_ptr_itr = typename std::vector<ControlVolumeElement<dim>*>::iterator;
 
     static bool first_time(true);
     if (first_time)
@@ -1439,7 +1439,7 @@ double ActiveFaceTwoPhaseTransport<dim>::Transport(double total_time_increment, 
             } // end for loop transport for inner line faces
 
             // transport over monitoring faces with constant initial values
-            typedef typename std::map<ElementFace<dim>*, double>::iterator face_flux_ptr_itr;
+            using face_flux_ptr_itr = typename std::map<ElementFace<dim>*, double>::iterator;
             for (face_flux_ptr_itr fit = MonitoringLineFacesFluxBegin(); fit != MonitoringLineFacesFluxEnd(); fit++)
             {
                 const double oil_flux(this->CalculateOilFluxInteriorLineFace(*(fit->first), flow_model));

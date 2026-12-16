@@ -12,7 +12,7 @@
 #include "DenseMatrix.h"
 #include "LU_Solver.h"
 #include "SignalHandler.h"
-#include "VariableOperations.h"
+#include "variableOperations.h"
 
 
 namespace csmp{
@@ -34,16 +34,16 @@ TwoPhaseElementBasedTransport<dim>::TwoPhaseElementBasedTransport(Model<dim>& mo
   : modelRef_(model),
     regionRef_(model.Region(region_name)),
     transportModelRef_(transport_model),
-    porosityKey_(model.Database().StorageKey(porosity)),
+    setup_(setup),
+    totalVelocityKey_(model.Database().StorageKey(total_velocity)),
     permeabilityKey_(model.Database().StorageKey(permeability)),
     oilSaturationKey_(model.Database().StorageKey(saturation_oil)),
     waterSaturationKey_(model.Database().StorageKey(saturation_water)),
+    porosityKey_(model.Database().StorageKey(porosity)),
     divergenceKey_(model.Database().StorageKey(divergence)),
-    totalVelocityKey_(model.Database().StorageKey(total_velocity)),
     totalProdRateKey_(model.Database().StorageKey(element_total_production_volume_rate)),
     oilInjRateKey_(model.Database().StorageKey(element_oil_injection_volume_rate)),
     waterInjRateKey_(model.Database().StorageKey(element_water_injection_volume_rate)),
-    setup_(setup),
     withGravity_(setup.WithGravitationalForces()),
     withCapillary_(setup.WithCapillaryForces()),
     G_(setup.WithGravitationalForces() ? 9.8066 : 0.),
@@ -270,7 +270,7 @@ void TwoPhaseElementBasedTransport<dim>::ConstructFluxes()
     std::vector<double> fluxes;
     std::vector<double> sector_face_area; // storing the sector face area for later uses
 
-    typedef typename std::vector<CVE_Patch<dim> >::iterator patch_itr;
+    using patch_itr = typename std::vector<CVE_Patch<dim> >::iterator;
 
     // make previous fluxes zero
     transportModelRef_.ZeroFacesProperty(0U);
@@ -543,7 +543,7 @@ void TwoPhaseElementBasedTransport<dim>::ConstructFluxes()
     std::vector<double> fluxes;
     std::vector<double> sector_face_area; // storing the sector face area for later uses
 
-    typedef typename std::vector<CVE_Patch<dim> >::iterator patch_itr;
+    using patch_itr = typename std::vector<CVE_Patch<dim> >::iterator;
 
     // make previous fluxes zero
     transportModelRef_.ZeroFacesProperty(0U);
@@ -1416,8 +1416,8 @@ double TwoPhaseElementBasedTransport<dim>::Transport(double total_time_increment
 
     ConstructFluxes();
 
-    typedef typename std::vector<ElementFace<dim> >::iterator face_itr;
-    typedef typename std::vector<ControlVolumeElement<dim> >::iterator CVE_itr;
+    using face_itr = typename std::vector<ElementFace<dim> >::iterator;
+    using CVE_itr = typename std::vector<ControlVolumeElement<dim> >::iterator;
 
     std::pair<double, double> CFL_timestep_divergence(CFL_Timestep_MaxDivergence());
     const double CFL_timestep(CFL_timestep_divergence.first * CFL_multiplier);

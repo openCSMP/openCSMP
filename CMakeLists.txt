@@ -69,6 +69,8 @@ else()
 endif()
 option(OPENNURBS_ENABLE       "Enable OpenNURBS NURBS geometry kernel"             OFF)
 option(BUILD_CVFEM_TESTS      "Enable building CVFEM verification & validation tests" OFF)
+option(BUILD_FECFVM_SIMULATOR "Enable building the FECFVM two-phase flow simulator (2D, IMPES)" OFF)
+option(BUILD_DFM_TOOLKIT      "Enable building the DFM and fault modelling toolkit (2D and 3D DFM simulators)" OFF)
 
 
 # ===============================================================================================
@@ -1448,6 +1450,136 @@ if(BUILD_CVFEM_TESTS)
 
 endif() # BUILD_CVFEM_TESTS
 
+# ===============================================================================================
+# FECFVM simulator: csmp_FECFVM_simulator
+#
+#   Incompressible two-phase flow in two dimensions on unstructured meshes with lower-dimensional
+#   fractures and wells, solved sequentially (IMPES): finite element pressure solution and
+#   element-centred finite volume transport. Documentation: FECFVM_simulator/README.md
+#
+#   Enable with:
+#     cmake .. -DBUILD_FECFVM_SIMULATOR=ON
+#
+#   Run directory
+#     The simulator reads and writes in the directory it is started in. Its example models
+#     (FECFVM_simulator/example_input_data) are therefore copied to a run directory outside of the
+#     repository whenever the simulator is built, or with
+#       cmake --build <build dir> --target setup_fecfvm_simulator
+#     Files that already exist in the run directory are never overwritten. The run directory also
+#     gets a launcher that starts the csmp_FECFVM_simulator of this build.
+#     Default location: ~/openCSMP/FECFVM_simulator; change with -DCSMP_FECFVM_RUN_DIR=/some/dir
+#
+#   How to run:
+#     cd ~/openCSMP/FECFVM_simulator/InjectorProducer_model
+#     ../csmp_FECFVM_simulator xsection 4        # <model name> [type of simulation]
+# ===============================================================================================
+if(BUILD_FECFVM_SIMULATOR)
+
+    file(GLOB FECFVM_SIMULATOR_SOURCES CONFIGURE_DEPENDS
+            "${CMAKE_CURRENT_SOURCE_DIR}/FECFVM_simulator/modules/*.cpp")
+
+    add_executable(csmp_FECFVM_simulator
+            ${CMAKE_CURRENT_SOURCE_DIR}/FECFVM_simulator/IMPES_main.cpp
+            ${FECFVM_SIMULATOR_SOURCES}
+    )
+
+    target_compile_features(csmp_FECFVM_simulator PRIVATE cxx_std_23)
+    set_target_properties(csmp_FECFVM_simulator PROPERTIES
+            CXX_STANDARD_REQUIRED ON
+            CXX_EXTENSIONS        OFF
+    )
+
+    target_include_directories(csmp_FECFVM_simulator PRIVATE
+            ${CSMP_CONSUMER_INCLUDE_DIRS}
+            "${CMAKE_CURRENT_SOURCE_DIR}/FECFVM_simulator/includes"
+    )
+
+    target_link_libraries(csmp_FECFVM_simulator PRIVATE openCSMP)
+
+    # the run directory with the example models
+    if(DEFINED ENV{HOME})
+        file(TO_CMAKE_PATH "$ENV{HOME}" _csmp_home)
+    elseif(DEFINED ENV{USERPROFILE})
+        file(TO_CMAKE_PATH "$ENV{USERPROFILE}" _csmp_home)
+    else()
+        set(_csmp_home "${CMAKE_BINARY_DIR}")
+    endif()
+    set(CSMP_FECFVM_RUN_DIR "${_csmp_home}/openCSMP/FECFVM_simulator"
+            CACHE PATH "Directory outside of the repository in which the FECFVM simulator is run")
+    unset(_csmp_home)
+
+    if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/FECFVM_simulator/example_input_data")
+        add_custom_target(setup_fecfvm_simulator
+                COMMAND ${CMAKE_COMMAND}
+                "-DCSMP_FECFVM_EXAMPLES=${CMAKE_CURRENT_SOURCE_DIR}/FECFVM_simulator/example_input_data"
+                "-DCSMP_FECFVM_RUN_DIR=${CSMP_FECFVM_RUN_DIR}"
+                "-DCSMP_REPOSITORY=${CMAKE_CURRENT_SOURCE_DIR}"
+                "-DCSMP_FECFVM_EXECUTABLE=$<TARGET_FILE:csmp_FECFVM_simulator>"
+                -P "${CMAKE_CURRENT_SOURCE_DIR}/cmake/CsmpSetupFECFVMSimulator.cmake"
+                COMMENT "Setting up the run directory of the FECFVM simulator in ${CSMP_FECFVM_RUN_DIR}"
+                VERBATIM
+        )
+        # building the simulator also sets up its run directory
+        add_custom_command(TARGET csmp_FECFVM_simulator POST_BUILD
+                COMMAND ${CMAKE_COMMAND}
+                "-DCSMP_FECFVM_EXAMPLES=${CMAKE_CURRENT_SOURCE_DIR}/FECFVM_simulator/example_input_data"
+                "-DCSMP_FECFVM_RUN_DIR=${CSMP_FECFVM_RUN_DIR}"
+                "-DCSMP_REPOSITORY=${CMAKE_CURRENT_SOURCE_DIR}"
+                "-DCSMP_FECFVM_EXECUTABLE=$<TARGET_FILE:csmp_FECFVM_simulator>"
+                -P "${CMAKE_CURRENT_SOURCE_DIR}/cmake/CsmpSetupFECFVMSimulator.cmake"
+                VERBATIM
+        )
+    endif()
+
+    install(TARGETS csmp_FECFVM_simulator RUNTIME DESTINATION bin OPTIONAL)
+
+endif() # BUILD_FECFVM_SIMULATOR
+
+# ===============================================================================================
+# DFM and fault modelling toolkit: csmp_DFM_toolkit (library), csmp_DFM_Simulator2D, csmp_DFM_Simulator3D
+#
+#   Discrete fracture & matrix (DFM) and fault models: conversion of ANSYS models, mapping of
+#   point-cloud properties, fracture and fault property modelling, equivalent permeability
+#   (diagonal and full tensor) and fracture-matrix flux ratio (qf/qm) analysis.
+#   Sources: DFM_and_fault_modelling/source (library), DFM_and_fault_modelling/main (programs)
+#
+#   Enable with:
+#     cmake .. -DBUILD_DFM_TOOLKIT=ON
+#
+#   How to run (interactive; in the directory of the model files):
+#     csmp_DFM_Simulator2D        or        csmp_DFM_Simulator3D
+# ===============================================================================================
+if(BUILD_DFM_TOOLKIT)
+
+    set(DFM_TOOLKIT_DIR "${CMAKE_CURRENT_SOURCE_DIR}/DFM_and_fault_modelling")
+    file(GLOB DFM_TOOLKIT_SOURCES CONFIGURE_DEPENDS "${DFM_TOOLKIT_DIR}/source/*.cpp")
+    list(FILTER DFM_TOOLKIT_SOURCES EXCLUDE REGEX "(_Test|_main)\\.cpp$")
+
+    add_library(csmp_DFM_toolkit STATIC ${DFM_TOOLKIT_SOURCES})
+    target_compile_features(csmp_DFM_toolkit PUBLIC cxx_std_23)
+    set_target_properties(csmp_DFM_toolkit PROPERTIES
+            CXX_STANDARD_REQUIRED ON
+            CXX_EXTENSIONS        OFF
+    )
+    target_include_directories(csmp_DFM_toolkit PUBLIC
+            ${CSMP_CONSUMER_INCLUDE_DIRS}
+            "${DFM_TOOLKIT_DIR}/source"
+    )
+    target_link_libraries(csmp_DFM_toolkit PUBLIC openCSMP)
+
+    foreach(_dfm_dim 2D 3D)
+        add_executable(csmp_DFM_Simulator${_dfm_dim} "${DFM_TOOLKIT_DIR}/main/SKM_DFM_Simulator${_dfm_dim}_main.cpp")
+        set_target_properties(csmp_DFM_Simulator${_dfm_dim} PROPERTIES
+                CXX_STANDARD_REQUIRED ON
+                CXX_EXTENSIONS        OFF
+        )
+        target_link_libraries(csmp_DFM_Simulator${_dfm_dim} PRIVATE csmp_DFM_toolkit)
+        install(TARGETS csmp_DFM_Simulator${_dfm_dim} RUNTIME DESTINATION bin OPTIONAL)
+    endforeach()
+    unset(_dfm_dim)
+
+endif() # BUILD_DFM_TOOLKIT
+
 
 # ===============================================================================================
 # Installation
@@ -1539,6 +1671,12 @@ message(STATUS "  Build examples:     ${BUILD_EXAMPLES}")
 message(STATUS "  Examples workspace: ${CSMP_EXAMPLES_WORKSPACE}")
 message(STATUS "  Build tests:        ${BUILD_TESTING}")
 message(STATUS "  Build CVFEM tests:  ${BUILD_CVFEM_TESTS}")
+if(BUILD_FECFVM_SIMULATOR)
+    message(STATUS "  FECFVM simulator:   ON  (run directory: ${CSMP_FECFVM_RUN_DIR})")
+else()
+    message(STATUS "  FECFVM simulator:   OFF")
+endif()
+message(STATUS "  DFM toolkit:        ${BUILD_DFM_TOOLKIT}")
 message(STATUS "  Doxygen (make doc): ${DOXYGEN_FOUND}  (dot: ${Doxygen_dot_FOUND})")
 message(STATUS "  LTO/IPO:            ${CSMP_LTO_ACTIVE}")
 list(LENGTH LIBRARY_SOURCES _src_count)
