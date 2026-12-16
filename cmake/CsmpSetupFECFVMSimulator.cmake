@@ -1,4 +1,4 @@
-# SPDX-FileCopyrightText: © 2026 The openCSMP project
+# SPDX-FileCopyrightText: © 2026 The CSMP++ project
 #
 # SPDX-License-Identifier: LGPL-3.0-only
 
@@ -78,7 +78,7 @@ if(CSMP_FECFVM_EXECUTABLE)
         file(WRITE "${_launcher}"
              "@echo off\r\n"
              "rem Runs the FECFVM simulator in the current directory. Written by the setup_fecfvm_simulator\r\n"
-             "rem target of openCSMP, which re-writes it every time: do not edit.\r\n"
+             "rem target of CSMP++, which re-writes it every time: do not edit.\r\n"
              "if not exist \"${_native_executable}\" (\r\n"
              "  echo csmp_FECFVM_simulator was not found at ${_native_executable} 1>&2\r\n"
              "  echo Build it first, then run this launcher again. 1>&2\r\n"
@@ -90,7 +90,7 @@ if(CSMP_FECFVM_EXECUTABLE)
         file(WRITE "${_launcher}"
              "#!/bin/sh\n"
              "# Runs the FECFVM simulator in the current directory. Written by the setup_fecfvm_simulator\n"
-             "# target of openCSMP, which re-writes it every time: do not edit.\n"
+             "# target of CSMP++, which re-writes it every time: do not edit.\n"
              "if [ ! -x \"${_executable}\" ]; then\n"
              "  echo \"csmp_FECFVM_simulator was not found at ${_executable}\" 1>&2\n"
              "  echo \"Build it first, then run this launcher again.\" 1>&2\n"

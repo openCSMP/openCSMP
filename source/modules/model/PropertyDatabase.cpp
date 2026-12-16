@@ -1730,7 +1730,7 @@ bool PropertyDatabase<dim>::WriteVariableSetToHeaderFile( const char* header_fil
     const auto   isArray = []( VARIABLE_TYPE t ) { return t == ARRAY || t == FLAGGEDARRAY; };
 
     ostringstream ofs;
-    ofs <<"// SPDX-FileCopyrightText: © 2026 The openCSMP project\n"
+    ofs <<"// SPDX-FileCopyrightText: © 2026 The CSMP++ project\n"
         <<"//\n"
         <<"// SPDX-License-Identifier: LGPL-3.0-only\n\n"
         <<"#ifndef "<< guard <<"\n"
