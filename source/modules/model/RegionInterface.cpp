@@ -895,6 +895,10 @@ size_t RegionInterface<dim, REGION_COMPLEX>::FormRegionFrom( const char* regionN
 {
   ErrorHandler&  csmp_error( ErrorHandler::Instance() );
 
+  if ( ContainsRegion( regionName ) )
+    throw csmp::Exception( ERROR, "RegionInterface<dim,REGION_COMPLEX>::FormRegionFrom:", regionName,
+                           "a region of this name exists already; no region formed (remove it first or choose another name)." );
+
   if ( !ContainsRegion("Model") )
     csmp_error.Note( FATAL_ERROR, "RegionInterface<dim, REGION_COMPLEX>::FormRegionsFromPropertyValues:",
                       "method relies on the existence of region 'Model', which does not exist");
@@ -987,6 +991,11 @@ size_t RegionInterface<dim, REGION_COMPLEX>::FormRegionFrom( const char* regionN
  {
     ErrorHandler&  csmp_error( ErrorHandler::Instance() );
 
+    // checked before line elements are added to the mesh
+    if ( ContainsRegion( regionName ) )
+      throw csmp::Exception( ERROR, "RegionInterface<dim,REGION_COMPLEX>::FormRegionFrom:", regionName,
+                             "a region of this name exists already; no region formed (remove it first or choose another name)." );
+
     if ( !ContainsRegion("Model") )
       csmp_error.Note( FATAL_ERROR, "RegionInterface<dim, REGION_COMPLEX>::FormRegionsFromPropertyValues:",
                         "method relies on the existence of region 'Model', which does not exist");
@@ -1034,13 +1043,10 @@ size_t RegionInterface<dim, REGION_COMPLEX>::FormRegionFrom( const char* regionn
                                                              typename vector<Element<dim>*>::iterator last,
                                                              bool unique )
  {
-    string output_region( regionname );
-    if ( ContainsRegion( regionname ) ) {
-      cerr << "\nModel<" << dim << ">::FormRegionFrom: WARNING: region '" << regionname;
-      cerr << "' already exists, adding an underscore at end of name: ";
-      output_region += "_";
-      cout << output_region << endl;
-    }
+    const string output_region( regionname );
+    if ( ContainsRegion( regionname ) )
+      throw csmp::Exception( ERROR, "RegionInterface<dim,REGION_COMPLEX>::FormRegionFrom:", regionname,
+                             "a region of this name exists already; no region formed (remove it first or choose another name)." );
 
     ErrorHandler&  csmp_error( ErrorHandler::Instance() );
 
@@ -1109,13 +1115,10 @@ size_t RegionInterface<dim, REGION_COMPLEX>::FormRegionFrom( const char* region_
     csmp_error.Note( FATAL_ERROR, "RegionInterface<dim, REGION_COMPLEX>::FormRegionsFromPropertyValues:",
                       "method relies on the existence of region 'Model', which does not exist");
 
-  string output_region( region_name );
-  if ( ContainsRegion( region_name ) ) {
-    cout << "\nModel<" << dim << ">::FormRegionFrom: WARNING: region '" << region_name;
-    cout << "' already exists, adding an underscore at end of name: ";
-    output_region += "_";
-    cout << output_region << endl;
-  }
+  const string output_region( region_name );
+  if ( ContainsRegion( region_name ) )
+    throw csmp::Exception( ERROR, "RegionInterface<dim,REGION_COMPLEX>::FormRegionFrom:", region_name,
+                           "a region of this name exists already; no region formed (remove it first or choose another name)." );
 
   // the 'bool' member of pair indicates whether insertion into map worked or not
   pair<typename map<string, csmp::Region<dim> >::iterator, bool>  it;
@@ -1214,13 +1217,10 @@ size_t RegionInterface<dim, REGION_COMPLEX>::FormRegionFrom( const char* region_
     csmp_error.Note( FATAL_ERROR, "RegionInterface<dim, REGION_COMPLEX>::FormRegionsFromPropertyValues:",
                       "method relies on the existence of region 'Model', which does not exist");
 
-  string output_region( region_name );
-  if ( ContainsRegion( region_name ) ) {
-    cout << "\nModel<" << dim << ">::FormRegionFrom: WARNING: region '" << region_name;
-    cout << "' already exists, adding an underscore at end of name: ";
-    output_region += "_";
-    cout << output_region << endl;
-  }
+  const string output_region( region_name );
+  if ( ContainsRegion( region_name ) )
+    throw csmp::Exception( ERROR, "RegionInterface<dim,REGION_COMPLEX>::FormRegionFrom:", region_name,
+                           "a region of this name exists already; no region formed (remove it first or choose another name)." );
 
   // the 'bool' member of pair indicates whether insertion into map worked or not
   pair<typename map<string, csmp::Region<dim> >::iterator, bool>  it;
@@ -1299,6 +1299,9 @@ template<uint32_t dim, template<uint32_t> class REGION_COMPLEX>
 template<template<uint32_t> class ElementComp>
 size_t RegionInterface<dim, REGION_COMPLEX>::FormRegionFrom( const char* newRegionName, ElementComp<dim> const& elementComp, const char* hostRegion )
   {
+    if ( ContainsRegion( newRegionName ) )
+      throw csmp::Exception( ERROR, "RegionInterface<dim,REGION_COMPLEX>::FormRegionFrom:", newRegionName,
+                             "a region of this name exists already; no region formed (remove it first or choose another name)." );
     static_cast<REGION_COMPLEX<dim>*>(this)->UpdateIndices();
     csmp::Region<dim>& rref( this->Region( hostRegion ) );
     rref.UpdateMemberIndexes();
@@ -1997,6 +2000,8 @@ To join dynamically created regions during a simulation.
 If the set of regions is empty or if one of the specified regions does not
 exist, an error or an info message is reported.
 
+The merged region is non-unique; its elements keep their region IDs.
+
 @throw csmp::Exception (ERROR) if a region named ensemble_region exists already: the merged region is never
        renamed silently, so that callers can rely on the name they passed (check with ContainsRegion() and
        remove the old region with RemoveRegion(), or choose another name), or if no elements were found.
@@ -2023,7 +2028,6 @@ void RegionInterface<dim, REGION_COMPLEX>::MergeRegions( const set<string>& inpu
   typename map<string, csmp::Region<dim> >::const_iterator  iter;
 
   // collecting element indexes from input regions into set for output
-  bool all_regions_are_unique{ true };
   vector<Element<dim>*>  element_ptrs;
   for ( auto it = input_regions.begin(); it != input_regions.end(); it++ ) {
     // finding the region in the region list
@@ -2033,9 +2037,6 @@ void RegionInterface<dim, REGION_COMPLEX>::MergeRegions( const set<string>& inpu
       element_ptrs.reserve( element_ptrs.size() + (*iter).second.Cells() );
       for ( auto eit = (*iter).second.CellsBegin(); eit != (*iter).second.CellsEnd(); eit++ )
         element_ptrs.push_back( const_cast<Element<dim>*>(*eit) );
-      // are all input regions unique?
-      if ( regionMap_.find(*it) != regionMap_.end() )
-        all_regions_are_unique = false;
     }
     else csmp_error.Note( WARNING, "RegionsInterface<dim,REGION_COMPLEX>::MergeRegions:",
                             (*it).c_str(), "region does not exist and was therefore not considered." );
@@ -2061,9 +2062,9 @@ void RegionInterface<dim, REGION_COMPLEX>::MergeRegions( const set<string>& inpu
 
       else (*it.first).second.Accumulate( element_ptrs.begin(), element_ptrs.end() );
 
-      // if all of the merged regions are unique the elements of the new region is assigned a new unique region ID
-      if ( all_regions_are_unique )
-        (*it.first).second.SetRegion_ID();
+      // the merged region is non-unique: its elements keep the region IDs of the (unique) regions they belong to,
+      // which other parts of the model rely on (e.g. split boundaries between fault blocks); merging used to
+      // overwrite them with a new ID when all merged regions were unique
    }
   else
     throw csmp::Exception( ERROR, "RegionsInterface<dim,REGION_COMPLEX>::MergeRegions",

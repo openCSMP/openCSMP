@@ -216,7 +216,7 @@ class RegionInterface {
     void    AssimilateRegion( const char* region_to_add, const char* region_to_be_added_to );
 
     /// merges multiple regions as identified by their names into a new master region
-    /// forms the non-unique region ensemble_region from the elements of input_regions; throws if ensemble_region exists already
+    /// forms the non-unique region ensemble_region from the elements of input_regions (their region IDs are kept); throws if ensemble_region exists already
     void    MergeRegions( const std::set<std::string>& input_regions, const char* ensemble_region );
     /// merges all unique regions whose names contain region_name_tag; returns their number; throws if ensemble_region exists already
     size_t  MergeRegions( const char* region_name_tag, const char* ensemble_region );
