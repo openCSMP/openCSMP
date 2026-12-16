@@ -13,9 +13,6 @@ velocity			V	m s-1		2	-1.00E+02	1.00E+02	element
 velocity1			V	m s-1		2	-1.00E+02	1.00E+02	element
 velocity2			V	m s-1		2	-1.00E+02	1.00E+02	element
 velocity3			V	m s-1		2	-1.00E+02	1.00E+02	element
-fluid pressure gradient1	dP1	m s-1		2	-1.00E+02	1.00E+02	element
-fluid pressure gradient2	dP1	m s-1		2	-1.00E+02	1.00E+02	element
-fluid pressure gradient3	dP1	m s-1		2	-1.00E+02	1.00E+02	element
 pore velocity			PV	m s-1		2	-1.00E+02	1.00E+02	element
 flow speed			FS	m s-1		1	0.00E+00	1.00E+05	element
 volume flux			VF	m3 s-1		1	0.00E+00	1.00E+05	element

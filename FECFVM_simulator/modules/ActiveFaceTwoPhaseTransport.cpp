@@ -730,10 +730,9 @@ void ActiveFaceTwoPhaseTransport<dim>::FindActiveRegions(TwoPhaseModel<dim>& flo
 
         } // end loop faces
 
-        flow_model.Initialize(*(cveit->E()));
-        flow_model.EffectiveSaturation();
-        const double lambda_w_in(flow_model.MobilityPhase(1U));
-        const double lambda_o_in(flow_model.MobilityPhase(2U));
+        const CVE_FlowProperties& fp1(this->FlowProperties(*(cveit), flow_model));
+        const double lambda_w_in(fp1.mobilityWetting);
+        const double lambda_o_in(fp1.mobilityNonWetting);
 
         const double oil_source_sink(cveit->Volume() * (cveit->E()->Read(this->oilInjRateKey_) +
                                        cveit->E()->Read(this->totalProdRateKey_) * lambda_o_in / (lambda_w_in + lambda_o_in)));
@@ -781,11 +780,10 @@ void ActiveFaceTwoPhaseTransport<dim>::FindActiveRegions(TwoPhaseModel<dim>& flo
 
         for (size_t n = 0U; n < cveit->Neighbors(); n++)
         {
-            flow_model.Initialize(*(cveit->Neighbor(n)->E()));
-            flow_model.EffectiveSaturation();
+            const CVE_FlowProperties& fp2(this->FlowProperties(*(cveit->Neighbor(n)), flow_model));
 
-            vis_w_avg += flow_model.ViscosityWettingPhase();
-            vis_o_avg += flow_model.ViscosityNonWettingPhase();
+            vis_w_avg += fp2.viscosityWetting;
+            vis_o_avg += fp2.viscosityNonWetting;
 
         }
 
@@ -878,10 +876,9 @@ void ActiveFaceTwoPhaseTransport<dim>::FindActiveRegions(TwoPhaseModel<dim>& flo
 
         } // end loop faces
 
-        flow_model.Initialize(*(cveit->E()));
-        flow_model.EffectiveSaturation();
-        const double lambda_w_in(flow_model.MobilityPhase(1U));
-        const double lambda_o_in(flow_model.MobilityPhase(2U));
+        const CVE_FlowProperties& fp3(this->FlowProperties(*(cveit), flow_model));
+        const double lambda_w_in(fp3.mobilityWetting);
+        const double lambda_o_in(fp3.mobilityNonWetting);
 
         const double oil_source_sink(cveit->Volume() * (cveit->E()->Read(this->oilInjRateKey_) +
                                        cveit->E()->Read(this->totalProdRateKey_) * lambda_o_in / (lambda_w_in + lambda_o_in)));
@@ -1352,6 +1349,9 @@ double ActiveFaceTwoPhaseTransport<dim>::Transport(double total_time_increment, 
 {
     std::cout << "\nActiveFaceTwoPhaseTransport<" << dim << ">::Transport()\n";
 
+    // material and fluid properties may have changed since the last call
+    this->InvalidateFlowProperties();
+
     using face_ptr_itr = typename std::vector<ElementFace<dim>*>::iterator;
     using CVE_ptr_itr = typename std::vector<ControlVolumeElement<dim>*>::iterator;
 
@@ -1477,10 +1477,9 @@ double ActiveFaceTwoPhaseTransport<dim>::Transport(double total_time_increment, 
             // looping over active inside 2D and 1D cves
             for (CVE_ptr_itr cveit = Active1D2D_CVEsBegin(); cveit != Active1D2D_CVEsEnd(); cveit++)
             {
-                flow_model.Initialize(*((*cveit)->E()));
-                flow_model.EffectiveSaturation();
-                const double lambda_w(flow_model.MobilityPhase(1U));
-                const double lambda_o(flow_model.MobilityPhase(2U));
+                const CVE_FlowProperties& fp4(this->FlowProperties(*((*cveit)), flow_model));
+                const double lambda_w(fp4.mobilityWetting);
+                const double lambda_o(fp4.mobilityNonWetting);
 
                 const double oil_source_sink((*cveit)->Volume() * ((*cveit)->E()->Read(this->oilInjRateKey_) +
                     (*cveit)->E()->Read(this->totalProdRateKey_) * 

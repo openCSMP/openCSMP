@@ -30,7 +30,7 @@ template<uint32_t> class Model;
     operators for the 'total mobility', the 'gravity term', the 'capillary term' and the 'nodal fluid volume source'.
     The gravity and capillary operators are added if these forces are enabled.
     The linear solver is SAMG if it is built, otherwise the default solver of the library (LinearSolver.h); with PETSc
-    it is set to conjugate gradients with algebraic multigrid preconditioning (CG + GAMG).
+    it is set to GMRES with algebraic multigrid preconditioning (GAMG), see the constructor for the reason.
 
     @attention requires a mesh of isoparametric elements
 */

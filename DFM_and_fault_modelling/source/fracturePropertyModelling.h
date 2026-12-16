@@ -15,6 +15,7 @@
 namespace csmp {
 
 class InSituStress;
+template<uint32_t> class Model;
 
 /**  itf - ISF Tools: Flow-based upscaling via DFM models
 
@@ -30,7 +31,7 @@ void fracturePropertyModelling( const char* model_name );
 /**
   Barton et al's 1985 model that estimates shear-displacement from shear stress and effective normal stress, using the mobilised version of JRC
 */
-void fractureApertureFromShearAndNormalStress( Model<2>&, const InSituStress& );
+void fractureApertureFromShearAndNormalStress( Model<2>&, const std::set<std::string>& fracture_regions, const InSituStress& );
 
 } // end csmp
 

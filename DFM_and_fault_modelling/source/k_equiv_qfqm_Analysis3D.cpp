@@ -2,6 +2,7 @@
 //
 // SPDX-License-Identifier: LGPL-3.0-only
 
+#include "k_equiv_qfqm_Analysis3D.h"
 #include "CSMP_definitions.h"
 
 // the model
@@ -35,28 +36,29 @@
 // to analyze boundary fluxes in this linear model
 #include "StencilProcessor.h"
 #include "NodeCenteredFiniteVolumeTransport.h"
+#include "PDE_Integrator.h"
+#include "Interrelation.h"
+#include "Exception.h"
+#include "ErrorHandler.h"
+
+#include <cmath>
+#include <fstream>
+#include <limits>
+#include <sstream>
 
 using namespace std;
 
 namespace csmp {
+
   void computeApertureDistribution( Model<3U>&, const char* region_name );
-	                          
-	void  removeAuxiliaryRegions( Model<3U>&, set<string>& extra_groups );
 
-  template<size_t dim>
-	double fractureMatrixFluxRatio( const Model<dim>& sg,
-	                                   const char* matrix_region, const char* fracture_region, 
-	                                   double fluid_viscosity, 
-	                                   double grad_pf, double xsect_area, double total_flux );
+  template<uint32_t dim>
+  void analyzeSensitivity( Model<dim>& sg, const char* group, Standard_IO_Handler& io,
+                           Interrelation<dim>& itr, PDE_Integrator<dim,Element>& algo );
 
-	double equivalentMatrixPermeability( const Model<3>& sg,
-                                       const char* matrix_region, const char* fracture_region,
-                                       double fluid_viscosity,
-                                       double grad_pf, double xsect_area, double total_flux );
+namespace {
 
-  bool detectOutOfPlaneNodesAtBoxBoudaries( const Model<3U>& model, const char* model_name, double relative_tolerance );
-
-static void printSpecifications()
+void printSpecifications()
 {
 cout <<"Determination of equivalent permeability through flow-based upscaling and\
 calculation of fracture - matrix flux ratio (Nelson's 'excess permeability' of NFRs)\
@@ -68,13 +70,13 @@ of lower-dimensional fracture elements (surfaces in this 3D model):\
 \n\n - principal directions of permeability should be aligned with the coordinate axes of the model\
 \n\n - matrix and fracture permeabilities must be scalars\
 \n\n - thickness must be defined on all elements; volumetric ones must have value of 1\
-\n\n - variables needed: 'thickness', 'permeability', 'hydraulic conductivity', 'velocity', volume flux'\
+\n\n - variables needed: 'thickness', 'permeability', 'porosity', 'transmissivity', 'velocity', 'pore velocity', 'volume flux'\
 \
 \n\n Approach: LFEM, flux integration using FVM\
 \
 \n\n Setup of virtual flow experiment: pressure - pressure, steady-state\
 \
-\n\n Output: diagonal values of k_equiv and qf/qm ratio tensors\
+\n\n Output: diagonal values of k_equiv, fracture flux qf, matrix flux qm and qf/qm ratio\
 \
 (formerly CSP FRACTURE - MATRIX SINGLE PHASE FLOW ANALYZER)\
 \
@@ -84,228 +86,184 @@ of lower-dimensional fracture elements (surfaces in this 3D model):\
 
 
 /**
-     Computes the absolute volumes of the supplied domain using the thickness attribute
-     which ascertains that elements in the domain with different dimensionality are counted correctly.
-*/
-template<uint32_t dim>
-double regionVolume( const Model<dim>& model, const char* region )
- {
-    const Region<dim>&  ref(model.Region(region));
-    const csmp::Index   thi_key = model.Database().StorageKey("thickness");
-    double volume(0.);
-    for ( auto eit=ref.CellsBegin(); eit!=ref.CellsEnd(); ++eit ) {
-         volume += (*eit)->Volume() * (*eit)->Read( thi_key );
-      }
-   
-    return volume;
-
-} // end regionVolume
-
-template double regionVolume( const Model<2U>&, const char* );
-template double regionVolume( const Model<3U>&, const char* );
-
-
-
-
-
-
-/**
    If the side boundaries of the model have defects, the permeability calculation becomes inaccurate.
    This methods detect this and reports boundaries and locations of spurious nodes.
    
-   Assumption: the model is box-shaped and only has such boundaries.
+   Assumption: the model is box-shaped. The nodes of each of the boundaries LEFT, RIGHT, BOTTOM, TOP, BACK, FRONT
+   must lie on the corresponding plane of the model's bounding box: a node deviating by more than
+   relative_tolerance * (largest extent of the boundary) is a defect. Other and empty boundaries are not checked.
+   (Same criterion as DFM_PermeabilityAndFluxRatioAnalyzer::DetectOutOfPlaneNodesAtBoxBoundaries.)
    
    @test O.K. SKM 1/11/2013
 */
-bool detectOutOfPlaneNodesAtBoxBoudaries( const Model<3U>& model, const char* model_name, double relative_tolerance )
+bool detectOutOfPlaneNodesAtBoxBoundaries( const Model<3U>& model, const char* model_name, double relative_tolerance )
  {
-    bool with_boudary_defects(false);
+    bool with_boundary_defects(false);
     VTU_Interface<3U>  vtu_output( model, "box_boundary_defects" );
+    Point<3U> model_min, model_max;
+    model.MinMaxCoordinates( model_min, model_max );
    
-    // For each boundary of the box-shaped model, find the bounding box which should be a plane.
-    // If there the smallest dimension is larger than 0.1% of the largest one the boundary will be output
-    // and an error will be reported.
-    set<Point<3U> > bpoints;
     for ( auto bit=model.BoundariesBegin(); bit!=model.BoundariesEnd(); bit++ )
       {
-         for ( auto it=(*bit).second.NodesBegin(); it!=(*bit).second.NodesEnd(); ++it )
-           bpoints.insert( (*it)->Coordinate() );
-        
-         // checking points in the set
-         Point<3U> bdiag = (*bpoints.begin()) - (*bpoints.rbegin());
-         // reporting faulty boundary to VTU file
-         const double box_max = std::max( std::max( fabs(bdiag[0]), fabs(bdiag[1])), fabs(bdiag[2]) );
-         const double max_undulation = box_max * relative_tolerance;
-         if ( fabs(bdiag[0]) > max_undulation && fabs(bdiag[1]) > max_undulation && fabs(bdiag[2]) > max_undulation ) {
-              with_boudary_defects = true;
-              cout <<"\ndetectOutOfPlaneNodesAtBoxBoudaries: Problem: bounding box dimensions of boundary: ";
-              cout << (*bit).first <<"\n";
-              cout <<"\t"<< fabs(bdiag[0]) <<"  "<< fabs(bdiag[1]) <<"  "<< fabs(bdiag[2]) << endl;
+         const BOX_BOUNDARY side = parseBoundary( (*bit).first );
+         if ( side != LEFT && side != RIGHT && side != BOTTOM && side != TOP && side != BACK && side != FRONT ) continue;
+         if ( (*bit).second.NodesBegin() == (*bit).second.NodesEnd() ) continue;
+         vector<double> nrml;
+         Box().UnitNormalTo( side, 3U, nrml );
+         uint32_t axis{0U};
+         for ( uint32_t d{0U}; d<3U; ++d ) if ( fabs(nrml[d]) > 0.5 ) axis = d;
+         const double plane = ( nrml[axis] > 0. ) ? model_max[axis] : model_min[axis];
+
+         // true bounding box of the boundary nodes and their maximum distance from the box plane
+         Point<3U> bmin( (*(*bit).second.NodesBegin())->Coordinate() ), bmax( bmin );
+         double max_deviation{0.};
+         for ( auto it=(*bit).second.NodesBegin(); it!=(*bit).second.NodesEnd(); ++it ) {
+              const Point<3U>& xyz = (*it)->Coordinate();
+              for ( uint32_t d{0U}; d<3U; ++d ) {
+                   bmin[d] = std::min( bmin[d], xyz[d] );
+                   bmax[d] = std::max( bmax[d], xyz[d] );
+                }
+              max_deviation = std::max( max_deviation, fabs(xyz[axis] - plane) );
+           }
+         const double extent = std::max( std::max( bmax[0]-bmin[0], bmax[1]-bmin[1] ), bmax[2]-bmin[2] );
+         if ( max_deviation > relative_tolerance * extent ) {
+              with_boundary_defects = true;
+              cout <<"\ndetectOutOfPlaneNodesAtBoxBoundaries: Problem: nodes of boundary "<< (*bit).first;
+              cout <<" deviate by up to "<< max_deviation <<" m from the bounding-box plane at coordinate "<< plane;
+              cout <<"; bounding box dimensions of boundary:\n\t";
+              cout << bmax[0]-bmin[0] <<"  "<< bmax[1]-bmin[1] <<"  "<< bmax[2]-bmin[2] << endl;
               vtu_output.OutputDataToVTU( model_name, "fluid pressure", (*bit).second, static_cast<size_t>(0) );
            }
-         bpoints.clear();
       }
    
-   return with_boudary_defects;
+   return with_boundary_defects;
 
- } // end detectOutOfPlaneNodesAtBoxBoudaries
+ } // end detectOutOfPlaneNodesAtBoxBoundaries
 
 
 
 
 /**
-    Computes the fraction of the total pore space that is occupied by fractures.
+    Computes the fraction of the total pore space that is occupied by fractures:
+    Vf / (Vm + Vf) with the fracture pore volume Vf (area x aperture x porosity of the lower-dimensional fractures)
+    and the matrix pore volume Vm (as in DFM_PermeabilityAndFluxRatioAnalyzer::FractureMatrixVoidRatio).
 */
-template<uint32_t dim>
-double fractureMatrixVoidRatio( const Model<dim>& sg, const char* matrix_region, const char* fracture_region, bool verbose=false )
+double fractureMatrixVoidRatio( const Model<3U>& sg, const char* matrix_region, const char* fracture_region )
  {
-    const Region<dim>&  fgref(sg.Region(fracture_region)); 
-    const Region<dim>&  mgref(sg.Region(matrix_region));
+    const Region<3U>&  fgref(sg.Region(fracture_region));
+    const Region<3U>&  mgref(sg.Region(matrix_region));
     
     const csmp::Index phi_key = sg.Database().StorageKey("porosity");
     double matrix_pore_volume(0.);
-    for ( auto eit=mgref.CellsBegin(); eit!=mgref.CellsEnd(); ++eit ) {
-         assert( (*eit)->IsVolume() );
-         matrix_pore_volume +=  (*eit)->Volume() * (*eit)->Read( phi_key );
-      }
+    for ( auto eit=mgref.CellsBegin(); eit!=mgref.CellsEnd(); ++eit )
+      matrix_pore_volume +=  (*eit)->Volume() * (*eit)->Read( phi_key );
       
-    // fracture pore volume (of the lower-dimensional fractures) that is substracted from matrix volume
     const csmp::Index thi_key = sg.Database().StorageKey("thickness");
     double fracture_pore_volume(0.);
-    for ( auto eit=fgref.CellsBegin(); eit!=fgref.CellsEnd(); ++eit ) {
-         assert( (*eit)->IsSurface() );
-         fracture_pore_volume += (*eit)->Volume() * (*eit)->Read( thi_key) * (*eit)->Read( phi_key );
-      }
+    for ( auto eit=fgref.CellsBegin(); eit!=fgref.CellsEnd(); ++eit )
+      fracture_pore_volume += (*eit)->Volume() * (*eit)->Read( thi_key) * (*eit)->Read( phi_key );
 
-    const double fracture_fraction_of_void_space = fracture_pore_volume / (matrix_pore_volume - fracture_pore_volume);
-    if ( verbose ) {
-         cout <<"\nfractureMatrixVoidRatio: fraction of the total void space that is due to fractures: ";
-         cout << fracture_fraction_of_void_space <<"\n\n";
-      }
-   
-    return fracture_fraction_of_void_space;
+    const double total_pore_volume = matrix_pore_volume + fracture_pore_volume;
+    return ( total_pore_volume > 0. ) ? fracture_pore_volume / total_pore_volume : 0.;
 
 } // end fractureMatrixVoidRatio
 
-template double fractureMatrixVoidRatio( const Model<2U>&, const char*, const char*, bool );
-template double fractureMatrixVoidRatio( const Model<3U>&, const char*, const char*, bool );
 
+
+/// fracture pore volume: area x aperture ('thickness') x porosity of the lower-dimensional fracture elements
+double fracturePoreVolume( const Model<3U>& sg, const char* fracture_region )
+ {
+    const Region<3U>&  fgref(sg.Region(fracture_region));
+    const csmp::Index  phi_key = sg.Database().StorageKey("porosity");
+    const csmp::Index  thi_key = sg.Database().StorageKey("thickness");
+    double fracture_pore_volume(0.);
+    for ( auto eit=fgref.CellsBegin(); eit!=fgref.CellsEnd(); ++eit )
+      fracture_pore_volume += (*eit)->Volume() * (*eit)->Read( thi_key) * (*eit)->Read( phi_key );
+    return fracture_pore_volume;
+ }
+
+
+
+/// the single-valued permeability of the matrix region; throws if the matrix permeability is not homogeneous
+double matrixPermeability( const Model<3U>& sg, const char* matrix_region )
+ {
+    double   matrix_k1, matrix_k2;
+    sg.Region(matrix_region).MinMaxOf( "permeability", matrix_k1, matrix_k2 );
+    if ( matrix_k1 != matrix_k2 )
+      throw csmp::Exception( ERROR, "k_equiv_qfqm_Analysis3D",
+                             "calculation not possible, 'rock matrix' has a range of permeability values." );
+    return matrix_k1;
+ }
 
  
-/** Determination of qf/qm ratio
 
-    calculate how much of the total flow is in the matrix and how much is in the matrix, assuming that the
-    matrix K has a single value.
-    
-    @attention it is assumed that the fractures make a negligible contribution to the flow cross-sectional area
-    
-    @attention this method only works for a single matrix domain with an isotropic permeability.
+/** Matrix flux qm: contribution of the matrix to the total flux for the given far-field fluid pressure gradient
+
+    qm = A (k_matrix / mu) |grad p|
+
+    @attention it is assumed that the fractures make a negligible contribution to the flow cross-sectional area,
+    and that the matrix has a single isotropic permeability.
     
     @test refactored by SKM 2/11/2013: introduced thickness attribute to capture fracture aperture.
 */
-template<uint32_t dim>
-double fractureMatrixFluxRatio( const Model<dim>& sg,
-                                  const char* matrix_region,
-                                  double fluid_viscosity, 
-                                  double grad_pf, double xsect_area, double total_flux )
+double matrixFlux( double matrix_k, double fluid_viscosity, double grad_pf, double xsect_area )
  {
-    const Region<dim>&  mgref(sg.Region(matrix_region));
-    
-    // finding the matrix permeability
-    double   matrix_k1, matrix_k2; 
-    mgref.MinMaxOf( "permeability", matrix_k1, matrix_k2 );
-    if ( matrix_k1 != matrix_k2 ) {
-         throw csmp::Exception( ERROR, "fractureMatrixFluxRatio", 
-                                       "calculation not possible, 'rock matrix' has a range of permeability values." );
-         return std::strtod("NAN",NULL);
-      }
- 
-    // Contribution of matrix to total flux for the reduced flow cross-section and the given far-field
-    // fluid pressure gradient
-    const double matrix_flux =  xsect_area * (matrix_k1 / fluid_viscosity) * fabs(grad_pf);
-
-    // now compute the fracture flux matrix flux ratio (if this is the case, there is no excess permeability)
-    if ( total_flux - matrix_flux <= 0. ) return 0.;
-    return (total_flux - matrix_flux) / matrix_flux;  
-
-} // end fractureMatrixFluxRatio                           
-
-template
-double fractureMatrixFluxRatio( const Model<2U>&, const char*, double, double, double, double );
-template
-double fractureMatrixFluxRatio( const Model<3U>&, const char*, double, double, double, double );
-
-
+    return xsect_area * (matrix_k / fluid_viscosity) * fabs(grad_pf);
+ }
 
 
 
 /**
      Compute matrix permeability that the matrix would need to have to carry the same amount of flow
-     as the fractures.
+     as the fractures: k = qf mu / (A |grad p|) = k_equiv - k_matrix. Returns 0 if the fractures carry no flow.
+
+     The matrix flux is the same as for qf/qm, i.e. over the full cross-section A (the fracture volume is negligible;
+     the former reduction of the matrix flux by the volume fraction of the fractures was inconsistent with qm and,
+     e.g. for fractures with the matrix permeability, doubled the result).
      
      @attention Method works only for a homogeneous isotropic matrix domain.
 */
-double equivalentMatrixPermeability( const Model<3>& sg,
-                                     const char* matrix_region, const char* fracture_region,
-                                     double fluid_viscosity, 
-                                     double grad_pf, double xsect_area, double total_flux )
+double equivalentMatrixPermeability( double fracture_flux, double fluid_viscosity, double grad_pf, double xsect_area )
  {
-    // evaluating matrix permeability
-    const Region<3>&  mgref(sg.Region(matrix_region));
-    double  matrix_k1, matrix_k2;
-    mgref.MinMaxOf( "permeability", matrix_k1, matrix_k2 );
-    if ( matrix_k1 != matrix_k2 ) {
-         throw csmp::Exception( ERROR, "equivalentMatrixPermeability", 
-                               "calculation not possible, 'rock matrix' has a range of permeability values." );
-         return std::strtod("NAN",NULL);
-      }
- 
-    const double  fracture_volume = regionVolume(sg,fracture_region);
-    // volume of lower-dimensional fractures must be subtracted because they occupy the same space as rock matrix
-    const double  matrix_volume   = regionVolume(sg,matrix_region) - fracture_volume;
-   
-    double flux_multiplier = matrix_volume / (matrix_volume + fracture_volume);
-    
-    // Contribution of matrix to total flux for the reduced flow cross-section and the given far-field
-    // fluid pressure gradient
-    const double matrix_flux = flux_multiplier * xsect_area * (matrix_k1/fluid_viscosity) * fabs(grad_pf);
-    if ( total_flux - matrix_flux <= 0. ) return matrix_k1;
-   
-    const double matrix_k = ((total_flux - matrix_flux) / (fabs(grad_pf) * flux_multiplier * xsect_area)) * fluid_viscosity;
-
-    return matrix_k;
+    if ( fracture_flux <= 0. ) return 0.;
+    return fracture_flux * fluid_viscosity / ( fabs(grad_pf) * xsect_area );
 
 } // end equivalentMatrixPermeability                           
 
 
 
 
-
-/// taking into account the thickness attribute correctly
-static void computeVelocityAndVolumeFlux( Model<3U>& model, const char* region )
+/**
+    Darcy velocity v = -T grad p with the transmissivity T = k * thickness / mu (velocity is thickness-weighted for
+    lower-dimensional elements), scalar volume flux |v| and pore velocity v / (porosity * thickness)
+    (set to zero where there is no pore space).
+*/
+void computeVelocityAndVolumeFlux( Model<3U>& model, const char* region )
 {
    Region<3U>&  ref(model.Region(region));
    const csmp::Index pf_key  = model.Database().StorageKey("fluid pressure");
-   const csmp::Index K_key   = model.Database().StorageKey("hydraulic conductivity");
+   const csmp::Index T_key   = model.Database().StorageKey("transmissivity");
    const csmp::Index phi_key = model.Database().StorageKey("porosity");
+   const csmp::Index thi_key = model.Database().StorageKey("thickness");
    const csmp::Index vD_key  = model.Database().StorageKey("velocity");
    const csmp::Index vi_key  = model.Database().StorageKey("pore velocity");
    const csmp::Index vf_key  = model.Database().StorageKey("volume flux");
    VectorVariable<3U>   velo;
    DenseMatrix<DM_MIN>  DERIV;
+   size_t               without_pore_space{0U};
   
    for ( auto it=ref.CellsBegin(); it!=ref.CellsEnd(); ++it )
       {
-         // computing the total velocity: vt = -K grad P
+         // computing the total velocity: vt = -T grad P
          // (taking into account the thickness attribute of 2D elements)
-         const double K = (*it)->Read( K_key );
+         const double T = (*it)->Read( T_key );
          velo = 0.;
          (*it)->dN_AtBaryCenter( DERIV, 1U );
          for ( uint32_t i=0U; i<(*it)->Nodes(); i++ ) {
               double pf = (*it)->N(i)->Read( pf_key );
-              velo(0)  += pf  * -DERIV(0,i) * K;
-              velo(1)  += pf  * -DERIV(1,i) * K;
-              velo(2)  += pf  * -DERIV(2,i) * K;
+              velo(0)  += pf  * -DERIV(0,i) * T;
+              velo(1)  += pf  * -DERIV(1,i) * T;
+              velo(2)  += pf  * -DERIV(2,i) * T;
            }
         
          // storing the computed velocity (checking the variable status flags)
@@ -315,32 +273,52 @@ static void computeVelocityAndVolumeFlux( Model<3U>& model, const char* region )
          const double volume_flux = velo.Length();
          (*it)->Store( vf_key, makeScalar(PLAIN,volume_flux) );
         
-         // pore velocity flux
-         velo /= (*it)->Read( phi_key );
+         // pore velocity
+         const double pore_space = (*it)->Read( phi_key ) * (*it)->Read( thi_key );
+         if ( pore_space > 0. ) velo /= pore_space;
+         else {
+              velo = 0.;
+              ++without_pore_space;
+           }
          (*it)->Store( vi_key, velo );
       }
+   if ( without_pore_space > 0U )
+     ErrorHandler::Instance().Note( WARNING, "k_equiv_qfqm_Analysis3D", to_string(without_pore_space)
+                                    + " elements have zero porosity * thickness: their pore velocity was set to zero." );
 
 } // end computeVelocityAndVolumeFlux
+
+
+/// qf/qm as text: infinity means that the matrix carries no flow
+string fluxRatioText( double ratio )
+{
+    if ( std::isinf(ratio) ) return "inf (the matrix carries no flow)";
+    ostringstream oss;
+    oss << ratio;
+    return oss.str();
+}
+
+} // end anonymous namespace
 
 
 
 
 /**
-    fracture - matrix equivalent permeability analysis
+    fracture - matrix equivalent permeability analysis (see k_equiv_qfqm_Analysis3D.h)
     
     @attention: regions must consist out of discontiguous fracture subregions that
     do not include multiple sets.
     
-    @attention: for lower-dimensional elements fracture aperture must an attribure stored
+    @attention: for lower-dimensional elements fracture aperture must an attribute stored
                 in the variable called 'thickness'
 
     @attention  If there are bumps in the boundaries, then the calculation will not be correct; this is reported.
 
 */
-static int k_equiv_qfqm_Analysis3D( const char* model_name, bool with_vtk_output )
+int k_equiv_qfqm_Analysis3D( const char* model_name, bool with_vtk_output )
 { 
   double&  model_time( ModelTime::Instance().modelTime );
-  const bool verbose(false);
+  ErrorHandler&  csmp_error( ErrorHandler::Instance() );
 
   cout <<"\n\nCSMP++ FRACTURE - MATRIX EQUIVALENT PERMEABILITY & FRACTURE-MATRIX FLUX RATIO ANALYZER"<< endl;
   printSpecifications();
@@ -358,8 +336,8 @@ static int k_equiv_qfqm_Analysis3D( const char* model_name, bool with_vtk_output
   cout <<"\n\n";
 
   // screening for surface bumps greater than 1% of the model dimensions
-  if ( detectOutOfPlaneNodesAtBoxBoudaries( model, model_name, 0.01 ) )
-    throw csmp::Exception( FATAL_ERROR, "k_equiv_qfqm_Analysis3D:", "model boundaries contain irregularities; check model before continueing." );
+  if ( detectOutOfPlaneNodesAtBoxBoundaries( model, model_name, 0.01 ) )
+    throw csmp::Exception( FATAL_ERROR, "k_equiv_qfqm_Analysis3D:", "model boundaries contain irregularities; check model before continuing." );
 
 // ------------------------------------------------------------------------------------
 // 1. Establishing initial & essential conditions for testing
@@ -381,7 +359,7 @@ static int k_equiv_qfqm_Analysis3D( const char* model_name, bool with_vtk_output
 // tested:
   bool         with_matrix(false), with_fractures(false);
   set<string>  fracture_regions, matrix_regions;
-  double     fracture_matrix_interface_area(0.);
+  double     fracture_area(0.);
   // looping over all the unique regions that contain fractures and or matrix and combining thee
   for ( Model<3>::regionConstIterator rit=model.UniqueRegionsBegin(); rit!=model.UniqueRegionsEnd(); rit++ )
     {
@@ -389,7 +367,7 @@ static int k_equiv_qfqm_Analysis3D( const char* model_name, bool with_vtk_output
        if ( (*rit).first.find("FRAC") != std::string::npos || (*rit).first.find("SET") != std::string::npos) {
             // recording the region name
             fracture_regions.insert((*rit).first);
-            fracture_matrix_interface_area += (*rit).second.Volume();
+            fracture_area += (*rit).second.Volume();
             if ( with_fractures == false ) {
                  model.CopyRegion( (*rit).first.c_str(), "fractures" );
                  with_fractures = true;
@@ -421,34 +399,38 @@ static int k_equiv_qfqm_Analysis3D( const char* model_name, bool with_vtk_output
        cout <<"\n\n";
        throw csmp::Exception( ERROR, "k_equiv_qfqm_Analysis3D", "unfortunately, this tool can only handle single-valued matrix permeability");
     }
-  
+  const double matrix_k = matrixPermeability( model, "matrix" );
+
+  // fracture properties per unit bulk volume (P32 is one-sided: fracture area / bulk volume)
+  const double fracture_void_ratio      = fractureMatrixVoidRatio( model, "matrix", "fractures" );
+  const double fracture_porosity        = fracturePoreVolume( model, "fractures" ) / model_volume;
+  const double P32                      = fracture_area / model_volume;
+  const double specific_interface_area  = 2. * fracture_area / model_volume;
   cout <<"\n\nk_equiv_qfqm_Analysis3D: Model has a fracture-matrix interface area, Af of: ";
-  cout << fracture_matrix_interface_area * 2. <<" (m2), and has a P32 of: "<< fracture_matrix_interface_area / model_volume <<"\n\n";
-  
-  cout <<"\n\nk_equiv_qfqm_Analysis3D: fraction of void space due to fractures: ";
-  cout << fractureMatrixVoidRatio( model, "matrix", "fractures" ) <<"\n\n";
+  cout << fracture_area * 2. <<" (m2), and has a P32 of: "<< P32 <<"\n\n";
+  cout <<"\n\nk_equiv_qfqm_Analysis3D: fraction of void space due to fractures: "<< fracture_void_ratio <<"\n\n";
 
 
 
 // ------------------------------------------------------------------------------------
-// 3. Calculating hydraulic conductivity from permeability
+// 3. Calculating transmissivity T = k * thickness / mu
 //    (thickness attribute is used to scale lower dimensional fractures)
 // ------------------------------------------------------------------------------------
   VTK_Interface<3U>  vtk_output;
   if ( with_vtk_output ) vtk_output.OutputDataToVTK( model, "permeability", "permeability", 0 );
 // tested:
   const csmp::Index k_key   = model.Database().StorageKey("permeability");
-  const csmp::Index K_key   = model.Database().StorageKey("hydraulic conductivity");
+  const csmp::Index T_key   = model.Database().StorageKey("transmissivity");
   const csmp::Index thi_key = model.Database().StorageKey("thickness");
   printRangeOfVariable( model, stdio, "permeability" );
   printRangeOfVariable( model, stdio, "thickness" );
   cout <<"\nNote: 'thickness' here refers to 'fracture aperture'\n\n";
-  const double  fluid_viscosity(1.6e-3); // Pa s-1
+  const double  fluid_viscosity(1.6e-3); // Pa s
   for ( auto it=sgref.CellsBegin(); it!=sgref.CellsEnd(); it++ ) {
-        const double k = ((*it)->Read(k_key) * (*it)->Read(thi_key)) / fluid_viscosity;
-       (*it)->Store( K_key, makeScalar(PLAIN,k) );
+        const double T = ((*it)->Read(k_key) * (*it)->Read(thi_key)) / fluid_viscosity;
+       (*it)->Store( T_key, makeScalar(PLAIN,T) );
     }
-  printRangeOfVariable( model, stdio, "hydraulic conductivity" );
+  printRangeOfVariable( model, stdio, "transmissivity" );
 
 
 
@@ -456,10 +438,11 @@ static int k_equiv_qfqm_Analysis3D( const char* model_name, bool with_vtk_output
 // ------------------------------------------------------------------------------------
 // 4. Steady-state fluid pressure algorithm [K]{p} = {Q}
 // ------------------------------------------------------------------------------------
-  SteadyStateDiffusor<3U,Element>  fluid_pressure( model, "hydraulic conductivity", "fluid pressure", "fluid volume source" );
+  SteadyStateDiffusor<3U,Element>  fluid_pressure( model, "transmissivity", "fluid pressure", "fluid volume source" );
 
   // SAMG settings; with PETSc, SteadyStateDiffusor::AdjustSolverSettings() selects CG + GAMG
 #ifdef CSMP_WITH_SAMG_SOLVER
+  const bool verbose(false);
   // targeting SAMG DLL 1 for this pressure solver
   fluid_pressure.GetSolverSettings().SetSolverInstance(1);
   // iout
@@ -494,20 +477,25 @@ static int k_equiv_qfqm_Analysis3D( const char* model_name, bool with_vtk_output
   StatisticalAnalyzer<3U>                                     flux_histogram( model );
   vector<pair<double,double> >                            bins;
   map<string,pair<vector<pair<double,double> >,size_t> >  results;
-  flux_histogram.DefineBins( "flux_histogram.bins", bins );
+  // the histogram bins are optional: without the file 'flux_histogram.bins' no volume flux histograms are written
+  if ( ifstream("flux_histogram.bins").good() )
+    flux_histogram.DefineBins( "flux_histogram.bins", bins );
+  else
+    csmp_error.Note( WARNING, "k_equiv_qfqm_Analysis3D",
+                     "file 'flux_histogram.bins' not found in the working directory: no volume flux histograms are written." );
             
   
 
 // ------------------------------------------------------------------------------------
 // 6. Loop over the three coordinate directions (0=x, 1=y, 2=z)
 // ------------------------------------------------------------------------------------
-  vector<double>  k_equivalent(3), flux_ratio(3), matrix_permeability(3);
+  vector<double>  k_equivalent(3), total_flux(3), matrix_flux(3), fracture_flux(3), flux_ratio(3), matrix_permeability(3);
   const double  pmin(0.);
-  double        model_throughput;
   string    monitor_file(model_name);
   monitor_file += "-monitored-regions";
 
-  // single-phase solute advection-ONLY constructor, 1st-order method
+  // single-phase solute advection-ONLY constructor, 1st-order method (needs the finite-volume stencils)
+  model.InstantiateFiniteVolumes();
   NodeCenteredFiniteVolumeTransport<3U>  advector( "Model", model,
                                                    "porosity", "fluid pressure", "velocity",
                                                    "nodal fluid volume source", false, false, "thickness" );
@@ -515,7 +503,7 @@ static int k_equiv_qfqm_Analysis3D( const char* model_name, bool with_vtk_output
   // cross-sectional areas normal to the direction of flow
   Point<3U>  min_xyx, max_xyz;
   sgref.MinMaxCoordinates( min_xyx, max_xyz );
-  double xsec_area;
+  double xsec_area(0.);
  
   // x, y, and z direction
   for ( unsigned int i=0U; i<3U; i++ ) {
@@ -547,7 +535,9 @@ static int k_equiv_qfqm_Analysis3D( const char* model_name, bool with_vtk_output
 	    }
 
 	  // fluid pressure and velocity calculation
-	  model.Apply( fluid_pressure );
+	  // ComputeSteadyState applies the solver settings for diffusion (CG + GAMG with PETSc), needed for high
+	  // fracture-matrix transmissivity contrasts
+	  fluid_pressure.ComputeSteadyState( sgref );
     computeVelocityAndVolumeFlux( model, "Model" );
 	  printRangeOfVariable( model, stdio, "fluid pressure" );
 	  printRangeOfVariable( model, stdio, "velocity" );
@@ -577,89 +567,92 @@ static int k_equiv_qfqm_Analysis3D( const char* model_name, bool with_vtk_output
 	  else if ( i == 1 ) monitor.Out( (monitor_file + "-y").c_str() );
 	  else               monitor.Out( (monitor_file + "-z").c_str() );
 	  
+	  // total flux q through the model from the finite-volume fluxes across the Dirichlet (in- and outflow) boundaries
+	  double inflow, outflow;
+	  advector.BoundaryFluxes( inflow, outflow, true, false, "no advected variable", "fluid pressure", PLAIN );
+	  total_flux[i] = ( fabs(inflow) + fabs(outflow) ) / 2.;
+	  if ( total_flux[i] > 0. && fabs(fabs(inflow) - fabs(outflow)) > 0.03 * total_flux[i] ) {
+	       cerr <<"\ninflux versus outflux: "<< inflow <<" vs. "<< outflow <<" m3/s.";
+	       csmp_error.Note( ERROR, "k_equiv_qfqm_Analysis3D", "in- and outflux differ by more than 3%; check integrity of boundary mesh." );
+	    }
+	  cout <<"\nk_equiv_qfqm_Analysis3D: total and specific cross-sectional flux through model: "<< total_flux[i];
+	  cout <<", "<< total_flux[i] / xsec_area << endl;
 	  // effective permeability
-	  cout <<"\nk_equiv_qfqm_Analysis3D: total and specific cross-sectional flux through model: "<< (model_throughput = fabs(advector.ModelInflow()));
-	  cout <<", "<< model_throughput / xsec_area << endl;
-	  k_equivalent[i]  = model_throughput / farfield_pf_gradient;
-	  k_equivalent[i] /= xsec_area;
-	  k_equivalent[i] *= fluid_viscosity;
+	  k_equivalent[i]  = total_flux[i] * fluid_viscosity / ( farfield_pf_gradient * xsec_area );
 	  
+	  if ( !bins.empty() ) {
 	  flux_histogram.RegionPropertyHistograms( "volume flux", bins, results );
 	  if      ( i == 0 ) flux_histogram.OutputRegionPropertyAbundancePolygonsMaple( "volume-flux-x", bins, results, true ); 
 	  else if ( i == 1 ) flux_histogram.OutputRegionPropertyAbundancePolygonsMaple( "volume-flux-y", bins, results, true ); 
 	  else               flux_histogram.OutputRegionPropertyAbundancePolygonsMaple( "volume-flux-z", bins, results, true ); 
+	  }
 	  
 
 	// ------------------------------------------------------------------------------------
-	// 7. calculate the relative proportions of the fracture and the matrix flux
+	// 7. the fracture flux qf and the matrix flux qm and their ratio qf/qm
 	// ------------------------------------------------------------------------------------
-	  flux_ratio[i] = fractureMatrixFluxRatio( model, "matrix", fluid_viscosity,
-	                                           farfield_pf_gradient, xsec_area, model_throughput );
+	  matrix_flux[i]   = matrixFlux( matrix_k, fluid_viscosity, farfield_pf_gradient, xsec_area );
+	  // fractures cannot reduce the total flux: a smaller total flux is a numerical error (see the in-/outflux check)
+	  fracture_flux[i] = std::max( 0., total_flux[i] - matrix_flux[i] );
+	  if ( matrix_flux[i] > 0. )        flux_ratio[i] = fracture_flux[i] / matrix_flux[i];
+	  else if ( fracture_flux[i] > 0. ) flux_ratio[i] = numeric_limits<double>::infinity();
+	  else                              flux_ratio[i] = 0.;
 
-	  matrix_permeability[i] = equivalentMatrixPermeability( model, "matrix", "fractures", fluid_viscosity,
-	                                                         farfield_pf_gradient, xsec_area, model_throughput );
+	  matrix_permeability[i] = equivalentMatrixPermeability( fracture_flux[i], fluid_viscosity, farfield_pf_gradient, xsec_area );
   } // end of loop over three coordinate directions
   
   
-  // display effective properties to screen
+  // display effective properties to screen and write them to a file
   cout <<"\nk_equiv_qfqm_Analysis3D: The permeability range of the model was:"<< endl;
   printRangeOfVariable( model, stdio, "permeability" );
 
-  cout <<"\nk_equiv_qfqm_Analysis3D: The equivalent (flow-based upscaling derived) permeability [m2] of the model is: ";
-  cout <<"\nin the x-direction: " << k_equivalent[0];
-  cout <<"\nin the y-direction: " << k_equivalent[1];
-  cout <<"\nin the z-direction: " << k_equivalent[2];
-  cout << endl;
-  
-  cout <<"\nk_equiv_qfqm_Analysis3D: Contribution of the fractures relative to the matrix: ";
-  cout <<"\nin the x-direction: " << flux_ratio[0];
-  cout <<"\nin the y-direction: " << flux_ratio[1];
-  cout <<"\nin the z-direction: " << flux_ratio[2];
-  cout << endl;
+  ostringstream oss;
+  const char* const direction[3] = { "x", "y", "z" };
+  oss <<"\nk_equiv_qfqm_Analysis3D: model '"<< model_name <<"'";
+  oss <<"\n\tP32 (one-sided fracture area / bulk volume): "<< P32 <<" (1/m)";
+  oss <<"\n\tspecific fracture-matrix interface area (2 x fracture area / bulk volume; FractureMatrixUpscaled 'specific_fracture_matrix_interface_area'): "
+      << specific_interface_area <<" (1/m)";
+  oss <<"\n\tfracture porosity (fracture pore volume / bulk volume; FractureMatrixUpscaled 'phi_fracture'): "<< fracture_porosity;
+  oss <<"\n\tfraction of void space due to fractures: "<< fracture_void_ratio;
+  oss <<"\n\tmatrix permeability: "<< matrix_k <<" (m2), fluid viscosity: "<< fluid_viscosity <<" (Pa s), pressure gradient: "
+      << farfield_pf_gradient <<" (Pa/m)\n";
 
-  cout <<"\nk_equiv_qfqm_Analysis3D: The matrix would need to have a permeability of ";
-  cout <<"\nin the x-direction: " << matrix_permeability[0];
-  cout <<"\nin the y-direction: " << matrix_permeability[1];
-  cout <<"\nin the z-direction: " << matrix_permeability[2];
-  cout <<"\nm2 in order to carry the same amount of flow as the fractures."<< endl;
-  
-  // and write them to a file
-  string effective_properties_file_name(model_name);
-  effective_properties_file_name += "-equivalent-properties.text";
-  ofstream  ofs;
-  ofs.open( effective_properties_file_name.c_str(), ios::out|ios::trunc );
+  oss <<"\nk_equiv_qfqm_Analysis3D: The equivalent (flow-based upscaling derived) permeability [m2] of the model is: ";
+  for ( size_t i=0; i<3; ++i ) oss <<"\nin the "<< direction[i] <<"-direction: " << k_equivalent[i];
+  oss << endl;
 
-  ofs <<"\nk_equiv_qfqm_Analysis3D: The equivalent permeability [m2] of the model is: ";
-  ofs <<"\nin the x-direction: " << k_equivalent[0];
-  ofs <<"\nin the y-direction: " << k_equivalent[1];
-  ofs <<"\nin the z-direction: " << k_equivalent[2];
-  ofs << endl;
-  
-  ofs <<"\nk_equiv_qfqm_Analysis3D: Contribution of the fractures relative to the matrix: ";
-  ofs <<"\nin the x-direction: " << flux_ratio[0];
-  ofs <<"\nin the y-direction: " << flux_ratio[1];
-  ofs <<"\nin the z-direction: " << flux_ratio[2];
-  ofs << endl;
+  oss <<"\nk_equiv_qfqm_Analysis3D: Volume fluxes through the model [m3/s]: total q, matrix qm, cross-sectional fracture flux qf = q - qm: ";
+  for ( size_t i=0; i<3; ++i )
+    oss <<"\nin the "<< direction[i] <<"-direction: q = " << total_flux[i] <<", qm = "<< matrix_flux[i] <<", qf = "<< fracture_flux[i];
+  oss << endl;
 
-  ofs <<"\nk_equiv_qfqm_Analysis3D: The matrix would need to have a permeability of ";
-  ofs <<"\nin the x-direction: " << matrix_permeability[0];
-  ofs <<"\nin the y-direction: " << matrix_permeability[1];
-  ofs <<"\nin the z-direction: " << matrix_permeability[2];
-  ofs <<"\nm2 in order to carry the same amount of flow as the fractures."<< endl;
+  oss <<"\nk_equiv_qfqm_Analysis3D: Fracture-matrix flux ratio qf/qm (input 'qfqm_ratio' of FractureMatrixUpscaled): ";
+  for ( size_t i=0; i<3; ++i ) oss <<"\nin the "<< direction[i] <<"-direction: " << fluxRatioText( flux_ratio[i] );
+  oss << endl;
+
+  oss <<"\nk_equiv_qfqm_Analysis3D: The matrix would need to have a permeability of ";
+  for ( size_t i=0; i<3; ++i ) oss <<"\nin the "<< direction[i] <<"-direction: " << matrix_permeability[i];
+  oss <<"\nm2 in order to carry the same amount of flow as the fractures."<< endl;
+
+  cout << oss.str();
+
+  const string effective_properties_file_name = string(model_name) + "-k_equiv_qfqm-properties.text";
+  ofstream  ofs( effective_properties_file_name.c_str(), ios::out|ios::trunc );
+  if ( ofs ) ofs << oss.str();
+  else csmp_error.Note( ERROR, "k_equiv_qfqm_Analysis3D", "cannot open file '" + effective_properties_file_name + "'" );
   
-  ofs.close();
-  
-  cout <<"\nk_equiv_qfqm_Analysis3D: That's it..."<< endl;
+  cout <<"\nk_equiv_qfqm_Analysis3D: results written to '"<< effective_properties_file_name <<"'. That's it..."<< endl;
   return 0;
   
-} // end keff_qfqm_linear_FEM_3D
+} // end k_equiv_qfqm_Analysis3D
 
 
 
 
 /**
     compares how much flow you actually get as compared to a prediction
-    based on average permeabilty.
+    based on average permeabilty: the user enters new permeabilities for the group (a negative value or the end of
+    input ends the loop).
 */
 template<uint32_t dim>
 void  analyzeSensitivity( Model<dim>& sg, const char* group, Standard_IO_Handler& io, 
@@ -671,8 +664,13 @@ void  analyzeSensitivity( Model<dim>& sg, const char* group, Standard_IO_Handler
           cout <<"\nanalyze_sensitivity: Current average permeability, k = "<< average_k;
           cout <<"; enter new k value (-1. to break loop): ";
           double perm;
-          cin >> perm;
-          if ( perm < 0. ) throw out_of_range("analyze_sensitivity: negative permeability cannot be entered.");
+          if ( !(cin >> perm) ) {
+               if ( cin.eof() ) return;
+               cin.clear();
+               cin.ignore( numeric_limits<streamsize>::max(), '\n' );
+               continue;
+            }
+          if ( perm < 0. ) return;
           gref.InputPropertyValue( "permeability", makeScalar(PLAIN,perm), COMPLETE );
           sg.Apply( itr );
           sg.Apply( algo );
@@ -693,9 +691,12 @@ void  analyzeSensitivity( Model<3U>&, const char*, Standard_IO_Handler&,
  
 
 
-
 /** 
     WHO ???          works only for Surface element types
+
+    Solves a Poisson problem in the (fracture) region: unit 'permeability' (which overwrites the region's
+    permeability), uniform 'fluid volume source' of 0.001 and 'fluid pressure' = 0 on the region's perimeter.
+    The result, an aperture-like profile that is zero at the fracture tips, is stored in 'fluid pressure'.
 */
 void computeApertureDistribution( Model<3U>& sg, const char* groupname )
  {
@@ -708,11 +709,11 @@ void computeApertureDistribution( Model<3U>& sg, const char* groupname )
     // an inflating source term
     gref.InputPropertyValue( "permeability",       perm, COMPLETE );
     gref.InputPropertyValue( "fluid volume source", src, COMPLETE );
-    // 2. the computation
+    // 2. the computation (IntegrateOver assembles and solves the system)
     CSMP_DEFAULT_LINEAR_SOLVER  solver;
     PDE_Integrator<3U,Element>  aperture( solver );
 
-    NumIntegral_dNT_op_dN_dV<3U>  conductance( sg.Database(), "conductivity",   "fluid pressure", "fluid pressure" );
+    NumIntegral_dNT_op_dN_dV<3U>  conductance( sg.Database(), "permeability",   "fluid pressure", "fluid pressure" );
     NumIntegral_NT_rhsop_N_dV<3U> source( sg.Database(), "fluid volume source", "fluid pressure" );
     aperture.Add( &conductance );
     aperture.Add( &source );
@@ -723,32 +724,3 @@ void computeApertureDistribution( Model<3U>& sg, const char* groupname )
 
 
 } // end namespace csmp
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-

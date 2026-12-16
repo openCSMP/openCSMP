@@ -18,6 +18,7 @@ namespace csmp {
     template<uint32_t> class ElementFace;
     template<uint32_t> class ControlVolumeElement;
     template<uint32_t> class IMPES_Setup;
+    struct CVE_FlowProperties;
 
     /**
         Explicit transport of the oil saturation, constant on each element, for all control volume elements of the
@@ -80,6 +81,21 @@ namespace csmp {
         double CalculateOilFluxInteriorPointFace(ElementFace<dim>& face, TwoPhaseModel<dim>& flow_model);
         void TransportAcrossZeroDimensionalCVE_Faces(ControlVolumeElement<dim>& cve, TwoPhaseModel<dim>& flow_model);
 
+        /** Flow properties (mobilities, capillary pressure, densities, ...) of the element of a control volume element.
+
+            The transport loops need them for the two elements of every face, i.e. several times per element and
+            sub-step. They are therefore evaluated with the flow model once and kept on the control volume element; the
+            stored values are used again as long as the oil and water saturation of the element are unchanged and
+            InvalidateFlowProperties() has not been called. The values are those the flow model returns after
+            Initialize(element), so results do not change.
+
+            @attention the control volume element must have an element (not a zero-dimensional one)
+        */
+        const CVE_FlowProperties& FlowProperties(const ControlVolumeElement<dim>& cve, TwoPhaseModel<dim>& flow_model) const;
+        /// discards all stored flow properties; called at the start of Transport(), since material and fluid
+        /// properties may have changed in between
+        void InvalidateFlowProperties() { ++flowPropertiesGeneration_; }
+
 
     protected:
         Model<dim>&                                                       modelRef_;
@@ -87,6 +103,7 @@ namespace csmp {
         TransportModel<dim>&                                              transportModelRef_;
         IMPES_Setup<dim>&                                                 setup_;
         DenseMatrix<DM_MIN>                                               DERIV_;
+        uint64_t                                                          flowPropertiesGeneration_ = 1U;
         csmp::Index                                                       totalVelocityKey_;
         csmp::Index                                                       permeabilityKey_;
         csmp::Index                                                       oilSaturationKey_;

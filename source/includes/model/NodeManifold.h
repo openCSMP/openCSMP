@@ -11,7 +11,7 @@
 
 namespace csmp {
 
-class Index;
+struct Index;
 
 template<uint32_t> class NodeManifold;
 

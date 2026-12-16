@@ -5,12 +5,16 @@
 #include "OpeningModeFracture.h"
 #include "CSMP_mathUtilities.h"
 
+#include <algorithm>
+#include <cmath>
+#include <stdexcept>
+
 using namespace std;
 
 namespace csmp {
 
 OpeningModeFracture::OpeningModeFracture()          // 0.1 mm
-   : length(15.5), a(15.5/2.), nu(0.23), E(4.5e10), MINIMUM_APERTURE(1.0e-4)
+   : nu(0.23), E(4.5e10), G(4.5e10/(2.*(1.+0.23))), a(15.5/2.), x(0.), pos(0.), length(15.5), MINIMUM_APERTURE(1.0e-4)
  {
     cout <<"\nOpeningModeFracture::default: "; 
     cout <<"mean laboratory data for granite, D.D. Pollard 2/27/95, chapter 10A, p. 46.";
@@ -21,14 +25,16 @@ OpeningModeFracture::OpeningModeFracture()          // 0.1 mm
 
 
 OpeningModeFracture::OpeningModeFracture( double l, double n, double E )
-   : length(l), a(l/2.), nu(n), E(E), MINIMUM_APERTURE(1.0e-4)
+   : nu(n), E(E), G(E/(2.*(1.+n))), a(l/2.), x(0.), pos(0.), length(l), MINIMUM_APERTURE(1.0e-4)
  {
+    if ( !(E > 0.) || !(n > -1.) || !(n < 0.5) || !(l > 0.) )
+      throw std::invalid_argument( "OpeningModeFracture: length and Young's modulus must be positive and -1 < Poisson's ratio < 0.5" );
  }
 
 
 /// copy-constructor
 OpeningModeFracture::OpeningModeFracture( const OpeningModeFracture& of )
- : nu(of.nu), E(of.E),
+ : nu(of.nu), E(of.E), G(of.G),
    a(of.a), x(of.x), pos(of.pos), length(of.length),
    MINIMUM_APERTURE(of.MINIMUM_APERTURE)
  {
@@ -52,60 +58,48 @@ double  OpeningModeFracture::Length() const
 
 
 
-/// normal stress is negative if tensile
+/// normal stress is negative if tensile; a closed fracture (syy >= pf) gets the minimum aperture
 double  OpeningModeFracture::CenterAperture( double pf, double syy ) const
  {
-    assert( pf > 0.);
-    if ( syy > pf ) {
-         std::cerr <<"\nOpeningModeFracture::CenterAperture: This fracture would be closed ";
-         std::cerr <<"since syy > pf. If length < 5 m an aperture of 1 mm is assigned (else 1 cm)..." << std::endl;
-         return MINIMUM_APERTURE;
-      }
-    return (2. * ((-syy)+pf)*(1.0-nu)*std::sqrt( (a*a) )) / E;
+    return Aperture( pf, syy, 0. );
  }
 
 
+/// plane strain opening w(x) = 2 (1 - nu) (pf - syy) sqrt(a^2 - x^2) / G (Pollard & Segall 1987); minimum aperture if closed
 double  OpeningModeFracture::Aperture( double pf, double syy, double cx ) const
  {
-    assert( pf > 0.);
-    if ( syy > pf ) {
-         std::cerr <<"\nOpeningModeFracture::Aperture: This fracture would be closed ";
-         std::cerr <<"since syy > pf. If length < 5 m aperture of 1 mm is assigned (else 1 cm)..." << std::endl;
-         return MINIMUM_APERTURE;
-      }
-    return (2. * ((-syy)+pf)*(1.0-nu)*std::sqrt( (a*a - cx*cx) )) / E;
+    if ( syy >= pf ) return MINIMUM_APERTURE;
+    const double distance = std::min( std::fabs(cx), a );
+    return std::max( 2. * (pf - syy) * (1.0 - nu) * std::sqrt( a*a - distance*distance ) / G, MINIMUM_APERTURE );
  }
 
 
 double  OpeningModeFracture::Transmissivity( double pf, double syy, double visc ) const
   {
-     assert( pf > 0.);
      // Renshaw 95, JGR 100:B2, 24,629-24,636, Tf in equation 13, p. 24,631
-     double ap  = CenterAperture( pf, syy );
-     ap *= ap;
-     ap *= ap;
-     return ap / (12. * visc);
+     // cubic law: (permeability / viscosity) * aperture = a^2/12 * a / visc
+     const double ap = CenterAperture( pf, syy );
+     return ap * ap * ap / (12. * visc);
   }
 
 
 
 
-/// joint volume (assuming unit thickness)
+/// joint volume per unit thickness: integral of w(x) over the fracture = pi (1 - nu) (p - syy) a^2 / G
 double  OpeningModeFracture::Mode_I_Volume( double p, double syy ) const
  {
-    assert( p > 0.);
-    if ( syy - p > 0. ) return MINIMUM_APERTURE * length;
-    return (1./4. * (1 - nu) * (syy + p) * (length*length) * PI) / E;
-   
+    if ( syy >= p ) return MINIMUM_APERTURE * length;
+    return std::max( PI * (1. - nu) * (p - syy) * a * a / G, MINIMUM_APERTURE * length );
+
  } // end Mode_I_Volume
 
 
-/// volume of a joint in shear (assuming unit thickness)
+/// volume of a joint in shear per unit thickness: pi (1 - nu) |sxy| a^2 / G (the sign of the shear stress is irrelevant)
 double  OpeningModeFracture::Mode_II_Volume( double sxy ) const
  {
-    assert( sxy >= 0.);
-    if ( sxy < numeric_limits<double>::epsilon() ) return MINIMUM_APERTURE * length;
-    return (1./4. * sxy * (1 - nu) * (length*length) * PI) / E;
+    const double tau = std::fabs( sxy );
+    if ( tau < numeric_limits<double>::epsilon() ) return MINIMUM_APERTURE * length;
+    return std::max( PI * (1. - nu) * tau * a * a / G, MINIMUM_APERTURE * length );
 
  } // end Mode_II_Volume
 
@@ -113,9 +107,7 @@ double  OpeningModeFracture::Mode_II_Volume( double sxy ) const
 /// maximum volume in response to tensile and shear stresses
 double  OpeningModeFracture::MaximumVolume( double pf, double syy, double sxy ) const
  {
-    assert( pf > 0.);
-    assert( sxy >= 0.);
-    if ( sxy < numeric_limits<double>::epsilon() && syy > pf ) return MINIMUM_APERTURE * length;
+    if ( std::fabs(sxy) < numeric_limits<double>::epsilon() && syy >= pf ) return MINIMUM_APERTURE * length;
     return std::max( Mode_I_Volume( pf, syy ), Mode_II_Volume( sxy ) );
    
  } // end MaximumVolume
@@ -126,10 +118,9 @@ double  OpeningModeFracture::MaximumVolume( double pf, double syy, double sxy ) 
 */
 double  OpeningModeFracture::Dilatation( double frac_intensity, double pf, double syy, double sxy ) const
  {
-    assert( pf > 0.);
-    assert( sxy >= 0.);
-    assert( frac_intensity >= 0. );
-    if ( sxy < numeric_limits<double>::epsilon() && syy > pf ) return 0.;
+    if ( !(frac_intensity >= 0.) )
+      throw std::invalid_argument( "OpeningModeFracture::Dilatation: the fracture intensity must not be negative" );
+    if ( std::fabs(sxy) < numeric_limits<double>::epsilon() && syy >= pf ) return 0.;
     //      n fractures
     return (frac_intensity * length) * MaximumVolume( pf, syy, sxy ) / (length * length);
    

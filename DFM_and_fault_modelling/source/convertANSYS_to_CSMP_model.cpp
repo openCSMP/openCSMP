@@ -9,6 +9,10 @@
 //
 
 #include "convertANSYS_to_CSMP_model.h"
+#include <cassert>
+#include <iterator>
+#include <set>
+#include <string>
 #include "ANSYS_Model2D.h"
 #include "ANSYS_Model3D.h"
 #include "RegionInterface.h"
@@ -21,6 +25,7 @@
 #include "GlobalVerbose.h"
 #include "Node.h"
 #include "VTK_Interface.h"
+#include "CSMP_highLevelUtilities.h"
 
 /** read_and_configure_ANSYS_model
 
@@ -45,7 +50,8 @@
        
     @attention If the variable 'run duration' is defined in the var_file, this info is stored in the model
  
-    @test not tested yet   
+    @test option 1 of the 2D and 3D DFM simulators on test_data/Irregular2D-2-frac-model (2D),
+          test_data/aperture_20_frac and box_hrz_fault_model2 (3D)
 */
 
 //#define convertANSYS_to_CSMP_model_TESTING
@@ -54,8 +60,147 @@ using namespace std;
 
 namespace csmp {
 
-void restrictLowerDimensionalElementConnectivityByRegion( Region<2U>& );
-void restrictLowerDimensionalElementConnectivityByRegion( Region<3U>& );
+namespace {
+
+/**
+    Reads the configuration file '<model name>-configuration.txt' into the model.
+    If the variable 'run duration' is defined in the variables file, the computational settings
+    (block 8 of the configuration file) are read as well and 'run duration', 'default time increment'
+    and 'output times' are stored in the model.
+
+    @return false if the 'output times' of the configuration file do not fit into the array of the variables file
+*/
+template<uint32_t dim>
+bool configureModel( Model<dim>& ansys_model, const char* ansys_model_name )
+  {
+      ErrorHandler&  csmp_error( ErrorHandler::Instance() );
+
+      // without time stepping information
+      if ( !ansys_model.Database().IsDefined("run duration") )
+        return InputDataManager<dim>().ConfigureFromFile( ansys_model,
+                                                          ansys_model_name,
+                                                          false,
+                                                          true,    // 2) default prop.values
+                                                          true,    // 3) group prop.values
+                                                          false,   // 4) essential box-boundary conditions
+                                                          false ); // 5) essential flags
+
+      ComputationalSettings  run_settings;
+      if ( !InputDataManager<dim>().ConfigureFromFile( ansys_model,
+                                                       ansys_model_name,
+                                                       false,
+                                                       true,   // 2) default prop.values
+                                                       true,   // 3) group prop.values
+                                                       false,  // 4) essential box-boundary conditions
+                                                       true,   // 5) essential flags
+                                                       true,   // 6) boundary conditions
+                                                       run_settings ) )
+        return false;
+
+      // saving time-stepping parameters to model
+      // ('time increment' of the configuration file; ComputationalSettings' default of 60 s if it is not given there)
+      const csmp::Index duration_key = ansys_model.Database().StorageKey("run duration");
+      ansys_model.Store( duration_key, makeScalar(PLAIN,run_settings.Duration()) );
+      const csmp::Index dt_key = ansys_model.Database().StorageKey("default time increment");
+      ansys_model.Store( dt_key, makeScalar(PLAIN,run_settings.TimeIncrement()) );
+      const csmp::Index tout_key = ansys_model.Database().StorageKey("output times");
+      ArrayVariable  output_times(tout_key); // array is automatically initialized to size of array in variables file
+      if ( output_times.Size() < distance( run_settings.OutputTimesBegin(), run_settings.OutputTimesEnd() ) ) {
+           csmp_error.Note( ERROR, "configureModel", ansys_model_name,
+                            "number of 'output times' exceeds maximum defined in '-variables.txt' file." );
+           return false;
+        }
+      uint32_t counter(0U);
+      for ( auto it=run_settings.OutputTimesBegin(); it!=run_settings.OutputTimesEnd(); ++it )
+        output_times(counter++) = (*it);
+      ansys_model.Store( tout_key, output_times );
+
+      return true;
+
+  } // end configureModel
+
+
+/// if the user wishes so, partitions every region (except "Model") into contiguous subregions
+template<uint32_t dim>
+void partitionRegionsIntoContiguousSubRegions( Model<dim>& ansys_model, Standard_IO_Handler& stdio )
+  {
+      if ( !stdio.YesNo("convertANSYS_to_CSMP_model: Do you want to partition disconnected regions into contiguous subregions") )
+        return;
+
+      set<string>  original_region_names;
+      for ( auto it=ansys_model.UniqueRegionsBegin(); it!=ansys_model.UniqueRegionsEnd(); ++it )
+        if ( (*it).first != "Model" ) original_region_names.insert( (*it).first );
+
+      // partitioning regions without revisiting new partitions that can inserted into region map
+      for ( const auto& name : original_region_names )
+        ansys_model.PartitionRegionIntoContiguousSubRegions( name.c_str() );
+
+  } // end partitionRegionsIntoContiguousSubRegions
+
+
+#ifdef convertANSYS_to_CSMP_model_TESTING
+/// region-by region check of partitioning: marking the perimeter nodes=10 and the interior ones 0
+template<uint32_t dim>
+void outputPartitioningToVTK( Model<dim>& ansys_model, const char* ansys_model_name )
+  {
+      ansys_model.InputPropertyValue( "fluid pressure", makeScalar(PLAIN,0.) );
+      const csmp::Index f_key(ansys_model.Database().StorageKey("fluid pressure"));
+      for ( auto it=ansys_model.UniqueRegionsBegin(); it!=ansys_model.UniqueRegionsEnd(); it++ )
+        for ( auto nit=(*it).second.PerimeterNodesBegin(); nit!=(*it).second.NodesEnd(); ++nit )
+          (*nit)->Store( f_key, makeScalar(FIELD_DATA,10.) );
+
+      VTK_Interface<dim>().OutputRegionByRegionToVTK( ansys_model, ansys_model_name, "fluid pressure", 0L );
+  }
+#endif
+
+
+/**
+    Fracture regions of a 2D DFM model must consist of line elements, and the neighbors of each fracture element
+    must be line elements as well (lower-dimensional DFM approach).
+
+    Fracture regions are identified by the same rule as in DFM_PermeabilityAndFluxRatioAnalyzer
+    ('FRAC' or 'SET' in the region name), plus 'frac', 'FAULT' and 'fault'.
+
+    @return false if any fracture region violates these requirements
+*/
+bool checkNeighborConnectivityOfElementsInFractureRegion( const Model<2>& model )
+ {
+    bool everything_OK{true};
+
+    cout <<"\ncheckNeighborConnectivityOfElementsInFractureRegion: checking model '"<< model.Name() <<"'"<< endl;
+    for ( auto rit=model.UniqueRegionsBegin(); rit!=model.UniqueRegionsEnd(); ++rit ) {
+         const string& name( (*rit).first );
+         if ( !( contains(name, "FRAC") || contains(name, "SET") || contains(name, "frac") ||
+                 contains(name, "FAULT") || contains(name, "fault") ) )
+           continue;
+
+         long errors{0};
+         cout <<"\n\t"<<"checking region '"<< name <<"'";
+         for ( const auto& eit : (*rit).second.CellVector() ) {
+               assert( eit != nullptr );
+               // are the frac elements line elements? (must be for this DFM approach to work)
+               if ( !eit->IsLine() ) { cout <<"  elmt "<< eit->Idx() <<": is a "<< parseFiniteElementType( eit->FE_Type() ) <<", "; errors++; }
+               // are the neighbors of each fracture element of the same dimensionality?
+               for ( uint32_t i{0u}; i<eit->Neighbors(); ++i )
+                 if ( eit->Neighbor(i) != nullptr && !eit->Neighbor(i)->IsLine() ) {
+                      cout <<"  elmt "<< eit->Idx() <<": neighbor "<< i <<": is a "<< parseFiniteElementType( eit->Neighbor(i)->FE_Type() ) <<", ";
+                      errors++;
+                   }
+           }
+         if ( errors > 0 ) {
+              everything_OK = false;
+              cout <<" failed.";
+           }
+         else cout <<" OK.";
+      }
+    cout << endl;
+
+    return everything_OK;
+
+ } // end checkNeighborConnectivityOfElementsInFractureRegion
+
+} // anonymous namespace
+
 
 /**
     Converts ANSYS -> CSP input deck into the CSMP native file format and writes this to disk.
@@ -69,68 +214,39 @@ void restrictLowerDimensionalElementConnectivityByRegion( Region<3U>& );
     1..n, as appended to the region name.
 
     @attention neighbor ambiguity of lower-dimensional elements (which may have multiple neighbors
-    per face, but only one neighbor pointer per face) is removed by considering only elements of 
-    the same region as potential neighbors. This requires the user to avoid such manifolds
-    by appropriate partitioning of the regions in the ANSYS model.
+    per face, but only one neighbor pointer per face) is not resolved here. This requires the user to avoid such
+    manifolds by appropriate partitioning of the regions in the ANSYS model.
+
+    @return true if the CSMP binary was written; false if the rotation choice is invalid or the configuration failed
 */
-bool convertANSYS3D_to_CSMP_model( const char* ansys_model_name, const char* var_file_name )
+bool convertANSYS3DToCSMPModel( const char* ansys_model_name, const char* var_file_name )
   {
       ErrorHandler&  csmp_error( ErrorHandler::Instance() );
       Standard_IO_Handler  stdio( ansys_model_name );
-      int choice(-1);
+      long choice(0);
     
-      if ( stdio.YesNo("convertANSYS_to_CSMP_model: Do you want to rotate the coordinate system") ) {
-           cout <<"\n\tRotate from ANSYS (1) or SKUA (2) to CSMP coordinate system ? ";
-           cin >> choice;
+      if ( stdio.YesNo("convertANSYS3DToCSMPModel: Do you want to rotate the coordinate system") ) {
+           choice = stdio.RecordIntChoice("\tRotate from ANSYS (1) or SKUA (2) to CSMP coordinate system ?");
+           if ( choice != 1 && choice != 2 ) {
+                csmp_error.Note( ERROR, "convertANSYS3DToCSMPModel", ansys_model_name,
+                                 "rotation choice must be 1 (ANSYS) or 2 (SKUA); nothing was converted." );
+                return false;
+             }
         }
 
       ANSYS_Model3D  ansys_model( ansys_model_name, var_file_name );
       Region<3U>&    mref(ansys_model.Region("Model"));
      
       printModelDimensions( ansys_model );
-      cout <<"\nread_and_configure_ANSYS_model: model volume:       "<< mref.Volume() << endl;
-      cout <<"\nread_and_configure_ANSYS_model: model surface area: "<< mref.SurfaceArea() << endl;
+      cout <<"\nconvertANSYS3DToCSMPModel: model volume:       "<< mref.Volume() << endl;
+      cout <<"\nconvertANSYS3DToCSMPModel: model surface area: "<< mref.SurfaceArea() << endl;
 
       // 1. reading only selected blocks
       // ------------------------------------------------------
-      if ( ansys_model.Database().IsDefined("run duration") ) {
-          ComputationalSettings  run_settings;
-          InputDataManager<3U>().ConfigureFromFile( ansys_model, 
-                                               ansys_model_name,
-                                               false, 
-                                               true,   // 2) default prop.values
-                                               true,   // 3) group prop.values
-                                               false,  // 4) essential box-boundary conditions
-                                               true,   // 5) essential flags
-                                               true,   // 6) boundary conditions
-                                               run_settings );
-
-          // saving time-stepping parameters to model
-          csmp::Index duration_key = ansys_model.Database().StorageKey("run duration");
-          ansys_model.Store(duration_key,makeScalar(PLAIN,run_settings.Duration()));
-          csmp::Index dt_key = ansys_model.Database().StorageKey("default time increment");
-          ansys_model.Store(dt_key,makeScalar(PLAIN,864000.));
-          csmp::Index tout_key = ansys_model.Database().StorageKey("output times");
-          ArrayVariable  output_times(tout_key); // array is automatically initialized to size of array in variables file
-          if ( output_times.Size() < distance( run_settings.OutputTimesBegin(), run_settings.OutputTimesEnd() ) )
-            csmp_error.Note( ERROR, "convertANSYS_to_CSMP_model", "number of 'output times' exceeds maximum defined in '-variables.txt' file.");
-          else {
-              uint32_t counter(0U);
-              for ( auto it=run_settings.OutputTimesBegin(); it!=run_settings.OutputTimesEnd(); it++ )
-                output_times(counter++) = (*it);
-              ansys_model.Store( tout_key, output_times );
-            }
+      if ( !configureModel( ansys_model, ansys_model_name ) ) {
+           csmp_error.Note( ERROR, "convertANSYS3DToCSMPModel", ansys_model_name, "configuration failed; no CSMP binary was written." );
+           return false;
         }
-      // without time stepping information
-      else
-        InputDataManager<3U>().ConfigureFromFile( ansys_model,
-                                                  ansys_model_name,
-                                                  false,
-                                                  true,   // 2) default prop.values
-                                                  true,   // 3) group prop.values
-                                                  false,  // 4) essential box-boundary conditions
-                                                  false ); // 5) essential flags
-    
 
       // 2. rotating model if so required by user
       // ------------------------------------------------------
@@ -145,32 +261,13 @@ bool convertANSYS3D_to_CSMP_model( const char* ansys_model_name, const char* var
       else if ( choice == 2 ) {
           cout <<"\n\tTransforming SKUA coordinate system to CSMP: Nothing is done because this operation would violate righthand rule..."<< endl;
         }
-      else cout <<"\nconvertANSYS_to_CSMP_model: rotation choice not recognized, nothing was done."<< endl;
- 
           
       // 3. partitioning regions into contiguous subregions
       // --------------------------------------------------
-      if ( stdio.YesNo("convertANSYS_to_CSMP_model: Do you want to partition disconnected regions into contiguous subregions") ) {
-           set<string>  original_region_names;
-           for ( auto it=ansys_model.UniqueRegionsBegin(); it!=ansys_model.UniqueRegionsEnd(); ++it )
-             if ( (*it).first != "Model" ) original_region_names.insert( (*it).first.c_str() );
-        
-           // partitioning regions without revisiting new partitions that can inserted into region map
-           for ( auto it=original_region_names.begin(); it!=original_region_names.end(); ++it )
-             ansys_model.PartitionRegionIntoContiguousSubRegions( (*it).c_str() );
-        }
+      partitionRegionsIntoContiguousSubRegions( ansys_model, stdio );
 
 #ifdef convertANSYS_to_CSMP_model_TESTING
-    // region-by region check of partitioning
-    // --------------------------------------
-    ansys_model.InputPropertyValue( "fluid pressure", makeScalar(PLAIN,0.) );
-    // marking the perimeter nodes=10 and the interion ones 0
-    const csmp::Index f_key(ansys_model.Database().StorageKey("fluid pressure"));
-    for ( auto it=ansys_model.UniqueRegionsBegin(); it!=ansys_model.UniqueRegionsEnd(); it++ )
-      for ( auto nit=(*it).second.PerimeterNodesBegin(); nit!=(*it).second.NodesEnd(); ++nit )
-        (*nit)->Store( f_key, makeScalar(FIELD_DATA,10.) );
-   
-    VTK_Interface<3U>().OutputRegionByRegionToVTK( ansys_model, ansys_model_name, "fluid pressure", 0L );
+      outputPartitioningToVTK( ansys_model, ansys_model_name );
 #endif
     
       // 4. writing the CSMP binary
@@ -179,168 +276,63 @@ bool convertANSYS3D_to_CSMP_model( const char* ansys_model_name, const char* var
     
       return true;
     
-  } // end convertANSYS_ToCSMP_Model
+  } // end convertANSYS3DToCSMPModel
 
 
 
 /**
        FOR TWO-DIMENSIONAL ANSYS MODELS
+
+       As convertANSYS3DToCSMPModel(), but without the rotation option: a 2D model lies in the x-y plane with y
+       pointing upward, as CSMP assumes, and has no z-coordinate that could be swapped with y.
+       Before the binary is written, the fracture regions are checked to consist of line elements with line-element
+       neighbors (see checkNeighborConnectivityOfElementsInFractureRegion()).
+
+       @return true if the CSMP binary was written; false if the configuration or the fracture check failed
  */
-bool convertANSYS2D_to_CSMP_model( const char* ansys_model_name, const char* var_file_name )
+bool convertANSYS2DToCSMPModel( const char* ansys_model_name, const char* var_file_name )
   {
       ErrorHandler&  csmp_error( ErrorHandler::Instance() );
       Standard_IO_Handler  stdio( ansys_model_name );
-      int choice(-1);
-    
-      if ( stdio.YesNo("convertANSYS_to_CSMP_model: Do you want to rotate the coordinate system") ) {
-           cout <<"\n\tRotate from ANSYS (1) or SKUA (2) to CSMP coordinate system ? ";
-           cin >> choice;
-        }
 
       ANSYS_Model2D  ansys_model( ansys_model_name, var_file_name );
-      Region<2>&     mref(ansys_model.Region("Model"));
+      Region<2U>&    mref(ansys_model.Region("Model"));
      
       printModelDimensions( ansys_model );
-      cout <<"\nread_and_configure_ANSYS_model: model volume:       "<< mref.Volume() << endl;
-      cout <<"\nread_and_configure_ANSYS_model: model surface area: "<< mref.SurfaceArea() << endl;
+      cout <<"\nconvertANSYS2DToCSMPModel: model area:      "<< mref.Volume() << endl;
+      cout <<"\nconvertANSYS2DToCSMPModel: model perimeter: "<< mref.SurfaceArea() << endl;
+      ansys_model.RegionsOut();
+      ansys_model.BoundariesOut();
 
       // 1. reading only selected blocks
       // ------------------------------------------------------
-      if ( ansys_model.Database().IsDefined("run duration") ) {
-          ComputationalSettings  run_settings;
-          InputDataManager<2U>().ConfigureFromFile( ansys_model,
-                                               ansys_model_name,
-                                               false, 
-                                               true,   // 2) default prop.values
-                                               true,   // 3) group prop.values
-                                               false,  // 4) essential box-boundary conditions
-                                               true,   // 5) essential flags
-                                               true,   // 6) boundary conditions
-                                               run_settings );
+      if ( !configureModel( ansys_model, ansys_model_name ) ) {
+           csmp_error.Note( ERROR, "convertANSYS2DToCSMPModel", ansys_model_name, "configuration failed; no CSMP binary was written." );
+           return false;
+        }
 
-          // saving time-stepping parameters to model
-          csmp::Index duration_key = ansys_model.Database().StorageKey("run duration");
-          ansys_model.Store(duration_key,makeScalar(PLAIN,run_settings.Duration()));
-          csmp::Index dt_key = ansys_model.Database().StorageKey("default time increment");
-          ansys_model.Store(dt_key,makeScalar(PLAIN,864000.));
-          csmp::Index tout_key = ansys_model.Database().StorageKey("output times");
-          ArrayVariable  output_times(tout_key); // array is automatically initialized to size of array in variables file
-          if ( output_times.Size() < distance( run_settings.OutputTimesBegin(), run_settings.OutputTimesEnd() ) )
-            csmp_error.Note( ERROR, "convertANSYS_to_CSMP_model", "number of 'output times' exceeds maximum defined in '-variables.txt' file.");
-          else {
-              uint32_t counter(0U);
-              for ( auto it=run_settings.OutputTimesBegin(); it!=run_settings.OutputTimesEnd(); it++ )
-                output_times(counter++) = (*it);
-              ansys_model.Store( tout_key, output_times );
-            }
-        }
-      // without time stepping information
-      else
-        InputDataManager<2U>().ConfigureFromFile( ansys_model,
-                                                  ansys_model_name,
-                                                  false,
-                                                  true,   // 2) default prop.values
-                                                  true,   // 3) group prop.values
-                                                  false,  // 4) essential box-boundary conditions
-                                                  false ); // 5) essential flags
-    
-
-      // 2. rotating model if so required by user
-      // ------------------------------------------------------
-      if ( choice == 1 ) { // the y-coordinate needs to become z and z=-y
-          cout <<"\n\tTransforming ANSYS coordinate system to CSMP: turning y-coordinate into z and z into -y..."<< endl;
-          for ( auto nit=mref.NodesBegin(); nit!=mref.NodesEnd(); ++nit ) {
-               double old_y = (*nit)->y();
-               (*nit)->y( (*nit)->z() );
-               (*nit)->z( -old_y );
-            }
-        }
-      else if ( choice == 2 ) {
-          cout <<"\n\tTransforming SKUA coordinate system to CSMP: Nothing is done because this operation would violate righthand rule..."<< endl;
-        }
-      else cout <<"\nconvertANSYS_to_CSMP_model: rotation choice not recognized, nothing was done."<< endl;
- 
-          
-      // 3. partitioning regions into contiguous subregions
+      // 2. partitioning regions into contiguous subregions
       // --------------------------------------------------
-      if ( stdio.YesNo("convertANSYS_to_CSMP_model: Do you want to partition disconnected regions into contiguous subregions") ) {
-           set<string>  original_region_names;
-           for ( auto it=ansys_model.UniqueRegionsBegin(); it!=ansys_model.UniqueRegionsEnd(); ++it )
-             if ( (*it).first != "Model" ) original_region_names.insert( (*it).first.c_str() );
-        
-           // partitioning regions without revisiting new partitions that can inserted into region map
-           for ( auto it=original_region_names.begin(); it!=original_region_names.end(); ++it )
-             ansys_model.PartitionRegionIntoContiguousSubRegions( (*it).c_str() );
-        }
+      partitionRegionsIntoContiguousSubRegions( ansys_model, stdio );
 
 #ifdef convertANSYS_to_CSMP_model_TESTING
-    // region-by region check of partitioning
-    // --------------------------------------
-    ansys_model.InputPropertyValue( "fluid pressure", makeScalar(PLAIN,0.) );
-    // marking the perimeter nodes=10 and the interion ones 0
-    const csmp::Index f_key(ansys_model.Database().StorageKey("fluid pressure"));
-    for ( auto it=ansys_model.UniqueRegionsBegin(); it!=ansys_model.UniqueRegionsEnd(); it++ )
-      for ( auto nit=(*it).second.PerimeterNodesBegin(); nit!=(*it).second.NodesEnd(); ++nit )
-        (*nit)->Store( f_key, makeScalar(FIELD_DATA,10.) );
-   
-    VTK_Interface<2U>().OutputRegionByRegionToVTK( ansys_model, ansys_model_name, "fluid pressure", 0L );
+      outputPartitioningToVTK( ansys_model, ansys_model_name );
 #endif
-    
+
+      // 3. checking that all fractures consist of line elements with valid neighbors
+      // ------------------------------------------------------------------------------
+      if ( !checkNeighborConnectivityOfElementsInFractureRegion( ansys_model ) ) {
+           csmp_error.Note( ERROR, "convertANSYS2DToCSMPModel", ansys_model_name,
+                            "fracture regions must consist of line elements with line-element neighbors; no CSMP binary was written." );
+           return false;
+        }
+
       // 4. writing the CSMP binary
       // ------------------------------------------
       ansys_model.OutputToBinaryFile( ansys_model_name );
     
       return true;
     
-  } // end convertANSYS3D_ToCSMP_Model
-
-
-
-
-
-
-
-
-/**
-    As soon as a model contains lower-dimensional elements,
-    their connections to equidimensional neighbor elements are no longer uniquely defined:
-    A line element, for instance, may connect to multiple other line elements.
-    Also, lower-dimensional regions, the elements of which share faces 
-    will be traversed by flood-fill algorithms trying to break regions into
-    contiguous subregions.
-    
-    This method tries to remove potential manifolds and restrict neighbor
-    connectivity strictly to the region provided as function argument.
-    
-    @author SKM 30/8/14
-    
-    @test ?
-*/
-void restrictLowerDimensionalElementConnectivityByRegion( Region<3U>& regionRef )
-  {
-     // looping over the region boundary, nulling neighbor element pointers
-     // of the boundary faces
-     for ( size_t i=regionRef.InteriorCells(); i<regionRef.Cells(); ++i )
-       for ( uint32_t j=0U; j<regionRef.PerimeterFaces(i); ++j ) {
-            uint32_t n_neighbor = regionRef.PerimeterFace( i, j );
-            regionRef.E(i)->Unassign( regionRef.E(i)->Neighbor( n_neighbor ) );
-         }
-
-  } // end restrictLowerDimensionalElementConnectivityByRegion
-
-void restrictLowerDimensionalElementConnectivityByRegion( Region<2U>& regionRef )
-  {
-     // looping over the region boundary, nulling neighbor element pointers
-     // of the boundary faces
-     for ( size_t i=regionRef.InteriorCells(); i<regionRef.Cells(); ++i )
-       for ( uint32_t j=0U; j<regionRef.PerimeterFaces(i); ++j ) {
-            uint32_t n_neighbor = regionRef.PerimeterFace( i, j );
-            regionRef.E(i)->Unassign( regionRef.E(i)->Neighbor( n_neighbor ) );
-         }
-
-  } // end restrictLowerDimensionalElementConnectivityByRegion
-
-
+  } // end convertANSYS2DToCSMPModel
 
 } // end csmp
-

@@ -100,7 +100,8 @@ double StatisticalDistributionGenerator::RandomNormalTrigonometric( double mu, d
     if (!deviateAvailable) {
         // choose a pair of uniformly distributed deviates, one for the
         // distance and one for the angle, and perform transformations
-        dist = sqrt(-2.0 * log(double(rand()) / double(RAND_MAX)) );
+        // uniform deviate in (0,1]: rand() can return 0, and log(0) = -inf
+        dist = sqrt(-2.0 * log( (double(rand()) + 1.) / (double(RAND_MAX) + 1.) ) );
         angle = 2.0 * atan(1) * 4 * (double(rand()) / double(RAND_MAX));
         // calculate and store first deviate and set flag
         storedDeviate = dist*cos(angle);
@@ -135,7 +136,9 @@ double StatisticalDistributionGenerator::RandomLogNormal( double mu, double sigm
     //generate normal distributed random variable with mean 0 and standard deviation 1
     double normalRnd = RandomNormalNonTrigonometric();
 
-    double meanlog = log(mu) - 1 / 2 * log(1 + (sigma / mu) * (sigma / mu));
+    // parameters of the underlying normal distribution for a lognormal one with mean mu and standard deviation sigma:
+    // meanlog = ln(mu) - 1/2 ln(1 + sigma^2/mu^2),  stdvlog = sqrt( ln(1 + sigma^2/mu^2) )
+    double meanlog = log(mu) - 0.5 * log(1 + (sigma / mu) * (sigma / mu));
     double stdvlog = sqrt(log(1 + (sigma / mu) * (sigma / mu)));
 
     //generate lognormal distributed random variable
@@ -198,32 +201,33 @@ void StatisticalDistributionGenerator::EigenDecomposition( Matrix A, Matrix& V, 
     for (size_t nIter = 0; nIter < 50; nIter++) {
         // test for convergence
         so = 0.;
-        for (size_t p = 0; p < n; ++p)
+        for (size_t p = 0; p < n; ++p) {
             for (size_t q = p + 1; q < n; ++q)
                 so += fabs(A(p,q));
-            if (so == 0.) { // method converged
-                // sort eigenvalues and corresponding vectors.
-                for (size_t i = 0; i < n - 1; i++) {
-                    size_t k = i;
-                    double p = d[i];
-                    for (size_t j = i + 1; j < n; j++) {
-                        if (d[j] < p) {
-                            k = j;
-                            p = d[j];
-                        }
-                    }
-                    if (k != i) {
-                        d[k] = d[i];
-                        d[i] = p;
-                        for (size_t j = 0; j < n; j++) {
-                            p = V(j,i);
-                            V(j,i) = V(j,k);
-                            V(j,k) = p;
-                        }
+        }
+        if (so == 0.) { // method converged
+            // sort eigenvalues and corresponding vectors.
+            for (size_t i = 0; i < n - 1; i++) {
+                size_t k = i;
+                double p = d[i];
+                for (size_t j = i + 1; j < n; j++) {
+                    if (d[j] < p) {
+                        k = j;
+                        p = d[j];
                     }
                 }
-                return;
+                if (k != i) {
+                    d[k] = d[i];
+                    d[i] = p;
+                    for (size_t j = 0; j < n; j++) {
+                        p = V(j,i);
+                        V(j,i) = V(j,k);
+                        V(j,k) = p;
+                    }
+                }
             }
+            return;
+        }
         if (nIter < 4)
             thresh = 0.2 * so / (n * n);
         else
@@ -287,27 +291,37 @@ void StatisticalDistributionGenerator::EigenDecomposition( Matrix A, Matrix& V, 
 
 
 
+/**
+    Histogram of the supplied values with no_bins bins of equal width between their minimum and maximum.
+
+    Bins() returns the bin centres, Frequencies() the number of values in each bin: a value x is counted in bin i
+    if lower_i <= x < upper_i; the last bin also contains the maximum (lower <= x <= upper).
+    If all values are equal, all of them are counted in a single bin centred on that value.
+    Results of a previous call are discarded; an empty input or no_bins == 0 results in an empty histogram.
+*/
 void StatisticalDistributionGenerator::Histogram( vector<double>& prop , const size_t no_bins )
 {
-    double min = *min_element(prop.begin(),prop.end());
-    double max = *max_element(prop.begin(),prop.end());
-    vector<double> temp_bins;
-    double del_bin = (max - min) / no_bins;
-    for (size_t i = 0; i < no_bins + 1; ++i) {
-        temp_bins.push_back(min + del_bin * i);
-    }
-    for(size_t i = 0; i < no_bins; ++i) {
-        auto count = temp_bins.at(i) + del_bin / 2;
-        hist_bins_.push_back( count );
-        // Siroos: count_left  = count_if(prop.begin(), prop.end(), bind2nd(less<double>(), hist_bins_.at(i) - del_bin / 2));
-        long count_left  = count_if( prop.begin(), prop.end(), [count]( auto const& x ){ return x < count; } );
-        long count_right = ( i == no_bins - 1 ) ?
-                count_if( prop.begin(), prop.end(), [count]( auto const& x ){ return x <= count; } ) :
-                count_if( prop.begin(), prop.end(), [count]( auto const& x ){ return x  < count; } );
+    hist_bins_.clear();
+    hist_freqs_.clear();
+    if ( prop.empty() || no_bins == 0 ) return;
 
-        hist_freqs_.push_back( static_cast<size_t>(abs(count_right - count_left)) );
+    const double min = *min_element(prop.begin(),prop.end());
+    const double max = *max_element(prop.begin(),prop.end());
+    if ( max == min ) {
+        hist_bins_.push_back( min );
+        hist_freqs_.push_back( prop.size() );
+        return;
     }
-    temp_bins.clear();
+    const double del_bin = (max - min) / static_cast<double>(no_bins);
+    for (size_t i = 0; i < no_bins; ++i) {
+        const double lower = min + del_bin * static_cast<double>(i);
+        const double upper = ( i == no_bins - 1 ) ? max : min + del_bin * static_cast<double>(i + 1);
+        hist_bins_.push_back( lower + del_bin / 2. );
+        const bool last_bin( i == no_bins - 1 );
+        const auto count = count_if( prop.begin(), prop.end(),
+                                     [lower,upper,last_bin]( double x ){ return x >= lower && ( last_bin ? x <= upper : x < upper ); } );
+        hist_freqs_.push_back( static_cast<size_t>(count) );
+    }
 }
 
 

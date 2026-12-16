@@ -13,12 +13,20 @@
 
 #include "CSMP_definitions.h"
 #include "InSituStress.h"
+#include "BrittleFailure.h"
 
 namespace csmp {
 
-double  background_k_ManningIngebritsen99( double subsurface_depth );
+/// background permeability (m2) of tectonically active continental crust as a function of TVD (m), Manning & Ingebritsen (1999)
+double  backgroundPermeabilityManningIngebritsen99( double subsurface_depth );
 
-class Index;
+/*  The element variable 'failure' holds the codes of the library enum csmp::FAILURE (BrittleFailure.h):
+       COMPRESSIVE = -1, NONE = 0, FRICTIONAL_SLIDING = 1, SHEAR_FRACTURE = 2, TENSILE_OPENING = 3, MODE1_FRACTURE = 4
+    They are set by FaultFlowPropertyCalculator::EvaluateFailureCriteria() (precedence: see there) and
+    interpreted with the same meaning by all methods of this toolkit.
+*/
+
+struct Index;
 struct MechanicalProperties;
 template<uint32_t> class Element;
 template<uint32_t> class Model;
@@ -40,7 +48,7 @@ class FaultFlowPropertyCalculator {
                                               const std::set<std::string>& fractures,
                                               const InSituStress& insitu_stres );
     
-    /// Evaluates failure criteria and phi-max-limited fault dilation from far-field stress, pf, and burial depth
+    /// Evaluates failure criteria and dilatation (of fault-traversing Riedel fractures) from far-field stress, pf, and burial depth
     void EvaluateFailureAndDilatation( Model<dim>&,
                                        const std::set<std::string>& faults,
                                        const MechanicalProperties& faulted_rock_props,
@@ -59,9 +67,10 @@ class FaultFlowPropertyCalculator {
     /// compacts fractures where s_eff >= UCS, to mimimum aperture value
     void CompressiveFailureAperture( Model<dim>&,const std::set<std::string>& fractures, double minimum_aperture );
     
-    /// calculate fault permeability from distance to tip, fault size, effective stress, porosity and dilatation
+    /// calculate fault permeability from distance to tip (or fault throw), fault size, effective stress, porosity and dilatation
     void PermeabilityFromStressAndDilatation( Model<dim>&,
                                               const std::set<std::string>& faults,
+                                              const InSituStress& insitu_stress,
                                               double max_aperture,
                                               double flow_tortuosity=1.5,
                                               bool compute_halo_permeability=false );
@@ -69,8 +78,8 @@ class FaultFlowPropertyCalculator {
     /// contouring faults with distance from tipline and centerline attributes
     void CalculateTipAndCenterLineDistances( Model<dim>&, const std::set<std::string>& faults );
     
-    /// failure criteria: evaluates tensile and shear failure as well as dilation vs. sliding criteria; returns cumulative area of slip patches
-    double IsCriticallyStressed( Model<dim>&, const MechanicalProperties&, const char* fault, const InSituStress& );
+    /// failure criteria: evaluates tensile and shear failure as well as dilation vs. sliding criteria; returns cumulative area of failed (failure > 0) elements
+    double EvaluateFailureCriteria( Model<dim>&, const MechanicalProperties&, const char* fault, const InSituStress& );
     
     private:
      /// calculates shortest distance of any element barycenter to fault tip and returns it

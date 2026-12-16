@@ -395,8 +395,9 @@ for systems (SAMG, from SCAI Fraunhofer Gesellschaft, Bonn, St. Augustin, German
 CSMP++ uses the SAMG solver for any of its larger linear algebraic calculations. SAMG grid-hierarchy updates become
 necessary when the nature of the flow patterns changes, for instance, when the saturation front spreads far away from an
 injector well. **Code:** the keyword is read in every build but has an effect only with SAMG. Without SAMG the pressure
-equation is solved with the default linear solver of the library; with PETSc this is the conjugate gradient method with
-algebraic multigrid preconditioning (CG + GAMG).
+equation is solved with the default linear solver of the library; with PETSc this is GMRES with algebraic multigrid
+preconditioning (GAMG). The PETSc settings can be changed at run time through the environment variable `PETSC_OPTIONS`,
+e.g. `PETSC_OPTIONS="-ksp_type cg"`.
 
 **Keywords that control the output of variables to files** readable by the Visualisation Toolkit (VTK, kitware.com). These
 files (extension `.vtu` for XML-formatted VTK files) can be read using the graphical interface tools *ParaView* or *MayaVi*.

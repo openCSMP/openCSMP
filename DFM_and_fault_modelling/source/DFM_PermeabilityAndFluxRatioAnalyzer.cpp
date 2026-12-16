@@ -34,6 +34,11 @@
 #include "NodeCenteredFiniteVolumeTransport.h"
 #include "EquivalentPermeabilityTensor.h"
 
+#include <cmath>
+#include <iomanip>
+#include <limits>
+#include <sstream>
+
 using namespace std;
 
 namespace csmp {
@@ -49,7 +54,10 @@ DFM_PermeabilityAndFluxRatioAnalyzer<dim>::DFM_PermeabilityAndFluxRatioAnalyzer(
    model_dimensions_(dim,0.),
    k_equivalent_(3,0.),
    flux_ratio_(3,0.),
+   total_flux_(3,0.),
+   matrix_flux_(3,0.),
    matrix_permeability_(3,0.),
+   model_volume_(0.), model_pore_volume_(0.), fracture_matrix_void_ratio_(0.), fracture_surface_area_(0.),
    verbose_(verbose)
 {
   cout <<"\n\nCSMP++ FRACTURE - MATRIX EQUIVALENT PERMEABILITY & FRACTURE-MATRIX FLUX RATIO ANALYZER"<< endl;
@@ -76,7 +84,7 @@ DFM_PermeabilityAndFluxRatioAnalyzer<dim>::DFM_PermeabilityAndFluxRatioAnalyzer(
   if constexpr ( dim == 3 ) model_dimensions_[2] = xyz_max[2] - xyz_min[2];
 
   // screening for surface bumps greater than 1% of the model_ dimensions
-  if ( dim == 3 && DetectOutOfPlaneNodesAtBoxBoudaries( model_name, 0.01 ) )
+  if ( dim == 3 && DetectOutOfPlaneNodesAtBoxBoundaries( model_name, 0.01 ) )
     throw csmp::Exception( FATAL_ERROR, "DFM_PermeabilityAndFluxRatioAnalyzer::(constructor):",
                           "model boundaries contain irregularities; check model before continueing." );
 
@@ -93,7 +101,12 @@ DFM_PermeabilityAndFluxRatioAnalyzer<dim>::DFM_PermeabilityAndFluxRatioAnalyzer(
 // ------------------------------------------------------------------------------------
 // 2. Analysis of results (analyser is used in loop below)
 // ------------------------------------------------------------------------------------
-   flux_histogram_.DefineBins( "flux_histogram.bins", velo_bins_ );
+   // the histogram bins are optional: without the file 'flux_histogram.bins' no velocity histograms are written
+   if ( ifstream("flux_histogram.bins").good() )
+     flux_histogram_.DefineBins( "flux_histogram.bins", velo_bins_ );
+   else
+     ErrorHandler::Instance().Note( WARNING, "DFM_PermeabilityAndFluxRatioAnalyzer (constructor)",
+                                    "file 'flux_histogram.bins' not found in the working directory: no flow-speed histograms are written." );
   
 
 // ------------------------------------------------------------------------------------
@@ -171,6 +184,7 @@ void DFM_PermeabilityAndFluxRatioAnalyzer<dim>::InitializeRegionIdentifiers( con
 template<uint32_t dim>
 void DFM_PermeabilityAndFluxRatioAnalyzer<dim>::OutputVelocityHistogramToMaple( size_t i ) const
  {
+    if ( velo_bins_.empty() ) return; // no 'flux_histogram.bins'
     map<string,pair<vector<pair<double,double> >,size_t> >  results;
 	  flux_histogram_.RegionPropertyHistogramsElement( "flow speed", velo_bins_, results );
    
@@ -221,6 +235,75 @@ void DFM_PermeabilityAndFluxRatioAnalyzer<dim>::PrintSpecifications() const
 
 
 
+namespace {
+
+/// qf/qm as text: infinity means that the matrix carries no flow
+std::string fluxRatioText( double ratio )
+{
+    if ( std::isinf(ratio) ) return "inf (the matrix carries no flow)";
+    std::ostringstream oss;
+    oss << ratio;
+    return oss.str();
+}
+
+const char* const DIRECTION_NAME[3] = { "x", "y", "z" };
+
+} // end anonymous namespace
+
+
+
+
+/**
+    Writes the results of DiagonalTensorAnalysis to the stream.
+
+    Definitions (A = one-sided area of the lower-dimensional fractures, V = bulk volume of the model):
+    - P32 = A / V (fracture area per unit volume; in 2D: P21 = fracture length per unit area)
+    - fracture-matrix interface area = 2 A (both faces of the fractures), specific interface area = 2 A / V
+    - fracture porosity = fracture pore volume / V
+    - qm = flux of the matrix alone for the imposed gradient, qf = q - qm, qf/qm (input of FractureMatrixUpscaled)
+*/
+template<uint32_t dim>
+void DFM_PermeabilityAndFluxRatioAnalyzer<dim>::WriteResults( std::ostream& os, const char* model_name ) const
+{
+  const double fracture_volume = FractureVolume();
+  os <<"Model: '"<< model_name <<"', physical dimensions: "<< model_dimensions_[0] <<" m (x) by "<< model_dimensions_[1] <<" m (y)";
+  if constexpr ( dim == 3 ) os <<" by "<< model_dimensions_[2] <<" m (z)";
+  os <<", bulk volume: "<< model_volume_ << ( dim == 3 ? " m3" : " m2" ) << endl;
+  os <<"\nP32 (one-sided fracture area per unit volume"<< ( dim == 2 ? "; here P21 = fracture length per unit area" : "" ) <<"): "
+     << fracture_surface_area_ / model_volume_ <<" (1/m)";
+  os <<"\nfracture-matrix interface area (both fracture faces): "<< fracture_surface_area_ * 2. << ( dim == 3 ? " (m2)" : " (m)" );
+  os <<"\nspecific fracture-matrix interface area (FractureMatrixUpscaled: 'specific_fracture_matrix_interface_area'): "
+     << fracture_surface_area_ * 2. / model_volume_ <<" (1/m)";
+  os <<"\nfracture porosity = fracture pore volume / bulk volume (FractureMatrixUpscaled: 'phi_fracture'): "<< fracture_volume / model_volume_;
+  os <<"\nfraction of void space due to fractures: "<< fracture_matrix_void_ratio_;
+  os <<"\ntotal fracture volume of model: "<< fracture_volume << ( dim == 3 ? " (m3)" : " (m2)" ) << endl;
+
+  os <<"\nDFM_PermeabilityAndFluxRatioAnalyzer::DiagonalTensorAnalysis: The equivalent (flow-based upscaling) permeability (m2) of the model is: ";
+  for ( uint32_t i=0U; i<dim; ++i )
+    os <<"\nin the "<< DIRECTION_NAME[i] <<"-direction: " << k_equivalent_[i];
+  os << endl;
+
+  os <<"\nDFM_PermeabilityAndFluxRatioAnalyzer::DiagonalTensorAnalysis: Volume fluxes through the model"<< ( dim == 3 ? " (m3/s)" : " (m2/s, per unit thickness)" )
+     <<": total q, matrix qm, fractures qf = q - qm:";
+  for ( uint32_t i=0U; i<dim; ++i )
+    os <<"\nin the "<< DIRECTION_NAME[i] <<"-direction: q = " << total_flux_[i] <<", qm = "<< matrix_flux_[i] <<", qf = "<< total_flux_[i] - matrix_flux_[i];
+  os << endl;
+
+  os <<"\nDFM_PermeabilityAndFluxRatioAnalyzer::DiagonalTensorAnalysis: Fracture-matrix flux ratio qf/qm (FractureMatrixUpscaled: 'qfqm_ratio'): ";
+  for ( uint32_t i=0U; i<dim; ++i )
+    os <<"\nin the "<< DIRECTION_NAME[i] <<"-direction: " << fluxRatioText( flux_ratio_[i] );
+  os << endl;
+
+  os <<"\nDFM_PermeabilityAndFluxRatioAnalyzer::DiagonalTensorAnalysis: The matrix-only permeability (m2) is: ";
+  for ( uint32_t i=0U; i<dim; ++i )
+    os <<"\nin the "<< DIRECTION_NAME[i] <<"-direction: " << matrix_permeability_[i];
+  os << endl;
+
+} // end WriteResults
+
+
+
+
   // display effective properties to screen
 template<uint32_t dim>
 void DFM_PermeabilityAndFluxRatioAnalyzer<dim>::PrintResultsToScreen( const char* model_name ) const
@@ -228,34 +311,10 @@ void DFM_PermeabilityAndFluxRatioAnalyzer<dim>::PrintResultsToScreen( const char
   cout <<"\n\n________________________________________________________________________________\n\n";
   cout <<"\n                              ANALYSIS RESULTS";
   cout <<"\n\n________________________________________________________________________________\n\n";
-  cout <<"\nDFM_PermeabilityAndFluxRatioAnalyzer::DiagonalTensorAnalysis: The permeability range of the model_ was:"<< endl;
+  cout <<"\nDFM_PermeabilityAndFluxRatioAnalyzer::DiagonalTensorAnalysis: The permeability range of the model was:"<< endl;
   printRangeOfVariable( model_, "permeability" );
+  WriteResults( cout, model_name );
 
-  cout <<"Model: '"<< model_name <<", physical dimensions: ";
-  printModelDimensions( model_ );
-  cout <<"\nP32: "<< fracture_surface_area_ / model_volume_;
-  cout <<"\nfracture-matrix interface area: "<< fracture_surface_area_ * 2. <<" (m2).";
-  cout <<"\nfraction of void space due to fractures: "<< fracture_matrix_void_ratio_;
-  cout <<"\ntotal fracture volume of model: "<< FractureVolume() <<" (m3).\n";
-
-  cout <<"\nDFM_PermeabilityAndFluxRatioAnalyzer::DiagonalTensorAnalysis: The equivalent (flow-based upscaling) permeability (m2) of the model is: ";
-  cout <<"\nin the x-direction: " << k_equivalent_[0];
-  cout <<"\nin the y-direction: " << k_equivalent_[1];
-  cout <<"\nin the z-direction: " << k_equivalent_[2];
-  cout << endl;
-  
-  cout <<"\nDFM_PermeabilityAndFluxRatioAnalyzer::DiagonalTensorAnalysis: Contribution of the fractures relative to the matrix: ";
-  cout <<"\nin the x-direction: " << flux_ratio_[0];
-  cout <<"\nin the y-direction: " << flux_ratio_[1];
-  cout <<"\nin the z-direction: " << flux_ratio_[2];
-  cout << endl;
-
-  cout <<"\nDFM_PermeabilityAndFluxRatioAnalyzer::DiagonalTensorAnalysis: The matrix-only permeability (m2) is: ";
-  cout <<"\nin the x-direction: " << matrix_permeability_[0];
-  cout <<"\nin the y-direction: " << matrix_permeability_[1];
-  cout <<"\nin the z-direction: " << matrix_permeability_[2];
-  cout << endl;
-  
 } // end printResultsToScreen
 
 
@@ -264,43 +323,15 @@ void DFM_PermeabilityAndFluxRatioAnalyzer<dim>::PrintResultsToScreen( const char
 template<uint32_t dim>
 void DFM_PermeabilityAndFluxRatioAnalyzer<dim>::WriteResultsToFile( const char* model_name ) const
 {
-  string effective_properties_file_name(model_name);
-  effective_properties_file_name += "-equivalent-properties.text";
-  ofstream  ofs;
-  ofs.open( effective_properties_file_name.c_str(), ios::out|ios::trunc );
+  const string effective_properties_file_name = string(model_name) + "-equivalent-properties.text";
+  ofstream  ofs( effective_properties_file_name.c_str(), ios::out|ios::trunc );
+  if ( !ofs ) {
+       ErrorHandler::Instance().Note( ERROR, "DFM_PermeabilityAndFluxRatioAnalyzer<dim>::WriteResultsToFile",
+                                      "cannot open file '" + effective_properties_file_name + "'; results were only printed to screen." );
+       return;
+    }
+  WriteResults( ofs, model_name );
 
-  double dim_x, dim_y, dim_z;
-  if constexpr ( dim == 3 )
-    ofs <<"Model: '"<< model_name <<", physical dimensions: "<< boundingBox( model_, dim_x, dim_y, dim_z );
-  else if constexpr ( dim == 2 ) {
-     Point<2> xy_min, xy_max;
-     model_.MinMaxCoordinates( xy_min, xy_max );
-     ofs <<"Model: '"<< model_name <<", physical dimensions: ";
-     ofs << xy_max[0]-xy_min[0] <<"m (x=width), "<< xy_max[1]-xy_min[1] <<"m (y=height)."<< endl;
-  }
-  ofs <<"\nP32: "<< fracture_surface_area_ / model_volume_;
-  ofs <<"\nfracture-matrix interface area: "<< fracture_surface_area_ * 2.;
-  ofs <<"\nfraction of void space due to fractures: "<< fracture_matrix_void_ratio_ << endl;
-
-  ofs <<"\nDFM_PermeabilityAndFluxRatioAnalyzer::DiagonalTensorAnalysis: The equivalent permeability (m2) of the model is: ";
-  ofs <<"\nin the x-direction: " << k_equivalent_[0];
-  ofs <<"\nin the y-direction: " << k_equivalent_[1];
-  ofs <<"\nin the z-direction: " << k_equivalent_[2];
-  ofs << endl;
-  
-  ofs <<"\nDFM_PermeabilityAndFluxRatioAnalyzer::DiagonalTensorAnalysis: Contribution of the fractures relative to the matrix: ";
-  ofs <<"\nin the x-direction: " << flux_ratio_[0];
-  ofs <<"\nin the y-direction: " << flux_ratio_[1];
-  ofs <<"\nin the z-direction: " << flux_ratio_[2];
-  ofs << endl;
-
-  ofs <<"\nDFM_PermeabilityAndFluxRatioAnalyzer::DiagonalTensorAnalysis: The matrix-only permeability (m2) is: ";
-  ofs <<"\nin the x-direction: " << matrix_permeability_[0];
-  ofs <<"\nin the y-direction: " << matrix_permeability_[1];
-  ofs <<"\nin the z-direction: " << matrix_permeability_[2];
-  
-  ofs.close();
-  
 } // end WriteResultsToFile
 
 
@@ -393,47 +424,60 @@ double DFM_PermeabilityAndFluxRatioAnalyzer<dim>::RegionVolume( const char* regi
    If the side boundaries of the model_ have defects, the permeability calculation becomes inaccurate.
    This methods detect this and reports boundaries and locations of spurious nodes.
    
-   Assumption: the model_ is box-shaped and only has such boundaries.
+   Assumption: the model_ is box-shaped. The nodes of each of the boundaries LEFT, RIGHT, BOTTOM, TOP, BACK, FRONT
+   must lie on the corresponding plane of the model's bounding box: a node deviating by more than
+   relative_tolerance * (largest extent of the boundary) is a defect. Other (e.g. internal) boundaries and empty
+   boundaries are not checked. Defective boundaries are output to VTU.
    
    @test O.K. SKM 1/11/2013
 */
 template<uint32_t dim>
-bool DFM_PermeabilityAndFluxRatioAnalyzer<dim>::DetectOutOfPlaneNodesAtBoxBoudaries( const char* model__name,
-                                                                                     double relative_tolerance ) const
+bool DFM_PermeabilityAndFluxRatioAnalyzer<dim>::DetectOutOfPlaneNodesAtBoxBoundaries( const char* model_name,
+                                                                                      double relative_tolerance ) const
  {
-    assert( dim == 3 );
-    bool with_boudary_defects(false);
+    bool with_boundary_defects(false);
     VTU_Interface<dim>  vtu_output( model_, "box_boundary_defects" );
-   
-    // For each boundary of the box-shaped model_, find the bounding box which should be a plane.
-    // If there the smallest dimension is larger than 0.1% of the largest one the boundary will be output
-    // and an error will be reported.
-    set<Point<dim> > bpoints;
+    Point<dim> model_min, model_max;
+    model_.MinMaxCoordinates( model_min, model_max );
+
     for ( typename Model<dim>::boundaryConstIterator bit=model_.BoundariesBegin(); bit!=model_.BoundariesEnd(); bit++ )
       {
-         for ( typename vector<Node<dim>*>::const_iterator
-               it=(*bit).second.NodesBegin(); it!=(*bit).second.NodesEnd(); ++it )
-           bpoints.insert( (*it)->Coordinate() );
-        
-         // checking points in the set
-         Point<dim> bdiag = (*bpoints.begin()) - (*bpoints.rbegin());
-         // reporting faulty boundary to VTU file
-         const double box_max = std::max( std::max( fabs(bdiag[0]), fabs(bdiag[1])), fabs(bdiag[2]) );
-         const double max_undulation = box_max * relative_tolerance;
-         if ( fabs(bdiag[0]) > max_undulation && fabs(bdiag[1]) > max_undulation && fabs(bdiag[2]) > max_undulation ) {
-              with_boudary_defects = true;
-              cout <<"\ndetectOutOfPlaneNodesAtBoxBoudaries: Problem: bounding box dimensions of boundary: ";
-              cout << (*bit).first <<"\n";
-              cout <<"\t"<< fabs(bdiag[0]) <<"  "<< fabs(bdiag[1]) <<"  "<< fabs(bdiag[2]) << endl;
-              vtu_output.OutputDataToVTU( model__name, "fluid pressure", (*bit).second, 0 );
+         const BOX_BOUNDARY side = parseBoundary( (*bit).first );
+         if ( side != LEFT && side != RIGHT && side != BOTTOM && side != TOP && side != BACK && side != FRONT ) continue;
+         if ( (*bit).second.NodesBegin() == (*bit).second.NodesEnd() ) continue;
+         vector<double> nrml;
+         Box().UnitNormalTo( side, dim, nrml );
+         uint32_t axis{0U};
+         for ( uint32_t d{0U}; d<dim; ++d ) if ( fabs(nrml[d]) > 0.5 ) axis = d;
+         const double plane = ( nrml[axis] > 0. ) ? model_max[axis] : model_min[axis];
+
+         // true bounding box of the boundary nodes and their maximum distance from the box plane
+         Point<dim> bmin( (*(*bit).second.NodesBegin())->Coordinate() ), bmax( bmin );
+         double max_deviation{0.};
+         for ( auto it=(*bit).second.NodesBegin(); it!=(*bit).second.NodesEnd(); ++it ) {
+              const Point<dim>& xyz = (*it)->Coordinate();
+              for ( uint32_t d{0U}; d<dim; ++d ) {
+                   bmin[d] = std::min( bmin[d], xyz[d] );
+                   bmax[d] = std::max( bmax[d], xyz[d] );
+                }
+              max_deviation = std::max( max_deviation, fabs(xyz[axis] - plane) );
            }
-         bpoints.clear();
+         double extent{0.};
+         for ( uint32_t d{0U}; d<dim; ++d ) extent = std::max( extent, bmax[d] - bmin[d] );
+         if ( max_deviation > relative_tolerance * extent ) {
+              with_boundary_defects = true;
+              cout <<"\nDetectOutOfPlaneNodesAtBoxBoundaries: Problem: nodes of boundary "<< (*bit).first;
+              cout <<" deviate by up to "<< max_deviation <<" m from the bounding-box plane at coordinate "<< plane;
+              cout <<" (tolerance "<< relative_tolerance * extent <<" m); bounding box dimensions of boundary:\n\t";
+              for ( uint32_t d{0U}; d<dim; ++d ) cout << bmax[d] - bmin[d] <<"  ";
+              cout << endl;
+              vtu_output.OutputDataToVTU( model_name, "fluid pressure", (*bit).second, 0 );
+           }
       }
    
-   return with_boudary_defects;
+   return with_boundary_defects;
 
- } // end DetectOutOfPlaneNodesAtBoxBoudaries
-
+ } // end DetectOutOfPlaneNodesAtBoxBoundaries
 
 
 
@@ -516,75 +560,95 @@ double DFM_PermeabilityAndFluxRatioAnalyzer<dim>::IdentifyFractureAndMatrixRegio
 
 
 /**
-    Calculate fluxes across box boundaries, taking lower-dimensional elements into account.
-    
+    Calculate fluxes across box boundaries, taking lower-dimensional elements into account: flux = measure * (v . n).
+
+    The stored "velocity" is the thickness-weighted Darcy velocity (transmissivity * -grad p, see ComputeTransmissivity),
+    so v . n already is the flux per unit area of a volume element face, per unit length of a fracture edge (3D), or
+    the flux through a fracture tip (2D): the thickness must not be applied a second time.
+    1. volume elements (area elements in 2D): the faces of the Boundary object of the target side (this also works for
+       slightly irregular boundaries), measure = face area (edge length in 2D), n = outward normal of the box side;
+    2. lower-dimensional fracture elements: the faces of the perimeter cells of the region "Model" that have fewer corner
+       nodes than dim (fracture edges in 3D, fracture tips in 2D) and lie on the plane of the target side (all corner
+       nodes within 1e-3 of the model extent normal to it):
+       - 3D: measure = edge length, n = in-plane outward normal of the edge (fractures may be inclined to the side);
+             fractures (almost) parallel to the side carry no flux across it and are skipped
+       - 2D: measure = 1, n = outward unit tangent of the fracture element
+
     @attention since the normals of boundary faces are always outward pointing, 
     outgoing fluxes are reported as positive and incoming ones as negative.
     
-    @test OK for volumetric-only meshes.
- 
+    @test homogeneous box: k_equiv equals the matrix permeability; horizontal fault: analytical solution
+          (box_hrz_fault: k_equiv parallel to the fault = k_matrix + k_fault * aperture / height).
 */
 template<uint32_t dim>
 double DFM_PermeabilityAndFluxRatioAnalyzer<dim>::BoxBoundaryFluxFEM( BOX_BOUNDARY target_boundary ) const
  {
     const Region<dim>&  mref(model_.Region("Model"));
     const csmp::Index   v_key = model_.Database().StorageKey("velocity");
-    const csmp::Index   t_key = model_.Database().StorageKey("thickness");
-    double              boundary_flux{0.}, face_area{0.};
+    double              boundary_flux{0.};
     VectorVariable<dim> velo;
-    ScalarVariable      thickness;
-    vector<size_t>      face_nids;
     vector<double>      nrml;
     Box().UnitNormalTo( target_boundary, dim, nrml );
     const Point<dim>    unrml(nrml);
 
-    // for all boundary faces of the region model
-    if constexpr ( dim == 3 ) {
-        for ( auto eidx=mref.InteriorCells(); eidx<mref.Cells(); ++eidx )
-          {
-             // retrieve the velocity that must already be scaled by thickness if lower dimensional elements are used
-             mref.E(eidx)->Read( v_key, velo );
-             mref.E(eidx)->Read( t_key, thickness );
-             // loop over the boundary faces of the elements
-             for ( uint32_t j=0U; j<mref.PerimeterFaces(eidx); ++j )
-               {  // accessing the one or multiple faces of the element that lie on the model boundary
-                  const uint32_t face = mref.PerimeterFace(eidx,j);
-                  // getting the normal to the face and its area
-                  auto fnids = mref.E(eidx)->FE()->CornerNodesOfFace( face );
-                  switch( fnids.size() ) {
-                     case 2: // line
-                         face_area = thickness(); // this is a point or an aperture
-                       break;
-                     case 3: // triangular face
-                         face_area = triangleArea( mref.E(eidx)->N(fnids[0])->Coordinate(),
-                                                   mref.E(eidx)->N(fnids[1])->Coordinate(),
-                                                   mref.E(eidx)->N(fnids[2])->Coordinate() );
-                       break;
-                     case 4: // quadrilateral face
-                         face_area = facetArea4( mref.E(eidx)->N(fnids[0])->Coordinate(),
-                                                 mref.E(eidx)->N(fnids[1])->Coordinate(),
-                                                 mref.E(eidx)->N(fnids[2])->Coordinate(),
-                                                 mref.E(eidx)->N(fnids[3])->Coordinate() );
-                       break;
-                     default: throw csmp::Exception( ERROR, "DFM_PermeabilityAndFluxRatioAnalyzer<dim>::BoxBoundaryFluxFEM",
-                                                    "type of boundary face was not recognised");
-                  }
-              }
+    // 1. faces of the volume (2D: area) elements on the target side
+    const Boundary<dim>& side = model_.Boundary( parseBoundary(target_boundary) );
+    for ( const auto& face : side.CellVector() ) {
+         face->InnerParent()->Read( v_key, velo );
+         boundary_flux += face->Area() * velo.DotProduct( unrml );
+      }
 
-             // computing the face flux Aj v . n
-             boundary_flux += face_area * velo.DotProduct( unrml );
-          }
-       } // 3D
+    // 2. edges (3D) or tips (2D) of lower-dimensional fracture elements on the plane of the target side
+    uint32_t axis{0U};
+    for ( uint32_t d{0U}; d<dim; ++d ) if ( fabs(nrml[d]) > 0.5 ) axis = d;
+    Point<dim> xyz_min, xyz_max;
+    model_.MinMaxCoordinates( xyz_min, xyz_max );
+    const double plane     = ( nrml[axis] > 0. ) ? xyz_max[axis] : xyz_min[axis];
+    const double tolerance = 1.0e-3 * ( xyz_max[axis] - xyz_min[axis] );
+    const double min_projection{1.0e-3};
 
-    // the corresponding boundaries are found
-    if constexpr ( dim == 2 ) {
-         const Boundary<2>& side = model_.Boundary( parseBoundary(target_boundary) );
-         for ( const auto& face : side.CellVector() ) {
-              // retrieve the velocity that must already be scaled by thickness if lower dimensional elements are used
-              face->InnerParent()->Read( v_key, velo );
-              boundary_flux += face->Area() * face->InnerParent()->Read(t_key) * velo.DotProduct( unrml );
+    for ( auto eidx=mref.InteriorCells(); eidx<mref.Cells(); ++eidx )
+      {
+         const auto* eptr = mref.E(eidx);
+         for ( uint32_t j=0U; j<mref.PerimeterFaces(eidx); ++j )
+           {
+              const auto fnids = eptr->FE()->CornerNodesOfFace( mref.PerimeterFace(eidx,j) );
+              // faces of volume elements were integrated above
+              if ( fnids.empty() || fnids.size() >= dim ) continue;
+              bool on_target_side = true;
+              for ( auto n : fnids )
+                if ( fabs( eptr->N(n)->Coordinate()[axis] - plane ) > tolerance ) { on_target_side = false; break; }
+              if ( !on_target_side ) continue;
+
+              // retrieve the velocity that is already scaled by the fracture aperture
+              eptr->Read( v_key, velo );
+              double     measure{0.};
+              Point<dim> face_nrml(unrml);
+              if constexpr ( dim == 3 ) {
+                  // fracture edge: in-plane outward normal = edge x fracture normal, oriented outward
+                  const Point<3U> edge = eptr->N(fnids[1])->Coordinate() - eptr->N(fnids[0])->Coordinate();
+                  const Point<3U> fnormal = crossProduct( Point<3U>( eptr->N(1)->Coordinate() - eptr->N(0)->Coordinate() ),
+                                                          Point<3U>( eptr->N(2)->Coordinate() - eptr->N(0)->Coordinate() ) );
+                  measure   = edge.Length();
+                  face_nrml = crossProduct( edge, fnormal );
+                  if ( face_nrml.Length() == 0. ) continue;
+                  face_nrml.NormalizeLengthTo();
+                  double projection = 0.;
+                  for ( uint32_t d{0U}; d<dim; ++d ) projection += face_nrml[d] * unrml[d];
+                  if ( fabs(projection) < min_projection ) continue;
+                  if ( projection < 0. ) face_nrml *= -1.;
+                }
+              else {
+                  // fracture tip: outward tangent of the line element
+                  const uint32_t other = ( fnids[0] == 0U ) ? 1U : 0U;
+                  face_nrml = eptr->N(fnids[0])->Coordinate() - eptr->N(other)->Coordinate();
+                  if ( face_nrml.Length() == 0. ) continue;
+                  face_nrml.NormalizeLengthTo();
+                  measure = 1.;
+                }
+              boundary_flux += measure * velo.DotProduct( face_nrml );
            }
-      } // end 2D
+      }
 
     return boundary_flux;
 
@@ -705,6 +769,8 @@ template<uint32_t dim>
 double DFM_PermeabilityAndFluxRatioAnalyzer<dim>::EquivalentPermeability( const char* region,
                                                                           double& flux_through_model )
  {
+    // the finite-volume transport needs the finite-volume stencils of the elements
+    if ( model_.Region("Model").Cells() > 0U && model_.Region("Model").E(0)->FV() == nullptr ) model_.InstantiateFiniteVolumes();
     NodeCenteredFiniteVolumeTransport<dim>  advector( region, model_, "porosity", "fluid pressure",
                                                      "velocity", "nodal fluid volume source",
                                                       false, false, "thickness" );
@@ -831,6 +897,7 @@ void DFM_PermeabilityAndFluxRatioAnalyzer<dim>::ComputeVelocityAndVolumeFlux( co
    const csmp::Index fs_key  = model_.Database().StorageKey("flow speed");
    VectorVariable<dim>   velo;
    DenseMatrix<DM_MIN>  DERIV;
+   size_t                without_pore_space{0U};
   
    for ( auto it=ref.CellsBegin(); it!=ref.CellsEnd(); ++it )
       {
@@ -853,15 +920,24 @@ void DFM_PermeabilityAndFluxRatioAnalyzer<dim>::ComputeVelocityAndVolumeFlux( co
          const double volume_flux = velo.Length();
          (*it)->Store( vf_key, makeScalar(PLAIN,volume_flux) );
         
-         // pore velocity (actual velocity with which the fluid moves through the pore/fracture space)
-         double thickness = (*it)->Read( thi_key );
-         velo /= (*it)->Read( phi_key ) * thickness;
+         // pore velocity (actual velocity with which the fluid moves through the pore/fracture space);
+         // undefined without pore space: set to zero there and reported below
+         const double pore_space = (*it)->Read( phi_key ) * (*it)->Read( thi_key );
+         if ( pore_space > 0. ) velo /= pore_space;
+         else {
+              velo = 0.;
+              ++without_pore_space;
+           }
          (*it)->Store( vi_key, velo );
         
          // flow speed (=scalar value of pore velocity) for the generation of flow velocity histograms
          const double flow_speed = velo.Length();
          (*it)->Store( fs_key, makeScalar(PLAIN,flow_speed) );
       }
+   if ( without_pore_space > 0U )
+     ErrorHandler::Instance().Note( WARNING, "DFM_PermeabilityAndFluxRatioAnalyzer<dim>::ComputeVelocityAndVolumeFlux",
+                                    to_string(without_pore_space) + " elements have zero porosity * thickness: "
+                                    "their pore velocity and flow speed are undefined and were set to zero." );
 
 } // end computeVelocityAndVolumeFlux
 
@@ -900,7 +976,7 @@ void DFM_PermeabilityAndFluxRatioAnalyzer<dim>::DiagonalTensorAnalysis( const ch
   
   cout <<"\nDiagonalTensorAnalysis: model_ has a:\n";
   cout <<"\tfracture-matrix interface area, Af, of: "<< (fracture_surface_area_ * 2.) <<" (m2)\n";
-  cout <<"\tP32 of: "<< (fracture_surface_area_*2.) / model_volume_ <<"\n";
+  cout <<"\tP32 (one-sided fracture area per unit volume) of: "<< fracture_surface_area_ / model_volume_ <<"\n";
   cout <<"\tfraction of void space due to fractures: ";
   fracture_matrix_void_ratio_ = FractureMatrixVoidRatio( false );
   cout <<  fracture_matrix_void_ratio_ <<"\n\n";
@@ -959,7 +1035,10 @@ void DFM_PermeabilityAndFluxRatioAnalyzer<dim>::DiagonalTensorAnalysis( const ch
 
       // fluid pressure and velocity calculation
       SteadyStateDiffusor<dim,Element> fluid_pressure( model_, "transmissivity", "fluid pressure", "fluid volume source" );
-      fluid_pressure.IntegrateOver( model_, model_domain );
+      // ComputeSteadyState applies the solver settings for diffusion (CG + GAMG with PETSc): the default GMRES + ILU(0)
+      // leaves the matrix pressure unresolved for fracture-matrix transmissivity contrasts of 1e10 and more
+      // (e.g. box_hrz_fault: in- and outflux differ by 65% across the fault)
+      fluid_pressure.ComputeSteadyState( model_domain );
       ComputeVelocityAndVolumeFlux( "Model" );
       printRangeOfVariable( model_, stdio_, "fluid pressure" );
       printRangeOfVariable( model_, stdio_, "flow speed" );
@@ -996,7 +1075,7 @@ void DFM_PermeabilityAndFluxRatioAnalyzer<dim>::DiagonalTensorAnalysis( const ch
           VectorVariable<dim> zero_velo; zero_velo=0.;
           model_.InputPropertyValue( "velocity", zero_velo );
           SteadyStateDiffusor<dim,Element> matrix_pressure( model_, "transmissivity", "fluid pressure", "fluid volume source" );
-          matrix_pressure.IntegrateOver( mref );
+          matrix_pressure.ComputeSteadyState( mref );
           ComputeVelocityAndVolumeFlux( "matrix" );
           printRangeOfVariable( model_, stdio_, "fluid pressure" );
           printRangeOfVariable( model_, stdio_, "velocity" );
@@ -1006,26 +1085,32 @@ void DFM_PermeabilityAndFluxRatioAnalyzer<dim>::DiagonalTensorAnalysis( const ch
            matrix_flux = xsect_area_ * (matrix_k1 / fluid_viscosity_) * farfield_pf_gradient_;
            matrix_permeability_[i] = matrix_k1;
         }
+      // the fractures cannot reduce the flux: a total flux below the matrix flux is a numerical error
+      // (round-off, e.g. for a model without conductive fractures); beyond 3% it indicates a mesh problem
       if ( matrix_flux > total_flux ) {
-           cerr <<"\n\ttotal flux is smaller than calculated matrix flux: "<< total_flux <<" vs. "<< matrix_flux <<" m3/s.\n";
+           if ( matrix_flux - total_flux > 0.03 * matrix_flux ) {
+                cerr <<"\n\ttotal flux is smaller than calculated matrix flux: "<< total_flux <<" vs. "<< matrix_flux <<" m3/s.\n";
+                csmp_error.Note( ERROR, "DFM_PermeabilityAndFluxRatioAnalyzer::DiagonalTensorAnalysis:",
+                                          "flux computation problem in 'Model' domain; check boundaries in mesh.");
+             }
            k_equivalent_[i] = matrix_permeability_[i];
            total_flux       = matrix_flux;
-           csmp_error.Note( ERROR, "DFM_PermeabilityAndFluxRatioAnalyzer::DiagonalTensorAnalysis:",
-                                     "flux computation problem in 'Model' domain; check boundaries in mesh.");
         }
+      total_flux_[i]  = total_flux;
+      matrix_flux_[i] = matrix_flux;
 
-      // fracture-matrix flux ratio
-      flux_ratio_[i] = (total_flux - matrix_flux) / matrix_flux;
+      // fracture-matrix flux ratio qf/qm, qf = q - qm (infinite if the matrix is impermeable)
+      if ( matrix_flux > 0. )         flux_ratio_[i] = (total_flux - matrix_flux) / matrix_flux;
+      else if ( total_flux > 0. )     flux_ratio_[i] = numeric_limits<double>::infinity();
+      else                            flux_ratio_[i] = 0.;
     
   } // end of loop over three coordinate directions
   
   
   // display effective properties to screen
   PrintResultsToScreen( model_name );
-  // and write them to a file
-  string effective_properties_file_name(model_name);
-  effective_properties_file_name += "-equivalent-properties.text";
-  WriteResultsToFile( effective_properties_file_name.c_str() );
+  // and write them to the file '<model_name>-equivalent-properties.text'
+  WriteResultsToFile( model_name );
   cout <<"\nDFM_PermeabilityAndFluxRatioAnalyzer::DiagonalTensorAnalysis: That's it..."<< endl;
   
 } // end DiagonalTensorAnalysis
@@ -1050,7 +1135,7 @@ void DFM_PermeabilityAndFluxRatioAnalyzer<dim>::FullTensorAnalysis( const char* 
   
   cout <<"\nFullTensorAnalysis: model_ has a:\n";
   cout <<"\tfracture-matrix interface area, Af, of: "<< (fracture_surface_area_ * 2.) <<" (m2)\n";
-  cout <<"\tP32 of: "<< (fracture_surface_area_*2.) / model_volume_ <<"\n";
+  cout <<"\tP32 (one-sided fracture area per unit volume) of: "<< fracture_surface_area_ / model_volume_ <<"\n";
   cout <<"\tfraction of void space due to fractures: ";
   fracture_matrix_void_ratio_ = FractureMatrixVoidRatio( false );
   cout <<  fracture_matrix_void_ratio_ <<"\n\n";
@@ -1072,35 +1157,41 @@ void DFM_PermeabilityAndFluxRatioAnalyzer<dim>::FullTensorAnalysis( const char* 
 // ------------------------------------------------------------------------------------
 //              equivalent permeability tensor: whole model
 // ------------------------------------------------------------------------------------
-    // assuming that the permeability of the model is single-valued
-    const double epsilon = 1e-1 * printRangeOfVariable( model_, stdio_, "permeability" );
-    tensor_k_calculator.PermeabilityTolerance(epsilon);
-    tensor_k_calculator.ComputeEquivalentPermeabilityTensor( model_, "Model" );
+    // tensor components below 1% of the minimum (matrix) permeability are set to zero (default of EquivalentPermeabilityTensor);
+    // a tolerance relative to the maximum permeability (the fractures') would zero realistic equivalent permeabilities
+    const string tensor_file_name = string(model_name) + "-PermTensor.txt";
+    {
+        ofstream file1( tensor_file_name.c_str() );
+        if ( !file1 )
+          throw csmp::Exception( ERROR, "DFM_PermeabilityAndFluxRatioAnalyzer<dim>::FullTensorAnalysis",
+                                 ("cannot open output file " + tensor_file_name).c_str() );
+        // header for the columns written by EquivalentPermeabilityTensor::Out()
+        if constexpr ( dim == 2 ) {
+            file1 << "==========================================================================================================================" << endl;
+            file1 << setw(62)  << "Equivalent Permeability Tensor" << setw(25) << "Orientation" << setw(32) << "Tensor Principal Components" << endl;
+            file1 << setw(4) << "Size" << setw(11) << "Elements" << setw(10) << "kxx" << setw(15) << "kxy" << setw(15) << "kyx" << setw(15) << "kyy" << setw(14) << "(Deg)" << setw(15) << "min" << setw(16) << "max" << endl;
+            file1 << "--------------------------------------------------------------------------------------------------------------------------" << endl;
+        }
+        else {
+            file1 << "======================================================================================================================" << endl;
+            file1 << setw(57) << "Equivalent Permeability Tensor" << setw(50) << "Principal Components" << endl;
+            file1 << setw(25) << "kxx" << setw(21) << "kxy" << setw(19) << "kxz" << endl;
+            file1 << setw(4) << "Size" << setw(10) << "Elements" << setw(11) << "kyx" << setw(21) << "kyy" << setw(19) << "kyz" << setw(24) << "kmin" << setw(20) << "kmax" << endl;
+            file1 << setw(25) << "kzx" << setw(21) << "kzy" << setw(19) << "kzz" << setw(20) << "Trend" << setw(10) << "Plunge" << setw(10) << "Trend" << setw(10) << "Plunge" << endl;
+            file1 << setw(85) << "(trend: clockwise from north = -z; plunge: below horizontal x-z plane, y = up)" << endl;
+            file1 << "----------------------------------------------------------------------------------------------------------------------" << endl;
+        }
+    }
+    // computes the tensor of the region "Model" and appends it to the file
+    tensor_k_calculator.SpecifyOutputFileNames( tensor_file_name );
+    tensor_k_calculator.ComputeEquivalentPermeabilityTensor( model_ );
 
-    Region<dim>& mref(model_.Region("Model"));
-  
-    ofstream file1( (string(model_name)+"PermTensor.txt").c_str() );
-    file1 << "====================================================================================================================== \n";
-    file1 << setw(50) << "Pemeability Tensor" << setw(57) << "Principal Components" << endl;
-    file1 << setw(8) << "No." << setw(16) << "kxx" << setw(21) << "kxy" << setw(20) << "kxz" << endl;
-    file1 << setw(10) << "Elements" << setw(14) << "kyx" << setw(21) << "kyy" << setw(20) << "kyz" << setw(24) << "kmin" << setw(20) << "kmax" << endl;
-    file1 << setw(24) << "kzx" << setw(21) << "kzy" << setw(20) << "kzz" << setw(20) << "Trend" << setw(10) << "Plunge" << setw(10) << "Trend" << setw(10) << "Plunge" << endl;
-    file1 << "====================================================================================================================== \n";
-    // writing the results in output file
-    // 1st line
-    file1 << setw(28) << setprecision(3) << tensor_k_calculator(0,0);
-    file1 << setw(20) << setprecision(3) << tensor_k_calculator(0,1);
-    file1 << setw(20) << setprecision(3) << tensor_k_calculator(0,2) << endl;
-    // 2nd line
-    file1 << setw(8)  << mref.Cells();
-    file1 << setw(20) << setprecision(3) << tensor_k_calculator(1,0);
-    file1 << setw(20) << setprecision(3) << tensor_k_calculator(1,1);
-    file1 << setw(20) << setprecision(3) << tensor_k_calculator(1,2);
-    // 3rd line
-    file1 << setw(28) << setprecision(3) << tensor_k_calculator(2,0);
-    file1 << setw(20) << setprecision(3) << tensor_k_calculator(2,1);
-    file1 << setw(20) << setprecision(3) << tensor_k_calculator(2,2);
-    file1 << "---------------------------------------------------------------------------------------------------------------------- \n";
+    cout <<"\nFullTensorAnalysis: equivalent permeability tensor (m2) of model '"<< model_name <<"':";
+    for ( uint32_t i=0U; i<dim; ++i ) {
+         cout <<"\n\t";
+         for ( uint32_t j=0U; j<dim; ++j ) cout << setw(14) << tensor_k_calculator(i,j);
+      }
+    cout <<"\n\t(principal values and orientations: see file '"<< tensor_file_name <<"')"<< endl;
   
   cout <<"\nDFM_PermeabilityAndFluxRatioAnalyzer::FullTensorAnalysis: That's it..."<< endl;
   

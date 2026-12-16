@@ -1270,17 +1270,10 @@ Forms a Region from a set of region names by using the method MergeRegions.
 template<uint32_t dim, template<uint32_t> class REGION_COMPLEX>
 size_t RegionInterface<dim, REGION_COMPLEX>::FormRegionFrom( const char* regionname, const set<string>& region_names )
 {
-    string output_region( regionname );
-    if ( ContainsRegion( regionname ) ) {
-      cout << "\nModel<" << dim << ">::FormRegionFrom (element numbers): WARNING: region '" << regionname;
-      cout << "' already exists, adding an underscore at end of name: ";
-      output_region += "_";
-      cout << output_region << endl;
-    }
+    // MergeRegions() throws if a region of this name exists already (no silent renaming)
+    this->MergeRegions( region_names, regionname );
 
-    this->MergeRegions( region_names, output_region.c_str() );
-    
-    return this->Region(output_region.c_str()).Cells();
+    return this->Region(regionname).Cells();
 }
 
 
@@ -2004,20 +1997,21 @@ To join dynamically created regions during a simulation.
 If the set of regions is empty or if one of the specified regions does not
 exist, an error or an info message is reported.
 
+@throw csmp::Exception (ERROR) if a region named ensemble_region exists already: the merged region is never
+       renamed silently, so that callers can rely on the name they passed (check with ContainsRegion() and
+       remove the old region with RemoveRegion(), or choose another name), or if no elements were found.
+
 */
 template<uint32_t dim, template<uint32_t> class REGION_COMPLEX>
 void RegionInterface<dim, REGION_COMPLEX>::MergeRegions( const set<string>& input_regions, const char* ensemble_region )
 {
-  string output_region( ensemble_region );
+  const string output_region( ensemble_region );
 
   ErrorHandler& csmp_error( ErrorHandler::Instance() );
 
-  if ( ContainsRegion( ensemble_region ) ) {
-    csmp_error.Note( WARNING, "RegionsInterface<dim,REGION_COMPLEX>::MergeRegions:",
-                       ensemble_region, "output region already exists, adding an underscore to its name." );
-    output_region += "_";
-    cout << output_region << endl;
-  }
+  if ( ContainsRegion( ensemble_region ) )
+    throw csmp::Exception( ERROR, "RegionsInterface<dim,REGION_COMPLEX>::MergeRegions:", ensemble_region,
+                           "a region of this name exists already; merge not performed (remove it first or choose another name)." );
 
   if ( input_regions.empty() ) {
     csmp_error.Note( ERROR, "RegionsInterface<dim,REGION_COMPLEX>::MergeRegions:",
@@ -2062,7 +2056,7 @@ void RegionInterface<dim, REGION_COMPLEX>::MergeRegions( const set<string>& inpu
         it = regionMap_.insert( make_pair( output_region, csmp::Region<dim>( output_region,
                                static_cast<REGION_COMPLEX<dim>*>(this)->Database(), false ) ) );
       if ( !it.second )
-        throw csmp::Exception( WARNING, "RegionsInterface<dim,REGION_COMPLEX>::MergeRegions:",
+        throw csmp::Exception( ERROR, "RegionsInterface<dim,REGION_COMPLEX>::MergeRegions:",
                                output_region.c_str(), "region could not be formed." );
 
       else (*it.first).second.Accumulate( element_ptrs.begin(), element_ptrs.end() );

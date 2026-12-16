@@ -18,6 +18,32 @@ template<uint32_t> class CVE_Patch;
 
 
 /**
+    Flow properties of the element of a control volume element, as the two-phase flow model returns them for the
+    saturation of that element: kept on the control volume element by TwoPhaseElementBasedTransport::FlowProperties(),
+    so that the saturation functions are evaluated once per element and state instead of once per face.
+*/
+struct CVE_FlowProperties
+{
+    double    permeability           = 0.;
+    double    densityWetting         = 0.;
+    double    densityNonWetting      = 0.;
+    double    viscosityWetting       = 0.;
+    double    viscosityNonWetting    = 0.;
+    double    mobilityWetting        = 0.; ///< relative permeability / viscosity
+    double    mobilityNonWetting     = 0.; ///< relative permeability / viscosity
+    double    capillaryPressure      = 0.;
+    double    saturationWetting      = 0.;
+    double    saturationNonWetting   = 0.;
+    /// @name state for which the values hold
+    //@{
+    double    oilSaturationKey       = 0.; ///< value of the oil saturation variable of the element
+    double    waterSaturationKey     = 0.; ///< value of the water saturation variable of the element
+    uint64_t  generation             = 0U; ///< 0: never computed
+    //@}
+};
+
+
+/**
     A finite volume of the transport scheme: one finite element (surface or line element), or a node where line
     elements meet (zero-dimensional volume).
 
@@ -64,6 +90,8 @@ public:
     CVE_Patch<dim>*                             Patch(size_t patch_number);
     typename std::vector<CVE_Patch<dim>*>::iterator      PatchesBegin();
     typename std::vector<CVE_Patch<dim>*>::iterator      PatchesEnd();
+    /// storage for the flow properties of the element; filled and checked by TwoPhaseElementBasedTransport::FlowProperties()
+    CVE_FlowProperties&                         FlowPropertiesStorage() const { return flowProperties_; }
     
 private:
     static size_t                    controlVolumeElementID_Counter_;
@@ -77,6 +105,7 @@ private:
     unsigned char                    elementDimension_;
     bool                             active_;
     std::vector<CVE_Patch<dim>*>     parentPatches_;
+    mutable CVE_FlowProperties       flowProperties_; // see TwoPhaseElementBasedTransport::FlowProperties()
     
 
 };

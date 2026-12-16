@@ -1578,6 +1578,29 @@ if(BUILD_DFM_TOOLKIT)
     endforeach()
     unset(_dfm_dim)
 
+    # unit tests (non-interactive): convert the box_hrz_fault test case and compare the equivalent permeability,
+    # flux ratio qf/qm etc. with the analytical solution; the test copies its input into its own run directory
+    if(BUILD_TESTING)
+        add_executable(csmp_DFM_unit_tests
+                "${DFM_TOOLKIT_DIR}/source/DFM_Simulator_UnitTest_main.cpp"
+                "${DFM_TOOLKIT_DIR}/source/DFM_PermeabilityAndFluxRatioAnalyzer_Test.cpp"
+                "${CMAKE_CURRENT_SOURCE_DIR}/tests/Test.cpp"
+                "${CMAKE_CURRENT_SOURCE_DIR}/tests/TestSuite.cpp"
+        )
+        set_target_properties(csmp_DFM_unit_tests PROPERTIES
+                CXX_STANDARD_REQUIRED ON
+                CXX_EXTENSIONS        OFF
+        )
+        target_include_directories(csmp_DFM_unit_tests PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/tests")
+        target_link_libraries(csmp_DFM_unit_tests PRIVATE csmp_DFM_toolkit)
+
+        set(DFM_UNIT_TEST_RUN_DIR "${CMAKE_CURRENT_BINARY_DIR}/DFM_unit_tests_run")
+        file(MAKE_DIRECTORY "${DFM_UNIT_TEST_RUN_DIR}")
+        add_test(NAME csmp_DFM_unit_tests
+                 COMMAND csmp_DFM_unit_tests "${DFM_TOOLKIT_DIR}/test_data/box_hrz_fault_model2"
+                 WORKING_DIRECTORY "${DFM_UNIT_TEST_RUN_DIR}")
+    endif()
+
 endif() # BUILD_DFM_TOOLKIT
 
 

@@ -11,12 +11,17 @@
 #include <cassert>
 #include "CSMP_mathUtilities.h"
 #include "DeformationInducedPermeability.h"
+#include "Exception.h"
 
 namespace csmp {
 
+/// @param max_aperture  cap (m, > 0) on the average fracture aperture phi / fracture intensity
 DeformationInducedPermeability::DeformationInducedPermeability( double max_aperture )
  : max_aperture_(max_aperture)
  {
+    // a cap of zero would silently remove the fracture contribution from all permeability estimates
+    if ( !(max_aperture > 0.) )
+      throw csmp::Exception( ERROR, "DeformationInducedPermeability:", "the maximum fracture aperture must be positive." );
  }
 
 
@@ -52,7 +57,7 @@ double  DeformationInducedPermeability::AverageAperture( double phi, double frac
 
 
 /// from multiple fractures which all have the same aperture
-double DeformationInducedPermeability::keff_UniformAperture( double phi, double matrix_k, double frac_intensity ) const
+double DeformationInducedPermeability::KeffUniformAperture( double phi, double matrix_k, double frac_intensity ) const
 {
   assert( matrix_k > 0. );
   assert( phi > 0. );
@@ -69,7 +74,7 @@ double DeformationInducedPermeability::keff_UniformAperture( double phi, double 
 
 
 /// Kozeny-Carman permeability at high porosity from mean breccia fragment size and tortuosity
-double DeformationInducedPermeability::kKC_BrecciaFromFragSize( double phi, double matrix_k, double meanFragSize, double tau ) const 
+double DeformationInducedPermeability::KozenyCarmanBrecciaPermeability( double phi, double matrix_k, double meanFragSize, double tau ) const 
 {
   assert( phi > 0. );
   assert( matrix_k > 0. );
@@ -88,7 +93,7 @@ double DeformationInducedPermeability::kKC_BrecciaFromFragSize( double phi, doub
 
 
 
-/**  k_FaultCoreBreccia
+/**  FaultCoreBrecciaPermeability
 
      function generates k values as function of max-breccia k and distance from fault core.
      In core and plateau region, the thickness of which can be controlled by 
@@ -96,7 +101,7 @@ double DeformationInducedPermeability::kKC_BrecciaFromFragSize( double phi, doub
      k = kmax, but at a greater distance k descreases expontentially up to zero at 
      periphery
 */
-double DeformationInducedPermeability::k_FaultCoreBreccia( double halfThickness, double x,
+double DeformationInducedPermeability::FaultCoreBrecciaPermeability( double halfThickness, double x,
                                                            double plateau_factor, double kmax ) const
 {
   assert( halfThickness > 0.01 );
@@ -112,7 +117,7 @@ double DeformationInducedPermeability::k_FaultCoreBreccia( double halfThickness,
 
 
 
-/**  k_DamageZoneFracture
+/**  DamageZoneFracturePermeability
 
      Generates from kmax, k values that follow a Gaussian distribution with 
      increasing distance from the fault zone. 
@@ -123,7 +128,7 @@ double DeformationInducedPermeability::k_FaultCoreBreccia( double halfThickness,
      zone at which k values near kmax are realized. 
 
 */
-double DeformationInducedPermeability::k_DamageZoneFracture( double halfThickness, double x,
+double DeformationInducedPermeability::DamageZoneFracturePermeability( double halfThickness, double x,
                                                              double skewness_factor, double kmax ) const
 {
   assert( halfThickness > 0.01 );

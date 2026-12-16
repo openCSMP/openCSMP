@@ -111,11 +111,14 @@ PressureSolver<dim, CELL>::PressureSolver( Model<dim>& sg, bool with_gravity, bo
       throw csmp::Exception( FATAL_ERROR, "PressureSolver<dim>::(constructor):",
                       "capillary term", "variable must be a vector placed on the element." );
 
-    // Linear solver: the pressure matrix is symmetric positive definite, and its coefficients span many orders of
-    // magnitude (wells and fractures against tight rock). PETSc's general default, GMRES + ILU(0), does not converge
-    // for such matrices; conjugate gradients with algebraic multigrid preconditioning do (see PETSc_Settings.h).
+    // Linear solver: the coefficients of the pressure matrix span many orders of magnitude (wells and fractures against
+    // tight rock). PETSc's general default, GMRES + ILU(0), does not converge for such matrices: ILU(0) is too weak a
+    // preconditioner, algebraic multigrid (GAMG) is needed. The matrix is symmetric positive definite, but conjugate
+    // gradients are not used with GAMG here: in long runs of the InjectorProducer example CG stopped now and then with
+    // KSP_DIVERGED_INDEFINITE_PC, because the multigrid cycle is not guaranteed to be a positive definite operator.
+    // GMRES does not require that, and was not slower on that example.
 #if defined(CSMP_WITH_PETSC_SOLVER) && !defined(CSMP_WITH_DUNE_ISTL)
-    solver_.GetSolverSettings()->SetKSPType( "cg" );
+    solver_.GetSolverSettings()->SetKSPType( "gmres" );
     solver_.GetSolverSettings()->SetPCType( "gamg" );
 #endif
 

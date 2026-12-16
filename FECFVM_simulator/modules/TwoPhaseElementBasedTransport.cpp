@@ -1032,26 +1032,57 @@ void TwoPhaseElementBasedTransport<dim>::FindUpstreamProperties(const double& fa
 
 
 template<uint32_t dim>
+const CVE_FlowProperties& TwoPhaseElementBasedTransport<dim>::FlowProperties(const ControlVolumeElement<dim>& cve,
+                                                                             TwoPhaseModel<dim>& flow_model) const
+{
+    CVE_FlowProperties& p(cve.FlowPropertiesStorage());
+    const Element<dim>& e(*const_cast<ControlVolumeElement<dim>&>(cve).E());
+    const double so(e.Read(oilSaturationKey_));
+    const double sw(e.Read(waterSaturationKey_));
+
+    if (p.generation != flowPropertiesGeneration_ || p.oilSaturationKey != so || p.waterSaturationKey != sw)
+    {
+        flow_model.Initialize(e);
+        flow_model.EffectiveSaturation();
+        p.permeability         = flow_model.Permeability();
+        p.densityWetting       = flow_model.DensityWettingPhase();
+        p.densityNonWetting    = flow_model.DensityNonWettingPhase();
+        p.viscosityWetting     = flow_model.ViscosityWettingPhase();
+        p.viscosityNonWetting  = flow_model.ViscosityNonWettingPhase();
+        p.mobilityWetting      = flow_model.MobilityPhase(1U);
+        p.mobilityNonWetting   = flow_model.MobilityPhase(2U);
+        p.capillaryPressure    = flow_model.pc_Phase();
+        p.saturationWetting    = flow_model.Saturation(1U);
+        p.saturationNonWetting = flow_model.Saturation(2U);
+        p.oilSaturationKey     = so;
+        p.waterSaturationKey   = sw;
+        p.generation           = flowPropertiesGeneration_;
+    }
+    return p;
+}
+
+
+
+
+template<uint32_t dim>
 double TwoPhaseElementBasedTransport<dim>::CalculateOilFluxInteriorLineFace(ElementFace<dim>& face, TwoPhaseModel<dim>& flow_model)
 {
 
-    flow_model.Initialize(*(face.InsideCVE()->E()));
-    flow_model.EffectiveSaturation();
-    const double perm_in(flow_model.Permeability());
-    const double ro_w_in(flow_model.DensityWettingPhase());
-    const double ro_o_in(flow_model.DensityNonWettingPhase());
-    const double lambda_w_in(flow_model.MobilityPhase(1U));
-    const double lambda_o_in(flow_model.MobilityPhase(2U));
-    const double pc_in(flow_model.pc_Phase());
+    const CVE_FlowProperties& fp1(this->FlowProperties(*(face.InsideCVE()), flow_model));
+    const double perm_in(fp1.permeability);
+    const double ro_w_in(fp1.densityWetting);
+    const double ro_o_in(fp1.densityNonWetting);
+    const double lambda_w_in(fp1.mobilityWetting);
+    const double lambda_o_in(fp1.mobilityNonWetting);
+    const double pc_in(fp1.capillaryPressure);
 
-    flow_model.Initialize(*(face.OutsideCVE()->E()));
-    flow_model.EffectiveSaturation();
-    const double perm_out(flow_model.Permeability());
-    const double ro_w_out(flow_model.DensityWettingPhase());
-    const double ro_o_out(flow_model.DensityNonWettingPhase());
-    const double lambda_w_out(flow_model.MobilityPhase(1U));
-    const double lambda_o_out(flow_model.MobilityPhase(2U));
-    const double pc_out(flow_model.pc_Phase());
+    const CVE_FlowProperties& fp2(this->FlowProperties(*(face.OutsideCVE()), flow_model));
+    const double perm_out(fp2.permeability);
+    const double ro_w_out(fp2.densityWetting);
+    const double ro_o_out(fp2.densityNonWetting);
+    const double lambda_w_out(fp2.mobilityWetting);
+    const double lambda_o_out(fp2.mobilityNonWetting);
+    const double pc_out(fp2.capillaryPressure);
 
     const double capillary_grad(withCapillary_ ? face.PropertyValue(1U) * (pc_out - pc_in) : 0.);
     const double perm(2. / (1. / perm_out + 1. / perm_in));
@@ -1116,13 +1147,12 @@ double TwoPhaseElementBasedTransport<dim>::CalculateOilFluxBoundaryLineFace(Elem
         return face.PropertyValue(0U) * lambda_o_in / (lambda_w_in + lambda_o_in + EPSILON_);
 */
         
-        flow_model.Initialize(*(face.InsideCVE()->E()));
-        flow_model.EffectiveSaturation();
-        const double perm_in(flow_model.Permeability());
-        const double ro_w_in(flow_model.DensityWettingPhase());
-        const double ro_o_in(flow_model.DensityNonWettingPhase());
-        const double lambda_w_in(flow_model.MobilityPhase(1U));
-        const double lambda_o_in(flow_model.MobilityPhase(2U));
+        const CVE_FlowProperties& fp3(this->FlowProperties(*(face.InsideCVE()), flow_model));
+        const double perm_in(fp3.permeability);
+        const double ro_w_in(fp3.densityWetting);
+        const double ro_o_in(fp3.densityNonWetting);
+        const double lambda_w_in(fp3.mobilityWetting);
+        const double lambda_o_in(fp3.mobilityNonWetting);
 //        const double pc_in(flow_model.pc_Phase());
 
         double lambda_w, lambda_o;
@@ -1177,15 +1207,14 @@ double TwoPhaseElementBasedTransport<dim>::CalculateOilFluxInteriorPointFace(Ele
 
         for (size_t n = 0U; n < face.InsideCVE()->Neighbors(); ++n)
         {
-            flow_model.Initialize(*(face.InsideCVE()->Neighbor(n)->E()));
-            flow_model.EffectiveSaturation();
+            const CVE_FlowProperties& fp4(this->FlowProperties(*(face.InsideCVE()->Neighbor(n)), flow_model));
 
-            vis_w_avg += flow_model.ViscosityWettingPhase();
-            vis_o_avg += flow_model.ViscosityNonWettingPhase();
-            ro_w_in += flow_model.DensityWettingPhase();
-            ro_o_in += flow_model.DensityNonWettingPhase();
-            pc_in += flow_model.pc_Phase() * flow_model.Permeability();
-            perm_in += flow_model.Permeability();
+            vis_w_avg += fp4.viscosityWetting;
+            vis_o_avg += fp4.viscosityNonWetting;
+            ro_w_in += fp4.densityWetting;
+            ro_o_in += fp4.densityNonWetting;
+            pc_in += fp4.capillaryPressure * fp4.permeability;
+            perm_in += fp4.permeability;
 
         }
 
@@ -1212,43 +1241,40 @@ double TwoPhaseElementBasedTransport<dim>::CalculateOilFluxInteriorPointFace(Ele
             lambda_w_in = 1. / vis_w_avg;
         }
 
-        flow_model.Initialize(*(face.OutsideCVE()->E()));
-        flow_model.EffectiveSaturation();
+        const CVE_FlowProperties& fp5(this->FlowProperties(*(face.OutsideCVE()), flow_model));
 
-        perm_out = flow_model.Permeability();
-        ro_w_out = flow_model.DensityWettingPhase();
-        ro_o_out = flow_model.DensityNonWettingPhase();
-        lambda_w_out = flow_model.MobilityPhase(1U);
-        lambda_o_out = flow_model.MobilityPhase(2U);
-        pc_out = flow_model.pc_Phase();
+        perm_out = fp5.permeability;
+        ro_w_out = fp5.densityWetting;
+        ro_o_out = fp5.densityNonWetting;
+        lambda_w_out = fp5.mobilityWetting;
+        lambda_o_out = fp5.mobilityNonWetting;
+        pc_out = fp5.capillaryPressure;
 
     }
     else
     {
-        flow_model.Initialize(*(face.InsideCVE()->E()));
-        flow_model.EffectiveSaturation();
+        const CVE_FlowProperties& fp6(this->FlowProperties(*(face.InsideCVE()), flow_model));
 
-        perm_in = flow_model.Permeability();
-        ro_w_in = flow_model.DensityWettingPhase();
-        ro_o_in = flow_model.DensityNonWettingPhase();
-        lambda_w_in = flow_model.MobilityPhase(1U);
-        lambda_o_in = flow_model.MobilityPhase(2U);
-        pc_in = flow_model.pc_Phase();
+        perm_in = fp6.permeability;
+        ro_w_in = fp6.densityWetting;
+        ro_o_in = fp6.densityNonWetting;
+        lambda_w_in = fp6.mobilityWetting;
+        lambda_o_in = fp6.mobilityNonWetting;
+        pc_in = fp6.capillaryPressure;
 
         double vis_w_avg(0.);
         double vis_o_avg(0.);
 
         for (size_t n = 0U; n < face.OutsideCVE()->Neighbors(); ++n)
         {
-            flow_model.Initialize(*(face.OutsideCVE()->Neighbor(n)->E()));
-            flow_model.EffectiveSaturation();
+            const CVE_FlowProperties& fp7(this->FlowProperties(*(face.OutsideCVE()->Neighbor(n)), flow_model));
 
-            vis_w_avg += flow_model.ViscosityWettingPhase();
-            vis_o_avg += flow_model.ViscosityNonWettingPhase();
-            ro_w_out += flow_model.DensityWettingPhase();
-            ro_o_out += flow_model.DensityNonWettingPhase();
-            pc_out += flow_model.pc_Phase() * flow_model.Permeability();
-            perm_out += flow_model.Permeability();
+            vis_w_avg += fp7.viscosityWetting;
+            vis_o_avg += fp7.viscosityNonWetting;
+            ro_w_out += fp7.densityWetting;
+            ro_o_out += fp7.densityNonWetting;
+            pc_out += fp7.capillaryPressure * fp7.permeability;
+            perm_out += fp7.permeability;
 
         }
 
@@ -1320,15 +1346,14 @@ void TwoPhaseElementBasedTransport<dim>::TransportAcrossZeroDimensionalCVE_Faces
 
     for (size_t n = 0U; n < cve.Neighbors(); ++n)
     {
-        flow_model.Initialize(*(cve.Neighbor(n)->E()));
-        flow_model.EffectiveSaturation();
+        const CVE_FlowProperties& fp8(this->FlowProperties(*(cve.Neighbor(n)), flow_model));
 
-        vis_w_avg += flow_model.ViscosityWettingPhase();
-        vis_o_avg += flow_model.ViscosityNonWettingPhase();
-        ro_w_avg += flow_model.DensityWettingPhase();
-        ro_o_avg += flow_model.DensityNonWettingPhase();
-        pc_avg += flow_model.pc_Phase() * flow_model.Permeability();
-        perm_avg += flow_model.Permeability();
+        vis_w_avg += fp8.viscosityWetting;
+        vis_o_avg += fp8.viscosityNonWetting;
+        ro_w_avg += fp8.densityWetting;
+        ro_o_avg += fp8.densityNonWetting;
+        pc_avg += fp8.capillaryPressure * fp8.permeability;
+        perm_avg += fp8.permeability;
     }
 
     vis_w_avg /= cve.Neighbors();
@@ -1359,14 +1384,13 @@ void TwoPhaseElementBasedTransport<dim>::TransportAcrossZeroDimensionalCVE_Faces
 
     for (size_t n = 0U; n < cve.Neighbors(); ++n)
     {
-        flow_model.Initialize(*(cve.Neighbor(n)->E()));
-        flow_model.EffectiveSaturation();
-        const double perm_out(flow_model.Permeability());
-        const double ro_w_out(flow_model.DensityWettingPhase());
-        const double ro_o_out(flow_model.DensityNonWettingPhase());
-        const double lambda_w_out(flow_model.MobilityPhase(1U));
-        const double lambda_o_out(flow_model.MobilityPhase(2U));
-        const double pc_out(flow_model.pc_Phase());
+        const CVE_FlowProperties& fp9(this->FlowProperties(*(cve.Neighbor(n)), flow_model));
+        const double perm_out(fp9.permeability);
+        const double ro_w_out(fp9.densityWetting);
+        const double ro_o_out(fp9.densityNonWetting);
+        const double lambda_w_out(fp9.mobilityWetting);
+        const double lambda_o_out(fp9.mobilityNonWetting);
+        const double pc_out(fp9.capillaryPressure);
 
         const double capillary_grad(withCapillary_ ? cve.Face(n)->PropertyValue(1U) * cve.FaceNormalDirection(n) * (pc_out - pc_avg) : 0.);
         const double perm(2. / (1. / perm_out + 1. / perm_avg));
@@ -1406,6 +1430,9 @@ double TwoPhaseElementBasedTransport<dim>::Transport(double total_time_increment
                                                        TwoPhaseModel<dim>& flow_model)
 {
     std::cout << "\nTwoPhaseElementBasedTransport<" << dim << ">::Transport()\n";
+
+    // material and fluid properties may have changed since the last call
+    InvalidateFlowProperties();
 
     double normal_changes(setup_.NormalSaturationChanges());
     double max_changes(setup_.MaximumSaturationChanges());
@@ -1481,10 +1508,9 @@ double TwoPhaseElementBasedTransport<dim>::Transport(double total_time_increment
             for (typename std::vector<ControlVolumeElement<dim> >::iterator cveit = transportModelRef_.CVEsBegin();
                 cveit != transportModelRef_.PointCVEsBegin(); ++cveit)
             {
-                flow_model.Initialize(*(cveit->E()));
-                flow_model.EffectiveSaturation();
-                const double lambda_w(flow_model.MobilityPhase(1U));
-                const double lambda_o(flow_model.MobilityPhase(2U));
+                const CVE_FlowProperties& fp10(this->FlowProperties(*(cveit), flow_model));
+                const double lambda_w(fp10.mobilityWetting);
+                const double lambda_o(fp10.mobilityNonWetting);
 
                 const double oil_source_sink(cveit->Volume() * (cveit->E()->Read(oilInjRateKey_) +
                                                cveit->E()->Read(totalProdRateKey_) * 
@@ -1523,10 +1549,9 @@ double TwoPhaseElementBasedTransport<dim>::Transport(double total_time_increment
             for (typename std::vector<ControlVolumeElement<dim> >::iterator cveit = transportModelRef_.PerimeterCVEsBegin();
                 cveit != transportModelRef_.PerimeterPointCVEsBegin(); ++cveit)
             {
-                flow_model.Initialize(*(cveit->E()));
-                flow_model.EffectiveSaturation();
-                const double lambda_w(flow_model.MobilityPhase(1U));
-                const double lambda_o(flow_model.MobilityPhase(2U));
+                const CVE_FlowProperties& fp11(this->FlowProperties(*(cveit), flow_model));
+                const double lambda_w(fp11.mobilityWetting);
+                const double lambda_o(fp11.mobilityNonWetting);
 
                 const double oil_source_sink(cveit->Volume() * (cveit->E()->Read(oilInjRateKey_) +
                     cveit->E()->Read(totalProdRateKey_) * 

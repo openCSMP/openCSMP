@@ -25,19 +25,76 @@ namespace csmp {
 
 /**
     Background permeability of tectonically-active portions of the continental crust  
-   (Manning and Ingebritsen, 1999, Rev. Geophysics 37, 127-150) 
+   (Manning and Ingebritsen, 1999, Rev. Geophysics 37, 127-150):  log10 k = -14 - 3.2 log10( z / km )
    
-    returns permeability (m2) as a function of subsurface depth (m).
-    
+    returns permeability (m2) as a function of subsurface depth z (TVD, m > 0).
 */
-inline double  background_k_ManningIngebritsen99( double subsurface_depth )
+double  backgroundPermeabilityManningIngebritsen99( double subsurface_depth )
 {
-   assert( subsurface_depth > 1.0e-5 );
+   if ( !(subsurface_depth > 0.) )
+     throw csmp::Exception( ERROR, "backgroundPermeabilityManningIngebritsen99:", "subsurface depth (TVD) must be positive." );
    double temp = std::log10(0.001 * subsurface_depth);
    return std::pow( 10., -14. - 3.22 * temp);
 }
 
 
+
+namespace {
+
+/// converts the stored value of the variable 'failure' to the code of the library enum FAILURE
+FAILURE failureCode( double failure_variable_value )
+ {
+    const long code = std::lround( failure_variable_value );
+    if ( code < static_cast<long>(COMPRESSIVE) or code > static_cast<long>(MODE1_FRACTURE) )
+      throw csmp::Exception( ERROR, "FaultFlowPropertyCalculator:", "'failure' diagnostics were not recognized (valid range: -1 to 4)." );
+    return static_cast<FAILURE>( code );
+ }
+
+
+/// range of a set of values and the normalised position w = (v - min)/(max - min) in [0,1] of a value in it
+struct ValueRange {
+   void   Add( double v ) { min_ = std::min( min_, v ); max_ = std::max( max_, v ); n_++; }
+   bool   Empty() const { return n_ == 0U; }
+   /// clamped to [0,1]; 0.5 if the range vanishes (or is empty)
+   double Weight( double v ) const {
+       const double range = max_ - min_;
+       if ( n_ == 0U or !(range > 1.0e-12 * std::max( fabs(max_), 1. )) ) return 0.5;
+       return std::clamp( (v - min_) / range, 0., 1. );
+     }
+   double  min_{DBL_MAX}, max_{-DBL_MAX};
+   size_t  n_{0U};
+};
+
+
+/// weighted harmonic mean of two positive permeabilities, weight w in [0,1] given to k1
+double harmonicMean( double w, double k1, double k2 )
+ {
+    return 1. / ( w / k1 + (1. - w) / k2 );
+ }
+
+
+/// unit normal of a surface (3D) or line (2D) element; in 2D (map view, y = north) returned as (nx, 0, -ny) in 3D
+template<uint32_t dim>
+Point<3U> unitNormalOf( const Element<dim>* e )
+ {
+    if constexpr ( dim == 3 ) {
+         if ( e->FE_Type() == ISOPARAMETRIC_LINEAR_QUADRILATERAL )
+           return normalAtFacetCenter( e->N(0)->Coordinate(), e->N(1)->Coordinate(),
+                                       e->N(2)->Coordinate(), e->N(3)->Coordinate() );
+         if ( e->FE_Type() == ISOPARAMETRIC_LINEAR_TRIANGLE )
+           return normalOfTriangle( e->N(0)->Coordinate(), e->N(1)->Coordinate(), e->N(2)->Coordinate() );
+      }
+    else if constexpr ( dim == 2 ) {
+         if ( e->FE_Type() == ISOPARAMETRIC_LINEAR_BAR ) {
+              const Point<2U> n = e->UnitNormal();
+              return Point<3U>( n[0], 0., -n[1] );
+           }
+      }
+    throw csmp::Exception( ERROR, "FaultFlowPropertyCalculator: attempt to compute the normal of an element that is not a fault/fracture element",
+                           "(surface element in 3D, line element in 2D)." );
+ }
+
+} // end anonymous namespace
 
 
 
@@ -282,18 +339,14 @@ void FaultFlowPropertyCalculator<dim>::CalculateTipAndCenterLineDistances( Model
 Evaluates shear-, normal- and effective stress acting on fractures, then evaluate failure criteria.
 
 Evaluates failure potential of fracture- or fault planes from the in situ stress
-using the method 'IsCriticallyStressed()'.
+using the method 'EvaluateFailureCriteria()', which sets the variable 'failure' to a code
+of the library enum csmp::FAILURE (see there for the criteria and their precedence).
 
-Failure criteria: the variable 'failure' is used that can assume the following values:
+Input variables are read from each region: 'shear modulus', 'Poissons ratio', 'Youngs modulus',
+'tensile strength', 'friction coefficient', 'cohesion', 'unconfined compressive strength'.
 
-                  0 -> stable state
-                  1 -> opening of pre-existing fracture
-                  2 -> tensile failure
-                  3 -> frictional sliding
-                  4 -> shear failure
-                 -1 -> compaction failure
-                 
-Input variables used are supplied via MechanicalProperties object:
+The isostatic stress offset of each element relative to the stress measurement is computed from
+InSituStress::SampleLocation() (see EvaluateFailureCriteria()); set it before calling this method.
 
 */
 template<uint32_t dim>
@@ -301,26 +354,16 @@ void FaultFlowPropertyCalculator<dim>::EvaluateStressesAndFailurePotential( Mode
                                                                             const set<string>& fractures,
                                                                             const InSituStress& stress )
  {
-    Standard_IO_Handler  stdio;
     ErrorHandler&  csmp_error( ErrorHandler::Instance() );
    
-    // assessing compatibility of stress measurement location with model position
-    Point<dim>    model_barycenter = centerOfGravity( model );
-    Point<3>      stress_measurement_location = stress.SampleLocation();
-    InSituStress  stress_state(stress);
-    // if the location of the models barycenter is offset by more than 100 meter relative to stress measurement
-    // the user is given the choice to offset the location
+    // informing the user about the vertical offset of the stress measurement from the model barycenter
     if constexpr ( dim == 3 ) {
-          double offset = model_barycenter.DistanceTo(stress_measurement_location);
-          if (  offset > 100. ) {
-               csmp_error.Note( WARNING, "FaultFlowPropertyCalculator<dim>::EvaluateStressesAndFailurePotential:",
-                                 "location of in situ stress measurement is offset by more than 100-m from model barycenter");
-            
-               cout <<"\n\tThe provide stress measurement location is vertically offset by "<< offset <<" m from model barycenter.";
-               if ( stdio.YesNo("\tDo you want to reset stress measurement location to model barycenter for this run") ) {
-                    stress_state.Depth( model_barycenter[1] );
-                 }
-            }
+          const Point<dim> model_barycenter = centerOfGravity( model );
+          const double offset = fabs( model_barycenter[1] - stress.SampleLocation()[1] );
+          if ( offset > 100. )
+            cout <<"\nFaultFlowPropertyCalculator<dim>::EvaluateStressesAndFailurePotential: the stress measurement (y = "
+                 << stress.SampleLocation()[1] <<") is vertically offset by "<< offset <<" m from the model barycenter;"
+                 <<" stresses are extrapolated with rho g dy (rho = "<< stress.Density() <<" kg/m3).\n";
       }
    
     // input variables
@@ -333,34 +376,30 @@ void FaultFlowPropertyCalculator<dim>::EvaluateStressesAndFailurePotential( Mode
     const csmp::Index  coh_key(model.Database().StorageKey("cohesion"));
    
     // resetting all failure modes
-    model.InputPropertyValue( "failure", makeScalar(INIT_COND,0.) );
+    model.InputPropertyValue( "failure", makeScalar(INIT_COND,static_cast<double>(NONE)) );
    
     for ( set<string>::const_iterator ft=fractures.begin(); ft!=fractures.end(); ++ft )
       {
          csmp::Region<dim>&    gref = model.Region((*ft).c_str());
+         // number of spatial element dims in region, highest element dim
          pair<int32_t,int32_t> region_dim = gref.ElementSpatialDimensions();
-         if constexpr ( dim == 3 ) {
-             // highest element dim          number of spatial element dims in region
-             if ( region_dim.second != 2U or region_dim.first != 1U )
-               csmp_error.Note( ERROR, "FaultFlowPropertyCalculator<dim>::EvaluateStressesAndFailurePotential:",
-                                (*ft).c_str(), "failure criteria can only be evaluated on surface elements; nothing was done for this region");
-           }
-         else if constexpr ( dim == 2 ) {
-             if ( region_dim.second != 1U or region_dim.first != 1U )
-               csmp_error.Note( ERROR, "FaultFlowPropertyCalculator<dim>::EvaluateStressesAndFailurePotential:",
-                                (*ft).c_str(), "failure criteria can only be evaluated on line elements; nothing was done for this region");
+         if ( region_dim.first != 1 or region_dim.second != static_cast<int32_t>(dim) - 1 ) {
+              csmp_error.Note( ERROR, "FaultFlowPropertyCalculator<dim>::EvaluateStressesAndFailurePotential:", (*ft).c_str(),
+                               (dim == 3) ? "failure criteria can only be evaluated on surface elements; nothing was done for this region"
+                                          : "failure criteria can only be evaluated on line elements; nothing was done for this region" );
+              continue;
            }
 
          // read mechanical properties from regions
          // ---------------------------------------
          double  G = gref.Read( sxy_key );            // G = shear modulus = modulus of rigidity
          double  nu = gref.Read( Poi_key );           // nu = Poisson's ratio
-         // double  E(2. * G*(1.-nu));                // E = Young's modulus derived from shear modulus (Mavko & Dvorkin)
          double  E = gref.Read( E_key );              // E = Young's modulus
-         double  K(G*((2.*(1.+nu))/(3.*(1.-2.*nu)))); // K = bulk modulus = compressibility
+         double  K(G*((2.*(1.+nu))/(3.*(1.-2.*nu)))); // K = bulk modulus = 2G(1+nu)/(3(1-2nu))
          double  TS = gref.Read( Ts_key );            // TS = tensile strength
          double  mu  = gref.Read( fric_key );         // mu = friction coefficient
          MechanicalProperties  rprops( E, K, nu, TS, mu );
+         rprops.G_ = G;
          rprops.C_ = gref.Read( coh_key );            // C = cohesive strength
          rprops.UCS_ = gref.Read( UCS_key );          // UCS = unconfined compressive strength
 
@@ -368,7 +407,7 @@ void FaultFlowPropertyCalculator<dim>::EvaluateStressesAndFailurePotential( Mode
          // --------------------------------------
          // failure potential called 'failure' is assessed element by element considering
          // "overburden stress", "shear stress", "normal stress", "effective stress", "failure", "slip patch area"
-         IsCriticallyStressed( model, rprops, (*ft).c_str(), stress_state );
+         EvaluateFailureCriteria( model, rprops, (*ft).c_str(), stress );
         
       } // end region loop
       
@@ -381,32 +420,29 @@ void FaultFlowPropertyCalculator<dim>::EvaluateStressesAndFailurePotential( Mode
 
 
 
-/**  DilatationFromFarFieldStress
+/**  EvaluateFailureAndDilatation
 
 Evaluates failure potential of fracture- or fault planes from the in situ stress
-using the method 'IsCriticallyStressed'.
-
-Failure criteria: the variable 'failure' is used that can assume the following values:
-
-                  0 -> stable state
-                  1 -> opening of pre-existing fracture
-                  2 -> tensile failure
-                  3 -> frictional sliding
-                  4 -> shear failure
-                 -1 -> compaction failure
-
+using the method 'EvaluateFailureCriteria()' (codes of csmp::FAILURE in variable 'failure').
 
 Calculation of fault dilatation
-
-Estimates of fault dilation are limited by the user-defined maximum of fault porosity.
+-------------------------------
 
 Based on the assumption that fault width is determined by Riedel shears 
-(second or third order fractures that branch at the friction angle into the rock 
-adjacent to the fault trace), their length is calculated from the fault zone 
-thickness and their aperture, using the extended Mode I criterion from
-Cruikshank et al. (1991).
+(second or third order fractures that branch at the friction angle phi = atan(mu) into the rock
+adjacent to the fault trace), the length of a fracture that traverses the half-width w/2 of the
+fault zone at the angle phi is
 
-Results are returned into the variable 'dilatation'.
+     L = (w/2) / sin(phi)
+
+and its volume (thus the dilatation of the fault zone with the given 'fracture intensity')
+is calculated with the opening-mode fracture model (OpeningModeFracture::Dilatation(), extended
+Mode I criterion of Cruikshank et al., 1991) from the normal stress, the fluid pressure and the
+shear stress: in opening/tensile failure the Mode I volume governs, in sliding/shear failure
+(where the effective normal stress is compressive) the Mode II (shear) volume.
+Compressive failure destroys the porosity down to a residual value (negative dilatation).
+
+Results are returned into the variable 'dilatation'. The fault zone width w is read from 'thickness'.
 
 @attention for the algorithms to work properly each fracture or fault region
 must only include discontiguous structures, ie., not conjugate crossing or 
@@ -433,21 +469,32 @@ void FaultFlowPropertyCalculator<dim>::EvaluateFailureAndDilatation( Model<dim>&
 
     const double     phi_residual(0.00001);
     double           dilatation(0.);
-   
+    size_t           elements_without_width(0U);
+
+    // friction angle at which the Riedel fractures branch from the fault trace
+    const double  sin_friction_angle = std::sin( std::atan( rprops.mu_ ) );
+    if ( sin_friction_angle <= 0. )
+      throw csmp::Exception( ERROR, "FaultFlowPropertyCalculator<dim>::EvaluateFailureAndDilatation:",
+                             "the friction coefficient must be positive." );
+
     // 1. constructing a Mode I fracture, that is later used to evaluate the dilatation
     //    of Riedel shears and fractures traversing the fault at the friction angle
     // ----------------------------------------------------------------------------
     //                            length   Poisson's ratio, Young's modulus
     OpeningModeFracture  fracture( 100.,   rprops.nu_,       rprops.E_ );
 
-    // initializing the variables 'dilatation' and 'failure' to zero
-    model.InputPropertyValue( "dilatation", makeScalar(INIT_COND,0.) );
-    model.InputPropertyValue( "failure", makeScalar(INIT_COND,0.) );
+    // initializing the variables 'dilatation' and 'failure' to zero on the faults passed in only, so that results of
+    // calls for other faults (e.g. a fault-by-fault evaluation with different rock properties) are kept
+    for ( const auto& fault : faults ) {
+          model.Region( fault.c_str() ).InputPropertyValue( "dilatation", makeScalar(INIT_COND,0.) );
+          model.Region( fault.c_str() ).InputPropertyValue( "failure", makeScalar(INIT_COND,static_cast<double>(NONE)) );
+       }
     if ( recompute_hydrostatic_fluid_pressure ) {
           cout <<"\nFaultFlowPropertyCalculator<dim>::EvaluateFailureAndDilatation: ";
           cout <<"To compute hydrostatic pf gradient; enter fluid pressure at model top (Pa): ";
           double pf_model_top;
-          cin >> pf_model_top;
+          if ( !(cin >> pf_model_top) )
+            throw csmp::Exception( ERROR, "FaultFlowPropertyCalculator<dim>::EvaluateFailureAndDilatation:", "could not read fluid pressure." );
           CalculateLinearFluidPressure( model, pf_model_top, 1000. );
           cout <<"\n\n\tRecomputed 'fluid pressure' assuming it is hydrostatic (rho_f=1000kg/m3).\n";
           printRangeOfVariable( model,"fluid pressure", true );
@@ -462,61 +509,54 @@ void FaultFlowPropertyCalculator<dim>::EvaluateFailureAndDilatation( Model<dim>&
 
          // diagnosing failure potential of current element
          // computes: "overburden stress", "shear stress", "normal stress", "effective stress", "failure", "slip patch area"
-         IsCriticallyStressed( model, rprops, (*ft).c_str(), stress );
+         EvaluateFailureCriteria( model, rprops, (*ft).c_str(), stress );
 
          const auto it_end(gref.CellsEnd());
          for ( auto it=gref.CellsBegin(); it!=it_end; ++it )
            {
               // reading variable 'failure' to guide dilatation calculation
-              long failure_type = static_cast<long>((*it)->Read( fai_key ));
-              double syy = (*it)->Read( sn_key );
-              double sxy = (*it)->Read( sxy_key );
-              ScalarVariable pf;
-              (*it)->PropertyValueAtBaryCenter( pf_key, pf );
-              double phi = (*it)->Read( phi_key );
+              const FAILURE failure_type = failureCode( (*it)->Read( fai_key ) );
              
-              // calculating length of fault-traversing fractures that are used as proxy for fault
-              //  length = sin(friction angle) / fault half-width
-              const double fault_half_width = (*it)->Read( thi_key ) / 2.;
-              const double length = sin(rprops.alpha_) / fault_half_width;
-              // setting length of fracture object
-              fracture.Length( length );
-              // reading fracture intensity that is used later
-              const double frac_intensity   = (*it)->Read( int_key );
-
               // case 1: if fault patch is stable there is no dilatation
-              if ( failure_type == 0 ) (*it)->Store( dil_key, makeScalar(PLAIN,0.) );
-             
+              if ( failure_type == NONE ) {
+                   (*it)->Store( dil_key, makeScalar(PLAIN,0.) );
+                   continue;
+                }
               // case 2: compressive failure is assumed to destroy current porosity down to residual value
               //         this is used to calculate negative dilatation
-              else if ( failure_type == -1 ) {
-                   dilatation = -(phi-phi_residual);
+              if ( failure_type == COMPRESSIVE ) {
+                   dilatation = -std::max( 0., (*it)->Read( phi_key ) - phi_residual );
                    (*it)->Store( dil_key, makeScalar(PLAIN,dilatation) );
+                   continue;
                 }
-              // case 3: dilatation by fracture opening or tensile failure
-              //         Idea: dilatation is due to aperture changes in network
-              //               of mode I fractures with given intensity
-              //              (to calculate this, a block of rock with a size of the largest fracture is assumed)
-              else if ( (failure_type == 1 or failure_type == 2) ) {
-                   // calculating maximum dilatation of fault, ignoring shear stress
-                   // (using syy + pf = sse,  sxy = 0)
-                   dilatation = fracture.Dilatation( frac_intensity, pf(), syy, sxy );
-                   (*it)->Store( dil_key, makeScalar(PLAIN,dilatation) );
+
+              // case 3: opening / tensile failure (Mode I governs) or sliding / shear failure (Mode II governs):
+              //         dilatation due to the volume of a network of fault-traversing fractures with given intensity
+              //         (to calculate this, a block of rock with a size of the fracture length is assumed)
+              // length of the fault-traversing fractures: L = (w/2) / sin(friction angle)
+              const double fault_half_width = (*it)->Read( thi_key ) / 2.;
+              if ( fault_half_width <= 0. ) {
+                   elements_without_width++;
+                   (*it)->Store( dil_key, makeScalar(PLAIN,0.) );
+                   continue;
                 }
-              // case 4: dilatation during slip or shear-failure
-              //         Idea: effective stress control, but only 1/2 of max phi can be realized
-              else if ( (failure_type == 3 or failure_type == 4) ) {
-                   // calculating maximum dilatation of fault in shear, ignoring opening
-                   const double shear_stress = fabs((*it)->Read( sxy_key ));
-                   dilatation = fracture.Dilatation( frac_intensity, 0., 0., shear_stress );
-                   (*it)->Store( dil_key, makeScalar(PLAIN,dilatation) );
-                }
-              else
-              throw csmp::Exception( ERROR, "FaultFlowPropertyCalculator<dim>::EvaluateFailureAndDilatation:",
-                                    "'failure' diagnostics were not recognized (valid range: -1-4).");
+              fracture.Length( fault_half_width / sin_friction_angle );
+
+              const double syy = (*it)->Read( sn_key );
+              const double shear_stress = fabs( (*it)->Read( sxy_key ) );
+              const double frac_intensity = std::max( 0., (*it)->Read( int_key ) );
+              ScalarVariable pf;
+              (*it)->PropertyValueAtBaryCenter( pf_key, pf );
+
+              dilatation = fracture.Dilatation( frac_intensity, pf(), syy, shear_stress );
+              (*it)->Store( dil_key, makeScalar(PLAIN,dilatation) );
            }
         
       } // end region loop
+
+    if ( elements_without_width > 0U )
+      ErrorHandler::Instance().Note( WARNING, "FaultFlowPropertyCalculator<dim>::EvaluateFailureAndDilatation:",
+                                     "failed elements without 'thickness' (fault zone width) were assigned zero dilatation." );
       
  } // end EvaluateFailureAndDilatation
 
@@ -528,8 +568,16 @@ void FaultFlowPropertyCalculator<dim>::EvaluateFailureAndDilatation( Model<dim>&
 /**
     Semi-analytic aperture model that uses maximum fracture dimension to compute constant aperture value
     that gets stored to variable 'thickness'.
+
+    The aperture is the maximum (center) opening of the elliptical crack of Cruikshank et al. (1991),
+    eqn. 4a with x = 0 (plane strain, Pollard & Segall 1987), with compressive stress positive:
+
+        W = 2 (pf - syy) (1 - nu) a / G
+
+    where a = largest tipline distance of the fracture (half-length) and G = shear modulus. This is the
+    same relation as in VariableFractureApertureFromCruikshankModel() (note 2(1-nu)/G = 4(1-nu^2)/E).
     
-    Input parameters read from the model: 'tipline distance', 'failure', 'Youngs modulus', 'Poissons ratio', 'normal stress', 'fluid pressure'
+    Input parameters read from the model: 'tipline distance', 'failure', 'shear modulus', 'Poissons ratio', 'normal stress', 'fluid pressure'
 
     Output parameters written to model: aperture called 'thickness' and 'permeability'
     
@@ -547,42 +595,35 @@ void FaultFlowPropertyCalculator<dim>::ConstantFractureApertureFromCruikshankMod
     ScalarVariable     pf;
     // regional properties
     const csmp::Index  Poi_key(model.Database().StorageKey("Poissons ratio"));
-    const csmp::Index  E_key(model.Database().StorageKey("Youngs modulus"));
+    const csmp::Index  G_key(model.Database().StorageKey("shear modulus"));
     // output variables
     const csmp::Index  thi_key(model.Database().StorageKey("thickness")); // = aperture
     const csmp::Index  kef_key(model.Database().StorageKey("permeability"));
     double           radius_min, radius_max;
    
-    // 2. apply failure criteria on all fault surface elements and calculate
-    //    the dilatation of critically stressed fault segments
-    // -------------------------------------------------------
     for ( set<string>::const_iterator ft=fractures.begin(); ft!=fractures.end(); ++ft )
       {
          csmp::Region<dim>&  gref = model.Region((*ft).c_str());
          // getting the size of the fractures
          gref.MinMaxOf( "tipline distance", radius_min, radius_max );
-         // Young's modulus E is also equivalent to:  2 G (1 + nu), see Mavko et al. p. 23
-         const double E_modulus = gref.Read( E_key );
-
-         // Mode I fracture model, that is later used to evaluate the dilatation fractures
-         // ------------------------------------------------------------------------------
-         //                             length           Poisson's ratio,  Young's modulus
-         OpeningModeFracture  fracture( 2. * radius_max, gref.Read(Poi_key),  E_modulus );
+         const double nu = gref.Read( Poi_key );
+         const double G  = gref.Read( G_key ); // shear modulus
 
          const auto it_end(gref.CellsEnd());
          for ( auto it=gref.CellsBegin(); it!=it_end; ++it )
            {
               // reading variable 'failure' to guide dilatation calculation
-              double failure_type = (*it)->Read( fai_key );
+              const FAILURE failure_type = failureCode( (*it)->Read( fai_key ) );
 
-              // computing aperture in center: since effective stress is already known pf is ignored
-              if ( failure_type > 0. ) {
-                   double syy = (*it)->Read( syy_key );
-                   double original_aperture = (*it)->Read( thi_key );
+              // computing aperture in center of failed (sliding, sheared, opened) fractures
+              if ( failure_type > NONE ) {
+                   const double syy = (*it)->Read( syy_key );
+                   const double original_aperture = (*it)->Read( thi_key );
                    (*it)->PropertyValueAtBaryCenter( pf_key, pf );
-                   // fracture aperture stored as thickness
-                   double apt = fracture.CenterAperture( pf(), syy );
-                   (*it)->Store( thi_key, makeScalar( (*it)->Status(thi_key), apt=std::max( apt, original_aperture ) ) );
+                   // fracture aperture stored as thickness (Cruikshank et al. 1991, eqn. 4a at x = 0)
+                   const double W = 2. * (pf() - syy) * ((1. - nu) / G) * radius_max;
+                   const double apt = std::max( W, original_aperture );
+                   (*it)->Store( thi_key, makeScalar( (*it)->Status(thi_key), apt ) );
                    // fracture permeability from parallel-plate law
                    (*it)->Store( kef_key, makeScalar( (*it)->Status(kef_key), (apt*apt)/12. ) );
                 }
@@ -599,11 +640,11 @@ void FaultFlowPropertyCalculator<dim>::ConstantFractureApertureFromCruikshankMod
 
 
 
-
 /**
      Semi-analytic aperture model computing values from distance to fracture tip and centerline
 
      fracture opening, W = aperture: Cruikshank et al., 91, p. 873, eqn. 4a, but compressive stress is positive
+     (plane strain, Pollard & Segall 1987, p. 300; mu = shear modulus)
 
      dx = distance from the center of the fracture
      r  = frac_radius_max
@@ -614,10 +655,11 @@ void FaultFlowPropertyCalculator<dim>::ConstantFractureApertureFromCruikshankMod
         
         U = 2. * sxy * ((1. - nu) / mu) * sqrt(r * r - dx * dx)
      
-     applying Moab rule, U/W = -0.4: Cruikshank et al., 91, p. 873, eqn. 4c
-     to get minimum dilatation due to shear:
+     The ratio of the displacements equals the ratio of the driving stresses, U/W = sxy/(syy+p) (eqn. 4c);
+     for the kinked faulted joint of their Fig. 5 (Moab Member, Arches N.P.) U/W ~ -0.4, i.e., |W| = |U| / 0.4.
+     This 'Moab' ratio is used to get the minimum dilatation due to shear:
      
-     W = std::max( W, U * UW_ratio );
+        W = std::max( W, |U| / 0.4 );
  
      @attention the minimum aperture is limited to the original aperture value.
 */
@@ -637,12 +679,10 @@ void FaultFlowPropertyCalculator<dim>::VariableFractureApertureFromCruikshankMod
     // output variables
     const csmp::Index  thi_key(model.Database().StorageKey("thickness")); // = aperture
     const csmp::Index  kef_key(model.Database().StorageKey("permeability"));
-    ScalarVariable     x;
     double           radius_min, radius_max;
    
-    // apply failure criteria on all fault surface elements and calculate
-    // the dilatation of critically stressed fault segments
-    const double  UW_ratio(0.4);  // Moab rule, Cruikshank et al., 1991, p.873 used to compute minimum dilatation by shear
+    // |U|/|W| = 0.4: Cruikshank et al., 1991, p. 873, eqn. 4c, used to compute minimum dilatation by shear
+    const double  UW_ratio(0.4);
 
     for ( set<string>::const_iterator ft=fractures.begin(); ft!=fractures.end(); ++ft )
       {
@@ -659,33 +699,31 @@ void FaultFlowPropertyCalculator<dim>::VariableFractureApertureFromCruikshankMod
          for ( auto it=gref.CellsBegin(); it!=it_end; ++it )
            {
               // reading variable 'failure' to guide dilatation calculation
-              double failure_type = (*it)->Read( fai_key );
+              const FAILURE failure_type = failureCode( (*it)->Read( fai_key ) );
              
-              // computing aperture in center: fluid pressure is treated as negative as it counteracts normal stress
+              // computing aperture: fluid pressure is treated as negative as it counteracts normal stress
               // Note: if there is no dilatation, the original aperture is kept
-              if ( failure_type > 0. ) {
+              if ( failure_type > NONE ) {
                    const double syy = (*it)->Read( syy_key );
                    const double sxy = (*it)->Read( sxy_key );
-
-                   // fracture opening, W: Cruikshank et al., 91, p. 873, eqn. 4a, but compressive stress is positive
-                   double original_aperture((*it)->Read(thi_key));
+                   const double original_aperture((*it)->Read(thi_key));
 
                    // interpolating fluid pressure to fracture center
                    (*it)->PropertyValueAtBaryCenter( pf_key, pf );
 
-                   // distance from the tipline of the fracture
-                   double dx = std::max( 0., radius_max - (*it)->Read(tdx_key) );
-                   double W = 2. * (-syy + pf()) * ((1. - nu) / mu) * sqrt(radius_max * radius_max - dx * dx);
-                   
+                   // distance from the center of the fracture
+                   const double dx = std::max( 0., radius_max - (*it)->Read(tdx_key) );
+                   const double half_chord = sqrt( std::max( 0., radius_max * radius_max - dx * dx ) );
+                   // fracture opening, W: Cruikshank et al., 91, p. 873, eqn. 4a, but compressive stress is positive
+                   double W = 2. * (-syy + pf()) * ((1. - nu) / mu) * half_chord;
                    // fracture shear displacement, U: Cruikshank et al., 91, p. 873, eqn. 4b
-                   double U = 2. * sxy * ((1. - nu) / mu) * sqrt(radius_max * radius_max - dx * dx);
-                   
-                   // exact Moab rule, U/W = -0.4: Cruikshank et al., 91, p. 873, eqn. 4c
-                   // used to get minimum dilatation due to shear
-                   W = std::max( W, U * UW_ratio );
+                   const double U = 2. * sxy * ((1. - nu) / mu) * half_chord;
+                   // Moab ratio |U/W| = 0.4: Cruikshank et al., 91, p. 873, eqn. 4c (minimum dilatation due to shear)
+                   W = std::max( W, fabs(U) / UW_ratio );
                 
                    // limiting minimum aperture by original value, TODO: is there a better way?
-                   (*it)->Store( thi_key, makeScalar( (*it)->Status(thi_key), W=std::max( W, original_aperture ) ) );
+                   W = std::max( W, original_aperture );
+                   (*it)->Store( thi_key, makeScalar( (*it)->Status(thi_key), W ) );
 
                    // fracture permeability from parallel-plate law
                    (*it)->Store( kef_key, makeScalar( (*it)->Status(kef_key), (W*W)/12. ) );
@@ -699,7 +737,6 @@ void FaultFlowPropertyCalculator<dim>::VariableFractureApertureFromCruikshankMod
   
   
   
-
 
 
 /**
@@ -727,12 +764,10 @@ void FaultFlowPropertyCalculator<dim>::VariableApertureForElongatedFractures( Mo
     // output variables
     const csmp::Index  thi_key(model.Database().StorageKey("thickness")); // = aperture
     const csmp::Index  kef_key(model.Database().StorageKey("permeability"));
-    ScalarVariable     tx, cx;
     double           radius_min, radius_max;
    
-    // apply failure criteria on all fault surface elements and calculate
-    // the dilatation of critically stressed fault segments
-    const double  UW_ratio(0.4);  // Moab rule, Cruikshank et al., 1991, p.873 used to compute minimum dilatation by shear
+    // |U|/|W| = 0.4: Cruikshank et al., 1991, p. 873, eqn. 4c, used to compute minimum dilatation by shear
+    const double  UW_ratio(0.4);
 
     for ( set<string>::const_iterator ft=fractures.begin(); ft!=fractures.end(); ++ft )
       {
@@ -749,33 +784,31 @@ void FaultFlowPropertyCalculator<dim>::VariableApertureForElongatedFractures( Mo
          for ( auto it=gref.CellsBegin(); it!=it_end; ++it )
            {
               // reading variable 'failure' to guide dilatation calculation
-              double failure_type = (*it)->Read( fai_key );
+              const FAILURE failure_type = failureCode( (*it)->Read( fai_key ) );
              
-              // computing aperture in center: fluid pressure is treated as negative as it counteracts normal stress
+              // computing aperture: fluid pressure is treated as negative as it counteracts normal stress
               // Note: if there is no dilatation, the original aperture is kept
-              if ( failure_type > 0. ) {
+              if ( failure_type > NONE ) {
                    const double syy = (*it)->Read( syy_key );
                    const double sxy = (*it)->Read( sxy_key );
-
-                   // fracture opening, W: Cruikshank et al., 91, p. 873, eqn. 4a, but compressive stress is positive
-                   double original_aperture((*it)->Read(thi_key));
+                   const double original_aperture((*it)->Read(thi_key));
                 
                    // interpolating fluid pressure to fracture center
                    (*it)->PropertyValueAtBaryCenter( pf_key, pf );
 
                    // distance from the center of the fracture
-                   double dx = std::max( 0., (*it)->Read(cdx_key) );
-                   double W = 2. * (-syy + pf()) * ((1. - nu) / mu) * sqrt(radius_max * radius_max - dx * dx);
-                   
+                   const double dx = std::max( 0., (*it)->Read(cdx_key) );
+                   const double half_chord = sqrt( std::max( 0., radius_max * radius_max - dx * dx ) );
+                   // fracture opening, W: Cruikshank et al., 91, p. 873, eqn. 4a, but compressive stress is positive
+                   double W = 2. * (-syy + pf()) * ((1. - nu) / mu) * half_chord;
                    // fracture shear displacement, U: Cruikshank et al., 91, p. 873, eqn. 4b
-                   double U = 2. * sxy * ((1. - nu) / mu) * sqrt(radius_max * radius_max - dx * dx);
-                   
-                   // exact Moab rule, U/W = -0.4: Cruikshank et al., 91, p. 873, eqn. 4c
-                   // used to get minimum dilatation due to shear
-                   W = std::max( W, U * UW_ratio );
+                   const double U = 2. * sxy * ((1. - nu) / mu) * half_chord;
+                   // Moab ratio |U/W| = 0.4: Cruikshank et al., 91, p. 873, eqn. 4c (minimum dilatation due to shear)
+                   W = std::max( W, fabs(U) / UW_ratio );
                 
                    // limiting minimum aperture by original value, TODO: is there a better way?
-                   (*it)->Store( thi_key, makeScalar( (*it)->Status(thi_key), W=std::max( W, original_aperture ) ) );
+                   W = std::max( W, original_aperture );
+                   (*it)->Store( thi_key, makeScalar( (*it)->Status(thi_key), W ) );
 
                    // fracture permeability from parallel-plate law
                    (*it)->Store( kef_key, makeScalar( (*it)->Status(kef_key), (W*W)/12. ) );
@@ -789,10 +822,6 @@ void FaultFlowPropertyCalculator<dim>::VariableApertureForElongatedFractures( Mo
 
 
 
-
-  
-  
-  
   
   
 /**
@@ -822,20 +851,16 @@ void FaultFlowPropertyCalculator<dim>::CompressiveFailureAperture( Model<dim>& m
          const auto it_end(gref.CellsEnd());
          for ( auto it=gref.CellsBegin(); it!=it_end; ++it )
            {
-              // reading variable 'failure' to guide dilatation calculation
-              long failure_type = static_cast<long>((*it)->Read( fai_key ));
-             
-              // case 1: compressive failure is assumed to destroy current porosity down to residual value
-              //         this is used to calculate negative dilatation
-              if ( failure_type == -1 ) {
+              // compressive failure is assumed to destroy current porosity down to residual value
+              if ( failureCode( (*it)->Read( fai_key ) ) == COMPRESSIVE ) {
                    if ( first_call ) {
-                        cout <<"\nFaultFlowPropertyCalculator<dim>::ClosureAperture: detected compressive failure.\n";
+                        cout <<"\nFaultFlowPropertyCalculator<dim>::CompressiveFailureAperture: detected compressive failure.\n";
                         cout <<"will assign closure aperture, porosity and permeability of: ";
                         cout << closure_aperture <<" m, "<< phi_residual <<" X, "<< k_residual <<" m2, respectively.\n";
                         first_call=false;
                      }
-                   (*it)->Store( thi_key, makeScalar((*it)->Status(kef_key),closure_aperture) );
-                   (*it)->Store( phi_key, makeScalar((*it)->Status(kef_key),phi_residual) );
+                   (*it)->Store( thi_key, makeScalar((*it)->Status(thi_key),closure_aperture) );
+                   (*it)->Store( phi_key, makeScalar((*it)->Status(phi_key),phi_residual) );
                    (*it)->Store( kef_key, makeScalar((*it)->Status(kef_key),k_residual) );
                    elements_failed_under_compression++;
                 }
@@ -843,7 +868,7 @@ void FaultFlowPropertyCalculator<dim>::CompressiveFailureAperture( Model<dim>& m
       } // end region loop
    
       if ( elements_failed_under_compression > 0U )
-        cout <<"\nFaultFlowPropertyCalculator<dim>::ClosureAperture: compacted "<< elements_failed_under_compression <<" failed fracture elements.\n";
+        cout <<"\nFaultFlowPropertyCalculator<dim>::CompressiveFailureAperture: compacted "<< elements_failed_under_compression <<" failed fracture elements.\n";
 
  } // end CompressiveFailureAperture
 
@@ -855,14 +880,32 @@ void FaultFlowPropertyCalculator<dim>::CompressiveFailureAperture( Model<dim>& m
 
 
 
-
   /**  PermeabilityFromStressAndDilatation
   
-       Calculates fault permeability from distance to tip, fault size, effective stress, porosity and dilatation.
-       The permeability of tectonically active continental crust (Manning & Ingebritsen, 1999, Rev. Geophys.)
-       is used as an initial guess of the fault permeability. 
-       
-       @attention the method assumes that the y-coordinate of the model = TVD
+       Calculates fault permeability from distance to tip (or fault throw), fault size, effective stress, porosity
+       and dilatation. The permeability of tectonically active continental crust (Manning & Ingebritsen, 1999, Rev. Geophys.)
+       at the TVD of each element is used as background permeability:
+       in 3D the TVD is InSituStress::DepthAt(y) (y = elevation of the element barycenter),
+       in 2D (map view) all elements are at the TVD InSituStress::Depth() of the stress measurement.
+
+       Treatment by failure mode (codes of csmp::FAILURE in 'failure'):
+
+       - COMPRESSIVE:                       k = background k
+       - NONE:                              harmonic mean of the dilatation k and background k, weighted by w
+       - FRICTIONAL_SLIDING, SHEAR_FRACTURE: harmonic mean of the dilatation k and 100 x background k, weighted by w
+       - TENSILE_OPENING, MODE1_FRACTURE:   dilatation k
+
+       The weight w in [0,1] is the shear stress normalised by its range on the stable (resp. slipping) elements
+       of the fault: w = (tau - tau_min) / (tau_max - tau_min). Where this set is empty, the range of all elements
+       of the fault is used; if the range vanishes, w = 0.5.
+
+       Breccia: the 'permeability' on the fault plane is a mix of 90 % fracture and 10 % breccia permeability where
+       the fault has a fault core (breccia), else the fracture permeability. A fault core is assumed where the
+       cumulative fault displacement D exceeds 30 m. If the element variable 'fault throw' is defined and positive
+       on the fault, D = throw / sin(dip) (dip slip; dip from the element normal, sin(dip) >= 0.1; in 2D D = throw).
+       Otherwise displacement is estimated from the fault size: faults smaller than 3 km (D ~ 0.01 L = 30 m,
+       displacement-length scaling, e.g. Kim & Sanderson 2005) and the parts closer than 500 m to the fault tip
+       contain no breccia.
        
        @param max_aperture  is used to put a cap on fracture permeability when integrating the aperture-frequency
                             histogram for permeability.
@@ -872,6 +915,7 @@ void FaultFlowPropertyCalculator<dim>::CompressiveFailureAperture( Model<dim>& m
 template<uint32_t dim>
 void FaultFlowPropertyCalculator<dim>::PermeabilityFromStressAndDilatation( Model<dim>& model,
                                                                             const set<string>& faults,
+                                                                            const InSituStress& stress,
                                                                             double max_aperture,
                                                                             double flow_tortuosity,
                                                                             bool compute_halo_permeability )
@@ -884,8 +928,11 @@ void FaultFlowPropertyCalculator<dim>::PermeabilityFromStressAndDilatation( Mode
       const csmp::Index  tld_key(model.Database().StorageKey("tipline distance"));
       const csmp::Index  sss_key(model.Database().StorageKey("shear stress"));
       const csmp::Index  dil_key(model.Database().StorageKey("dilatation"));
-// USE DISPLACEMENT FROM SKUA in future, to replace 'tipline distance'
-//      csmp::Index  dis_key(model.Database().StorageKey("cumulative fault displacement"));
+      // optional: fault throw (m) as displacement measure
+      const bool         throw_defined = model.Database().IsDefined("fault throw") and
+                                         model.Database().Type("fault throw") == SCALAR and
+                                         model.Database().Placement("fault throw") == ELEMENT;
+      const csmp::Index  thr_key = throw_defined ? model.Database().StorageKey("fault throw") : csmp::Index();
       // output variables
       const csmp::Index   kfr_key(model.Database().StorageKey("fracture permeability"));
       const csmp::Index   kbr_key(model.Database().StorageKey("fault breccia permeability"));
@@ -894,12 +941,19 @@ void FaultFlowPropertyCalculator<dim>::PermeabilityFromStressAndDilatation( Mode
       // array variable with 6 entries to represent potential k variation across fault zone
       const csmp::Index   kfz_key = (compute_halo_permeability==true) ? model.Database().StorageKey("fault zone permeability") : csmp::Index();
 
-      // 0. setting model up for computation, initializing fluid pressure
+      // 0. setting model up for computation
       model.InputPropertyValue( "fracture permeability", makeScalar(INIT_COND,0.) );
       model.InputPropertyValue( "fault breccia permeability", makeScalar(INIT_COND,0.) );
      
       DeformationInducedPermeability  permCalculator(max_aperture);
       const double modeOfFragmentSize(0.03); // (m), = mode of mineral fragments making up the fault breccia / proto-cataclasite
+      const double min_porosity(1.0e-5);
+      const double max_porosity(0.5);
+      const double min_tvd(1.);              // the Manning & Ingebritsen relation diverges at the surface
+      const double breccia_displacement(30.); // (m) cumulative displacement above which a fault core (breccia) is assumed
+      const double breccia_fault_size(3000.); // (m) fault size used as proxy if no displacement data are available
+      const double breccia_tip_distance(500.);// (m) no breccia closer than this distance to the fault tip
+      size_t       elements_with_breccia(0U), elements_total(0U);
      
       // for all faults
       for ( set<string>::const_iterator ft=faults.begin(); ft!=faults.end(); ++ft ) 
@@ -907,352 +961,181 @@ void FaultFlowPropertyCalculator<dim>::PermeabilityFromStressAndDilatation( Mode
            // for each fault
            csmp::Region<dim>&  gref = model.Region((*ft).c_str());
            const double  fault_size = gref.Read( fsz_key );
-           assert( fault_size > 0. );
            ScalarVariable  tip_distance;
           
-           // 0. establishing the range of shear stress on elements that did not fail
-           double shear_stress_min(1e9), shear_stress_max(0.);
-           for ( auto it=gref.CellsBegin(); it!=gref.CellsEnd(); ++it )
-             // if the fault element is not critically stressed failure=0
-             if ( fabs((*it)->Read( FAILURE_key )) < numeric_limits<double>::epsilon() ) {
-                   const double  shear_stress = (*it)->Read( sss_key );
-                   shear_stress_min = std::min( shear_stress_min, shear_stress );
-                   shear_stress_max = std::max( shear_stress_max, shear_stress );
-                }
-           const double delta_shear_stress( shear_stress_max - shear_stress_min );
+           // 0. establishing the range of shear stress on stable and on slipping elements (fallback: all elements)
+           ValueRange  stable_range, slip_range, all_range;
+           double      max_throw(0.);
+           for ( auto it=gref.CellsBegin(); it!=gref.CellsEnd(); ++it ) {
+                const double  shear_stress = fabs( (*it)->Read( sss_key ) );
+                const FAILURE failure_type = failureCode( (*it)->Read( FAILURE_key ) );
+                all_range.Add( shear_stress );
+                if ( failure_type == NONE ) stable_range.Add( shear_stress );
+                else if ( failure_type == FRICTIONAL_SLIDING or failure_type == SHEAR_FRACTURE ) slip_range.Add( shear_stress );
+                if ( throw_defined ) max_throw = std::max( max_throw, (*it)->Read( thr_key ) );
+             }
+           if ( stable_range.Empty() ) stable_range = all_range;
+           if ( slip_range.Empty() )   slip_range   = all_range;
+           const bool use_throw = throw_defined and max_throw > 0.;
           
            // computing fault permeability dependent on failure status of element
            // -------------------------------------------------------------------
-           // compaction failure            ->  -1. k=0.1 x (Manning & Ingebritsen (1999)
-           // no failure value              ->   0 k= (Manning & Ingebritsen (1999)
-           // frictional sliding,           ->   1,
-           // shear failure,                ->   2,
-           // opening pre-existing fracture ->   3,
-           // tensile failure               ->   4,
            for ( auto it=gref.CellsBegin(); it!=gref.CellsEnd(); ++it )
              {
-                 if constexpr ( dim == 3 ) assert( (*it)->IsLine() == false );
                  // 1. reading input properties
-                 Point<dim> bxyx = (*it)->BaryCenter(); // get TVD = fabs(y-coord)
-                 double  background_k      = background_k_ManningIngebritsen99( fabs(bxyx[1]) );
-                 double  fractureIntensity = (*it)->Read( fin_key );
-                 double  FAILURE           = (*it)->Read( FAILURE_key );
-                 double  porosity          = (*it)->Read( phi_key );
-                 double  dilation          = (*it)->Read( dil_key );
+                 const Point<dim> bxyz = (*it)->BaryCenter();
+                 double  tvd(stress.Depth());
+                 if constexpr ( dim == 3 ) tvd = stress.DepthAt( bxyz[1] );
+                 const double  background_k      = backgroundPermeabilityManningIngebritsen99( std::max( tvd, min_tvd ) );
+                 const double  fractureIntensity = std::max( 0., (*it)->Read( fin_key ) );
+                 const FAILURE failure_type      = failureCode( (*it)->Read( FAILURE_key ) );
+                 const double  porosity          = (*it)->Read( phi_key );
+                 const double  dilation          = (*it)->Read( dil_key );
+                 const double  shear_stress      = fabs( (*it)->Read( sss_key ) );
 
                  // ========================================================
                  // 2. computing deformation induced k added to background k
                  // ========================================================
-                 assert( porosity > 0. );
-                 const double min_porosity(1.0e-5);
-                 double  keff_frac = permCalculator.keff_UniformAperture( std::max( min_porosity, porosity + dilation ), background_k, fractureIntensity );
-                 double  keff_brec = permCalculator.kKC_BrecciaFromFragSize( std::max( min_porosity, porosity + dilation ), background_k, modeOfFragmentSize, flow_tortuosity );
-                 assert( keff_frac > 0. );
-                 assert( keff_brec > 0. );
-                 // 2.1 if no failure occurred, background permeability is scaled by the shear stress
-                 if ( fabs(FAILURE) < numeric_limits<double>::epsilon() ) {
-                      const double scale_fac = ((*it)->Read(sss_key) - shear_stress_min) / delta_shear_stress;
-                      // harmonic mean
-                      keff_frac = 1. / (scale_fac / keff_frac + (1. - scale_fac) / background_k);
-                      keff_brec = 1. / (scale_fac / keff_brec + (1. - scale_fac) / background_k);
-                      (*it)->Store( kfr_key, makeScalar(PLAIN,keff_frac) );
-                      (*it)->Store( kbr_key, makeScalar(PLAIN,keff_brec) );
-                   }
+                 // porosity after dilatation; for the breccia limited to 0.5 since the Kozeny-Carman relation (granular
+                 // breccia) diverges for phi -> 1 (e.g. open fractures with porosity 1); 0.5 ~ loosest (cubic) packing (0.48)
+                 const double  phi_eff = std::max( min_porosity, porosity + dilation );
+                 double  keff_frac = permCalculator.KeffUniformAperture( phi_eff, background_k, fractureIntensity );
+                 double  keff_brec = permCalculator.KozenyCarmanBrecciaPermeability( std::min( phi_eff, max_porosity ), background_k, modeOfFragmentSize, flow_tortuosity );
 
                  // k values dependent on failure mode (only where the fault is critically stressed, deformation k is added)
                  // --------------------------------------------------------------------------------------------------------
+                 // 2.1 if no failure occurred, background permeability is scaled by the shear stress
+                 if ( failure_type == NONE ) {
+                      const double w = stable_range.Weight( shear_stress );
+                      keff_frac = harmonicMean( w, keff_frac, background_k );
+                      keff_brec = harmonicMean( w, keff_brec, background_k );
+                   }
                  // 2.2: compressive failure: void-space collapse as unconfined compressive strength is exceeded
-                 //     (this is treated in terms of Mannings and Ingebritsen (1999)
-                 if ( FAILURE < 0. ) {
+                 //      (this is treated in terms of Mannings and Ingebritsen (1999)
+                 else if ( failure_type == COMPRESSIVE ) {
                       keff_frac = keff_brec = background_k;
-                      (*it)->Store( kfr_key, makeScalar(PLAIN,keff_frac) );
-                      (*it)->Store( kbr_key, makeScalar(PLAIN,keff_brec) );
                    }
-                 // 2.3: dilatation or tensile failure
-                 else if ( FAILURE > 2. ) { 
-                      (*it)->Store( kfr_key, makeScalar(PLAIN,keff_frac) );
-                      (*it)->Store( kbr_key, makeScalar(PLAIN,keff_brec) );
+                 // 2.3: failure due to fault slip or shear failure (background k can be enhanced by a factor of 100)
+                 else if ( failure_type == FRICTIONAL_SLIDING or failure_type == SHEAR_FRACTURE ) {
+                      const double w = slip_range.Weight( shear_stress );
+                      keff_frac = harmonicMean( w, keff_frac, background_k*100. );
+                      keff_brec = harmonicMean( w, keff_brec, background_k*100. );
                    }
-                 // 2.4: failure due to fault slip or shear failure (background k can be enhanced by a factor of 100)
-                 else if ( (FAILURE > 0. && FAILURE <= 2.) ) {
-                      const double scale_fac = ((*it)->Read(sss_key) - shear_stress_min) / delta_shear_stress;
-                      // harmonic mean
-                      keff_frac = 1. / (scale_fac / keff_frac + (1. - scale_fac) / (background_k*100.));
-                      keff_brec = 1. / (scale_fac / keff_brec + (1. - scale_fac) / (background_k*100.));
-                      (*it)->Store( kfr_key, makeScalar(PLAIN,keff_frac) );
-                      (*it)->Store( kbr_key, makeScalar(PLAIN,keff_brec) );
-                   }
+                 // 2.4: dilatation or tensile failure: the dilatation k is used as computed
+                 (*it)->Store( kfr_key, makeScalar(PLAIN,keff_frac) );
+                 (*it)->Store( kbr_key, makeScalar(PLAIN,keff_brec) );
+
                  // 3. 'permeability' on fault plane is treated as a mix of breccia and discrete-flow aligned fracture permeability
-                 /*  
-                     assumptions: 
-                     - faults with a size of less than 1-km size do not contain any breccia
-                     - in larger faults up to 500-m distance from fault tip there also is no breccia
-                     - above this distance, a weighted average of 10% breccia k and 90% fracture k is applied
-                       except for where dilation is negative and k is just set 10 x the background value
-                 */
-                 if ( fault_size < 3000. ) {
-                      (*it)->Store( kef_key, makeScalar(PLAIN,keff_frac) );
+                 //    (90 % fracture k + 10 % breccia k where a fault core is assumed, see method documentation)
+                 bool with_breccia(false);
+                 if ( use_throw ) {
+                      double displacement = std::max( 0., (*it)->Read( thr_key ) );
+                      if constexpr ( dim == 3 ) {
+                           // throw = D sin(dip) for dip slip; |n_y| = cos(dip)
+                           const Point<3U> n = unitNormalOf( *it );
+                           const double sin_dip = sqrt( std::max( 0., 1. - n[1]*n[1] ) );
+                           displacement /= std::max( sin_dip, 0.1 );
+                        }
+                      with_breccia = displacement >= breccia_displacement;
                    }
-                 else {
-                         (*it)->PropertyValueAtBaryCenter( tld_key, tip_distance );
-                         assert( tip_distance() >= 0. );
-                         if ( tip_distance() < 500. ) (*it)->Store( kef_key, makeScalar(PLAIN,keff_frac) );
-                         else {
-                             double fault_k = 0.9 * keff_frac + 0.1 * keff_brec;
-                             (*it)->Store( kef_key, makeScalar(PLAIN,fault_k) );
-                          }
+                 else if ( fault_size >= breccia_fault_size ) {
+                      (*it)->PropertyValueAtBaryCenter( tld_key, tip_distance );
+                      with_breccia = tip_distance() >= breccia_tip_distance;
                    }
+                 const double fault_k = with_breccia ? 0.9 * keff_frac + 0.1 * keff_brec : keff_frac;
+                 (*it)->Store( kef_key, makeScalar(PLAIN,fault_k) );
+                 elements_total++;
+                 if ( with_breccia ) elements_with_breccia++;
+
                 // 5. if the fault zone permeability is supposed to vary laterally these data are captured
                 // ---------------------------------------------------------------------------------------
-                //    At 6 points on either side stored in an array variable.
-                //    These are later integrated across the FZ to obtain an average value
-                //    NB: - this array contains 11 values to store the k profile
-                //          the first point represents the center of the fault zone
-                //        - since the distribution is symmetric about the fault, only one side is stored
+                //    At 6 points on one side stored in an array variable: a[0] = center of the fault zone,
+                //    a[i] at x = i * halfThickness / 5. Since the distribution is symmetric about the fault, only one
+                //    side is stored. The thickness average replaces 'permeability'.
                 if ( compute_halo_permeability )
                   {
                      ArrayVariable  k_lateral( "fault zone permeability", model.Database() );
                      const double halfThickness((*it)->Read( fth_key ) / 2.);
+                     // the profile functions require a half thickness > 1 cm
+                     if ( halfThickness <= 0.01 ) {
+                          for ( uint32_t i=0U; i<=5U; i++ ) k_lateral(i) = fault_k;
+                          (*it)->Store( kfz_key, k_lateral );
+                          continue;
+                       }
                      const double platFac(0.25);
                      const double skewFac(5.);
                      // initializing the fault core data value at a[0]
                      // applying a skewed Gaussian distribution from combined sine and exponential functions
-                     k_lateral(0) = keff_brec + permCalculator.k_DamageZoneFracture( halfThickness, 0., skewFac, keff_frac );
+                     k_lateral(0) = keff_brec + permCalculator.DamageZoneFracturePermeability( halfThickness, 0., skewFac, keff_frac );
+                     double  sum_k(k_lateral[0]);
                     
                      const double dx = halfThickness / 5.;
-                     double       x(dx), fault_k(k_lateral[0]);
-                    
                      for ( uint32_t i=1U; i<=5U; i++ ) {
+                          // x = i dx, computed (not accumulated) and clamped to the half thickness
+                          const double x = std::min( halfThickness, i * dx );
                           // applying negative exponential distribution with a flat center part the width of which can be controlled with the pf 
-                          k_lateral(i)  = permCalculator.k_FaultCoreBreccia( halfThickness, x, platFac, keff_brec );
-                          k_lateral(i) += permCalculator.k_DamageZoneFracture( halfThickness, x, skewFac, keff_frac );
-                          fault_k      += k_lateral[i];
-                          x += dx;
+                          k_lateral(i)  = permCalculator.FaultCoreBrecciaPermeability( halfThickness, x, platFac, keff_brec );
+                          k_lateral(i) += permCalculator.DamageZoneFracturePermeability( halfThickness, x, skewFac, keff_frac );
+                          sum_k        += k_lateral[i];
                        }
                      // storing the permeability array, and its thickness averaged value
                      (*it)->Store( kfz_key, k_lateral );
-                     (*it)->Store( kef_key, makeScalar(PLAIN,fault_k/6.) );
+                     (*it)->Store( kef_key, makeScalar(PLAIN,sum_k/6.) );
                   }
              }
         }
 
+     cout <<"\nFaultFlowPropertyCalculator<dim>::PermeabilityFromStressAndDilatation: "<< elements_with_breccia <<" of "
+          << elements_total <<" fault elements have a fault core (breccia) contribution.\n";
      printRangeOfVariable( model, "fracture permeability", true );
      printRangeOfVariable( model, "fault breccia permeability", true );
      printRangeOfVariable( model, "permeability", true );
-
 
   } // end PermeabilityFromStressAndDilatation
 
 
 
 
-/** ORIGINAL FUNCTION (prior to March 2013 visit)
-
-  void FaultFlowPropertyCalculator<dim>::PermeabilityFromStressAndDilatation( Model<dim>& model,
-                                                                         const set<string>& faults,
-                                                                         double max_aperture,
-                                                                         double flow_tortuosity,
-                                                                         bool compute_halo_permeability )
-   {
-       // input variables
-      const csmp::Index  fin_key(model.Database().StorageKey("fracture intensity"));
-      const csmp::Index  phi_key(model.Database().StorageKey("porosity"));
-      const csmp::Index  FAILURE_key(model.Database().StorageKey("failure"));
-      const csmp::Index  fsz_key(model.Database().StorageKey("fault size"));
-      const csmp::Index  tld_key(model.Database().StorageKey("tipline distance"));
-      const csmp::Index  sss_key(model.Database().StorageKey("shear stress"));
-// USE DISPLACEMENT FROM SKUA in future, to replace 'tipline distance'
-//      csmp::Index  dis_key(model.Database().StorageKey("cumulative fault displacement"));
-      // output variables
-      const csmp::Index   kfr_key(model.Database().StorageKey("fracture permeability"));
-      const csmp::Index   kbr_key(model.Database().StorageKey("fault breccia permeability"));
-      const csmp::Index   kef_key(model.Database().StorageKey("permeability"));
-      const csmp::Index   kfz_key(model.Database().StorageKey("fault zone permeability"));
-      const csmp::Index   fth_key(model.Database().StorageKey("thickness"));
-
-      // 0. setting model up for computation, initializing fluid pressure
-      model.InputPropertyValue( "fracture permeability", makeScalar(INIT_COND,0.) );
-      model.InputPropertyValue( "fault breccia permeability", makeScalar(INIT_COND,0.) );
-     
-      DeformationInducedPermeability  permCalculator(max_aperture);
-      const double modeOfFragmentSize(0.03); // (m), = mode of mineral fragments making up the fault breccia / proto-cataclasite
-      ArrayVariable  k_lateral( "fault zone permeability", model.Database() );
-     
-      // for all faults
-      for ( set<string>::const_iterator ft=faults.begin(); ft!=faults.end(); ++ft ) 
-        {
-           // for each fault
-           csmp::Region<dim>&  gref = model.Region((*ft).c_str());
-           const double  fault_size = gref.Read( fsz_key );
-           assert( fault_size > 0. );
-           ScalarVariable  tip_distance;
-          
-           // 0. establishing the range of shear stress on elements that did not fail
-           double shear_stress_min(1e9), shear_stress_max(0.);
-           for ( vector<Element<dim>*>::const_iterator it=gref.CellsBegin(); it!=gref.CellsEnd(); ++it )
-             // if the fault element is not critically stressed failure=0
-             if ( fabs((*it)->Read( FAILURE_key )) < numeric_limits<double>::epsilon() ) {
-                   const double  shear_stress = (*it)->Read( sss_key );
-                   shear_stress_min = std::min( shear_stress_min, shear_stress );
-                   shear_stress_max = std::max( shear_stress_max, shear_stress );
-                }
-           const double delta_shear_stress( shear_stress_max - shear_stress_min );
-          
-           // computing fault permeability
-           for ( vector<Element<dim>*>::iterator it=gref.CellsBegin(); it!=gref.CellsEnd(); ++it )
-             {
-                 // 1. reading input properties
-                 Point<dim> bxyx = (*it)->BaryCenter(); // get TVD = fabs(y-coord)
-                 double  matrix_k          = background_k_ManningIngebritsen99( fabs(bxyx[1]) );
-                 double  fractureIntensity = (*it)->Read( fin_key );
-                 double  FAILURE           = (*it)->Read( FAILURE_key );
-                 double  porosity          = (*it)->Read( phi_key );
-
-                 // 2. computing deformation induced k added to background k
-assert( porosity > 0. );
-                 double  keff_frac = permCalculator.keff_UniformAperture( porosity, matrix_k, fractureIntensity );
-                 double  keff_brec = permCalculator.kKC_BrecciaFromFragSize( porosity, matrix_k, modeOfFragmentSize, flow_tortuosity );
-assert( keff_frac > 0. );
-assert( keff_brec > 0. );
-                 // 2.1 if no failure occurred the permeability is scaled with the shear stress acting on the fault
-                 //     shear-stress variations are considered only for elements which are not critically stressed 
-                 if ( fabs(FAILURE) < numeric_limits<double>::epsilon() ) {
-                      const double scale_fac = ((*it)->Read(sss_key) - shear_stress_min) / delta_shear_stress;
-                      // harmonic mean
-                      keff_frac = 1. / (scale_fac / keff_frac + (1. - scale_fac) / matrix_k);
-                      keff_brec = 1. / (scale_fac / keff_brec + (1. - scale_fac) / matrix_k);
-assert( keff_frac > 0. );
-assert( keff_brec > 0. );
-                      (*it)->Store( kfr_key, makeScalar(PLAIN,keff_frac) );
-                      (*it)->Store( kbr_key, makeScalar(PLAIN,keff_brec) );
-                   }
-
-                 // 2.2 assigning values dependent on failure mode (only where the fault is critically stressed, all deformation k is added)
-                 //     compressive failure: pore-space collapse when unconfined compressive strength is exceeded
-                 if ( FAILURE < 0. ) {
-                      keff_frac = keff_brec = matrix_k;
-                      (*it)->Store( kfr_key, makeScalar(PLAIN,keff_frac) );
-                      (*it)->Store( kbr_key, makeScalar(PLAIN,keff_brec) );
-                   }
-                 // dilatation or tensile failure
-                 else if ( FAILURE > 2. ) { 
-                      (*it)->Store( kfr_key, makeScalar(PLAIN,keff_frac) );
-                      (*it)->Store( kbr_key, makeScalar(PLAIN,keff_brec) );
-                   }
-                 // 2.3 failure due to fault slip or shear failure
-                 else if ( (FAILURE > 0. && FAILURE <= 2.) ) {
-                      (*it)->Store( kfr_key, makeScalar(PLAIN,keff_frac/100.) );
-                      (*it)->Store( kbr_key, makeScalar(PLAIN,keff_brec/100.) );
-                   }
-                 // 4. 'permeability' on fault plane is treated as a mix of breccia and discrete-flow aligned fracture permeability
-                 //
-                 //    assumptions:
-                 //    - faults with a size of less than 1-km size do not contain any breccia
-                 //    - in larger faults up to 500-m distance from fault tip there also is no breccia
-                 //    - above this distance, a weighted average of 10% breccia k and 90% fracture k is applied
-                 //      except for where dilation is negative and k is just set 10 x the background value
-                 //
-                 if ( fault_size < 1000. ) {
-                      (*it)->Store( kef_key, makeScalar(PLAIN,keff_frac) );
-                   }
-                 else {
-                         (*it)->PropertyValueAtBaryCenter( tld_key, tip_distance );
-                         assert( tip_distance >= 0. );
-                         if ( tip_distance < 500. ) (*it)->Store( kef_key, makeScalar(PLAIN,keff_frac) );
-                         else {
-                             double fault_k = 0.9 * keff_frac + 0.1 * keff_brec;
-                             (*it)->Store( kef_key, makeScalar(PLAIN,fault_k) );
-                          }
-                   }
-                // 5. if the fault zone permeability is supposed to vary laterally these data are captured
-                // ---------------------------------------------------------------------------------------
-                //    At 6 points on either side stored in an array variable.
-                //    These are later integrated across the FZ to obtain an average value
-                //    NB: - this array contains 11 values to store the k profile
-                //          the first point represents the center of the fault zone
-                //        - since the distribution is symmetric about the fault, only one side is stored
-                if ( compute_halo_permeability )
-                  {
-                     const double halfThickness((*it)->Read( fth_key ) / 2.);
-                     const double platFac(0.25);
-                     const double skewFac(5.);
-                     // initializing the fault core data value at a[0]
-                     // applying a skewed Gaussian distribution from combined sine and exponential functions
-                     k_lateral(0) = keff_brec + permCalculator.k_DamageZoneFracture( halfThickness, 0., skewFac, keff_frac );
-                    
-                     const double dx = halfThickness / 5.;
-                     double       fault_k(k_lateral[0]);
-                    
-                     for ( uint32_t i=1U, x=dx; i<=5U; i++ ) {
-                          // applying negative exponential distribution with a flat center part the width of which can be controlled with the pf 
-                          k_lateral(i)  = permCalculator.k_FaultCoreBreccia( halfThickness, x, platFac, keff_brec );
-                          k_lateral(i) += permCalculator.k_DamageZoneFracture( halfThickness, x, skewFac, keff_frac );
-                          fault_k      += k_lateral[i];
-                          x += dx;
-                       }
-                     // storing the permeability array, and its thickness averaged value
-                     (*it)->Store( kfz_key, k_lateral );
-                     (*it)->Store( kef_key, makeScalar(PLAIN,fault_k/6.) );
-                  }
-             }
-        }
-
-     printRangeOfVariable( model, "fracture permeability", true );
-     printRangeOfVariable( model, "fault breccia permeability", true );
-     printRangeOfVariable( model, "permeability", true );
-
-
-  } // end PermeabilityFromStressAndDilatation
-
-*/
 
 
 
+/**  EvaluateFailureCriteria
 
+Taking into account the variation of fluid and confining pressure with depth, this method evaluates
+for each element of the region (codes of the library enum csmp::FAILURE):
 
+  tensile opening of a pre-existing fracture  TENSILE_OPENING    =  3   if sigma_n' = sigma_n - pf < 0
+  tensile failure (Mode I fracture)           MODE1_FRACTURE     =  4   if pf - sigma_n > TS
+  compaction failure                          COMPRESSIVE        = -1   if sigma_n' > UCS
+  Coulomb shear failure (cohesive)            SHEAR_FRACTURE     =  2   if tau > C + mu sigma_n'
+  frictional sliding (Amontons, cohesionless) FRICTIONAL_SLIDING =  1   if tau > mu sigma_n'
+  stable                                      NONE               =  0
 
+The criteria are evaluated in the order of this list; the first one that is met is recorded
+(the same precedence as in BrittleFailure::Evaluate()). Both the shear failure and the sliding criterion
+use the friction coefficient mu; sliding applies to the cohesionless pre-existing plane (Amontons' law,
+Zoback 2007, eqn. 4.39), shear failure needs the cohesion C to be exceeded as well (Coulomb).
 
-/**  IsCriticallyStressed
+Failure is evaluated with the mechanical properties: 'tensile strength' TS_, 'friction coefficient' mu_,
+'cohesion' C_ and 'unconfined compressive strength' UCS_ of the MechanicalProperties object.
 
-Taking into account the variation of fluid and confining pressure with depth, this method evaluates the likelihood of: 
+In 3D the principal stresses are offset by rho g (y_sample - y) relative to the stress measurement
+(InSituStress::SampleLocation(), y = elevation of element barycenter). In 2D the model is a map view
+(x = east, y = north) at the depth of the stress measurement: the 2D normal (nx,ny) is resolved
+in 3D as (nx, 0, -ny).
 
-(1) opening existing fracture, 3
-(2) tensile failure,           4
-(3) frictional sliding,        1
-(4) shear failure,             2
-(5) compaction failure        -1
-
-The integer values given in the list above are the failure criteria that are reported.
-
-Failure is evaluated taking into account the mechanical properties: 'tensile strength', 'shear modulus',
-and 'unconfined compressive strength = UCS'.
-
-@attention For fluid pressure, a hydrostatic gradient is assumed and a vertical offset relative to the stress
-measurement given as subsurface depth in the InSituStress input object is calculated.
-To avoid this, you can set the depth to the center of your model.
-
-In InSituStress object
-
-- subsurface depth refers to the position along the y-coordinate where the stress measurement was taken
-- overburden pressure is provided in Pa and would include a potential water column offshore
-- rock density at the subsurface depth from where the stress measurement stems and deeper
-- far-field stress = tensor with absolute magnitudes of stress
-
-The variable 'failure' is set accordingly to a corresponding value of 1 to 4,
-and -1 for compaction failure.
- 
-This method writes shear- normal- and overburden stress to corresponding element variables.
+This method writes shear- normal- effective and overburden stress to corresponding element variables.
 Element variable 'failure' records the deformation state of the surface element.
 
-@return method returns area of the fault plane over which tensile of shear failure occured
-and outputs this number to the region variable 'slip patch area' 
+@return method returns area of the fault plane over which failure (code > 0: sliding, shear, opening, tensile)
+occured and outputs this number to the region variable 'slip patch area' 
  
 */ 
 template<uint32_t dim>
-double FaultFlowPropertyCalculator<dim>::IsCriticallyStressed( Model<dim>& model,
-                                                               const MechanicalProperties& rprops,
-                                                               const char* model_subregion,
-                                                               const InSituStress& far_field_stress )
+double FaultFlowPropertyCalculator<dim>::EvaluateFailureCriteria( Model<dim>& model,
+                                                                  const MechanicalProperties& rprops,
+                                                                  const char* model_subregion,
+                                                                  const InSituStress& far_field_stress )
  {
     // input / (computed) output variables
     const csmp::Index  pf_key(model.Database().StorageKey("fluid pressure"));
@@ -1264,90 +1147,61 @@ double FaultFlowPropertyCalculator<dim>::IsCriticallyStressed( Model<dim>& model
     const csmp::Index  fai_key(model.Database().StorageKey("failure"));
     const csmp::Index  spa_key(model.Database().StorageKey("slip patch area"));
 
-    Point<dim>         nrml;
     double             sigma_n, sigma_s;
     TensorVariable<3>  insitu_stress; // field measurement that is always 3D
     ScalarVariable     pf; // fluid pressure
     double             rupture_area(0.);
+    const double       vertical_stress( far_field_stress.OverburdenPressure() * far_field_stress.Sv() );
    
     csmp::Region<dim>&  gref = model.Region(model_subregion);
 
-    gref.InputPropertyValue( "failure", makeScalar(INIT_COND,0.) );
+    gref.InputPropertyValue( "failure", makeScalar(INIT_COND,static_cast<double>(NONE)) );
    
-    cout <<"\n\n\nFaultFlowPropertyCalculator<dim>::IsCriticallyStressed: Evaluating '";
+    // in 2D all elements are at the depth of the stress measurement: the tensor is the same for all of them
+    if constexpr ( dim == 2 ) far_field_stress.CartesianStress( insitu_stress, 0. );
+
+    cout <<"\n\n\nFaultFlowPropertyCalculator<dim>::EvaluateFailureCriteria: Evaluating '";
     cout << model_subregion <<"', printing '.' for each failed element: ";
     const auto it_end(gref.CellsEnd());
     for ( auto it=gref.CellsBegin(); it!=it_end; ++it )
      {
-        if ( (*it)->FE_Type() == ISOPARAMETRIC_LINEAR_QUADRILATERAL )
-          nrml = normalAtFacetCenter( (*it)->N(0)->Coordinate(), (*it)->N(1)->Coordinate(),
-                                      (*it)->N(2)->Coordinate(), (*it)->N(3)->Coordinate() );
-       else
-       if ( (*it)->FE_Type() == ISOPARAMETRIC_LINEAR_TRIANGLE )
-          nrml = normalOfTriangle( (*it)->N(0)->Coordinate(), (*it)->N(1)->Coordinate(), (*it)->N(2)->Coordinate() );
-
-       else
-       if ( (*it)->FE_Type() == ISOPARAMETRIC_LINEAR_BAR )
-          nrml = (*it)->UnitNormal();
-       else
-       throw Exception( ERROR, "FaultFlowPropertyCalculator<dim>::IsCriticallyStressed:",
-                       "attempt to compute normal on volume element rather than surface element.");
+       const Point<3U> nrml = unitNormalOf( *it );
        
        // adjusting the stress tensor for the vertical position of the element
        // --------------------------------------------------------------------
-      if constexpr ( dim == 3 ) {
-            // computing the element-barycenter burial depth
-            Point<dim> bc = (*it)->BaryCenter();
+       if constexpr ( dim == 3 ) {
             // calculating offset in isostatic stress due to vertical distance from point of stress measurement
             // (assumption: there is only one rock density)
-            double dsigma = (bc[1] - far_field_stress.Depth()) * far_field_stress.Density() * -ACC_GRAVITY;
+            const double dsigma = far_field_stress.StressOffsetAt( (*it)->BaryCenter()[1] );
             // storing the overburden stress
-            (*it)->Store( sso_key, makeScalar(PLAIN, far_field_stress.P_conf() * far_field_stress.Sv() + dsigma) );
+            (*it)->Store( sso_key, makeScalar(PLAIN, vertical_stress + dsigma) );
             // computation of depth adjusted full stress tensor
             far_field_stress.CartesianStress( insitu_stress, dsigma );
-            normalAndShearStressOnPlane( insitu_stress, nrml, sigma_n, sigma_s );
          }
-       // assuming that model lies in the horizontal plane, the stress measurement depth is taken as equivalent to depth
        else if constexpr ( dim == 2 ) {
-            // storing the overburden stress
-            (*it)->Store( sso_key, makeScalar(PLAIN, far_field_stress.P_conf() * far_field_stress.Sv()) );
-            // computation of depth adjusted full stress tensor (no further rotation)
-            far_field_stress.StressState().CartesianStressTensor( insitu_stress, 0. );
-// TODO: provide choice between 2D in XY versus XZ plane
-            // 2D model in horizontal plane (in which the normal lies)
-            Point<3>  nrmlToXZ_Plane( nrml[0], 0., nrml[1] );
-            normalAndShearStressOnPlane( insitu_stress, nrmlToXZ_Plane, sigma_n, sigma_s ); // plane stress
+            (*it)->Store( sso_key, makeScalar(PLAIN, vertical_stress) );
          }
+       normalAndShearStressOnPlane( insitu_stress, nrml, sigma_n, sigma_s );
          
-       // following the conventions for the subsurface
-       assert( sigma_n > 0. );
        (*it)->Store( ssn_key, makeScalar(PLAIN,sigma_n) );
        (*it)->Store( sss_key, makeScalar(PLAIN,sigma_s) );
        
-       // evaluating the likelihood of dilation / tensile failure or slip / shear failure:
-       // --------------------------------------------------------------------------------
-       // (assumes that fracture-normal compressive stress is positive as is dextral displacement)
-       // no failure value -> 0
-       // (1) opening pre-existing fracture ->   1,
-       // (2) tensile failure               ->   2,
-       // (3) frictional sliding,           ->   3,
-       // (4) shear failure,                ->   4,
-       // (5) compaction failure            ->  -1.
-       // the variable 'failure' is set to a corresponding value of 1 to 4
+       // evaluating the failure criteria (compressive stress positive, see method documentation)
+       // ----------------------------------------------------------------------------------------
        (*it)->PropertyValueAtBaryCenter( pf_key, pf );
-       // recording the effective stress
-       (*it)->Store( sse_key, makeScalar(PLAIN,sigma_n-pf()) );
-       // tensile opening of a pre-existing fracture
-       if ( (sigma_n - pf()) < 0. ) (*it)->Store( fai_key, makeScalar(PLAIN,1.) );
-       if ( pf() - sigma_n > rprops.TS_ ) (*it)->Store( fai_key, makeScalar(PLAIN,2.) );
-       // compressive failure of fracture if UCS of rock is exceeded
-       if ( sigma_n > 0. and sigma_n - pf() > rprops.UCS_ ) (*it)->Store( fai_key, makeScalar(PLAIN,-1.) );
-       // Amonton's law for frictional sliding, eqn. 4.39, p. 123, Zoback 2007
-       if ( (sigma_n - pf()) > 0. and sigma_s / (sigma_n - pf()) > rprops.mu_ ) (*it)->Store( fai_key, makeScalar(PLAIN,3.) );
-       // Coulomb's shear failure equation
-       if  ( (sigma_n - pf()) > 0. and sigma_s - rprops.mu_ * (sigma_n - pf()) > 0. ) (*it)->Store( fai_key, makeScalar(PLAIN,4.) );
+       const double sigma_eff = sigma_n - pf();
+       const double tau = fabs( sigma_s );
+       (*it)->Store( sse_key, makeScalar(PLAIN,sigma_eff) );
+
+       FAILURE  failure_mode(NONE);
+       if      ( sigma_eff < 0. )                                failure_mode = ( -sigma_eff > rprops.TS_ ) ? MODE1_FRACTURE : TENSILE_OPENING;
+       else if ( sigma_eff > rprops.UCS_ )                       failure_mode = COMPRESSIVE;
+       else if ( tau > rprops.C_ + rprops.mu_ * sigma_eff )      failure_mode = SHEAR_FRACTURE;
+       else if ( tau > rprops.mu_ * sigma_eff )                  failure_mode = FRICTIONAL_SLIDING;
+       (*it)->Store( fai_key, makeScalar(PLAIN,static_cast<double>(failure_mode)) );
+
        // recording the area on the plane of the fault where tensile or shear failure would occur
-       if ( (*it)->Read( fai_key ) > 0. ) {
+       if ( failure_mode > NONE ) {
              rupture_area += (*it)->Volume();
              cout <<".";
              cout.flush();
@@ -1356,12 +1210,12 @@ double FaultFlowPropertyCalculator<dim>::IsCriticallyStressed( Model<dim>& model
    
    // writing out the area over which slip occurred in the current fault
    if ( rupture_area > 0. )
-     cout <<"\n\nFaultFlowPropertyCalculator<dim>::IsCriticallyStressed: total area of failed segment(s): "<< rupture_area <<" m2.\n";
+     cout <<"\n\nFaultFlowPropertyCalculator<dim>::EvaluateFailureCriteria: total area of failed segment(s): "<< rupture_area <<" m2.\n";
    gref.Store( spa_key, makeScalar(PLAIN,rupture_area) );
 
    return rupture_area;
 
- } // end IsCriticallyStressed
+ } // end EvaluateFailureCriteria
 
 
 
@@ -1394,40 +1248,21 @@ void FaultFlowPropertyCalculator<dim>::CalculateLinearFluidPressure( Model<dim>&
 
 
 
-/**  DamageZonePermeability
+/**  CalculateLateralPermeabilityVariation
 
    Extrapolates 'fracture permeability' and 'breccia zone permeability' along normal into damage zone for given fault width, taking into account cumulative displacement.
    
-   The extrapolation is done on 5 evenly spaced points using a negative exponential function.
-   The result is stored in an array variable with 11 entries, one for center.
-    
+   @attention not implemented yet; PermeabilityFromStressAndDilatation() computes the profile in 'fault zone permeability'.
 */
 template<uint32_t dim>
-void FaultFlowPropertyCalculator<dim>::CalculateLateralPermeabilityVariation( Element<dim>* surf_e,
+void FaultFlowPropertyCalculator<dim>::CalculateLateralPermeabilityVariation( Element<dim>*,
                                                                               double /* breccia_width */,
                                                                               double /* damage_zone_width */,
                                                                               const csmp::Index& )
  {
     throw csmp::Exception( ERROR, "FaultFlowPropertyCalculator<dim>::CalculateLateralPermeabilityVariation",
-                                  "method not fully implemented yet");
-                                  
-    assert( surf_e->FE()->IsSurface() );
-   
-    // 1. getting unit normal to surface element
-    Point<dim>  nrml;
-    if ( surf_e->FE_Type() == ISOPARAMETRIC_LINEAR_QUADRILATERAL )
-      nrml = normalAtFacetCenter( surf_e->N(0)->Coordinate(), surf_e->N(1)->Coordinate(),
-                                  surf_e->N(2)->Coordinate(), surf_e->N(3)->Coordinate() );
-    else
-    if ( surf_e->FE_Type() == ISOPARAMETRIC_LINEAR_TRIANGLE )
-       nrml = normalOfTriangle( surf_e->N(0)->Coordinate(), surf_e->N(1)->Coordinate(), surf_e->N(2)->Coordinate() );
-    else
-    throw Exception( ERROR, "FaultFlowPropertyCalculator<dim>::CalculateLateralPermeabilityVariation",
-                    "attempt to compute normal on volume element rather than fault surface element");
-                    
-    // TODO: actual code is missing!
-   
- } // end DamageZonePermeability
+                                  "method not implemented yet");
+ } // end CalculateLateralPermeabilityVariation
 
 
 template class FaultFlowPropertyCalculator<2>;

@@ -23,16 +23,16 @@ class DeformationInducedPermeability {
     ~DeformationInducedPermeability();
   
     /// Snow (1969) formula for parallel flow-aligned fractures
-    double keff_UniformAperture( double phi, double matrix_k, double frac_intensity ) const;
+    double KeffUniformAperture( double phi, double matrix_k, double frac_intensity ) const;
   
     /// Kozeny-Carman relationship, version for mean fragment size
-    double kKC_BrecciaFromFragSize( double phi, double matrix_k, double meanFragSize, double tau ) const;
+    double KozenyCarmanBrecciaPermeability( double phi, double matrix_k, double meanFragSize, double tau ) const;
   
     /// negative exponential distribution with a flat center part the width of which can be controlled with the pf 
-    double k_FaultCoreBreccia( double halfThickness, double x, double plateau_factor, double kmax ) const;
+    double FaultCoreBrecciaPermeability( double halfThickness, double x, double plateau_factor, double kmax ) const;
   
     /// skewed Gaussian distribution from combined sine and exponential functions
-    double k_DamageZoneFracture( double halfThickness, double x, double skewness_factor, double kmax ) const;
+    double DamageZoneFracturePermeability( double halfThickness, double x, double skewness_factor, double kmax ) const;
   
   private:
     double AverageAperture (double phi, double fracIntensity) const;

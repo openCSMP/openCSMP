@@ -14,7 +14,7 @@
 
 // Solver
 #include "LinearSolver.h"
-#ifdef CSMP_WITH_SAMG
+#ifdef CSMP_WITH_SAMG_SOLVER
 #include "SAMG_Settings.h"
 #include "SAMG_Solver.h"
 #endif
@@ -34,8 +34,20 @@ using namespace std;
 
 namespace csmp {
 
+/**
+    Sets defaults (constant viscosity of 1e-3 Pa s, default random sampling, output files "tensor.txt" and
+    "statistics.txt"). The flow problems are not solved here, but when the first tensor is computed so that
+    viscosity settings made after construction are taken into account.
+*/
 template<uint32_t dim>
 EquivalentPermeabilityTensor<dim>::EquivalentPermeabilityTensor( Model<dim>& model )
+ : theta_(0.), kmin_(0.), kmax_(0.),
+   plunge_min_(0.), trend_min_(0.), plunge_max_(0.), trend_max_(0.),
+   vx1_avg_(0.), vx2_avg_(0.), vx3_avg_(0.), vy1_avg_(0.), vy2_avg_(0.), vy3_avg_(0.), vz1_avg_(0.), vz2_avg_(0.), vz3_avg_(0.),
+   dpx1_avg_(0.), dpx2_avg_(0.), dpx3_avg_(0.), dpy1_avg_(0.), dpy2_avg_(0.), dpy3_avg_(0.), dpz1_avg_(0.), dpz2_avg_(0.), dpz3_avg_(0.),
+   viscosity_avg_(1.0e-3), eps_(0.), viscosity_(1.0e-3), matrix_perm_(0.),
+   sample_elements_(0), sample_size_(0.), modelCharLength_(0.),
+   const_viscosity_(true), flow_fields_current_(false)
 {
     model.InputPropertyValue( "fluid volume source", makeScalar(PLAIN,0.) );
     model.InputPropertyValue( "fluid pressure", makeScalar(PLAIN,0.) );
@@ -51,9 +63,9 @@ EquivalentPermeabilityTensor<dim>::EquivalentPermeabilityTensor( Model<dim>& mod
 
     ConstantViscosity( true );
 
-    InitializeTransmissivity( model, "Model" );
-	
-    ComputeModelVelocityAndPressureGradient( model );
+    InitializeRandomSampling();
+
+    SpecifyOutputFileNames();
 }
 
 
@@ -61,37 +73,56 @@ EquivalentPermeabilityTensor<dim>::EquivalentPermeabilityTensor( Model<dim>& mod
 
 
 
+/// settings of the SAMG solver used by the three flow problems (without SAMG the default linear solver is used)
 template<uint32_t dim>
 void EquivalentPermeabilityTensor<dim>::InitializeSolver()
 {
-#ifdef CSMP_WITH_SAMG
-    // targeting SAMG DLL 1 for this pressure solver
-    // iout
-    settings_.Set_iout1( 0 );
-    settings_.Set_iout2( 0 );
-    settings_.Set_nxtyp(1);
-    // if ( !verbose_ ) settings_.Set_idmp( -1 );
+#ifdef CSMP_WITH_SAMG_SOLVER
+    samg_settings_.ExplicitSecondary(true);
+    // no SAMG screen output
+    samg_settings_.Set_iout1( -1 );
+    samg_settings_.Set_iout2( -1 );
+    samg_settings_.Set_idmp( -1 );
+    samg_settings_.Set_mode_mess( -2 );
+    samg_settings_.Set_nxtyp(1);
     // one-time solver set-up: nothing is remembered for next try
-    settings_.Set_iswit(5);
+    samg_settings_.Set_iswit(5);
     // SAMG solution criteria
-    settings_.Set_eps(0.); // absolute criterion
+    samg_settings_.Set_eps(0.); // absolute criterion
     // Pre-adjust SAMG coarse matrix size relative to original size, based on solver output
-    settings_.Set_a_cmplx(2);
+    samg_settings_.Set_a_cmplx(2);
     // Pre-adjust SAMG mesh complexity, based on solver output
-    settings_.Set_g_cmplx(1.5);
-    settings_.Set_w_avrge(2);
-
-    //settings_.Set_eps( 1.E-20 );
+    samg_settings_.Set_g_cmplx(1.5);
+    samg_settings_.Set_w_avrge(2);
   #ifdef SAMG_OUTPUT_TO_FILE
     // trigger output to file
-    fluid_pressure.GetSolverSettings().Set_idmp( 8 );
-    // // define SAMG file output format for reduced file size, idmp > 1 is required
-    fluid_pressure.GetSolverSettings().Set_ioform( "f" );
+    samg_settings_.Set_idmp( 8 );
+    // define SAMG file output format for reduced file size, idmp > 1 is required
+    samg_settings_.Set_ioform( "f" );
     // set filename for SAMG file output other than default "level", idmp > 1 is required
-    fluid_pressure.GetSolverSettings().Set_filnam_dump( "ReservoirSimulator_steady_state_p" );
+    samg_settings_.Set_filnam_dump( "EquivalentPermeabilityTensor_steady_state_p" );
   #endif
-  #endif
+#endif
 }
+
+
+
+namespace {
+
+/**
+    The pressure equation is symmetric positive definite: with PETSc, conjugate gradients with algebraic multigrid
+    (as SteadyStateDiffusor::AdjustSolverSettings) resolve the matrix pressure also for fracture-matrix transmissivity
+    contrasts of 1e10 and more, for which the default GMRES + ILU(0) does not.
+*/
+void adjustSolverSettingsForDiffusion( [[maybe_unused]] CSMP_DEFAULT_LINEAR_SOLVER& linear_solver )
+{
+#if defined(CSMP_WITH_PETSC_SOLVER) && !defined(CSMP_WITH_DUNE_ISTL)
+    linear_solver.GetSolverSettings()->SetKSPType( "cg" );
+    linear_solver.GetSolverSettings()->SetPCType( "gamg" );
+#endif
+}
+
+} // end anonymous namespace
 
 
 
@@ -105,10 +136,11 @@ void EquivalentPermeabilityTensor<dim>::InitializeIndexKeys( Model<dim>& model )
     velocity_bottom2top_key_ = model.Database().StorageKey("velocity2");
     gradp_bottom2top_key_    = model.Database().StorageKey("fluid pressure gradient2");
     permeability_key_        = model.Database().StorageKey("permeability");
-    viscosity_key_           = model.Database().StorageKey("fluid viscosity");
+    // only needed (and required) for a variable viscosity, see ConstantViscosity(false)
+    if ( model.Database().IsDefined("fluid viscosity") )
+      viscosity_key_         = model.Database().StorageKey("fluid viscosity");
     trans_key_               = model.Database().StorageKey("transmissivity");
     thic_key_                = model.Database().StorageKey("thickness");
-    unitnormal_key_          = model.Database().StorageKey("unit normal");
     if ( dim == 3) {
         pressure_back2front_key_  = model.Database().StorageKey("fluid pressure3");
         velocity_back2front_key_  = model.Database().StorageKey("velocity3");
@@ -129,13 +161,18 @@ double EquivalentPermeabilityTensor<dim>::operator()( size_t i, size_t j ) const
 template<uint32_t dim>
 void EquivalentPermeabilityTensor<dim>::InitializeViscosity(double vis_val)
 {
+    if ( vis_val <= 0. )
+      throw csmp::Exception( ERROR, "EquivalentPermeabilityTensor<dim>::InitializeViscosity", "the viscosity must be positive." );
     viscosity_ = vis_val;
+    // the flow fields have to be recomputed with the new transmissivity
+    flow_fields_current_ = false;
 }
 
 template<uint32_t dim>
 void EquivalentPermeabilityTensor<dim>::ConstantViscosity( bool vis_flag )
 {
     const_viscosity_ = vis_flag;
+    flow_fields_current_ = false;
 }
 
 
@@ -148,10 +185,15 @@ void EquivalentPermeabilityTensor<dim>::InitializeRandomSampling( size_t no_bins
     max_no_sample_            = max_no_sample;
     min_no_elements_          = min_no_elements;
     sampleSizeReducingFactor_ = sample_size_reducing_factor;
+    if ( sampleSizeReducingFactor_ == 0. ) {
+        ErrorHandler::Instance().Note( WARNING, "EquivalentPermeabilityTensor<dim>::InitializeRandomSampling",
+                                       "a sample size reducing factor of 0 would never reduce the sample size; using the default sample sizes." );
+        sampleSizeReducingFactor_ = -1.;
+    }
     // dimensionless sample size
+    ld_.clear();
     if ( sampleSizeReducingFactor_ < 0 ) {
-		double init_list[] = { 0.90, 0.80, 0.70, 0.60, 0.50, 0.40, 0.30, 0.20, 0.10, 0.08, 0.06, 0.04, 0.02 };
-		ld_.assign(init_list, init_list + 13);
+        ld_ = { 0.90, 0.80, 0.70, 0.60, 0.50, 0.40, 0.30, 0.20, 0.10, 0.08, 0.06, 0.04, 0.02 };
     }
     else {
         double modelToSampleRatio = 1;
@@ -171,6 +213,9 @@ void EquivalentPermeabilityTensor<dim>::InitializeTransmissivity( Model<dim>& mo
 {
     double transmissivity;
     Region<dim>& r_ref(model.Region(regionName.c_str()) );
+    if ( !const_viscosity_ && !model.Database().IsDefined("fluid viscosity") )
+      throw csmp::Exception( ERROR, "EquivalentPermeabilityTensor<dim>::InitializeTransmissivity",
+                             "a variable viscosity requires the element variable 'fluid viscosity'." );
     if ( const_viscosity_ ) {
          for ( auto it_e = r_ref.CellsBegin(); it_e != r_ref.CellsEnd(); ++it_e ) {
              transmissivity = ((*it_e)->Read(permeability_key_) / viscosity_) * (*it_e)->Read(thic_key_);
@@ -205,6 +250,8 @@ void EquivalentPermeabilityTensor<dim>::ComputeEquivalentPermeabilityTensor( Mod
 template<uint32_t dim>
 void EquivalentPermeabilityTensor<dim>::ComputeEquivalentPermeabilityTensor( Model<dim>& model, const string regionName )
 {
+    // the flow problems are solved (once) with the viscosity settings that are current
+    if ( !flow_fields_current_ ) ComputeModelVelocityAndPressureGradient( model );
     VelocityAndPressureGradientVolumeAverage( model, regionName );
     if ( const_viscosity_ ) viscosity_avg_ = viscosity_;
     else ViscosityVolumeAverage( model, regionName );
@@ -214,73 +261,80 @@ void EquivalentPermeabilityTensor<dim>::ComputeEquivalentPermeabilityTensor( Mod
 
 
 
-/// Computes the full equivalent permeability tensor in the region of interest.
+/**
+    Computes the full equivalent permeability tensor of randomly placed subregions (squares in 2D, cubes in 3D) whose
+    edge length is ld * (shortest model dimension) for the dimensionless sizes ld set with InitializeRandomSampling().
+    For each size, max_no_sample samples with kmin, kmax > 0 are sought (at most 100 attempts per sample);
+    sampling stops at the first sample with fewer than min_no_elements cells.
+*/
 template<uint32_t dim>
 void EquivalentPermeabilityTensor<dim>::ComputeEquivalentPermeabilityTensorByRandomSampling( Model<dim>& model )
 {
+    ErrorHandler& csmp_error( ErrorHandler::Instance() );
     Point<dim> xyz_min, xyz_max;
     model.MinMaxCoordinates(xyz_min, xyz_max);
-    double modelxLength = xyz_max[0] - xyz_min[0];
-    double modelyLength = xyz_max[1] - xyz_min[1];
-    double modelzLength;
-    if ( dim == 3) modelzLength = xyz_max[2] - xyz_min[2];
-    modelCharLength_ = modelxLength;
-    if (modelyLength < modelCharLength_) modelCharLength_  = modelyLength;
-    if ( dim == 3) {
-        if (modelzLength < modelCharLength_) modelCharLength_  = modelzLength;
-    }
-    bool minSmapleElements = false;
+    modelCharLength_ = xyz_max[0] - xyz_min[0];
+    for ( uint32_t d = 1U; d < dim; ++d )
+        modelCharLength_ = std::min( modelCharLength_, xyz_max[d] - xyz_min[d] );
+
+    model_sample_size_.clear();
+    model_bins_.clear();
+    model_freqs_.clear();
+    const string   sampleRegionName = "SamplingRegion";
+    const size_t   max_attempts = 100 * std::max<size_t>( max_no_sample_, 1 );
+    bool           tooFewSampleElements = false;
     vector<double> kmax_to_km;
-    Point<dim> sampleCenter, sampleMinPoint, sampleMaxPoint;
-    size_t sampleCounter = 0;
-    while ( !minSmapleElements && sampleCounter < ld_.size() ) {
+    Point<dim>     sampleCenter, sampleMinPoint, sampleMaxPoint;
+    size_t         sampleCounter = 0;
+    while ( !tooFewSampleElements && sampleCounter < ld_.size() ) {
         cout << "----------------------" << endl;
         cout << " sample " << sampleCounter + 1 << " of " << ld_.size() << endl;
         cout << "----------------------";
         sample_size_ = modelCharLength_ * ld_[sampleCounter];
-        size_t sameSizeSampleCounter = 0;
-        while ( sameSizeSampleCounter < max_no_sample_ ) {
-            bool pickedSample = false;
-            while ( !pickedSample ) {
-                // randomly taking a point between the model's lower left and upper right corners
-                sampleCenter = xyz_min + double(rand()) / double(RAND_MAX) * (xyz_max - xyz_min);
-                sampleMinPoint = sampleCenter - (sample_size_ / 2.);
-                sampleMaxPoint = sampleCenter + (sample_size_ / 2.);
-                if ( sampleMinPoint.IsBetween(xyz_min, xyz_max) && sampleMaxPoint.IsBetween(xyz_min, xyz_max) ) pickedSample = true;
+        size_t sameSizeSampleCounter = 0, attempts = 0;
+        while ( sameSizeSampleCounter < max_no_sample_ && attempts < max_attempts ) {
+            ++attempts;
+            // random sample centre such that the sample lies inside the model's bounding box
+            // (one independent random number per coordinate)
+            for ( uint32_t d = 0U; d < dim; ++d ) {
+                const double u = double(rand()) / double(RAND_MAX);
+                sampleCenter[d] = xyz_min[d] + sample_size_ / 2. + u * ( (xyz_max[d] - xyz_min[d]) - sample_size_ );
             }
-            const string sampleRegionName = "SamplingRegion";
-            // creats a new region within the model
+            sampleMinPoint = sampleCenter - (sample_size_ / 2.);
+            sampleMaxPoint = sampleCenter + (sample_size_ / 2.);
+            // creates a new region within the model
             model.FormRectangularRegion( sampleRegionName.c_str(), sampleMinPoint, sampleMaxPoint );
-            // calculates equivalent permeability tensor for the new region
-            Region<dim>& r_ref( model.Region(sampleRegionName.c_str()) );
-            sample_elements_ = r_ref.Cells();
+            sample_elements_ = model.Region(sampleRegionName.c_str()).Cells();
             if ( sample_elements_ < min_no_elements_ ) {
-                minSmapleElements = true;
-                if ( sameSizeSampleCounter != 0 ) model_sample_size_.push_back(sample_size_);
+                tooFewSampleElements = true;
+                model.RemoveRegion( sampleRegionName.c_str() );
                 break;
             }
-            else {
-                ComputeEquivalentPermeabilityTensor( model, sampleRegionName );
-                if ( kmin_ > 0. && kmax_ > 0. ) {
-                    Out();
-                    sameSizeSampleCounter += 1;
-                    if ( max_no_sample_ != 1 ) {
-                        kmax_to_km.push_back( kmax_ / matrix_perm_ );
-                    }
-                }
+            // calculates equivalent permeability tensor for the new region
+            ComputeEquivalentPermeabilityTensor( model, sampleRegionName );
+            if ( kmin_ > 0. && kmax_ > 0. ) {
+                Out();
+                sameSizeSampleCounter += 1;
+                if ( max_no_sample_ != 1 && matrix_perm_ > 0. ) kmax_to_km.push_back( kmax_ / matrix_perm_ );
             }
-            // removing current sampling region
-            model.RemoveRegion( sampleRegionName.c_str(), true );
+            // removing current sampling region; only the region definition, not its elements: RemoveRegion(name, true)
+            // would delete the elements from the mesh (and refuses to do so for this non-unique region, which then
+            // remained and made all following samples identical)
+            model.RemoveRegion( sampleRegionName.c_str() );
         }
-        if ( !minSmapleElements ) model_sample_size_.push_back(sample_size_);
-        // creats statistics of the sampling method
-        if ( max_no_sample_ != 1 ) {
+        if ( attempts >= max_attempts && sameSizeSampleCounter < max_no_sample_ )
+            csmp_error.Note( WARNING, "EquivalentPermeabilityTensor<dim>::ComputeEquivalentPermeabilityTensorByRandomSampling",
+                             "fewer samples with positive principal permeabilities than requested were found for sample size "
+                             + to_string(sample_size_) );
+        // statistics of the samples of this size (bins, frequencies and size are recorded together)
+        if ( max_no_sample_ != 1 && !kmax_to_km.empty() ) {
             StatisticalDistributionGenerator same_size_stat;
             same_size_stat.Histogram(kmax_to_km, no_bins_);
             model_bins_.push_back(same_size_stat.Bins());
             model_freqs_.push_back(same_size_stat.Frequencies());
-            kmax_to_km.clear();
+            model_sample_size_.push_back(sample_size_);
         }
+        kmax_to_km.clear();
         sampleCounter += 1;
     }
     if ( max_no_sample_ != 1 ) OutputStatistics();
@@ -292,10 +346,12 @@ void EquivalentPermeabilityTensor<dim>::ComputeEquivalentPermeabilityTensorByRan
 template<uint32_t dim>
 void EquivalentPermeabilityTensor<dim>::ComputeModelVelocityAndPressureGradient( Model<dim>& model )
 {
+    InitializeTransmissivity( model, "Model" );
 // flow calculations
     Left2RightFlow( model );
     Bottom2TopFlow( model );
     if ( dim == 3 ) Back2FrontFlow( model );
+    flow_fields_current_ = true;
 }
 
 
@@ -319,17 +375,11 @@ void EquivalentPermeabilityTensor<dim>::Left2RightFlow( Model<dim>& model )
 	model.LinearBoundaryCondition( TOP, "fluid pressure1", bvalues );
 */
 #ifdef CSMP_WITH_SAMG_SOLVER
-    SAMG_Settings settings;
-    // iout
-    settings.ExplicitSecondary(true);
-    settings.Set_iout1( -1 );
-    settings.Set_iout2( -1 );
-    settings.Set_idmp( -1 );
-    settings.Set_mode_mess( -2 );
-    SAMG_Solver                  samg_solver( &settings );
+    SAMG_Solver                  samg_solver( &samg_settings_ );
     PDE_Integrator<dim,Element>  pressure_left2right(samg_solver);
 #else
     CSMP_DEFAULT_LINEAR_SOLVER   linear_solver;
+    adjustSolverSettingsForDiffusion( linear_solver );
     PDE_Integrator<dim,Element>  pressure_left2right(linear_solver);
 #endif
   PressureField( model, "fluid pressure1", pressure_left2right );
@@ -365,17 +415,11 @@ void EquivalentPermeabilityTensor<dim>::Bottom2TopFlow( Model<dim>& model )
 	model.LinearBoundaryCondition( RIGHT, "fluid pressure2", bvalues );
 */
 #ifdef CSMP_WITH_SAMG_SOLVER
-    SAMG_Settings settings;
-    // iout
-    settings.ExplicitSecondary(true);
-    settings.Set_iout1( -1 );
-    settings.Set_iout2( -1 );
-    settings.Set_idmp( -1 );
-    settings.Set_mode_mess( -2 );
-    SAMG_Solver                  samg_solver( &settings );
+    SAMG_Solver                  samg_solver( &samg_settings_ );
     PDE_Integrator<dim,Element>  pressure_bottom2top(samg_solver);
 #else
     CSMP_DEFAULT_LINEAR_SOLVER   linear_solver;
+    adjustSolverSettingsForDiffusion( linear_solver );
     PDE_Integrator<dim,Element>  pressure_bottom2top(linear_solver);
 #endif
     // releasing any pre-assigned boundary conditions
@@ -401,17 +445,11 @@ void EquivalentPermeabilityTensor<dim>::Back2FrontFlow( Model<dim>& model )
     model.InputBoundaryValue( BACK, "fluid pressure3", makeScalar(DIRICH, 1.0e8) );
     model.InputBoundaryValue( FRONT, "fluid pressure3", makeScalar(DIRICH, 1.0e5) );
 #ifdef CSMP_WITH_SAMG_SOLVER
-    SAMG_Settings settings;
-    // iout
-    settings.ExplicitSecondary(true);
-    settings.Set_iout1( -1 );
-    settings.Set_iout2( -1 );
-    settings.Set_idmp( -1 );
-    settings.Set_mode_mess( -2 );
-    SAMG_Solver                  samg_solver( &settings );
+    SAMG_Solver                  samg_solver( &samg_settings_ );
     PDE_Integrator<dim,Element>  pressure_back2front(samg_solver);
 #else
     CSMP_DEFAULT_LINEAR_SOLVER   linear_solver;
+    adjustSolverSettingsForDiffusion( linear_solver );
     PDE_Integrator<dim,Element>  pressure_back2front(linear_solver);
 #endif
     PressureField( model, "fluid pressure3", pressure_back2front );
@@ -614,6 +652,27 @@ void EquivalentPermeabilityTensor<dim>::ViscosityVolumeAverage( const Model<dim>
 
 
 
+namespace {
+
+/**
+    The coefficients of the data rows of the least-squares system are <grad p>/mu (order 1e8 - 1e12 for the imposed
+    pressure differences), those of a symmetry constraint k_ij - k_ji = 0 would be 1. Unscaled, the constraint has no
+    weight in the normal equations (coefficients squared: 1e16 - 1e24 vs. 1). The constraint rows are therefore
+    multiplied by the largest absolute coefficient of the first n_data_rows rows so that symmetry is enforced with
+    the same weight as the volume-averaged Darcy law. (The tensor is additionally symmetrised by averaging.)
+*/
+double symmetryConstraintScale( const Matrix& A, size_t n_data_rows )
+{
+    double scale = 0.;
+    for ( size_t i = 0; i < n_data_rows; ++i )
+        for ( size_t j = 0; j < A.Cols(); ++j )
+            scale = std::max( scale, fabs(A(i,j)) );
+    return scale > 0. ? scale : 1.;
+}
+
+} // end anonymous namespace
+
+
 /// computes the equivalent permeability tensor and stores it in the class
 template<uint32_t dim>
 void EquivalentPermeabilityTensor<dim>::ComputeTensor()
@@ -640,9 +699,11 @@ void EquivalentPermeabilityTensor<dim>::ComputeTensor()
         A(3,2) = dpx2_avg_ / viscosity_avg_;
         A(3,3) = dpy2_avg_ / viscosity_avg_;
 
+        // symmetry constraint k_xy = k_yx, scaled like the data rows (see below)
+        const double sym = symmetryConstraintScale( A, 4 );
         A(4,0) = 0.;
-        A(4,1) = 1.;
-        A(4,2) = -1.;
+        A(4,1) = sym;
+        A(4,2) = -sym;
         A(4,3) = 0.;
 
         b.resize(m);
@@ -694,14 +755,16 @@ void EquivalentPermeabilityTensor<dim>::ComputeTensor()
         A(8,7) = dpy3_avg_ / viscosity_avg_;
         A(8,8) = dpz3_avg_ / viscosity_avg_;
 
-        A(9,1) = 1.;
-        A(9,3) = -1.;
+        // symmetry constraints k_xy = k_yx, k_xz = k_zx, k_yz = k_zy, scaled like the data rows (see below)
+        const double sym = symmetryConstraintScale( A, 9 );
+        A(9,1) = sym;
+        A(9,3) = -sym;
 
-        A(10,2) = 1.;
-        A(10,6) = -1.;
+        A(10,2) = sym;
+        A(10,6) = -sym;
 
-        A(11,5) = 1.;
-        A(11,7) = -1.;
+        A(11,5) = sym;
+        A(11,7) = -sym;
 
         b.resize(m);
         b[0] = - vx1_avg_;
@@ -754,20 +817,11 @@ void EquivalentPermeabilityTensor<dim>::SolveOverdeterminedSystem( const Matrix&
 {
     size_t m = A.Rows();
     size_t n = A.Cols();    
+    // unit weights: the symmetry constraint rows are already scaled to the magnitude of the data rows (ComputeTensor)
     Matrix W(m,m);
     W.Zero();
-
-    if ( dim == 2) {
-        for ( size_t i = 0; i < 4; ++i)
-            W(i,i) = 1.;
-        W(4,4) = 1.e3;
-    }
-    if ( dim == 3) {
-        for ( size_t i = 0; i < 9; ++i)
-            W(i,i) = 1.;
-        for ( size_t i = 9; i < 12; ++i)
-            W(i,i) = 1.e3;
-    }
+    for ( size_t i = 0; i < m; ++i )
+        W(i,i) = 1.;
 
     Matrix AT(n,m);
     A.Transposed(AT);
@@ -819,38 +873,40 @@ void EquivalentPermeabilityTensor<dim>::TensorPrincipals()
 
     StatisticalDistributionGenerator::EigenDecomposition( A, Q, w );
 
+    // eigenvectors are only defined up to their sign: the orientations below are therefore computed with atan2 and
+    // normalised to a unique range
     if ( dim == 2) {
-        // orientation of the major axes of the ellipse
-        double theta_rad = acos(Q(1,0));
-        theta_ = theta_rad * 180 / PI;
-        // principal components of the tensor (diagonal tensor) (Bear 1972)
-        kmax_ = (keq_(0,0) + keq_(1,1)) / 2 + (keq_(0,0) - keq_(1,1)) / 2 * cos(2 * theta_rad) + keq_(0,1) * sin(2 * theta_rad);
-        kmin_ = (keq_(0,0) + keq_(1,1)) / 2 - (keq_(0,0) - keq_(1,1)) / 2 * cos(2 * theta_rad) - keq_(0,1) * sin(2 * theta_rad);
+        // orientation of the major axis of the permeability ellipse: angle of the eigenvector of the largest
+        // eigenvalue (column dim-1 of Q) with the x-axis, counter-clockwise, in [0,180) degrees
+        theta_ = atan2( Q(1,1), Q(0,1) ) * 180. / PI;
+        if ( theta_ < 0. )     theta_ += 180.;
+        if ( theta_ >= 180. )  theta_ -= 180.;
+        if ( fabs(theta_) < 0.1 || fabs(theta_ - 180.) < 0.1 ) theta_ = 0.;
+        // principal components of the tensor
         kmin_ = w[0];
         kmax_ = w[1];
-        if (abs(theta_) < 0.1) theta_ = 0.;
     }
     if ( dim == 3) {
-        // trend & plunge
-        plunge_min_ = asin(Q(2,0)) * 180 / PI;
-        if (Q(0,0) == 0.) {
-            trend_min_ = atan(Q(1,0) / (Q(0,0) + 1.0e-6)) * 180 / PI ;
-        }
-        else {
-            trend_min_ = atan(Q(1,0) / Q(0,0)) * 180 / PI ;
-        }
-        if (abs(plunge_min_) < 0.1) plunge_min_ = 0.;
-        if (abs(trend_min_)  < 0.1) trend_min_  = 0.;
-
-        plunge_max_ = asin(Q(2,2)) * 180 / PI;
-        if (Q(0,2) == 0.) {
-            trend_max_ = atan(Q(1,2) / (Q(0,2) + 1.0e-6)) * 180 / PI ;
-        }
-        else {
-            trend_max_ = atan(Q(1,2) / Q(0,2)) * 180 / PI ;
-        }
-        if (abs(plunge_max_) < 0.1) plunge_max_ = 0.;
-        if (abs(trend_max_)  < 0.1) trend_max_  = 0.;
+        // trend & plunge of the principal axes of kmin (column 0 of Q) and kmax (column 2):
+        // coordinate convention as in InSituStress: x = east, y = elevation (up), z = south, i.e. north = -z.
+        // The axis is oriented downward (plunge >= 0 below the horizontal); trend = azimuth clockwise from north in
+        // [0,360); for horizontal axes, both orientations are equivalent and the trend is given in [0,180).
+        auto trendAndPlunge = [&Q]( uint32_t col, double& trend, double& plunge ) {
+            double east = Q(0,col), up = Q(1,col), south = Q(2,col);
+            if ( up > 0. ) { east = -east; up = -up; south = -south; }
+            plunge = asin( std::min( 1., -up ) ) * 180. / PI;
+            trend  = atan2( east, -south ) * 180. / PI;
+            if ( trend < 0. ) trend += 360.;
+            if ( plunge < 0.1 ) {
+                plunge = 0.;
+                if ( trend >= 180. ) trend -= 180.;
+            }
+            if ( trend < 0.1 || trend > 359.9 ) trend = 0.;
+            // vertical axis: trend undefined, reported as 0
+            if ( plunge > 89.9 ) { plunge = 90.; trend = 0.; }
+        };
+        trendAndPlunge( 0U, trend_min_, plunge_min_ );
+        trendAndPlunge( 2U, trend_max_, plunge_max_ );
         // principal components of the tensor (diagonal tensor)
         kmin_ = w[0];
         kmax_ = w[2];
@@ -943,11 +999,15 @@ template<uint32_t dim>
 void EquivalentPermeabilityTensor<dim>::OutputStatistics() const
 {
     ofstream file( statistics_file_name_ );
-    size_t counter;
+    if ( !file ) {
+        ErrorHandler::Instance().Note( ERROR, "EquivalentPermeabilityTensor<dim>::OutputStatistics",
+                                       "cannot open file '" + statistics_file_name_ + "'" );
+        return;
+    }
     for ( size_t j = 0; j < model_sample_size_.size(); ++j) {
-        counter = j * max_no_sample_;
-        file << "ld = " << fixed << setprecision(3) << ld_[j] << "    sample size = " << model_sample_size_[j] << endl;
-        for (size_t i = 0; i < no_bins_; ++i) {
+        const double ld = modelCharLength_ > 0. ? model_sample_size_[j] / modelCharLength_ : 0.;
+        file << "ld = " << fixed << setprecision(3) << ld << "    sample size = " << model_sample_size_[j] << endl;
+        for (size_t i = 0; i < model_bins_[j].size(); ++i) {
             file << setw(20) << fixed << setprecision(3) << model_bins_  [j][i];
             file << setw(20) << fixed << setprecision(3) << model_freqs_ [j][i] << endl;
         }

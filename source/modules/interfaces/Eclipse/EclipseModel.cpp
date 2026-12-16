@@ -186,7 +186,8 @@ void EclipseModel::CreateBoundariesAroundFaults( bool keep_fault_regions )
   EstablishBoundariesFromRegions();
 
    // combine all regions imported under the category of faults into a single one call faults
-	this->MergeRegions( faults_, "FAULTS");
+	// MergeRegions() does not overwrite an existing region 'FAULTS' (e.g. from an earlier call)
+	if ( !this->ContainsRegion("FAULTS") ) this->MergeRegions( faults_, "FAULTS");
 	faults_.insert("FAULTS");
 // 	this->CreateInternalBoundaryFrom( "FAULTS" );
 }
@@ -194,7 +195,8 @@ void EclipseModel::CreateBoundariesAroundFaults( bool keep_fault_regions )
 
 void EclipseModel::CreateSplitBoundariesAroundFaults( bool delete_fault_regions )
 {
-	this->MergeRegions(faults_, "FAULTS");
+	// MergeRegions() does not overwrite an existing region 'FAULTS' (e.g. from CreateBoundariesAroundFaults())
+	if ( !this->ContainsRegion("FAULTS") ) this->MergeRegions(faults_, "FAULTS");
 	faults_.insert("FAULTS");
   const bool convert_lower_dim_elmts_into_intervening_elmts{ false };
 	this->CreateSplitBoundaryFrom("FAULTS",convert_lower_dim_elmts_into_intervening_elmts);
