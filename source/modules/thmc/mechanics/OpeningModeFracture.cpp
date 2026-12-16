@@ -65,12 +65,13 @@ double  OpeningModeFracture::CenterAperture( double pf, double syy ) const
  }
 
 
-/// plane strain opening w(x) = 2 (1 - nu) (pf - syy) sqrt(a^2 - x^2) / G (Pollard & Segall 1987); minimum aperture if closed
+/// plane strain opening w(x) = 2 (1 - nu) (pf - syy) sqrt(a^2 - x^2) / G (Pollard & Segall 1987); minimum aperture if closed;
+/// |cx| > a is treated as the tip (w = 0)
 double  OpeningModeFracture::Aperture( double pf, double syy, double cx ) const
  {
     if ( syy >= pf ) return MINIMUM_APERTURE;
     const double distance = std::min( std::fabs(cx), a );
-    return std::max( 2. * (pf - syy) * (1.0 - nu) * std::sqrt( a*a - distance*distance ) / G, MINIMUM_APERTURE );
+    return 2. * (pf - syy) * (1.0 - nu) * std::sqrt( a*a - distance*distance ) / G;
  }
 
 
@@ -89,7 +90,7 @@ double  OpeningModeFracture::Transmissivity( double pf, double syy, double visc 
 double  OpeningModeFracture::Mode_I_Volume( double p, double syy ) const
  {
     if ( syy >= p ) return MINIMUM_APERTURE * length;
-    return std::max( PI * (1. - nu) * (p - syy) * a * a / G, MINIMUM_APERTURE * length );
+    return PI * (1. - nu) * (p - syy) * a * a / G;
 
  } // end Mode_I_Volume
 
@@ -99,7 +100,7 @@ double  OpeningModeFracture::Mode_II_Volume( double sxy ) const
  {
     const double tau = std::fabs( sxy );
     if ( tau < numeric_limits<double>::epsilon() ) return MINIMUM_APERTURE * length;
-    return std::max( PI * (1. - nu) * tau * a * a / G, MINIMUM_APERTURE * length );
+    return PI * (1. - nu) * tau * a * a / G;
 
  } // end Mode_II_Volume
 

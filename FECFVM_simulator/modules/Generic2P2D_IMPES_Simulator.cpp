@@ -825,6 +825,11 @@ for ( auto it = sgref.CellsBegin(); it != sgref.CellsEnd(); ++it)
     {
     VectorVariable<2U>  ct(PLAIN, PLAIN, 0., 0.);
 
+    // the flow model must describe this element here: it is left at the last neighbour of the previous element by the
+    // loop below (and at an arbitrary element on entry), which gave pc, permeability and mobility of the wrong element
+    relpermModel_->Initialize(*(*it));
+    relpermModel_->EffectiveSaturation();
+
     const double pc_e(relpermModel_->pc_Phase());
     const double perm_e(relpermModel_->Permeability());
     const double lambda_w_e(relpermModel_->MobilityPhase(1U));
