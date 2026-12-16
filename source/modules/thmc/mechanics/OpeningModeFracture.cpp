@@ -1,4 +1,4 @@
-// SPDX-FileCopyrightText: © 2026 The openCSMP project
+// SPDX-FileCopyrightText: © 2026 The CSMP++ project
 //
 // SPDX-License-Identifier: LGPL-3.0-only
 
@@ -91,7 +91,7 @@ double  OpeningModeFracture::Mode_I_Volume( double p, double syy ) const
  {
     if ( syy >= p ) return MINIMUM_APERTURE * length;
     return PI * (1. - nu) * (p - syy) * a * a / G;
-
+   
  } // end Mode_I_Volume
 
 

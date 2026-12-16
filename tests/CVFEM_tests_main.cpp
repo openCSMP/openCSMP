@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: © 2026 The CSMP++ project
+//
+// SPDX-License-Identifier: LGPL-3.0-only
+
 // CVFEM_tests_main.cpp
 //
 // Runs 1D and 2D Benchmarks to test base functionality of CVFEM used for hydrothermal system modelling

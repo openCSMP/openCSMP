@@ -1,4 +1,4 @@
-// SPDX-FileCopyrightText: © 2026 The openCSMP project
+// SPDX-FileCopyrightText: © 2026 The CSMP++ project
 // © 2016 Stephan Matthai. All rights reserved.
 //
 // SPDX-License-Identifier: LGPL-3.0-only
