@@ -529,7 +529,7 @@ Documentation:
 - `doc/CSMP_UserGuide.docx`: in-depth description of CSMP++'s functionality
 - `doc/CSMP_InterfaceGuide.docx` and `doc/CSMP_ModelBuildingAndInterfacesGuide.docx`:
   input and output interfaces and model building
-- `doc/Open_CSMP_detailed_overview.pptx`: overview presentation
+- `doc/CSMP_detailed_overview.pptx`: overview presentation
 - `doc/howto/`: how-to guides, including one on ParaView
 - [`hydrothermal_system_modelling/CVFEM_ReadMe.md`](hydrothermal_system_modelling/CVFEM_ReadMe.md): hydrothermal CVFEM simulations, including the CVFEM examples and a suggested workflow with the LookUpTables
 - Doxygen comments throughout the code: most functions have an abbreviated

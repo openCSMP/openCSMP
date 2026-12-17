@@ -4,7 +4,7 @@
 
 //
 //  nearestNeighborInterpolation.cpp
-//  Open CSMP++
+//  CSMP++
 //
 //  Created by Stephan Matthai on 15/4/2022.
 //

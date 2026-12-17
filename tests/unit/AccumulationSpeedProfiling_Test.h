@@ -4,7 +4,7 @@
 
 //
 //  AccumulationSpeedProfiling_Test.h
-//  Open CSMP++
+//  CSMP++
 //
 //  Created by Stephan Matthai on 30/11/2024.
 //

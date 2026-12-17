@@ -3,7 +3,7 @@
 // SPDX-License-Identifier: LGPL-3.0-only
 //
 //  TRIANGLE_Interface_Test.h
-//  Open CSMP++
+//  CSMP++
 //
 //  Verifies the input generated reading file suite from TRIANGLE mesher
 //  (J. Shewchuk, UC Berkeley)

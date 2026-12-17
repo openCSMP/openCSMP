@@ -3,7 +3,7 @@
 // SPDX-License-Identifier: LGPL-3.0-only
 //
 //  FiniteElementManager_Test.hpp
-//  Open CSMP++
+//  CSMP++
 //
 //  Created by Stephan Matthai on 29/6/2024.
 //

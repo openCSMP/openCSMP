@@ -4,7 +4,7 @@
 
 //
 //  JaggedArray3D.h
-//  Open CSMP++
+//  CSMP++
 //
 //  Created by Stephan Matthai on 25/11/2024.
 //

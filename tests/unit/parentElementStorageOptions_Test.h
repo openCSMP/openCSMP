@@ -4,7 +4,7 @@
 
 //
 //  parentElementStorageOptions_Test.h
-//  Open CSMP++
+//  CSMP++
 //
 //  Created by Stephan Matthai on 19/8/2024.
 //

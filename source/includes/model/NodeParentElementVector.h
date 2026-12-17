@@ -4,7 +4,7 @@
 
 //
 //  NodeParentElementVector.h
-//  Open CSMP++
+//  CSMP++
 //
 //  Created by Stephan Matthai on 22/8/2024.
 //

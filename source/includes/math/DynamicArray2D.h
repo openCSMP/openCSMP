@@ -4,7 +4,7 @@
 
 //
 //  DynamicArray2D.h - based on STL vector
-//  Open CSMP++
+//  CSMP++
 //
 //  Created by PixelChemist (2013), shared via C++ StackExchange June 23,2013
 //

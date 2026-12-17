@@ -4,7 +4,7 @@
 
 //
 //  ConvexPolygon_Test.cpp
-//  Open CSMP++
+//  CSMP++
 //
 //  Created by Stephan Matthai on 13/10/2024.
 //

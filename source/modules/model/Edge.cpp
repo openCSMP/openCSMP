@@ -4,7 +4,7 @@
 
 //
 //  Edge.cpp
-//  Open CSMP++
+//  CSMP++
 //
 //  Created by Stephan Matthai on 19/10/2022.
 //

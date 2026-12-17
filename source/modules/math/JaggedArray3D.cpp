@@ -4,7 +4,7 @@
 
 //
 //  JaggedArray example
-//  Open CSMP++
+//  CSMP++
 //
 //  Created by Stephan Matthai on 24/11/2024.
 //

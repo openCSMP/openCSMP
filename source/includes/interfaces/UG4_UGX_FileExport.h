@@ -4,7 +4,7 @@
 
 //
 //  UG4_UGX_FileExport.h
-//  Open CSMP++
+//  CSMP++
 //
 //  Created by Stephan Matthai on 3/12/2023.
 //

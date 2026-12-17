@@ -3,7 +3,7 @@
 // SPDX-License-Identifier: LGPL-3.0-only
 //
 //  TRIANGLE_Interface_Test.cpp
-//  Open CSMP++
+//  CSMP++
 //
 //  Created by Stephan Matthai on 14/11/2024.
 //

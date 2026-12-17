@@ -4,7 +4,7 @@
 
 //
 //  VariableManagement_Example.h
-//  Open CSMP++
+//  CSMP++
 //
 //  Created by Stephan Matthai on 27/9/2022.
 //

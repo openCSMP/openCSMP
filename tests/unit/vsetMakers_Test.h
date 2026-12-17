@@ -3,7 +3,7 @@
 // SPDX-License-Identifier: LGPL-3.0-only
 //
 //  vsetMakers_Test.hpp
-//  Open CSMP++SAMG
+//  CSMP++
 //
 //  Created by Stephan Matthai on 29/5/2024.
 //

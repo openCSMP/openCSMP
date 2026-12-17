@@ -3,7 +3,7 @@
 // SPDX-License-Identifier: LGPL-3.0-only
 //
 //  ExactVersusNumericIntegrationSpeed_Test.hpp
-//  Open CSMP++
+//  CSMP++
 //
 //  Created by Stephan Matthai on 7/12/2024.
 //

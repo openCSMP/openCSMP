@@ -6,7 +6,7 @@ Besides this reference, the repository contains these documents (in `doc/` unles
 |----------|---------|
 | `CSMP_UserGuide.docx` | In-depth description of CSMP++'s functionality |
 | `CSMP_InterfaceGuide.docx`, `CSMP_ModelBuildingAndInterfacesGuide.docx` | Input and output interfaces, and how to build models |
-| `Open_CSMP_detailed_overview.pptx` | Overview presentation |
+| `CSMP_detailed_overview.pptx` | Overview presentation |
 | `CSMP_FEM_conventions.pdf`, `CSMP_meshAndBoundaryConventions.txt` | Numbering of nodes, faces and edges of the finite elements; mesh and boundary conventions |
 | `howto/` | How-to guides, among them ParaView, ANSYS, Rhino and SKUA workflows |
 | `CSMP_on_Windows2026.docx` | CSMP++ on Windows |

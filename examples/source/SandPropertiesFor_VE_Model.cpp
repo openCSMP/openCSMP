@@ -4,7 +4,7 @@
 
 //
 //  SandPropertiesFor_VE_Model.cpp
-//  Open CSMP++
+//  CSMP++
 //
 //  Created by Stephan Matthai on 26/8/2022.
 //

@@ -4,7 +4,7 @@
 
 //
 //  NumJacobianIntegral_BT_mN_dV.cpp
-//  Open CSMP++SAMG
+//  CSMP++SAMG
 //
 //  Created by Stephan Matthai on 22/6/2026.
 //
