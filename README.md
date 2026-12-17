@@ -49,7 +49,7 @@ installation of the prerequisites in step 2.
 
 1. **Clone the repository:**
    ```bash
-   git clone https://github.com/CSMP/CSMP.git
+   git clone https://github.com/openCSMP/CSMP.git
    cd CSMP
    ```
 
