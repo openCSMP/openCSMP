@@ -86,7 +86,7 @@ cmake --build build --target csmp_FECFVM_simulator
 ```
 
 The simulator reads and writes in the directory it is started in. Building it therefore also sets up a run directory
-outside of the repository, `~/CSMP-pp/FECFVM_simulator` (change with `-DCSMP_FECFVM_RUN_DIR=<directory>`), to which the
+outside of the repository, `~/CSMP/FECFVM_simulator` (change with `-DCSMP_FECFVM_RUN_DIR=<directory>`), to which the
 [example models](#example-models) are copied. Files that already exist there are never overwritten, so edited inputs and
 results survive a rebuild; delete a file in the run directory to get a fresh copy. The run directory also holds a
 launcher, `csmp_FECFVM_simulator`, that starts the simulator of this build. The run directory can be set up again at any
@@ -95,7 +95,7 @@ time with `cmake --build build --target setup_fecfvm_simulator`.
 The simulator is started in the directory that holds the files of the model:
 
 ```
-cd ~/CSMP-pp/FECFVM_simulator/InjectorProducer_model
+cd ~/CSMP/FECFVM_simulator/InjectorProducer_model
 ../csmp_FECFVM_simulator xsection 4          # <model name> [type of simulation]
 ```
 

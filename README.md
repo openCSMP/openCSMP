@@ -49,8 +49,8 @@ installation of the prerequisites in step 2.
 
 1. **Clone the repository:**
    ```bash
-   git clone https://github.com/CSMP-pp/CSMP-pp.git
-   cd CSMP-pp
+   git clone https://github.com/CSMP/CSMP.git
+   cd CSMP
    ```
 
 2. **Install the prerequisites** (details: [Prerequisites](#prerequisites)):
@@ -92,15 +92,15 @@ installation of the prerequisites in step 2.
    ```bash
    cmake --build build --target setup_examples
    ```
-   This copies the example inputs to `~/CSMP-pp/examples/example_inputs/` and
+   This copies the example inputs to `~/CSMP/examples/example_inputs/` and
    prints the location. Files that already exist there are never overwritten. It
-   also writes the launcher `~/CSMP-pp/examples/CSMP-examples`, which starts
+   also writes the launcher `~/CSMP/examples/CSMP-examples`, which starts
    the examples program of your build in this workspace. See
    [Running the Examples](#running-the-examples) to use a different directory.
 
 6. **Explore CSMP++ via the examples:**
    ```bash
-   cd ~/CSMP-pp/examples
+   cd ~/CSMP/examples
    ./CSMP-examples
    ```
    (or `build/CSMP-examples` from the repository; on Windows the launcher is
@@ -118,7 +118,7 @@ installation of the prerequisites in step 2.
      combining functionality from the other examples.
 
    Each example writes its results to
-   `~/CSMP-pp/examples/example_outputs/<example name>/`; open the files there
+   `~/CSMP/examples/example_outputs/<example name>/`; open the files there
    with ParaView.
 
 7. **Run the tests:**
@@ -155,7 +155,7 @@ do when something does not work is in [`examples/README.md`](examples/README.md)
 ### The examples workspace
 
 ```
-~/CSMP-pp/examples/                 the workspace (default location)
+~/CSMP/examples/                 the workspace (default location)
 ├── CSMP-examples                launcher written by 'setup_examples' (Windows: CSMP-examples.cmd)
 ├── example_inputs/                  copied from examples/example_inputs/ by 'setup_examples'
 │   ├── input_meshes/                mesh files that can be read by the CSMP++ interfaces
@@ -181,7 +181,7 @@ To use your own inputs, place them into the corresponding subdirectory of
 2. the environment variable `CSMP_EXAMPLES_DIR`,
 3. the current working directory, if it is a directory named `example_inputs`
    (its parent is then the workspace),
-4. the location set when CSMP++ was configured: `~/CSMP-pp/examples`, or the
+4. the location set when CSMP++ was configured: `~/CSMP/examples`, or the
    value of `-DCSMP_EXAMPLES_WORKSPACE=<dir>`.
 
 The `setup_examples` target always uses the location of point 4. For example, to
@@ -213,8 +213,8 @@ Edit Configurations → Working directory).
 Without CMake, copy the directory itself (not only its contents):
 
 ```bash
-mkdir -p ~/CSMP-pp/examples
-cp -r examples/example_inputs ~/CSMP-pp/examples/
+mkdir -p ~/CSMP/examples
+cp -r examples/example_inputs ~/CSMP/examples/
 ```
 
 ---
@@ -291,7 +291,7 @@ chosen.
 header-only libraries.
 
 **Windows (WSL).** Inside WSL the build is the Linux build. Clone the repository
-into the Linux file system (for example `~/CSMP-pp`), not under `/mnt/c/`, where
+into the Linux file system (for example `~/CSMP`), not under `/mnt/c/`, where
 compilation is much slower.
 
 **macOS, Apple Silicon.** The native arm64 build uses the Homebrew packages listed
@@ -388,7 +388,7 @@ library paths itself.
 | `OPENNURBS_ENABLE`        | `OFF`                 | Enable the OpenNURBS geometry kernel                     |
 | `OPENNURBS_ROOT`          | *(empty)*             | Existing OpenNURBS checkout to use                       |
 | `CSMP_FETCH_EIGEN`        | `OFF`                 | Download Eigen even if an installed copy is found        |
-| `CSMP_EXAMPLES_WORKSPACE` | `~/CSMP-pp/examples`  | Where `setup_examples` puts the examples workspace       |
+| `CSMP_EXAMPLES_WORKSPACE` | `~/CSMP/examples`  | Where `setup_examples` puts the examples workspace       |
 | `BUILD_EXAMPLES`          | `ON`                  | Build the examples executable                            |
 | `BUILD_TESTING`           | `ON`                  | Build the test executable                                |
 | `BUILD_CVFEM_TESTS`       | `OFF`                 | Build the CVFEM verification & validation tests          |
@@ -463,7 +463,7 @@ sudo cmake --install build
 ```
 
 This installs the library to `<prefix>/lib`, the headers to
-`<prefix>/include/CSMP-pp`, the executables `CSMP-examples` and
+`<prefix>/include/CSMP`, the executables `CSMP-examples` and
 `CSMP-tests` to `<prefix>/bin`, and the example inputs to
 `<prefix>/example_inputs`.
 
