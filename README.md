@@ -1,4 +1,4 @@
-# CSMP++
+# The Complex Systems Modelling Platform (CSMP++)
 
 ## Background
 
