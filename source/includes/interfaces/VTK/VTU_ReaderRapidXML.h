@@ -1,11 +1,9 @@
-// SPDX-FileCopyrightText: © 2026 The openCSMP project
+// SPDX-FileCopyrightText: © 2026 The CSMP++ project
 //
 // SPDX-License-Identifier: LGPL-3.0-only
 
 //
 //  read_VTU_File() function.
-//
-//  Open-CSMP
 //
 //  Created by Stephan Matthai on 26/1/2024.
 //

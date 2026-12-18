@@ -1,4 +1,4 @@
-// SPDX-FileCopyrightText: © 2026 The openCSMP project
+// SPDX-FileCopyrightText: © 2026 The CSMP++ project
 //
 // SPDX-License-Identifier: LGPL-3.0-only
 
@@ -10,7 +10,7 @@
 
 namespace csmp
   {
-
+  
   template<uint32_t> class Model;
 
   /**
@@ -39,12 +39,12 @@ namespace csmp
       void TensorReadWithINDEXvsIndex( Model<3U>& );
       void TestReadingArrayVariableVersusVector( Model<3U>& );
       void IntegrationPointReadWriteStatus( Model<3U>& );
-
+      
       const bool      large_model_;
       const char*     model_name_;
       const uint32_t  repetitions_;
     };
-
+    
   } // csmp
 
 #endif

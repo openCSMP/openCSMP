@@ -1,10 +1,10 @@
-// SPDX-FileCopyrightText: © 2026 The openCSMP project
+// SPDX-FileCopyrightText: © 2026 The CSMP++ project
 //
 // SPDX-License-Identifier: LGPL-3.0-only
 
 //
 //  DynamicArray3D.h - based on STL vector
-//  Open CSMP++
+//  CSMP++
 //
 //  Extended from PixelChemist (2013)'s DynamicArray2D that was shared via C++ StackExchange June 23,2013
 //  extension by SKM

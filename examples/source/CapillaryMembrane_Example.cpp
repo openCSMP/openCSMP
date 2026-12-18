@@ -1,16 +1,16 @@
-// SPDX-FileCopyrightText: © 2026 The openCSMP project
+// SPDX-FileCopyrightText: © 2026 The CSMP++ project
 //
 // SPDX-License-Identifier: LGPL-3.0-only
 
 //
 //  CapillaryMembrane_Example.cpp
-//  Open CSMP++SAMG
+//  CSMP++SAMG
 //
 //  Created by Anne-Laure Tertois in 2022.
 //
 
 
-// NOT PORTED TO OPEN-CSMP++ YET
+// NOT PORTED TO CSMP++ YET
 // The entire file is disabled with #if 0: it has no header (.h), is not registered in
 // ExamplesMain.cpp. It is kept for reference only.
 

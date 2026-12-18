@@ -12,7 +12,7 @@
 #-------------------------------------------------------------------*/
 
 /*
- * Modified by "The openCSMP project", 2026:
+ * Modified by "The CSMP++ project", 2026:
  * - Replaced headers (stdio.h) with (cstdio)
  * - Modified lines 109:
  *   extern void dumpProp(FILE *fp, Prop *prop); -> extern void dumpProp(std::FILE *fp, Prop *prop);

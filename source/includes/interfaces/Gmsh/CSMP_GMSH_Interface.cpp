@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: © 2026 The CSMP++ project
+//
+// SPDX-License-Identifier: LGPL-3.0-only
+//
 // csmp_rhino_gmsh.cpp : This file contains the 'main' function. Program execution begins and ends there.
 //
 #include "CSMP_GMSH_Interface.h"

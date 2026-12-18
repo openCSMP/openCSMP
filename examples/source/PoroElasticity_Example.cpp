@@ -1,10 +1,9 @@
-// SPDX-FileCopyrightText: © 2026 The openCSMP project
+// SPDX-FileCopyrightText: © 2026 The CSMP++ project
 //
 // SPDX-License-Identifier: LGPL-3.0-only
 
 /*
  *  PoroElasticity_Example.cpp
- *  opencsmp
  *
  *  Biot poromechanics — coupled displacement and fluid pressure.
  *  Demonstrates block-structured assembly using PDE_Integrator.

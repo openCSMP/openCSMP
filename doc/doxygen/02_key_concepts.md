@@ -2,12 +2,12 @@
 
 [TOC]
 
-This page introduces the ideas you meet in every openCSMP program. Each section links to the classes that implement
+This page introduces the ideas you meet in every CSMP++ program. Each section links to the classes that implement
 them and to examples that use them.
 
 # The model {#concept_model}
 
-A simulation in openCSMP works on a csmp::Model: the geologic model of the region you simulate, discretised by an
+A simulation in CSMP++ works on a csmp::Model: the geologic model of the region you simulate, discretised by an
 unstructured mesh. The model is a template of the spatial dimension, `Model<2U>` or `Model<3U>` (and `Model<1U>`).
 It owns
 
@@ -16,7 +16,7 @@ It owns
 - the **subdomains**: named parts of the model (see below);
 - the **variables**: the material properties and the unknowns of the equations, stored on the mesh (see below).
 
-A model is usually read from files. The examples start from models in the openCSMP **native binary format**, which
+A model is usually read from files. The examples start from models in the CSMP++ **native binary format**, which
 `Interfaces_Example` creates from the input meshes:
 
 ```cpp
@@ -31,7 +31,7 @@ Example: `BuildingACSMPModel_Example`.
 
 # Finite elements and finite volumes on one mesh {#concept_fem_fvm}
 
-openCSMP combines two numerical methods on the same mesh. The **finite-element method** (FEM) uses the elements and
+CSMP++ combines two numerical methods on the same mesh. The **finite-element method** (FEM) uses the elements and
 their shape functions, and is used for instance for pressure and temperature diffusion and for mechanics. The
 **finite-volume method** (FVM) uses volumes formed around each node from parts of the neighbouring elements, and is
 used for transport, where conservation of mass matters. The combination is conservative both locally and globally.
@@ -156,12 +156,12 @@ Examples: `SteadyStateHeatConduction_Example`, `AtmosphericPressureDiffusion_Exa
 
 Results are usually written as VTK files (`.vtu`) with csmp::VTU_Interface and viewed with
 [ParaView](https://www.paraview.org). Each example writes its files to its own directory in the examples workspace
-(see @ref openCSMP_examples). A model, including its variables, can also be saved in the native binary format and read again
+(see @ref CSMP_examples). A model, including its variables, can also be saved in the native binary format and read again
 later.
 
 # Messages and errors: the ErrorHandler {#concept_errors}
 
-openCSMP reports what happens during a run through one object, the csmp::ErrorHandler. There is only one in every
+CSMP reports what happens during a run through one object, the csmp::ErrorHandler. There is only one in every
 program (a singleton), and every class of the library sends its information, warnings and errors to it:
 
 ```cpp
@@ -193,7 +193,7 @@ the same log file as those of the library.
 
 Do not ignore warnings and errors because the run went on: an `ERROR` means that results may be wrong.
 
-## Typical output of openCSMP {#concept_typical_output}
+## Typical output of CSMP++ {#concept_typical_output}
 
 Every message on the screen starts with its type, `INFO`, `WARNING`, `ERROR` or `FATAL_ERROR`, followed by the class
 and the name of the method from which it originates, and then the text. For example, reading a mesh may print
@@ -203,7 +203,7 @@ WARNING: ANSYS_Interface::ReadMeshBinary: Element neighbor information was not r
 INFO: updateHaloElementConnectivity: lower-dimensional input mesh has no halo elements; no element-neighbor updates were made.
 ```
 
-The class (`ANSYS_Interface`) and the method (`ReadMeshBinary`) tell you which part of openCSMP reported the message,
+The class (`ANSYS_Interface`) and the method (`ReadMeshBinary`) tell you which part of CSMP++ reported the message,
 and where to look in its documentation; a global function, such as `updateHaloElementConnectivity`, appears without a
 class.
 
@@ -237,7 +237,7 @@ stops the screen output; the messages are still logged.
 ## The log file: tracing what happened {#concept_log_file}
 
 The ErrorHandler keeps every message it receives and, when the program ends, writes them into the text file
-`Runtime.log` in the working directory of the program (for `openCSMP-examples` this is the `example_inputs`
+`Runtime.log` in the working directory of the program (for `CSMP-examples` this is the `example_inputs`
 directory of the examples workspace, for the tests `build/tests_runtime`). The file is overwritten by the next run.
 
 `Runtime.log` is a **chronological record** of the run: it lists every message in the order in which it arose, with

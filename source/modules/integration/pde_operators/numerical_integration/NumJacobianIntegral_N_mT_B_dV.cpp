@@ -1,10 +1,10 @@
-// SPDX-FileCopyrightText: © 2026 The openCSMP project
+// SPDX-FileCopyrightText: © 2026 The CSMP++ project
 //
 // SPDX-License-Identifier: LGPL-3.0-only
 
 //
 //  NumJacobianIntegral_N_mT_B_dV.cpp - transposed version of NumJacobianIntegral_BT_m_N_dV
-//  Open CSMP++SAMG
+//  CSMP++SAMG
 //
 //  Created by Stephan Matthai on 22/6/2026.
 //

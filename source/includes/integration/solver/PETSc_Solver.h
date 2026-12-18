@@ -1,10 +1,9 @@
-// SPDX-FileCopyrightText: © 2026 The openCSMP project
+// SPDX-FileCopyrightText: © 2026 The CSMP++ project
 //
 // SPDX-License-Identifier: LGPL-3.0-only
 
 //
 //  PETSc_Solver.h
-//  open-csmp-2024
 //
 
 

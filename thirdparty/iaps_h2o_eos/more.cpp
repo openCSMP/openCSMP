@@ -14,7 +14,7 @@
 #-------------------------------------------------------------------*/
 
 /*
- * Modified by "The openCSMP project", 2026:
+ * Modified by "The CSMP++ project", 2026:
  * - Ported from more.c to more.cpp for C++ compilation
  * - Replaced C headers (stdio.h, stdlib.h, math.h, float.h) with
  *   C++ equivalents (cstdio, cstdlib, cmath, cfloat)

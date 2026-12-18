@@ -1,4 +1,4 @@
-// SPDX-FileCopyrightText: © 2026 The openCSMP project
+// SPDX-FileCopyrightText: © 2026 The CSMP++ project
 //
 // SPDX-License-Identifier: LGPL-3.0-only
 
@@ -50,7 +50,7 @@
  *  decay_factor_ when |sigma| tau = 3 (linear theory: a factor exp(3) = 20). The rate check is not applied (not
  *  linear).
  *
- *  Differences from the analytical problem: openCSMP uses the full pure-water equation of state, not the Boussinesq
+ *  Differences from the analytical problem: CSMP++ uses the full pure-water equation of state, not the Boussinesq
  *  approximation. As in the square-cavity test, 140-150 C at 5 MPa keeps it close to that limit (viscosity +-3.6 %).
  *  Ra uses the THERMAL density contrast, from the model's own equation of state at constant pressure (the hydrostatic
  *  compression of the water with depth does not drive flow); the top-to-base density difference, which includes it,

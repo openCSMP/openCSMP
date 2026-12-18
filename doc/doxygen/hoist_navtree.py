@@ -1,14 +1,14 @@
 #!/usr/bin/env python3
-# SPDX-FileCopyrightText: © 2026 The openCSMP project
+# SPDX-FileCopyrightText: © 2026 The CSMP++ project
 #
 # SPDX-License-Identifier: LGPL-3.0-only
 """
-Post-processing of the HTML documentation of openCSMP (run by 'make doc' after Doxygen).
+Post-processing of the HTML documentation of CSMP++ (run by 'make doc' after Doxygen).
 
 Doxygen's navigation tree lists all groups under one entry ("Contents"), and the headings of the start page (the
 README) at its top level. This script makes the tree a table of contents for readers:
 
-- the start page is one entry, "openCSMP", with the headings of the README below it (with the tree enabled, Doxygen
+- the start page is one entry, "CSMP++", with the headings of the README below it (with the tree enabled, Doxygen
   shows the tables of contents of pages in the tree, not on the pages);
 - the groups Library, Examples and Tests replace "Contents", so that they are headings of their own, in the tree on the
   left and in the menu at the top.

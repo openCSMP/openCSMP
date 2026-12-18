@@ -1,4 +1,4 @@
-// SPDX-FileCopyrightText: © 2026 The openCSMP project
+// SPDX-FileCopyrightText: © 2026 The CSMP++ project
 //
 // SPDX-License-Identifier: LGPL-3.0-only
 
@@ -98,7 +98,7 @@ void CVFEM_PressureGradientVisitor<dim>::ComputeGradient( Element<dim>& e )
 
     for ( uint32_t i{0}; i<e.IntegrationPoints(); i++ )
     {
-        e.dN_AtIntegrationPoint( DERIV_, i, 1 );//Benoit: this is slow in OPEN-CSMP
+        e.dN_AtIntegrationPoint( DERIV_, i, 1 );
 
         for ( uint32_t in{0u}; in<e.Nodes(); in++ )
         {
@@ -115,7 +115,7 @@ void CVFEM_PressureGradientVisitor<dim>::ComputeGradient( Element<dim>& e )
     KgradP_ = 0.;
     for ( uint32_t i{0}; i<e.IntegrationPoints(); i++ )
     {
-        e.dN_AtIntegrationPoint( DERIV_, i, 1 );//Benoit: this is slow in OPEN-CSMP
+        e.dN_AtIntegrationPoint( DERIV_, i, 1 );
 
         for ( uint32_t in{0u}; in<e.Nodes(); in++ )
         {

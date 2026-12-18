@@ -1,4 +1,4 @@
-// SPDX-FileCopyrightText: © 2026 The openCSMP project
+// SPDX-FileCopyrightText: © 2026 The CSMP++ project
 //
 // SPDX-License-Identifier: LGPL-3.0-only
 
@@ -18,7 +18,7 @@ namespace csmp
  @brief Robust floating-point comparison utilities for double precision values.
 
  @author Thomas Driesner, ETH Zürich (original)
- @author openCSMP project (revised)
+ @author CSMP++ project (revised)
 
  @section compareFloats_h_motivation Motivation
  Direct equality comparison of floating-point values is unreliable due to

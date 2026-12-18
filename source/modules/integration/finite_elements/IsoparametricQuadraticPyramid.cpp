@@ -1,4 +1,4 @@
-// SPDX-FileCopyrightText: © 2026 The openCSMP project
+// SPDX-FileCopyrightText: © 2026 The CSMP++ project
 //
 // SPDX-License-Identifier: LGPL-3.0-only
 
@@ -1310,7 +1310,7 @@ void IsoparametricQuadraticPyramid::OutputNodeDataToVTK(
 
     // Header
     ofs << "# vtk DataFile Version 2.0\n"
-        << "openCSMP: " << var_name << "\n"
+        << "CSMP++: " << var_name << "\n"
         << "ASCII\n\n";
 
     // Points

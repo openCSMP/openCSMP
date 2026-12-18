@@ -1,10 +1,9 @@
-// SPDX-FileCopyrightText: © 2026 The openCSMP project
+// SPDX-FileCopyrightText: © 2026 The CSMP++ project
 //
 // SPDX-License-Identifier: LGPL-3.0-only
 
 /*
  *  PoroElasticity_Example.h
- *  opencsmp
  *
  *  Demonstrates coupled poromechanics (Biot consolidation) using the
  *  block-structured PDE_Integrator framework.
@@ -22,7 +21,7 @@ namespace csmp {
 
     Demonstrates the assembly and solution of a block-structured coupled
     finite element system for quasi-static Biot consolidation in 2D plane
-    strain, using the openCSMP PDE_Integrator framework.
+    strain, using the CSMP++ PDE_Integrator framework.
 
     @par Governing equations
 

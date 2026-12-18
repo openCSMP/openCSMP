@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: © 2026 The CSMP++ project
+//
+// SPDX-License-Identifier: LGPL-3.0-only
+
 #ifndef CVFEM_1D_VVCASE_H
 #define CVFEM_1D_VVCASE_H
 

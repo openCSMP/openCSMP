@@ -1,4 +1,4 @@
-// SPDX-FileCopyrightText: © 2026 The openCSMP project
+// SPDX-FileCopyrightText: © 2026 The CSMP++ project
 //
 // SPDX-License-Identifier: LGPL-3.0-only
 
@@ -54,14 +54,14 @@ void Interfaces_Example::Specifications()
     User can select which model to build or build all the models that shall be used in other examples.
     For this purpose, existing "default" files from the directory example_inputs/ will be used.
     
-    @attention To run the OpenCSMP examples, please copy the 'example_inputs/' directory to a location outside of the open-csmp repository
+    @attention To run the CSMP++ examples, please copy the 'example_inputs/' directory to a location outside of the CSMP repository
     as you do not want the repository to track your experimentation with the examples..
     Set this new directory as the working directory of your IDE (CLion, XCode, QT_Creator, MS Vis Studio etc.).
     Look at the sub directories of example_inputs/ after running the example. They should contain:
 
-	- "input_meshes/" contains mesh files that can be read by OpenCSMP interfaces;
+	- "input_meshes/" contains mesh files that can be read by CSMP++ interfaces;
 
-	- 'csmp_native_format_models/' that contains OpenCSMP native format binary files (*.vset and *.dat files);
+	- 'csmp_native_format_models/' that contains CSMP++ native format binary files (*.vset and *.dat files);
 
 	- 'variables_and_configuration_files/' (*.txt files) containing variable lists and model configuration files.
 
@@ -85,7 +85,7 @@ void Interfaces_Example::Specifications()
 
   @note to use your own inputs, please copy the input files into corresponding sub directories of 'example_inputs/'
   
-  @attention Again: do not create your working directory anywhere inside the cloned open-csmp repository!
+  @attention Again: do not create your working directory anywhere inside the cloned CSMP repository!
 
 */
 void Interfaces_Example::Run()
@@ -96,7 +96,7 @@ void Interfaces_Example::Run()
       if(!is_directory("input_meshes")) {
         string message("\nInterfaces_Example::Run(): 'input_meshes/' directory is missing from your current working directory: '");
         message += (current_path()).string();
-        message += "'\n\nPlease start the examples with  --workspace <directory that contains example_inputs/>  or set the working directory to that 'example_inputs/' directory \n\t (refer to openCSMP/examples/README.md)\n";
+        message += "'\n\nPlease start the examples with  --workspace <directory that contains example_inputs/>  or set the working directory to that 'example_inputs/' directory \n\t (refer to CSMP/examples/README.md)\n";
         throw std::runtime_error(message);
       } else current_path("input_meshes");
     }

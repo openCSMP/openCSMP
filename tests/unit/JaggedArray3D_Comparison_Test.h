@@ -1,9 +1,9 @@
-// SPDX-FileCopyrightText: © 2026 The openCSMP project
+// SPDX-FileCopyrightText: © 2026 The CSMP++ project
 //
 // SPDX-License-Identifier: LGPL-3.0-only
 //
 //  JaggedArray3D_Comparison_Test.hpp
-//  Open CSMP++
+//  CSMP++
 //
 //  Created by Stephan Matthai on 25/11/2024.
 //

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# SPDX-FileCopyrightText: © 2026 The openCSMP project
+# SPDX-FileCopyrightText: © 2026 The CSMP++ project
 #
 # SPDX-License-Identifier: LGPL-3.0-only
 """Plots the comparison written by PressureDependentBlackOilProperties_Example:
@@ -20,7 +20,7 @@ fig, axes = plt.subplots(2, 3, figsize=(14, 7.5), sharex=True, gridspec_kw={"hei
 for k, (name, unit, tab, cor, f) in enumerate(panels):
     ax, ex = axes[0, k], axes[1, k]
     ax.plot(p, tab*f, "o", ms=4, color="#1f4e79", label="Petroleum Experts PVT table")
-    ax.plot(p, cor*f, "-", lw=2, color="#d9822b", label="openCSMP correlations")
+    ax.plot(p, cor*f, "-", lw=2, color="#d9822b", label="CSMP++ correlations")
     ax.set_title(name); ax.set_ylabel(unit); ax.grid(alpha=.3)
     err = (cor-tab)/tab*100
     ex.plot(p, err, "-", color="#d9822b"); ex.axhline(0, color="k", lw=.7)

@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: © 2026 The CSMP++ project
+//
+// SPDX-License-Identifier: LGPL-3.0-only
+
 // CVFEM_tests_main.cpp
 //
 // Runs 1D and 2D Benchmarks to test base functionality of CVFEM used for hydrothermal system modelling
@@ -172,7 +176,6 @@ int main( int argc, char* argv[] )
     {
         std::cerr << "Invalid input. Please enter a non-empty path: ";
     }
-    // benchmarkDir = "/home/jkoepping/Documents/0_modelling/openCSMP_2026_github/openCSMP-v3/tests/data-tests_CVFEM"; // JK
 
 
     // define which suite(s) to run:

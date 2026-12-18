@@ -2,7 +2,7 @@ CSMP Gmsh Interface
 ===================
 Saeed Salimzadeh (CSIRO, Clayton, Australia)
 
-TODO: adjust: Gmsh_to_CSMP_elementType_enum to make it work with Open CSMP.
+TODO: adjust: Gmsh_to_CSMP_elementType_enum to make it work with CSMP++.
  
 This is how I create and initialise the object: CSP_GMSH_Interface to create a mesh automatically from a 3dm input geometry file (Rhino3D file):
  

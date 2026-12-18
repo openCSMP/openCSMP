@@ -504,7 +504,7 @@ sequenceDiagram
 
 ## Tests
 
-Both tests are in the `interfaces` suite (`openCSMP-tests --suite interfaces`).
+Both tests are in the `interfaces` suite (`CSMP-tests --suite interfaces`).
 
 | Test | Input | Checks | Status |
 |---|---|---|---|
